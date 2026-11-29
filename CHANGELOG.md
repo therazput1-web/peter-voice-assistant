@@ -2,6 +2,61 @@
 
 All notable changes to Peter are documented here.
 
+## 3.1.0 — 29 Nov 2026 (phone / Termux only)
+
+Built from Alex's live test of v3.0.0 on his Galaxy A15 (Termux, Python 3.14).
+He asked for: no waiting, keep listening while he talks, Hindi replies,
+multiple languages, and a home-screen button that starts speaking at once.
+
+- **Fast replies, no waiting (the big fix):** `termux-tts-speak` now runs in
+  a background daemon thread, so `say()` never blocks the main loop — the
+  greeting prints instantly and the next "Listening..." follows at once.
+  A TTS call may take at most 10 seconds (was 60). If the phone's speech
+  engine fails once, TTS is disabled for the rest of the session (logged
+  once) instead of stalling every reply. Replies always print in text.
+- **Continuous listening (no more 8-second cut-off):** recording now runs
+  without a time limit and stops ~1.5 seconds after speech ends (waits up
+  to ~5 seconds for speech to start, caps at 30 seconds per command via
+  `--max-seconds`). Loudness is measured with dependency-free RMS on the
+  growing WAV file. If live monitoring cannot run, it falls back to a
+  fixed-length recording (`--seconds`, now 15 by default, up from 8).
+  A stale recording file is deleted before each listen so old audio can
+  never look like fresh speech.
+- **Hindi by default, multi-language:** core replies (greeting, goodbye,
+  unknown command, "could not understand", time/date/weather, listening
+  prompt, voice errors) are now in Hindi (Devanagari). `--lang en` (or
+  `"lang": "en"` in the phone-only `peter_config.json`) switches back to
+  English. Speech recognition tries `hi-IN` first, then `en-IN`; Devanagari
+  results ("समय क्या है") are mapped back to the Roman-Hindi words the
+  command matching already understands. TTS gets `-l hi-IN` / `-l en-IN`.
+- **FLAC fix:** SpeechRecognition shells out to the `flac` binary — on a
+  phone without it every recording failed with a confusing error. Peter now
+  says so plainly in Hindi ("FLAC नहीं मिला — Termux में `pkg install flac`
+  चलाएँ"), and warns at startup when `flac` is absent. Setup now includes
+  `pkg install flac`.
+- **Python 3.13+ fix (root cause of the 29 Nov "not installed" loop):**
+  `android/requirements.txt` now installs `audioop-lts` and `standard-aifc`
+  on Python ≥ 3.13 — SpeechRecognition 3.10.4 imports `audioop`/`aifc`,
+  removed in Python 3.13, so on Termux's Python 3.14 the import failed even
+  though pip said "already satisfied".
+- **Home-screen button:** the Termux:Widget shortcut (`android/shortcuts/
+  peter.sh`, INSTALL_PATH `$HOME/peter-voice-assistant`) is unchanged and
+  verified with v3.1.0 — tap the icon and Peter starts listening
+  immediately, with no greeting TTS wait. Say "stop" or press Ctrl+C to
+  turn it off.
+- **Tests:** 21 new tests (RMS/energy, WAV header, listen-stop decisions,
+  language fallback order, TTS disable-after-failure, FLAC message,
+  Hindi strings/dates, Devanagari routing, stale-recording guard).
+  Full suite: 141 passed (was 120).
+- **Honest limits that remain:** continuous listening is simple level
+  detection, not true voice-activity detection — a long pause mid-sentence
+  can end a recording early and loud background noise can hold it open
+  until the 30-second cap. Spoken replies still depend on the phone's
+  text-to-speech engine and the Termux:API app responding. Skill-specific
+  replies (jokes, Wikipedia, news, UPI, security) stay in English for now;
+  only the core replies are Hindi. No power-off, no screen lock, no
+  auto-posting, no UPI PIN handling — all unchanged.
+
 ## 3.0.0 — 29 Nov 2026
 
 - Renamed JARVIS → Peter everywhere: assistant name, greetings, package

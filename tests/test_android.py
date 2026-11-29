@@ -715,3 +715,312 @@ def test_android_routing_batch2():
         handler = ja.find_handler(query)
         assert handler is not None, query
         assert handler.__name__ == want, (query, handler.__name__)
+
+
+# --------------------------------------------------------------------------
+# v3.1.0 — fast replies, continuous listening, Hindi default, FLAC
+# --------------------------------------------------------------------------
+
+import struct as _struct
+
+
+def _make_wav_header(channels=1, bits=16):
+    header = bytearray(44)
+    header[0:4] = b"RIFF"
+    header[8:12] = b"WAVE"
+    header[12:16] = b"fmt "
+    _struct.pack_into("<H", header, 20, 1)  # PCM
+    _struct.pack_into("<H", header, 22, channels)
+    _struct.pack_into("<H", header, 34, bits)
+    return bytes(header)
+
+
+def test_rms_int16():
+    assert ja.rms_int16(b"") == 0.0
+    assert ja.rms_int16(b"\x00\x00\x00\x00") == 0.0
+    assert ja.rms_int16(_struct.pack("<4h", 1000, -1000, 1000, -1000)) == 1000.0
+    assert ja.rms_of_pcm(bytes([128, 128, 128]), sample_width=1) == 0.0
+    assert ja.rms_of_pcm(_struct.pack("<2h", 0, 3000)) == pytest.approx(2121.32, abs=0.01)
+
+
+def test_wav_pcm_params():
+    assert ja.wav_pcm_params(_make_wav_header(1, 16)) == (2, 1)
+    assert ja.wav_pcm_params(_make_wav_header(2, 16)) == (2, 2)
+    assert ja.wav_pcm_params(_make_wav_header(1, 8)) == (1, 1)
+    assert ja.wav_pcm_params(b"not a wav file at all, far too short") is None
+    assert ja.wav_pcm_params(b"") is None
+
+
+def test_decide_listening_stop():
+    # Time cap wins over everything.
+    assert ja.decide_listening_stop(30.0, True, 0.0, 30)
+    assert ja.decide_listening_stop(31.0, False, 0.0, 30)
+    # No speech yet: keep waiting, then give up.
+    assert not ja.decide_listening_stop(3.0, False, 0.0, 30)
+    assert ja.decide_listening_stop(5.0, False, 0.0, 30)
+    # Speech heard: stop only after 1.5s of silence.
+    assert not ja.decide_listening_stop(10.0, True, 1.0, 30)
+    assert ja.decide_listening_stop(10.0, True, 1.5, 30)
+    assert ja.decide_listening_stop(10.0, True, 2.0, 30)
+
+
+def test_recognition_languages():
+    assert ja.recognition_languages("hi") == ("hi-IN", "en-IN")
+    assert ja.recognition_languages("en") == ("en-IN", "hi-IN")
+    assert ja.recognition_languages("xx") == ("hi-IN", "en-IN")
+
+
+def test_hindi_core_strings():
+    assert "पीटर" in ja.msg("greeting", "hi", part="शुभ रात्रि", name="Alex")
+    assert "अलविदा" in ja.msg("goodbye", "hi", name="Alex")
+    assert "समझ नहीं" in ja.msg("unknown", "hi")
+    assert "बजे" in ja.msg("time_is", "hi", time="रात 9:15")
+    assert "pkg install flac" in ja.msg("flac_missing", "hi")
+    assert "did not understand" in ja.msg("unknown", "en")
+    assert "pkg install flac" in ja.msg("flac_missing", "en")
+    # Unknown language falls back to Hindi.
+    assert "समझ नहीं" in ja.msg("unknown", "xx")
+
+
+def test_greeting_for_hour_hindi():
+    assert ja.greeting_for_hour(9, "hi") == "शुभ प्रभात"
+    assert ja.greeting_for_hour(14, "hi") == "शुभ दोपहर"
+    assert ja.greeting_for_hour(19, "hi") == "शुभ संध्या"
+    assert ja.greeting_for_hour(23, "hi") == "शुभ रात्रि"
+    assert ja.greeting_for_hour(9, "en") == "Good morning"
+
+
+def test_format_time_date_hindi():
+    assert ja.format_time_hindi(datetime.datetime(2026, 11, 29, 21, 15)) == "रात 9:15"
+    assert ja.format_time_hindi(datetime.datetime(2026, 11, 29, 9, 5)) == "सुबह 9:05"
+    assert ja.format_time_hindi(datetime.datetime(2026, 11, 29, 13, 30)) == "दोपहर 1:30"
+    assert ja.format_date_hindi(datetime.datetime(2026, 11, 29)) == (
+        "रविवार, 29 नवंबर 2026"
+    )
+    assert ja.battery_announcement_text(82, "07:00 PM", "hi") == (
+        "अभी 07:00 PM बजे हैं। आपकी बैटरी 82 प्रतिशत है।"
+    )
+
+
+def test_transliterate_devanagari():
+    assert ja.transliterate_devanagari("समय क्या है") == "samay kya hai"
+    assert ja.transliterate_devanagari("मौसम कैसा है") == "mausam kaisa hai"
+    assert ja.transliterate_devanagari("खोलो यूट्यूब") == "kholo यूट्यूब"
+    assert ja.transliterate_devanagari("hello") == "hello"
+
+
+def test_devanagari_command_routes_to_time(capsys):
+    assistant = ja.AndroidAssistant(text_mode=True)
+    assistant.handle("समय क्या है")
+    out = capsys.readouterr().out
+    assert "बजे" in out
+
+
+def test_tell_time_date_hindi_and_english():
+    ctx = FakeCtx()
+    ctx.lang = "hi"
+    ja.tell_time(ctx, "what is the time")
+    assert any("बजे" in line for line in ctx.said)
+    ctx = FakeCtx()
+    ctx.lang = "hi"
+    ja.tell_date(ctx, "what is the date")
+    assert any("आज" in line for line in ctx.said)
+    ctx = FakeCtx()
+    ctx.lang = "en"
+    ja.tell_time(ctx, "what is the time")
+    assert any("It is" in line for line in ctx.said)
+
+
+def test_weather_handler_hindi_template(monkeypatch):
+    class FakeResponse:
+        ok = True
+        text = "Sunny 25°C"
+
+    class FakeRequests:
+        @staticmethod
+        def get(url, timeout=10):
+            return FakeResponse()
+
+    import sys
+
+    monkeypatch.setitem(sys.modules, "requests", FakeRequests())
+    ctx = FakeCtx()
+    ctx.lang = "hi"
+    ja.weather(ctx, "weather in example town")
+    assert any("मौसम" in line and "Sunny" in line for line in ctx.said)
+
+
+def test_android_assistant_defaults_hindi():
+    assistant = ja.AndroidAssistant(text_mode=True)
+    assert assistant.lang == "hi"
+    assert assistant.tts_lang == "hi-IN"
+    assert assistant.max_seconds == 30
+    assert assistant.record_seconds == 15
+
+
+def test_lang_and_max_seconds_flags():
+    args = ja.build_parser().parse_args(["--lang", "en"])
+    assert args.lang == "en"
+    args = ja.build_parser().parse_args(["--max-seconds", "45"])
+    assert args.max_seconds == 45
+    args = ja.build_parser().parse_args([])
+    assert args.lang is None
+    assert args.max_seconds == 30
+    assert args.seconds == 15
+
+
+def test_load_lang_preference(tmp_path, monkeypatch):
+    cfg = tmp_path / "peter_config.json"
+    cfg.write_text(json.dumps({"lang": "en"}))
+    monkeypatch.setattr(ja, "PIN_CONFIG_PATH", str(cfg))
+    assert ja.load_lang_preference() == "en"
+    cfg.write_text(json.dumps({"lang": "xx"}))
+    assert ja.load_lang_preference() == "hi"
+    monkeypatch.setattr(ja, "PIN_CONFIG_PATH", str(tmp_path / "missing.json"))
+    assert ja.load_lang_preference() == "hi"
+
+
+def test_say_never_blocks_and_disables_tts_after_failure(monkeypatch):
+    calls = []
+
+    def slow_fail(args, timeout=15):
+        time.sleep(5)
+        calls.append(args)
+        return False, "boom"
+
+    monkeypatch.setattr(ja, "termux_cmd_available", lambda name: True)
+    monkeypatch.setattr(ja, "run_cmd", slow_fail)
+    assistant = ja.AndroidAssistant(text_mode=False)
+    start = time.monotonic()
+    assistant.say("hello")
+    assert time.monotonic() - start < 2, "say() blocked on TTS"
+    deadline = time.monotonic() + 8
+    while not assistant._tts_disabled and time.monotonic() < deadline:
+        time.sleep(0.2)
+    assert assistant._tts_disabled
+    assert len(calls) == 1
+    assistant.say("hello again")
+    time.sleep(0.3)
+    assert len(calls) == 1, "say() retried TTS after a failure"
+
+
+def test_listen_voice_falls_back_when_continuous_fails(monkeypatch):
+    monkeypatch.setattr(ja, "termux_cmd_available", lambda name: True)
+
+    def boom(*args, **kwargs):
+        raise OSError("no recorder")
+
+    monkeypatch.setattr(ja.subprocess, "Popen", boom)
+    monkeypatch.setattr(ja, "run_cmd", lambda args, timeout=15: (True, ""))
+    assistant = ja.AndroidAssistant(text_mode=False)
+    monkeypatch.setattr(assistant, "_recognise", lambda path: "hello")
+    assert assistant.listen_voice() == "hello"
+
+
+def _fake_sr_module(monkeypatch, recognize):
+    import sys
+    import types
+
+    class FakeAudioFile:
+        def __init__(self, path):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    class FakeRecognizer:
+        def record(self, source):
+            return object()
+
+        def recognize_google(self, audio, language=None):
+            return recognize(language)
+
+    fake = types.ModuleType("speech_recognition")
+    fake.AudioFile = FakeAudioFile
+    fake.Recognizer = FakeRecognizer
+    fake.UnknownValueError = type("UnknownValueError", (Exception,), {})
+    fake.RequestError = type("RequestError", (Exception,), {})
+    monkeypatch.setitem(sys.modules, "speech_recognition", fake)
+
+
+def test_recognise_reports_missing_flac(monkeypatch, tmp_path):
+    def recognize(language):
+        raise OSError(
+            "FLAC conversion utility not available - consider installing "
+            "the FLAC command line application"
+        )
+
+    _fake_sr_module(monkeypatch, recognize)
+    wav = tmp_path / "rec.wav"
+    wav.write_bytes(_make_wav_header(1, 16) + b"\x00\x00" * 100)
+    assistant = ja.AndroidAssistant(text_mode=True)
+    said = []
+    assistant.say = lambda text: said.append(text)
+    assert assistant._recognise(str(wav)) == ""
+    assert any("pkg install flac" in line for line in said)
+
+
+def test_recognise_tries_hindi_then_english(monkeypatch, tmp_path):
+    attempts = []
+
+    def recognize(language):
+        attempts.append(language)
+        if language == "hi-IN":
+            raise ja.sys.modules["speech_recognition"].UnknownValueError()
+        return "What is the time"
+
+    _fake_sr_module(monkeypatch, recognize)
+    wav = tmp_path / "rec.wav"
+    wav.write_bytes(_make_wav_header(1, 16) + b"\x00\x00" * 100)
+    assistant = ja.AndroidAssistant(text_mode=True)  # Hindi by default
+    assistant.say = lambda text: None
+    assert assistant._recognise(str(wav)) == "what is the time"
+    assert attempts == ["hi-IN", "en-IN"]
+
+
+def test_recognise_english_first_when_lang_en(monkeypatch, tmp_path):
+    attempts = []
+
+    def recognize(language):
+        attempts.append(language)
+        return "What is the time"
+
+    _fake_sr_module(monkeypatch, recognize)
+    wav = tmp_path / "rec.wav"
+    wav.write_bytes(_make_wav_header(1, 16) + b"\x00\x00" * 100)
+    assistant = ja.AndroidAssistant(text_mode=True, lang="en")
+    assistant.say = lambda text: None
+    assert assistant._recognise(str(wav)) == "what is the time"
+    assert attempts == ["en-IN"]
+
+
+def test_startup_check_warns_when_flac_missing(monkeypatch, capsys):
+    monkeypatch.setattr(ja, "termux_cmd_available", lambda name: True)
+    monkeypatch.setattr(ja, "flac_available", lambda: False)
+    assistant = ja.AndroidAssistant(text_mode=False)
+    assistant._startup_checks()
+    assert "pkg install flac" in capsys.readouterr().out
+    monkeypatch.setattr(ja, "flac_available", lambda: True)
+    assistant._startup_checks()
+    assert "pkg install flac" not in capsys.readouterr().out
+
+
+def test_listen_voice_drops_stale_recording(monkeypatch, tmp_path):
+    """A previous recording must not look like fresh speech to the monitor."""
+    stale = tmp_path / ".peter_rec.wav"
+    stale.write_bytes(b"loud stale audio")
+    monkeypatch.setattr(ja, "REC_PATH", str(stale))
+    monkeypatch.setattr(ja, "termux_cmd_available", lambda name: True)
+    assistant = ja.AndroidAssistant(text_mode=False)
+    seen = {}
+
+    def fake_continuous():
+        seen["exists"] = os.path.exists(str(stale))
+        return "hello"
+
+    monkeypatch.setattr(assistant, "_listen_continuous", fake_continuous)
+    assert assistant.listen_voice() == "hello"
+    assert seen["exists"] is False

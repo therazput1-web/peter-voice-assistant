@@ -84,7 +84,7 @@ It is gitignored and **never** pushed to the repo.
 | "Check this link <url>" | Rule-based check (same rules as the Telegram Cyber Safety Bot): http vs https, IP host, short links, risky TLDs, brand spoofing, OTP/password/urgency/prize red flags. Verdict SAFE / SHAK / KHATRA with reasons. **Peter never opens the link.** No API key on the phone, so this is rule-based only. |
 | "Phone security check" | Reports what can actually be checked without root: encryption state (`getprop ro.crypto.state`), Termux:API availability. Screen lock and Play Protect say **"could not determine"** — never a faked secure/insecure verdict. |
 | "Check my password strength <password>" | Rates it by length and character variety, with tips. **Never stored, never sent, never logged, never echoed back.** |
-| Peter PIN lock | A simple PIN for sensitive actions (call, SMS, UPI). Off by default. Set it by creating `android/peter_config.json` on the phone with `{"pin_sha256": "<sha256 of your PIN>"}` — make the hash with `python3 -c "import hashlib; print(hashlib.sha256(b'1234').hexdigest())"`. Peter asks for the PIN by voice/text before the action, up to 3 tries. The file is gitignored and never pushed. |
+| Peter PIN lock | A simple PIN for sensitive actions (call, SMS, UPI). Off by default. Set it by creating `android/peter_config.json` on the phone with `{"pin_sha256": "<sha256 of your PIN>"}` — make the hash with `python3 -c "import hashlib; print(hashlib.sha256(b'1234').hexdigest())"`. Peter asks for the PIN by voice/text before the action, up to 3 tries. The file is gitignored and never pushed. The same file can hold `"lang": "en"` to make Peter answer in English instead of Hindi (the `--lang` flag wins over it). |
 
 ## Malware scan — phone only
 
@@ -151,7 +151,9 @@ change it if you cloned the repo somewhere else.
 
 **3. Long-press the home screen → Widgets → Termux:Widget → pick "Peter"**
 (or "Peter-text"). Tapping it opens Termux and starts Peter listening
-immediately.
+immediately — the greeting prints at once and there is no waiting for
+the voice to load. Tap "Peter" to start, say "stop" (or press Ctrl+C in
+Termux) to turn it off.
 
 Honest note: the shortcut shows the name "Peter" with the standard
 Termux:Widget icon — there is no custom icon image (Termux:Widget does
@@ -175,14 +177,21 @@ Tap **Allow** when Android asks. This lets Peter save notes and drafts.
 **3. Allow the microphone.**
 Open Termux:API once (tap its icon), then go to Android Settings → Apps → Termux:API → Permissions → Microphone → Allow. Do the same for Termux itself if it asks.
 
-**4. Install Python and the libraries.**
+**4. Install Python, Termux:API tools and the libraries.**
 In Termux, run:
 ```
 pkg update
-pkg install python
+pkg install python termux-api flac
 pip install -r android/requirements.txt
 ```
-`pip install` may take a minute. If `pip` is missing, run `pkg install python-pip` first.
+`pkg install flac` is required — speech recognition converts recordings
+with the `flac` tool, and without it every voice command fails. `pip
+install` may take a minute. If `pip` is missing, run `pkg install python-pip` first.
+
+On Python 3.13+ (Termux ships 3.14), `requirements.txt` also installs
+`audioop-lts` and `standard-aifc`: SpeechRecognition needs the old
+`audioop`/`aifc` modules that Python 3.13 removed, and without these two
+it fails to import even though pip says "already satisfied".
 
 **5. Get the code.**
 - Easiest: on GitHub, open the repo, tap **Code → Download ZIP**, extract it with any file manager, and move the `android` folder into Termux storage (`/sdcard/Download` works, or use `termux-setup-storage` paths).
@@ -193,7 +202,17 @@ pip install -r android/requirements.txt
 cd peter-voice-assistant/android
 python peter_android.py
 ```
-Peter will greet you, then listen. Speak clearly, in English (Indian accent works fine). Each command records about 8 seconds — speak right after it says "Listening...".
+Peter greets you instantly, then listens. Speak in Hindi or English —
+Peter understands both, and answers in Hindi by default. There is no
+fixed recording time: keep talking, and Peter stops listening about
+1.5 seconds after you finish (30 seconds max per command).
+
+Useful flags:
+```
+python peter_android.py --lang en        # English replies instead of Hindi
+python peter_android.py --max-seconds 45 # allow longer commands
+python peter_android.py --seconds 15     # fixed-length fallback recording
+```
 
 **Try text mode first (no mic needed):**
 ```
@@ -203,11 +222,19 @@ Type your commands instead of speaking. Good for testing.
 
 ## How voice works
 
-1. `termux-microphone-record` (Termux:API) records a few seconds of audio.
-2. Google speech recognition turns it into text (needs internet).
-3. Peter answers out loud with `termux-tts-speak`.
+1. `termux-microphone-record` (Termux:API) records until you stop
+   speaking — Peter watches the audio level and stops ~1.5 seconds after
+   you finish (30 seconds max). If live monitoring cannot run, it falls
+   back to a fixed 15-second recording.
+2. Google speech recognition turns it into text (needs internet) — Hindi
+   first (`hi-IN`), then English (`en-IN`) if Hindi gives nothing.
+3. Peter answers out loud with `termux-tts-speak` (`-l hi-IN` for Hindi
+   replies). Speaking runs in a background thread, so a reply never makes
+   you wait: if the phone's speech engine fails once, Peter keeps
+   answering in text for the rest of the session instead of stalling.
 
-If a recording cannot be read, Peter retries once after converting it with `ffmpeg` (`pkg install ffmpeg` if you want that fallback).
+If a recording cannot be read, Peter retries once after converting it with
+`ffmpeg` (`pkg install ffmpeg` if you want that fallback).
 
 ## Reminders — how they work
 
@@ -227,13 +254,17 @@ Want reminders that work even when Peter is closed? That needs Termux:Boot (from
 - **Wake word: not on the phone.** Listening continuously for "Hey Peter" would drain the battery. The phone version listens continuously while it is running instead — that is its conversation mode.
 - **Voice recognition needs internet.** Without internet, only `--text` mode works.
 - **Keep Termux open.** Peter only listens while the script is running. Switching to another app pauses it (Android may stop background Termux after a while).
+- **Continuous listening is simple level detection, not true voice-activity detection.** Peter stops ~1.5 seconds after the audio goes quiet — a long pause mid-sentence can end the recording early, and loud background noise can keep it listening until the 30-second cap. Speak in one flow, in a reasonably quiet room.
+- **Peter's voice depends on the phone.** Spoken replies need the phone's text-to-speech engine plus the Termux:API app responding. If either fails, Peter still answers in text — check the engine in Settings → General management → Text-to-speech, and open the Termux:API app once after installing it.
 
 ## Troubleshooting
 
 - **"Termux:API commands were not found"** — Termux:API is not installed, or it was installed from the Play Store. Install it from F-Droid, then open the Termux:API app once.
 - **"Could not record" / mic not working** — Settings → Apps → Termux:API → Permissions → Microphone → Allow. Also allow it for Termux. Then try again.
-- **"Speech recognition is not installed"** — run `pip install -r android/requirements.txt` again inside the `android` folder.
-- **Peter doesn't understand me** — speak a little slower and closer to the mic, in a quiet room. Try `--text` mode to check the command itself works.
+- **"Speech recognition is not installed"** — run `pip install -r android/requirements.txt` again inside the `android` folder. On Python 3.13+ this message can also mean the `audioop`/`aifc` backports are missing: run `python -m pip install audioop-lts standard-aifc` (newer `requirements.txt` already includes them).
+- **"FLAC conversion utility not available" / "FLAC नहीं मिला"** — run `pkg install flac` in Termux, then restart Peter. Speech recognition cannot work without it.
+- **Peter doesn't understand me** — speak a little slower and closer to the mic, in a quiet room. Try `--text` mode to check the command itself works. Note Peter stops listening ~1.5 seconds after you go quiet, so don't pause mid-sentence.
+- **Peter answers in text but never speaks** — the phone's text-to-speech engine or the Termux:API app is not responding. Test it directly: `termux-tts-speak "hello"`. If nothing speaks, check Settings → General management → Text-to-speech (a preferred engine must be set) and open the Termux:API app once.
 - **"Could not reach the internet"** — check mobile data / Wi-Fi; voice recognition needs internet.
 - **Termux:API commands do nothing** — open the Termux:API app once after installing, and make sure both Termux and Termux:API are the F-Droid versions (same version family). Mixed Play Store + F-Droid installs do not talk to each other.
 - **Something went wrong?** — check `peter_android.log` in the `android` folder; it records every command and error.
@@ -252,7 +283,7 @@ Want reminders that work even when Peter is closed? That needs Termux:Boot (from
 | `memory.json` | Things you taught Peter (local only, never pushed) |
 | `history.json` | Your recent commands (local only, never pushed) |
 | `schedules.json` | Your daily reminders (local only, never pushed) |
-| `peter_config.json` | Peter PIN hash (local only, never pushed) |
+| `peter_config.json` | Peter PIN hash + optional `"lang"` (local only, never pushed) |
 | `payees.json` | Saved UPI payees (local only, never pushed) |
 | `peter_android.log` | Activity log |
 

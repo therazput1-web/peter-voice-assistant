@@ -4,14 +4,17 @@ Runs in Termux on Android. Speak a command, Peter listens and acts.
 
 Setup (see android/README.md for the full guide):
     1. Install Termux AND Termux:API from F-Droid (not the Play Store).
-    2. In Termux:  pkg install python
+    2. In Termux:  pkg install python termux-api flac
                     pip install -r android/requirements.txt
     3. Run:  python android/peter_android.py
     4. No microphone handy?  python android/peter_android.py --text
 
-How voice works here: the script records a few seconds of audio with
-``termux-microphone-record`` (Termux:API), recognises it with Google speech
-recognition, and answers out loud with ``termux-tts-speak``.
+How voice works here: the script records with ``termux-microphone-record``
+(Termux:API) until you stop speaking — it keeps listening as long as you
+talk, and stops ~1.5 seconds after you finish (max 30 seconds per command).
+Speech is recognised with Google speech recognition (Hindi first, then
+English), and Peter answers out loud with ``termux-tts-speak``. Replies are
+in Hindi by default; use ``--lang en`` for English.
 
 Honest limits (also in android/README.md):
 - No power-off: Android does not let any normal app switch the phone off
@@ -21,6 +24,8 @@ Honest limits (also in android/README.md):
 - No auto-posting: Peter can open Instagram/Facebook/WhatsApp and save a
   post draft for you, but only you can press Post inside those apps.
 - Reminders only fire while this script is running.
+- Voice replies need the phone's text-to-speech engine and the Termux:API
+  app to respond; if either fails, Peter keeps answering in text.
 """
 
 from __future__ import annotations
@@ -29,10 +34,12 @@ import argparse
 import datetime
 import json
 import logging
+import math
 import os
 import random
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import threading
@@ -42,7 +49,7 @@ import xml.etree.ElementTree as ET
 from logging.handlers import RotatingFileHandler
 from urllib.parse import quote_plus, urlencode
 
-__version__ = "3.0.0"
+__version__ = "3.1.0"
 __author__ = "Alex Sharma"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -64,7 +71,25 @@ PAYEES_PATH = os.path.join(BASE_DIR, "payees.json")
 USER_NAME = "Alex"
 ASSISTANT_NAME = "Peter"
 LANGUAGE = "en-IN"
-RECORD_SECONDS = 8
+# Speech recognition tries Hindi first, then English (see
+# recognition_languages). TTS speaks the reply language.
+RECOGNITION_LANGUAGES = {
+    "hi": ("hi-IN", "en-IN"),
+    "en": ("en-IN", "hi-IN"),
+}
+# Fixed-length recording (fallback when live monitoring cannot run).
+RECORD_SECONDS = 15
+# Continuous listening: stop this long after speech ends, wait this long
+# for speech to start, and never record longer than this per command.
+MAX_RECORD_SECONDS = 30
+SPEECH_WAIT_SECONDS = 5.0
+SILENCE_AFTER_SPEECH_SECONDS = 1.5
+# RMS level (16-bit PCM scale, max 32768) above which a chunk counts as
+# speech. Quiet-room noise is far below this; normal speech is far above.
+SPEECH_RMS_THRESHOLD = 500
+# termux-tts-speak runs in a background thread, so it can never block the
+# main loop; a single call may take at most this long.
+TTS_TIMEOUT = 10
 
 log = logging.getLogger(__name__)
 
@@ -84,6 +109,147 @@ def setup_logging() -> None:
 # --------------------------------------------------------------------------
 # Pure helpers (covered by tests/test_android.py)
 # --------------------------------------------------------------------------
+
+# Core replies, Hindi by default. Only the listed core messages are
+# translated — skill-specific replies (jokes, Wikipedia summaries, news,
+# UPI, PIN, security) stay in their source language for now.
+STRINGS = {
+    "hi": {
+        "greeting": "{part}, {name}. मैं पीटर हूँ, आपका फोन असिस्टेंट। मैं आपकी क्या मदद कर सकता हूँ?",
+        "goodbye": "अलविदा, {name}। आपका दिन शुभ हो।",
+        "goodbye_short": "अलविदा, {name}।",
+        "unknown": "माफ़ कीजिए, मैं समझ नहीं पाया। समय पूछकर देखें, या कहें 'YouTube खोलो'।",
+        "could_not_understand": "माफ़ कीजिए, मैं रिकॉर्डिंग समझ नहीं पाया। कृपया दोबारा कोशिश करें।",
+        "could_not_record": "माफ़ कीजिए, मैं रिकॉर्ड नहीं कर पाया। माइक्रोफ़ोन की अनुमति जाँचें।",
+        "no_internet": "माफ़ कीजिए, इंटरनेट नहीं मिल रहा। आवाज़ पहचानने के लिए इंटरनेट चाहिए।",
+        "speech_not_installed": "Speech recognition इंस्टॉल नहीं है। पहले `pip install -r android/requirements.txt` चलाएँ।",
+        "flac_missing": "FLAC नहीं मिला — Termux में `pkg install flac` चलाएँ, फिर दोबारा कोशिश करें।",
+        "listening": "सुन रहा हूँ... बोलिए — जब तक आप बोलेंगे, मैं सुनता रहूँगा।",
+        "listening_fixed": "सुन रहा हूँ... बोलिए, {seconds} सेकंड रिकॉर्ड हो रहा है।",
+        "time_is": "अभी {time} बजे हैं।",
+        "date_is": "आज {date} है।",
+        "weather_is": "{city} में मौसम {condition} है।",
+        "weather_fail": "माफ़ कीजिए, मुझे {city} का मौसम नहीं मिल पाया।",
+        "weather_unreachable": "माफ़ कीजिए, मौसम सेवा से संपर्क नहीं हो पाया।",
+        "voice_needs_api": "आवाज़ के लिए Termux:API चाहिए। F-Droid से इंस्टॉल करें और माइक्रोफ़ोन की अनुमति दें।",
+    },
+    "en": {
+        "greeting": "{part}, {name}. I am Peter, your phone assistant. How can I help you?",
+        "goodbye": "Goodbye, {name}. Have a great day.",
+        "goodbye_short": "Goodbye, {name}.",
+        "unknown": "Sorry, I did not understand that. Try asking for the time, or say open YouTube.",
+        "could_not_understand": "Sorry, I could not understand the recording. Please try again.",
+        "could_not_record": "Sorry, I could not record. Check the microphone permission.",
+        "no_internet": "Sorry, I could not reach the internet. Voice recognition needs internet.",
+        "speech_not_installed": "Speech recognition is not installed. Run pip install -r android/requirements.txt first.",
+        "flac_missing": "FLAC is missing — run `pkg install flac` in Termux, then try again.",
+        "listening": "Listening... speak — I will keep listening as long as you talk.",
+        "listening_fixed": "Listening... (speak now, recording {seconds} seconds)",
+        "time_is": "It is {time}.",
+        "date_is": "Today is {date}.",
+        "weather_is": "In {city}, the weather is {condition}.",
+        "weather_fail": "Sorry, I could not get the weather for {city}.",
+        "weather_unreachable": "Sorry, I could not reach the weather service.",
+        "voice_needs_api": "Voice needs Termux:API. Please install it from F-Droid and allow the microphone permission.",
+    },
+}
+
+
+def msg(key: str, lang: str = "hi", **kwargs) -> str:
+    """A core reply in the given language (Hindi by default)."""
+    table = STRINGS.get(lang) or STRINGS["hi"]
+    template = table.get(key) or STRINGS["en"][key]
+    return template.format(**kwargs)
+
+
+def _lang_of(ctx) -> str:
+    """Reply language of a handler context (FakeCtx in tests has none)."""
+    lang = getattr(ctx, "lang", "hi")
+    return lang if lang in ("hi", "en") else "hi"
+
+
+def recognition_languages(lang: str) -> tuple[str, ...]:
+    """Speech-recognition languages to try, in order. Hindi first."""
+    return RECOGNITION_LANGUAGES.get(lang, RECOGNITION_LANGUAGES["hi"])
+
+
+def flac_available() -> bool:
+    """True when the `flac` binary is installed (needed by SpeechRecognition)."""
+    return shutil.which("flac") is not None
+
+
+def load_lang_preference() -> str:
+    """Reply language: peter_config.json "lang" if set, else Hindi.
+
+    The config file is phone-only (gitignored); a missing or broken file
+    simply means Hindi.
+    """
+    try:
+        with open(PIN_CONFIG_PATH, encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict) and data.get("lang") in ("hi", "en"):
+            return data["lang"]
+    except Exception:
+        pass
+    return "hi"
+
+
+# --- continuous listening: audio energy (dependency-free) -------------------
+
+def rms_int16(data: bytes) -> float:
+    """RMS level of little-endian 16-bit PCM bytes. 0.0 for empty data."""
+    if not data or len(data) < 2:
+        return 0.0
+    count = len(data) // 2
+    samples = struct.unpack(f"<{count}h", data[: count * 2])
+    return math.sqrt(sum(s * s for s in samples) / count)
+
+
+def rms_of_pcm(data: bytes, sample_width: int = 2) -> float:
+    """RMS level of raw PCM bytes (8- or 16-bit samples)."""
+    if sample_width == 1:
+        if not data:
+            return 0.0
+        return math.sqrt(sum((b - 128) ** 2 for b in data) / len(data))
+    return rms_int16(data)
+
+
+def wav_pcm_params(data: bytes) -> tuple[int, int] | None:
+    """(bytes per sample, channels) from a WAV header, or None.
+
+    Only the canonical 44-byte header is read; anything else returns None
+    and the caller falls back to 16-bit mono.
+    """
+    if len(data) < 44 or data[:4] != b"RIFF" or data[8:12] != b"WAVE":
+        return None
+    audio_format = struct.unpack_from("<H", data, 20)[0]
+    channels = struct.unpack_from("<H", data, 22)[0]
+    bits = struct.unpack_from("<H", data, 34)[0]
+    if audio_format != 1 or channels < 1 or bits not in (8, 16):
+        return None
+    return (bits // 8, channels)
+
+
+def decide_listening_stop(
+    elapsed: float,
+    speech_started: bool,
+    silence_for: float,
+    max_seconds: float,
+    wait_for_speech: float = SPEECH_WAIT_SECONDS,
+    silence_after: float = SILENCE_AFTER_SPEECH_SECONDS,
+) -> bool:
+    """True when a continuous recording should stop.
+
+    Stops at the time cap, after ``wait_for_speech`` seconds with no speech
+    at all, or after ``silence_after`` seconds of silence once speech was
+    heard.
+    """
+    if elapsed >= max_seconds:
+        return True
+    if not speech_started:
+        return elapsed >= wait_for_speech
+    return silence_for >= silence_after
+
 
 _ARITHMETIC = re.compile(r"^[\d\s\+\-\*\/\(\)\.\%]+$")
 
@@ -832,8 +998,16 @@ def translate_hindi(query: str) -> str:
     return _HINDI_WORD_RE.sub(_swap, query)
 
 
-def greeting_for_hour(hour: int) -> str:
+def greeting_for_hour(hour: int, lang: str = "en") -> str:
     """Good morning / afternoon / evening / night for a 0-23 hour."""
+    if lang == "hi":
+        if 5 <= hour < 12:
+            return "शुभ प्रभात"
+        if 12 <= hour < 17:
+            return "शुभ दोपहर"
+        if 17 <= hour < 21:
+            return "शुभ संध्या"
+        return "शुभ रात्रि"
     if 5 <= hour < 12:
         return "Good morning"
     if 12 <= hour < 17:
@@ -841,6 +1015,123 @@ def greeting_for_hour(hour: int) -> str:
     if 17 <= hour < 21:
         return "Good evening"
     return "Good night"
+
+
+_HINDI_WEEKDAYS = [
+    "सोमवार",
+    "मंगलवार",
+    "बुधवार",
+    "गुरुवार",
+    "शुक्रवार",
+    "शनिवार",
+    "रविवार",
+]
+_HINDI_MONTHS = [
+    "जनवरी",
+    "फरवरी",
+    "मार्च",
+    "अप्रैल",
+    "मई",
+    "जून",
+    "जुलाई",
+    "अगस्त",
+    "सितंबर",
+    "अक्टूबर",
+    "नवंबर",
+    "दिसंबर",
+]
+
+
+def _hindi_daypart(hour: int) -> str:
+    if 5 <= hour < 12:
+        return "सुबह"
+    if 12 <= hour < 17:
+        return "दोपहर"
+    if 17 <= hour < 21:
+        return "शाम"
+    return "रात"
+
+
+def format_time_hindi(moment: datetime.datetime) -> str:
+    """'रात 9:15' style 12-hour time for Hindi replies."""
+    hour12 = moment.hour % 12 or 12
+    return f"{_hindi_daypart(moment.hour)} {hour12}:{moment.minute:02d}"
+
+
+def format_date_hindi(moment: datetime.datetime) -> str:
+    """'रविवार, 29 नवंबर 2026' style date for Hindi replies."""
+    return (
+        f"{_HINDI_WEEKDAYS[moment.weekday()]}, "
+        f"{moment.day} {_HINDI_MONTHS[moment.month - 1]} {moment.year}"
+    )
+
+
+# Devanagari spellings of the Roman-Hindi command words Peter understands.
+# Google's hi-IN recognition returns Devanagari ("समय क्या है"); mapping
+# those words back to Roman keeps the existing command matching working.
+# Words not in this table pass through unchanged.
+DEVANAGARI_WORDS = {
+    "समय": "samay",
+    "मौसम": "mausam",
+    "खोलो": "kholo",
+    "खोल": "khol",
+    "बंद": "band",
+    "नमस्ते": "namaste",
+    "शुक्रिया": "shukriya",
+    "धन्यवाद": "dhanyavad",
+    "खबर": "khabar",
+    "समाचार": "samachar",
+    "मज़ाक": "mazaak",
+    "मजाक": "mazaak",
+    "चुटकुला": "chutkula",
+    "हिसाब": "hisaab",
+    "गणित": "ganit",
+    "नोट": "not",
+    "याद": "yaad",
+    "तस्वीर": "tasveer",
+    "आज": "aaj",
+    "कल": "kal",
+    "बताओ": "batao",
+    "सुनाओ": "sunao",
+    "कैसा": "kaisa",
+    "है": "hai",
+    "गाना": "gaana",
+    "गीत": "geet",
+    "रोशनी": "roshni",
+    "बैटरी": "battery",
+    "स्थिति": "sthiti",
+    "खोजो": "khojo",
+    "ढूंढो": "dhoondho",
+    "लिखो": "likho",
+    "मतलब": "matlab",
+    "अर्थ": "arth",
+    "प्रेरणा": "prerna",
+    "सुविचार": "suvichar",
+    "क्या": "kya",
+    "मेरा": "mera",
+    "मेरी": "meri",
+    "नाम": "naam",
+    "कौन": "kaun",
+    "कहाँ": "kahan",
+    "कहां": "kahan",
+    "मुझे": "mujhe",
+    "मैं": "main",
+    "हूँ": "hoon",
+    "हूं": "hoon",
+    "करो": "karo",
+    "दिखाओ": "dikhao",
+    "बताइए": "batao",
+}
+
+_DEVANAGARI_WORD_RE = re.compile(r"[\u0900-\u097F]+")
+
+
+def transliterate_devanagari(query: str) -> str:
+    """Map known Devanagari words to the Roman-Hindi Peter understands."""
+    def _swap(match):
+        return DEVANAGARI_WORDS.get(match.group(0), match.group(0))
+
+    return _DEVANAGARI_WORD_RE.sub(_swap, query)
 
 
 def find_phone_file(name: str, search_roots: list[str] | None = None) -> str | None:
@@ -1238,8 +1529,12 @@ def wallpaper_folders() -> list[str]:
     ]
 
 
-def battery_announcement_text(percent: int | None, time_str: str) -> str:
+def battery_announcement_text(percent: int | None, time_str: str, lang: str = "en") -> str:
     """Hourly announcement line: time + battery level."""
+    if lang == "hi":
+        if percent is None:
+            return f"अभी {time_str} बजे हैं।"
+        return f"अभी {time_str} बजे हैं। आपकी बैटरी {percent} प्रतिशत है।"
     if percent is None:
         return f"It is {time_str}."
     return f"It is {time_str}. Your battery is at {percent} percent."
@@ -1329,9 +1624,19 @@ class StopAssistant(Exception):
 class AndroidAssistant:
     """Runs Peter on the phone. In ``text_mode`` commands are typed."""
 
-    def __init__(self, text_mode: bool = False, record_seconds: int = RECORD_SECONDS):
+    def __init__(
+        self,
+        text_mode: bool = False,
+        record_seconds: int = RECORD_SECONDS,
+        max_seconds: int = MAX_RECORD_SECONDS,
+        lang: str | None = None,
+    ):
         self.text_mode = text_mode
         self.record_seconds = record_seconds
+        self.max_seconds = max_seconds
+        # Hindi by default; --lang en (or "lang" in peter_config.json) for English.
+        self.lang = lang or load_lang_preference()
+        self.tts_lang = "hi-IN" if self.lang == "hi" else "en-IN"
         self.knowledge = KNOWLEDGE
         self.private_info = PRIVATE_INFO
         self.last_command = ""
@@ -1340,6 +1645,11 @@ class AndroidAssistant:
         self.announce_battery = False
         self._schedule_thread = None
         self._announce_thread = None
+        # TTS runs in a background thread and never blocks say(). Once it
+        # fails, it stays off for the session (logged once) instead of
+        # making the user wait on every reply.
+        self._tts_disabled = False
+        self._tts_lock = threading.Lock()
         self.voice_mode = not text_mode and on_termux()
         if not text_mode and not on_termux():
             print(
@@ -1348,18 +1658,41 @@ class AndroidAssistant:
             )
             self.text_mode = True
 
+    def _msg(self, key: str, **kwargs) -> str:
+        """A core reply in this assistant's language."""
+        return msg(key, self.lang, **kwargs)
+
     # -- input / output -------------------------------------------------
     def say(self, text: str) -> None:
+        """Print a reply at once; speak it in a background thread.
+
+        say() never waits for text-to-speech: the greeting prints instantly
+        and the voice plays (or fails) behind the main loop.
+        """
         log.info("%s: %s", ASSISTANT_NAME, text)
-        print(f"{ASSISTANT_NAME}: {text}")
-        if not self.text_mode and termux_cmd_available("termux-tts-speak"):
-            args = ["termux-tts-speak"]
-            if self.tts_engine:
-                args += ["-e", self.tts_engine]
-            args.append(text)
-            ok, _ = run_cmd(args, timeout=60)
-            if not ok:
-                log.warning("termux-tts-speak failed; continuing in text.")
+        print(f"{ASSISTANT_NAME}: {text}", flush=True)
+        if self.text_mode or self._tts_disabled:
+            return
+        if not termux_cmd_available("termux-tts-speak"):
+            return
+        args = ["termux-tts-speak", "-l", self.tts_lang]
+        if self.tts_engine:
+            args += ["-e", self.tts_engine]
+        args.append(text)
+        threading.Thread(
+            target=self._speak_in_background, args=(args,), daemon=True
+        ).start()
+
+    def _speak_in_background(self, args) -> None:
+        ok, _ = run_cmd(args, timeout=TTS_TIMEOUT)
+        if not ok:
+            with self._tts_lock:
+                if not self._tts_disabled:
+                    self._tts_disabled = True
+                    log.warning(
+                        "termux-tts-speak failed; TTS disabled for this "
+                        "session — continuing in text."
+                    )
 
     def listen(self) -> str:
         if self.text_mode:
@@ -1391,57 +1724,184 @@ class AndroidAssistant:
 
     # -- voice ------------------------------------------------------------
     def listen_voice(self) -> str:
-        """Record a few seconds with Termux:API and recognise the speech."""
+        """Record with Termux:API and recognise the speech.
+
+        Continuous listening: records until ~1.5s of silence after speech
+        (max --max-seconds). Falls back to a fixed-length recording if the
+        live monitor cannot run.
+        """
         if not termux_cmd_available("termux-microphone-record"):
-            self.say(
-                "Voice needs Termux:API. Please install it from F-Droid and "
-                "allow the microphone permission."
-            )
+            self.say(self._msg("voice_needs_api"))
             return ""
-        print(f"Listening... (speak now, recording {self.record_seconds} seconds)")
+        # Drop any stale recording first: the monitor reads the file as it
+        # grows, and old audio would look like fresh speech.
+        try:
+            os.remove(REC_PATH)
+        except OSError:
+            pass
+        text = self._listen_continuous()
+        if text is None:
+            text = self._listen_fixed()
+        if text:
+            print(f"You said: {text}")
+        return text
+
+    def _listen_continuous(self) -> str | None:
+        """Record without a time limit; stop after speech + silence.
+
+        Returns the recognised text, "" when nothing was said, or None when
+        the live monitor could not run at all (caller falls back).
+        """
+        try:
+            proc = subprocess.Popen(
+                ["termux-microphone-record", "-f", REC_PATH],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except Exception as exc:  # noqa: BLE001 - no recorder, fall back
+            log.warning("Could not start continuous recording: %s", exc)
+            return None
+        print(self._msg("listening"), flush=True)
+        started = time.monotonic()
+        offset = 0
+        sample_width = 2
+        header_seen = False
+        speech_started = False
+        last_speech_at = started
+        reason = "recorder-stopped"
+        try:
+            while True:
+                if proc.poll() is not None:
+                    reason = "recorder-stopped"
+                    break
+                now = time.monotonic()
+                elapsed = now - started
+                silence_for = now - last_speech_at if speech_started else 0.0
+                if decide_listening_stop(
+                    elapsed, speech_started, silence_for, self.max_seconds
+                ):
+                    reason = (
+                        "silence"
+                        if speech_started
+                        else ("max" if elapsed >= self.max_seconds else "no-speech")
+                    )
+                    break
+                try:
+                    chunk, offset, sample_width, header_seen = self._read_new_audio(
+                        offset, sample_width, header_seen
+                    )
+                except Exception as exc:  # noqa: BLE001 - monitor broke, fall back
+                    log.warning("Audio monitor failed: %s", exc)
+                    return None
+                if chunk and rms_of_pcm(chunk, sample_width) >= SPEECH_RMS_THRESHOLD:
+                    speech_started = True
+                    last_speech_at = time.monotonic()
+                time.sleep(0.1)
+        finally:
+            self._stop_recorder(proc)
+        log.info(
+            "Continuous listen stopped: %s after %.1fs",
+            reason,
+            time.monotonic() - started,
+        )
+        if not speech_started:
+            return ""
+        if not os.path.exists(REC_PATH) or os.path.getsize(REC_PATH) <= 44:
+            return None
+        return self._recognise(REC_PATH)
+
+    @staticmethod
+    def _read_new_audio(offset: int, sample_width: int, header_seen: bool):
+        """Bytes appended to REC_PATH since ``offset``.
+
+        Returns (chunk, new_offset, sample_width, header_seen). The 44-byte
+        WAV header is skipped once; the sample width comes from it when it
+        can be parsed (16-bit mono otherwise).
+        """
+        if not os.path.exists(REC_PATH):
+            return b"", offset, sample_width, header_seen
+        size = os.path.getsize(REC_PATH)
+        if size <= offset:
+            return b"", offset, sample_width, header_seen
+        with open(REC_PATH, "rb") as f:
+            f.seek(offset)
+            data = f.read()
+        if not header_seen:
+            if len(data) < 44:
+                return b"", offset, sample_width, header_seen
+            params = wav_pcm_params(data[:44])
+            if params is not None:
+                sample_width = params[0]
+            return data[44:], offset + len(data), sample_width, True
+        return data, offset + len(data), sample_width, header_seen
+
+    @staticmethod
+    def _stop_recorder(proc) -> None:
+        """Stop a running termux-microphone-record process, best effort."""
+        if proc.poll() is not None:
+            return
+        try:
+            proc.terminate()
+            proc.wait(timeout=3)
+        except Exception:
+            try:
+                proc.kill()
+                proc.wait(timeout=3)
+            except Exception:
+                pass
+
+    def _listen_fixed(self) -> str:
+        """Fixed-length recording (fallback). Returns recognised text or ""."""
+        print(
+            self._msg("listening_fixed", seconds=self.record_seconds), flush=True
+        )
         ok, error = run_cmd(
             ["termux-microphone-record", "-f", REC_PATH, "-l", str(self.record_seconds)],
             timeout=self.record_seconds + 10,
         )
         if not ok:
             log.warning("Recording failed: %s", error)
-            self.say("Sorry, I could not record. Check the microphone permission.")
+            self.say(self._msg("could_not_record"))
             return ""
-        text = self._recognise(REC_PATH)
-        if text:
-            print(f"You said: {text}")
-        return text
+        return self._recognise(REC_PATH)
 
     def _recognise(self, audio_path: str) -> str:
-        """Recognise speech in a wav file. Returns lowercase text or ''."""
+        """Recognise speech in a wav file. Returns lowercase text or ''.
+
+        Tries Hindi first, then English, on each audio file (raw, then the
+        ffmpeg 16 kHz conversion). A missing `flac` binary is reported
+        plainly instead of looking like a hearing failure.
+        """
         try:
             import speech_recognition as sr
         except ImportError:
-            self.say(
-                "Speech recognition is not installed. Run "
-                "pip install -r android/requirements.txt first."
-            )
+            self.say(self._msg("speech_not_installed"))
             return ""
         recogniser = sr.Recognizer()
         for path in (audio_path, self._convert_to_16k(audio_path)):
             if not path or not os.path.exists(path):
                 continue
-            try:
-                with sr.AudioFile(path) as source:
-                    audio = recogniser.record(source)
-                return recogniser.recognize_google(audio, language=LANGUAGE).lower()
-            except sr.UnknownValueError:
-                return ""
-            except sr.RequestError:
-                self.say(
-                    "Sorry, I could not reach the internet. "
-                    "Voice recognition needs internet."
-                )
-                return ""
-            except Exception as exc:  # noqa: BLE001 - unreadable file, try fallback
-                log.warning("Could not read %s: %s", path, exc)
-                continue
-        self.say("Sorry, I could not understand the recording. Please try again.")
+            for language in recognition_languages(self.lang):
+                try:
+                    with sr.AudioFile(path) as source:
+                        audio = recogniser.record(source)
+                    text = recogniser.recognize_google(
+                        audio, language=language
+                    ).lower()
+                    if text.strip():
+                        return text
+                except sr.UnknownValueError:
+                    continue
+                except sr.RequestError:
+                    self.say(self._msg("no_internet"))
+                    return ""
+                except Exception as exc:  # noqa: BLE001 - unreadable file, try fallback
+                    if "flac" in str(exc).lower():
+                        self.say(self._msg("flac_missing"))
+                        return ""
+                    log.warning("Could not read %s: %s", path, exc)
+                    break
+        self.say(self._msg("could_not_understand"))
         return ""
 
     @staticmethod
@@ -1457,11 +1917,8 @@ class AndroidAssistant:
 
     # -- greeting ---------------------------------------------------------
     def greet(self) -> None:
-        part = greeting_for_hour(datetime.datetime.now().hour)
-        self.say(
-            f"{part}, {USER_NAME}. I am {ASSISTANT_NAME}, your phone assistant. "
-            "How can I help you?"
-        )
+        part = greeting_for_hour(datetime.datetime.now().hour, self.lang)
+        self.say(self._msg("greeting", part=part, name=USER_NAME))
 
     # -- routing ------------------------------------------------------------
     def handle(self, query: str) -> None:
@@ -1474,12 +1931,13 @@ class AndroidAssistant:
         else:
             log.info("Heard: %s", query)
         # Roman-Hindi words ("samay", "mausam", "kholo") map to the English
-        # words the skills understand.
+        # words the skills understand. Devanagari from hi-IN recognition
+        # ("समय क्या है") is mapped to Roman first, then to English.
         if "password" not in query:
             # Never record a password check in the history. Record what the
             # user actually said, before the Hindi translation.
             append_history(HISTORY_PATH, query)
-        query = translate_hindi(query)
+        query = translate_hindi(transliterate_devanagari(query))
         self.last_command = query
         if "calculate" in query or self._is_arithmetic(query):
             self._calculate(query)
@@ -1496,10 +1954,7 @@ class AndroidAssistant:
         if handler is None:
             if is_question(query) and self._ask_web(query):
                 return
-            self.say(
-                "Sorry, I did not understand that. "
-                "Try asking for the time, or say open YouTube."
-            )
+            self.say(self._msg("unknown"))
             return
         try:
             handler(self, query)
@@ -1599,21 +2054,36 @@ class AndroidAssistant:
                     except ValueError:
                         percent = None
                 now = datetime.datetime.now().strftime("%I:%M %p")
-                self.say(battery_announcement_text(percent, now))
+                self.say(battery_announcement_text(percent, now, self.lang))
 
         self._announce_thread = threading.Thread(target=_loop, daemon=True)
         self._announce_thread.start()
 
     # -- main loop ------------------------------------------------------------
+    def _startup_checks(self) -> None:
+        """Plain-language notes about missing voice pieces (voice mode only).
+
+        Speech recognition shells out to the `flac` binary; without it
+        every recording fails with a confusing error, so say so up front.
+        """
+        if self.text_mode:
+            return
+        if not flac_available():
+            print(
+                "Note: `flac` is not installed, so voice recognition cannot "
+                "work yet. Run `pkg install flac` in Termux, then restart Peter."
+            )
+
     def run(self) -> None:
         print(f"{ASSISTANT_NAME} starting on Android... (say 'stop' to exit)")
+        self._startup_checks()
         self._start_schedule_thread()
         self.greet()
         while not self.stop_requested:
             try:
                 query = self.listen()
             except (KeyboardInterrupt, EOFError):
-                self.say(f"Goodbye, {USER_NAME}.")
+                self.say(self._msg("goodbye_short", name=USER_NAME))
                 break
             if not query:
                 continue
@@ -1622,7 +2092,7 @@ class AndroidAssistant:
             except StopAssistant:
                 break
             except (KeyboardInterrupt, EOFError):
-                self.say(f"Goodbye, {USER_NAME}.")
+                self.say(self._msg("goodbye_short", name=USER_NAME))
                 break
             if self.stop_requested:
                 break
@@ -1947,12 +2417,22 @@ def battery_announcements_off(ctx, query):
 
 @command(["time"], "Tell the current time")
 def tell_time(ctx, query):
-    ctx.say(f"It is {datetime.datetime.now().strftime('%I:%M %p')}.")
+    lang = _lang_of(ctx)
+    now = datetime.datetime.now()
+    if lang == "hi":
+        ctx.say(msg("time_is", lang, time=format_time_hindi(now)))
+    else:
+        ctx.say(msg("time_is", lang, time=now.strftime("%I:%M %p")))
 
 
 @command(["date", "day is it"], "Tell today's date")
 def tell_date(ctx, query):
-    ctx.say(f"Today is {datetime.datetime.now().strftime('%A, %d %B %Y')}.")
+    lang = _lang_of(ctx)
+    now = datetime.datetime.now()
+    if lang == "hi":
+        ctx.say(msg("date_is", lang, date=format_date_hindi(now)))
+    else:
+        ctx.say(msg("date_is", lang, date=now.strftime("%A, %d %B %Y")))
 
 
 # ------------------------------------------------------------- reminders
@@ -2086,6 +2566,7 @@ def wiki(ctx, query):
 
 @command(["weather"], "Current weather for a city (no API key needed)")
 def weather(ctx, query):
+    lang = _lang_of(ctx)
     city = extract_topic(query, "weather in", "weather", "of") or "Example City"
     try:
         import requests
@@ -2094,11 +2575,11 @@ def weather(ctx, query):
             f"https://wttr.in/{quote_plus(city)}?format=%C+%t", timeout=10
         )
         if resp.ok and resp.text.strip():
-            ctx.say(f"In {city}, the weather is {resp.text.strip()}.")
+            ctx.say(msg("weather_is", lang, city=city, condition=resp.text.strip()))
         else:
-            ctx.say(f"Sorry, I could not get the weather for {city}.")
+            ctx.say(msg("weather_fail", lang, city=city))
     except Exception:
-        ctx.say("Sorry, I could not reach the weather service.")
+        ctx.say(msg("weather_unreachable", lang))
 
 
 # ------------------------------------------------------------- fun & notes
@@ -2710,15 +3191,15 @@ def power_off_explainer(ctx, query):
 
 @command(["hello", "hi peter"], "Greet Peter")
 def hello(ctx, query):
-    part = greeting_for_hour(datetime.datetime.now().hour)
-    ctx.say(f"{part}, {USER_NAME}. How can I help you?")
+    part = greeting_for_hour(datetime.datetime.now().hour, _lang_of(ctx))
+    ctx.say(msg("greeting", _lang_of(ctx), part=part, name=USER_NAME))
 
 
 # ------------------------------------------------------------- exit
 
 @command(["stop", "bye", "good night", "goodnight", "exit", "quit"], "Exit Peter")
 def stop(ctx, query):
-    ctx.say(f"Goodbye, {USER_NAME}. Have a great day.")
+    ctx.say(msg("goodbye", _lang_of(ctx), name=USER_NAME))
     raise StopAssistant()
 
 
@@ -2743,7 +3224,21 @@ def build_parser() -> argparse.ArgumentParser:
         "--seconds",
         type=int,
         default=RECORD_SECONDS,
-        help="Seconds of audio to record per voice command (default: 8).",
+        help="Seconds of audio for the fixed-length fallback recording "
+        "(default: 15). Continuous listening is used first.",
+    )
+    parser.add_argument(
+        "--max-seconds",
+        type=int,
+        default=MAX_RECORD_SECONDS,
+        help="Longest continuous recording per voice command (default: 30).",
+    )
+    parser.add_argument(
+        "--lang",
+        choices=["hi", "en"],
+        default=None,
+        help="Reply language: Hindi (default) or English. Without this, "
+        "the \"lang\" key in peter_config.json is used if set.",
     )
     return parser
 
@@ -2755,7 +3250,10 @@ def main(argv=None) -> int:
         return 0
     setup_logging()
     assistant = AndroidAssistant(
-        text_mode=args.text, record_seconds=args.seconds
+        text_mode=args.text,
+        record_seconds=args.seconds,
+        max_seconds=args.max_seconds,
+        lang=args.lang,
     )
     assistant.run()
     return 0

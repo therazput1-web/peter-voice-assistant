@@ -2,3 +2,9 @@ SpeechRecognition==3.10.4
 requests==2.31.0
 wikipedia==1.4.0
 pyjokes==0.6.0
+# SpeechRecognition 3.10.4 imports `audioop` and `aifc`, both removed in
+# Python 3.13. On Python 3.13+ (Termux ships 3.14) the import fails even
+# though pip says "already satisfied". These backports provide them.
+# (SpeechRecognition 3.18.0 declares the same two as dependencies.)
+audioop-lts; python_version >= "3.13"
+standard-aifc; python_version >= "3.13"
