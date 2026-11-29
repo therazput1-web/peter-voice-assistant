@@ -1,11 +1,18 @@
 # JARVIS — Voice Assistant for Windows
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
-![Version](https://img.shields.io/badge/version-2.0.0-green)
+![Version](https://img.shields.io/badge/version-2.1.0-green)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 ![Platform](https://img.shields.io/badge/platform-Windows-lightblue)
 
 Speak a command, JARVIS listens and acts. Built for Alex's Windows laptop.
+
+## Android (Termux) — JARVIS on your phone
+
+There is a phone version too: [`android/jarvis_android.py`](android/jarvis_android.py).
+It runs in Termux on Android — voice commands, calls, SMS drafts, flashlight,
+volume, battery, reminders, and social media post drafts (you press Post).
+Full setup guide: [`android/README.md`](android/README.md).
 
 ## Features
 
