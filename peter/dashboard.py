@@ -8,6 +8,15 @@ and recent commands. It is plain Python ``http.server`` (stdlib only),
 so it works on the laptop and on the phone (``--dashboard`` there
 too). The server runs in a daemon thread; the caller keeps the
 returned server object alive for as long as the page should be up.
+
+Since v3.5.0 the same server also answers ``POST /command`` with a
+``{"text": "..."}`` JSON body: the text is routed through Peter's
+normal command handler (the same ``telegram_reply`` entry point the
+Telegram bridge uses — ``say()`` captured, follow-up questions
+short-circuited because there is no microphone over HTTP) and
+Peter's reply comes back as ``{"reply": "..."}``. This is what the
+Peter APK talks to. It stays localhost-only (127.0.0.1): only an app
+on the same device can reach it.
 """
 
 from __future__ import annotations
@@ -15,6 +24,7 @@ from __future__ import annotations
 import datetime
 import html
 import http.server
+import json
 import socketserver
 import threading
 
@@ -22,6 +32,33 @@ from . import __version__
 
 
 DASHBOARD_PORT = 8765
+
+# POST /command caps: a spoken command is short; anything bigger is a
+# mistake (or abuse) and is rejected rather than routed to the handler.
+MAX_COMMAND_LENGTH = 1000
+MAX_COMMAND_BODY = 64 * 1024
+
+
+def parse_command_body(body: bytes) -> str:
+    """Parse a POST /command body. Returns the command text.
+
+    Raises ValueError with a short message for a body that is not
+    JSON, is not an object, has a missing/empty ``"text"`` field, or
+    a ``"text"`` over :data:`MAX_COMMAND_LENGTH`.
+    """
+    try:
+        data = json.loads(body.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise ValueError("body is not valid JSON") from exc
+    if not isinstance(data, dict):
+        raise ValueError("body must be a JSON object")
+    text = data.get("text")
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError('missing or empty "text"')
+    text = text.strip()
+    if len(text) > MAX_COMMAND_LENGTH:
+        raise ValueError("text is too long")
+    return text
 
 
 def _esc(value) -> str:
@@ -94,8 +131,16 @@ def collect_dashboard(getter) -> dict:
     }
 
 
-def make_handler(getter):
-    """An http.server handler class serving the dashboard page."""
+def make_handler(getter, command_handler=None):
+    """An http.server handler class serving the dashboard page.
+
+    ``command_handler`` (v3.5.0) is an optional ``text -> reply``
+    callable — on the laptop this is ``Assistant.telegram_reply``,
+    which runs the normal command handler with ``say()`` captured
+    and follow-up questions short-circuited (no microphone over
+    HTTP). When it is None, POST /command answers 503: the page
+    stays read-only and the endpoint is simply not enabled.
+    """
 
     class DashboardHandler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):  # noqa: N802 - stdlib name
@@ -109,6 +154,40 @@ def make_handler(getter):
             self.end_headers()
             self.wfile.write(page)
 
+        def do_POST(self):  # noqa: N802 - stdlib name
+            if self.path != "/command":
+                self.send_error(404, "Not found")
+                return
+            if command_handler is None:
+                self._send_json(503, {"error": "command endpoint is not enabled"})
+                return
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = 0
+            if length > MAX_COMMAND_BODY:
+                self._send_json(413, {"error": "body is too large"})
+                return
+            try:
+                text = parse_command_body(self.rfile.read(length))
+            except ValueError as exc:
+                self._send_json(400, {"error": str(exc)})
+                return
+            try:
+                reply = command_handler(text)
+            except Exception:  # the handler already logs; do not leak it
+                self._send_json(500, {"error": "command failed"})
+                return
+            self._send_json(200, {"reply": reply if reply is not None else ""})
+
+        def _send_json(self, status: int, payload: dict) -> None:
+            body = json.dumps(payload).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
         def log_message(self, *args):  # keep the console quiet
             pass
 
@@ -120,21 +199,22 @@ class _Server(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
 
 
-def start_dashboard(getter, port: int = 0):
+def start_dashboard(getter, port: int = 0, command_handler=None):
     """Start the dashboard server on 127.0.0.1. Returns (server, url).
 
     ``port=0`` picks a free port. The caller must keep the server
     alive (e.g. ``server.serve_forever()`` in a thread) for as long as
-    the page should be up.
+    the page should be up. ``command_handler`` enables POST /command
+    (see :func:`make_handler`); without it the endpoint answers 503.
     """
-    server = _Server(("127.0.0.1", port), make_handler(getter))
+    server = _Server(("127.0.0.1", port), make_handler(getter, command_handler))
     actual_port = server.server_address[1]
     return server, f"http://127.0.0.1:{actual_port}/"
 
 
-def serve_in_background(getter, port: int = 0):
+def serve_in_background(getter, port: int = 0, command_handler=None):
     """Start the dashboard in a daemon thread. Returns (server, url)."""
-    server, url = start_dashboard(getter, port)
+    server, url = start_dashboard(getter, port, command_handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     return server, url

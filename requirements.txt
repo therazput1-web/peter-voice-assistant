@@ -13,6 +13,15 @@ pygetwindow==0.0.9
 # Optional: on-device offline recognition (v3.2.0, --offline). Install only
 # if you want offline mode, then download a Vosk model (see README):
 # vosk
+# Optional: on-device LLM brain (v3.5.0, --llm / "llm on"). Needs the
+# one-time model download (~1 GB, see README) — the laptop runs it
+# best (more RAM/CPU); on the phone it compiles from source in Termux
+# (needs pkg install cmake clang) and answers more slowly. Install only
+# if you want the local AI brain:
+# llama-cpp-python
+# Optional: PDF reading for the second brain (v3.5.0, "mere notes me
+# ..."). Without it, PDFs in ~/peter-files/ are skipped and reported:
+# pypdf
 # Optional: second TTS fallback engine (v3.2.0). Install only if you want it:
 # gTTS
 # Optional: real "Hey Peter" hotword model (v3.3.0, --wake-word). Install

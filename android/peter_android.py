@@ -77,7 +77,7 @@ import xml.etree.ElementTree as ET
 from logging.handlers import RotatingFileHandler
 from urllib.parse import quote_plus, urlencode
 
-__version__ = "3.4.0"
+__version__ = "3.5.0"
 __author__ = "Alex Sharma"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -185,6 +185,17 @@ STRINGS = {
         'calculate_what': 'किसका हिसाब लगाऊँ?',
         'from_web': 'वेब से: {answer}',
         'from_gemini': 'Gemini AI से: {answer}',
+        'from_llm': 'ऑन-डिवाइस AI से: {answer}',
+        'llm_on': 'ऑन-डिवाइस AI चालू हो गया। जब मुझे जवाब नहीं पता होगा, मैं इस डिवाइस पर चलने वाले छोटे AI मॉडल से पूछूँगा — कुछ भी डिवाइस से बाहर नहीं जाता।',
+        'llm_off': 'ऑन-डिवाइस AI बंद हो गया।',
+        'llm_no_model': 'ऑन-डिवाइस AI के लिए पहले उसका मॉडल चाहिए — एक बार के डाउनलोड के लिए README देखिए (लगभग 1 GB)। तब तक मैं वेब सर्च इस्तेमाल करूँगा।',
+        'llm_status_on': 'ऑन-डिवाइस AI चालू है। मॉडल: {model}।',
+        'llm_status_off': 'ऑन-डिवाइस AI बंद है। मॉडल: {model}।',
+        'brain_found': 'आपके नोट्स से ({sources}): {answer}',
+        'brain_empty': 'मुझे आपके नोट्स में {topic} के बारे में कुछ नहीं मिला।',
+        'brain_how': 'बताइए नोट्स में क्या देखूँ — जैसे: मेरे नोट्स में DBMS क्या है।',
+        'brain_indexed': 'आपके नोट्स इंडेक्स हो गए: {files} फाइलों से {chunks} टुकड़े।',
+        'brain_no_files': 'खोजने के लिए अभी मेरे पास कोई नोट्स नहीं हैं। {folder} में .txt, .md या .pdf फाइलें डालिए और कहिए: rebuild my notes।',
         'introduce': 'मैं पीटर हूँ, इस फोन पर आपका पर्सनल वॉइस असिस्टेंट। मुझे {name} के लिए बनाया गया है।',
         'thanks': 'आपका स्वागत है।',
         'dont_know_about_user': 'माफ़ कीजिए, मैं Alex के बारे में ये नहीं जानता।',
@@ -578,6 +589,17 @@ STRINGS = {
         'calculate_what': 'What should I calculate?',
         'from_web': 'From the web: {answer}',
         'from_gemini': 'From Gemini AI: {answer}',
+        'from_llm': 'From on-device AI: {answer}',
+        'llm_on': 'On-device AI is on. When I do not know an answer, I will ask the small AI model on this device — nothing leaves the device.',
+        'llm_off': 'On-device AI is off.',
+        'llm_no_model': 'On-device AI needs its model first — see the README for the one-time download (about 1 GB). Until then I will use the web search.',
+        'llm_status_on': 'On-device AI is on. Model: {model}.',
+        'llm_status_off': 'On-device AI is off. Model: {model}.',
+        'brain_found': 'From your notes ({sources}): {answer}',
+        'brain_empty': 'I did not find anything about {topic} in your notes.',
+        'brain_how': 'Tell me what to look up in your notes — for example: mere notes me DBMS kya hai.',
+        'brain_indexed': 'Your notes are indexed: {chunks} pieces from {files} files.',
+        'brain_no_files': 'I have no notes to search yet. Put .txt, .md or .pdf files in {folder} and say: rebuild my notes.',
         'introduce': 'I am Peter, your personal voice assistant on this phone. I was built for {name}.',
         'thanks': 'You are welcome, sir.',
         'dont_know_about_user': "Sorry, I don't know that about Alex.",
@@ -971,6 +993,17 @@ STRINGS = {
         'calculate_what': 'Kekar hisaab lagawi?',
         'from_web': 'Web se: {answer}',
         'from_gemini': 'Gemini AI se: {answer}',
+        'from_llm': 'On-device AI se: {answer}',
+        'llm_on': 'On-device AI chalu ho gail. Jab humke jawab na pata hoi, hum ih device par chale wala chhot AI model se puchhab — kuch bhi device se bahar na jai.',
+        'llm_off': 'On-device AI band ho gail.',
+        'llm_no_model': 'On-device AI khatir pahile uske model chahi — ek baar ke download khatir README dekha (lagbhag 1 GB). Tab tak hum web search istemal karab.',
+        'llm_status_on': 'On-device AI chalu ba. Model: {model}.',
+        'llm_status_off': 'On-device AI band ba. Model: {model}.',
+        'brain_found': 'Tohar notes se ({sources}): {answer}',
+        'brain_empty': 'Humke tohar notes me {topic} ke baare me kuch na milal.',
+        'brain_how': 'Batawa notes me ka dekhi — jaise: mere notes me DBMS kya hai.',
+        'brain_indexed': 'Tohar notes index ho gail: {files} file se {chunks} tukda.',
+        'brain_no_files': 'Khoje khatir abhi humra paas koi notes na ba. {folder} me .txt, .md ya .pdf file daala aur kaha: rebuild my notes.',
         'introduce': 'Hum Peter hain, ih phone par tohar personal voice assistant. Humke {name} khatir banawal gail ba.',
         'thanks': 'Tohar swagat ba.',
         'dont_know_about_user': 'Maaf kara, hum Alex ke baare me ih na janat.',
@@ -5713,6 +5746,14 @@ def read_battery_percent() -> int | None:
 # are no control buttons, just status: version, language, today's
 # reminders, expenses, upcoming deadlines, battery and recent commands.
 # Plain stdlib http.server, so it works on the phone too.
+#
+# Since v3.5.0 the same server also answers POST /command with a
+# {"text": "..."} JSON body: the text is routed through Peter's normal
+# command handler (telegram_reply — say() captured, follow-up
+# questions short-circuited) and the reply comes back as
+# {"reply": "..."}. This is what the Peter APK talks to. It stays
+# localhost-only (127.0.0.1): only an app on the same device can
+# reach it.
 
 DASHBOARD_PORT = 8765
 
@@ -5786,8 +5827,46 @@ def collect_dashboard(getter) -> dict:
     }
 
 
-def make_dashboard_handler(getter):
-    """An http.server handler class serving the dashboard page."""
+# POST /command caps (v3.5.0): a spoken command is short; anything
+# bigger is a mistake (or abuse) and is rejected rather than routed
+# to the handler.
+MAX_COMMAND_LENGTH = 1000
+MAX_COMMAND_BODY = 64 * 1024
+
+
+def parse_command_body(body: bytes) -> str:
+    """Parse a POST /command body. Returns the command text.
+
+    Raises ValueError with a short message for a body that is not
+    JSON, is not an object, has a missing/empty ``"text"`` field, or
+    a ``"text"`` over :data:`MAX_COMMAND_LENGTH`. Mirrors
+    ``peter/dashboard.py`` on the laptop.
+    """
+    try:
+        data = json.loads(body.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise ValueError("body is not valid JSON") from exc
+    if not isinstance(data, dict):
+        raise ValueError("body must be a JSON object")
+    text = data.get("text")
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError('missing or empty "text"')
+    text = text.strip()
+    if len(text) > MAX_COMMAND_LENGTH:
+        raise ValueError("text is too long")
+    return text
+
+
+def make_dashboard_handler(getter, command_handler=None):
+    """An http.server handler class serving the dashboard page.
+
+    ``command_handler`` (v3.5.0) is an optional ``text -> reply``
+    callable — on the phone this is ``AndroidAssistant.telegram_reply``,
+    which runs the normal command handler with ``say()`` captured
+    and follow-up questions short-circuited (no microphone over
+    HTTP). When it is None, POST /command answers 503: the page
+    stays read-only and the endpoint is simply not enabled.
+    """
 
     class DashboardHandler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):  # noqa: N802 - stdlib name
@@ -5801,6 +5880,40 @@ def make_dashboard_handler(getter):
             self.end_headers()
             self.wfile.write(page)
 
+        def do_POST(self):  # noqa: N802 - stdlib name
+            if self.path != "/command":
+                self.send_error(404, "Not found")
+                return
+            if command_handler is None:
+                self._send_json(503, {"error": "command endpoint is not enabled"})
+                return
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = 0
+            if length > MAX_COMMAND_BODY:
+                self._send_json(413, {"error": "body is too large"})
+                return
+            try:
+                text = parse_command_body(self.rfile.read(length))
+            except ValueError as exc:
+                self._send_json(400, {"error": str(exc)})
+                return
+            try:
+                reply = command_handler(text)
+            except Exception:  # the handler already logs; do not leak it
+                self._send_json(500, {"error": "command failed"})
+                return
+            self._send_json(200, {"reply": reply if reply is not None else ""})
+
+        def _send_json(self, status: int, payload: dict) -> None:
+            body = json.dumps(payload).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
         def log_message(self, *args):  # keep the console quiet
             pass
 
@@ -5812,21 +5925,25 @@ class _DashboardServer(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
 
 
-def start_dashboard(getter, port: int = 0):
+def start_dashboard(getter, port: int = 0, command_handler=None):
     """Start the dashboard server on 127.0.0.1. Returns (server, url).
 
     ``port=0`` picks a free port. The caller must keep the server
     alive (e.g. ``server.serve_forever()`` in a thread) for as long as
-    the page should be up.
+    the page should be up. ``command_handler`` enables POST /command
+    (see :func:`make_dashboard_handler`); without it the endpoint
+    answers 503.
     """
-    server = _DashboardServer(("127.0.0.1", port), make_dashboard_handler(getter))
+    server = _DashboardServer(
+        ("127.0.0.1", port), make_dashboard_handler(getter, command_handler)
+    )
     actual_port = server.server_address[1]
     return server, f"http://127.0.0.1:{actual_port}/"
 
 
-def serve_dashboard_in_background(getter, port: int = 0):
+def serve_dashboard_in_background(getter, port: int = 0, command_handler=None):
     """Start the dashboard in a daemon thread. Returns (server, url)."""
-    server, url = start_dashboard(getter, port)
+    server, url = start_dashboard(getter, port, command_handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     return server, url
@@ -5921,6 +6038,12 @@ class AndroidAssistant:
         self._quiz: QuizSession | None = None
         self._offline_recognizer: OfflineRecognizer | None = None
         self._offline_warned = False
+        # v3.5.0: on-device LLM brain + second brain. Both lazy — the
+        # model file is only opened on the first question that needs it,
+        # and the notes index is only built on first use.
+        self.llm_enabled = True
+        self._llm = None
+        self._second_brain = None
         self._schedule_thread = None
         self._announce_thread = None
         # v3.3.0 lazy singletons: hotword model, speaker model, Piper.
@@ -6269,12 +6392,20 @@ class AndroidAssistant:
             return self._dashboard_url
         try:
             server, url = serve_dashboard_in_background(
-                self._dashboard_getter, port=DASHBOARD_PORT
+                self._dashboard_getter,
+                port=DASHBOARD_PORT,
+                # v3.5.0: POST /command routes through telegram_reply —
+                # the normal handler with say() captured and follow-up
+                # questions short-circuited (no microphone over HTTP).
+                # This is the entry point the Peter APK talks to.
+                command_handler=self.telegram_reply,
             )
         except OSError:
             # Port busy — take any free port instead.
             server, url = serve_dashboard_in_background(
-                self._dashboard_getter, port=0
+                self._dashboard_getter,
+                port=0,
+                command_handler=self.telegram_reply,
             )
         self._dashboard_server = server
         self._dashboard_url = url
@@ -6782,8 +6913,10 @@ class AndroidAssistant:
         """DuckDuckGo instant answer for an unmatched question.
 
         Returns True when an answer was spoken. Free, no key. When
-        DuckDuckGo has nothing and Gemini is enabled (opt-in, key on
-        this device only), Gemini is asked instead and labelled as AI.
+        DuckDuckGo has nothing, the on-device LLM is asked next (no
+        cloud, no key — only when a model is downloaded), and only then
+        Gemini, when enabled (opt-in, key on this device only).
+        Gemini stays last so the local model is always preferred.
         """
         try:
             url = (
@@ -6799,6 +6932,8 @@ class AndroidAssistant:
         if answer:
             self.say(self._msg("from_web", answer=answer))
             return True
+        if self._ask_llm(query):
+            return True
         if not self.gemini_enabled:
             return False
         api_key = load_gemini_key()
@@ -6809,6 +6944,75 @@ class AndroidAssistant:
         if not gemini_answer:
             return False
         self.say(self._msg("from_gemini", answer=gemini_answer))
+        return True
+
+    # -- on-device LLM brain + second brain (v3.5.0) --------------------
+    def _repo_root(self) -> str:
+        """Repo root (parent of android/) — where peter/ lives.
+
+        The phone update copies the whole repo to
+        ~/peter-voice-assistant, so the shared LLM/second-brain modules
+        are one folder up. When only the android/ folder was copied,
+        the import below just fails and the LLM stays unavailable.
+        """
+        return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def llm(self):
+        """Lazily built on-device LLM (None when no model/backend).
+
+        Imports the shared peter.llm module from the repo root; the
+        model file (~/.peter/models/) is only opened on first use, so
+        starting Peter stays fast.
+        """
+        if self._llm is None:
+            try:
+                root = self._repo_root()
+                if root not in sys.path:
+                    sys.path.insert(0, root)
+                from peter.llm import LocalLLM
+
+                self._llm = LocalLLM()
+            except Exception:
+                log.warning("On-device LLM unavailable on this phone.")
+                self._llm = False
+        if not self._llm:
+            return None
+        return self._llm if self._llm.available() else None
+
+    def second_brain(self):
+        """Lazily built local notes index (built on first use)."""
+        if self._second_brain is None:
+            try:
+                root = self._repo_root()
+                if root not in sys.path:
+                    sys.path.insert(0, root)
+                from peter.secondbrain import SecondBrain
+
+                self._second_brain = SecondBrain(project_root=root)
+            except Exception:
+                log.warning("Second brain unavailable on this phone.")
+                self._second_brain = False
+        return self._second_brain if self._second_brain else None
+
+    def _ask_llm(self, query: str) -> bool:
+        """Ask the on-device LLM. Returns True when an answer was spoken.
+
+        Skipped (False) when the LLM is off, or when no model file or
+        backend is on this phone — the caller then tries Gemini or
+        says it does not know. A missing model is never faked.
+        """
+        if not self.llm_enabled:
+            return False
+        llm = self.llm()
+        if llm is None:
+            return False
+        answer = llm.ask(query)
+        if not answer:
+            return False
+        # Remember the topic so "aur batao" / "usko yaad rakhna" can
+        # refer back to this question (v3.4.0 multi-turn).
+        self.context.note_topic(query)
+        self.say(self._msg("from_llm", answer=answer))
         return True
 
     def wait_for_wake_word(self) -> None:
@@ -7325,6 +7529,129 @@ def search_my_notes(ctx, query):
         return
     shown = matches[-5:]
     ctx.say(ctx._msg("notes_found", count=len(matches), word=word, items=" ".join(shown)))
+
+
+# ------------------------------------------------------------- second brain (v3.5.0)
+# Registered BEFORE take_note on purpose: "mere notes me ..." contains
+# "note", so the specific second-brain handler must win.
+
+def _phone_repo_root() -> str:
+    """Repo root (parent of android/) — where peter/ lives."""
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _phone_llm(ctx):
+    """The on-device LLM: the Assistant's lazy one, or None.
+
+    Test fakes have no ``llm()`` — they get None (no model).
+    """
+    accessor = getattr(ctx, "llm", None)
+    if callable(accessor):
+        try:
+            return accessor()
+        except Exception:
+            return None
+    return None
+
+
+def _phone_brain(ctx):
+    """The second brain: the Assistant's lazy one, or a fresh index.
+
+    Test fakes have no ``second_brain()`` — they get a plain index
+    over the repo root instead.
+    """
+    accessor = getattr(ctx, "second_brain", None)
+    if callable(accessor):
+        try:
+            return accessor()
+        except Exception:
+            return None
+    try:
+        root = _phone_repo_root()
+        if root not in sys.path:
+            sys.path.insert(0, root)
+        from peter.secondbrain import SecondBrain
+
+        return SecondBrain(project_root=root)
+    except Exception:
+        return None
+
+
+def _clean_brain_topic(topic: str) -> str:
+    """Strip leftover question words from a notes question.
+
+    "mere notes me dbms kya hai" arrives translated as
+    "mere notes me dbms kya" — drop the trailing "kya"/"what is"
+    and any leading "what is" so the index is searched for "dbms".
+    """
+    words = (topic or "").strip().split()
+    fillers = {"kya", "what", "is", "hai", "hain", "batao", "tell", "me"}
+    while words and words[0] in fillers:
+        words.pop(0)
+    while words and words[-1] in fillers:
+        words.pop()
+    return " ".join(words)
+
+
+@command(["rebuild my notes", "reindex my notes", "rebuild notes", "reindex notes"],
+         "Rebuild the second-brain index after adding files")
+def rebuild_second_brain(ctx, query):
+    brain = _phone_brain(ctx)
+    if brain is None:
+        folder = os.path.join(os.path.expanduser("~"), "peter-files")
+        ctx.say(ctx._msg("brain_no_files", folder=folder))
+        return
+    stats = brain.rebuild()
+    if not stats.get("chunks"):
+        try:
+            root = _phone_repo_root()
+            if root not in sys.path:
+                sys.path.insert(0, root)
+            from peter.secondbrain import DEFAULT_FILES_DIR
+
+            folder = DEFAULT_FILES_DIR
+        except Exception:
+            folder = os.path.join(os.path.expanduser("~"), "peter-files")
+        ctx.say(ctx._msg("brain_no_files", folder=folder))
+        return
+    ctx.say(
+        ctx._msg(
+            "brain_indexed",
+            chunks=stats["chunks"],
+            files=stats["files"],
+        )
+    )
+
+
+@command(
+    ["mere notes me", "my notes me", "in my notes", "mere files me",
+     "in my files", "second brain", "mere notes", "my notes"],
+    "Answer from your own notes, quiz banks and files (local only)",
+)
+def search_second_brain(ctx, query):
+    topic = _clean_brain_topic(
+        extract_topic(
+            query,
+            "mere notes me", "my notes me", "in my notes",
+            "mere files me", "in my files", "second brain",
+            "mere notes", "my notes",
+        )
+    )
+    if not topic:
+        topic = _clean_brain_topic(ctx.ask(ctx._msg("brain_how")))
+    if not topic:
+        return
+    brain = _phone_brain(ctx)
+    if brain is None:
+        ctx.say(ctx._msg("brain_empty", topic=topic))
+        return
+    if not brain.is_indexed():
+        brain.build()
+    answer, sources = brain.answer(topic, llm=_phone_llm(ctx))
+    if answer is None:
+        ctx.say(ctx._msg("brain_empty", topic=topic))
+        return
+    ctx.say(ctx._msg("brain_found", sources=", ".join(sources), answer=answer))
 
 
 # ------------------------------------------------------------- battery announcements
@@ -8289,6 +8616,39 @@ def gemini_on(ctx, query):
 def gemini_off(ctx, query):
     ctx.gemini_enabled = False
     ctx.say(ctx._msg("gemini_off"))
+
+
+@command(["llm on", "turn llm on", "on-device ai on", "ai brain on"],
+         "Turn the on-device LLM brain on (model stays on this device)")
+def llm_on(ctx, query):
+    ctx.llm_enabled = True
+    if _phone_llm(ctx) is None:
+        ctx.say(ctx._msg("llm_no_model"))
+        return
+    ctx.say(ctx._msg("llm_on"))
+
+
+@command(["llm off", "turn llm off", "on-device ai off", "ai brain off"],
+         "Turn the on-device LLM brain off")
+def llm_off(ctx, query):
+    ctx.llm_enabled = False
+    ctx.say(ctx._msg("llm_off"))
+
+
+@command(["llm status", "ai brain status", "on-device ai status"],
+         "Check whether the on-device LLM model is ready")
+def llm_status(ctx, query):
+    llm = _phone_llm(ctx)
+    model = "no model downloaded yet"
+    if llm is not None:
+        try:
+            model = llm.status().get("model_name") or model
+        except Exception:
+            pass
+    if getattr(ctx, "llm_enabled", True):
+        ctx.say(ctx._msg("llm_status_on", model=model))
+    else:
+        ctx.say(ctx._msg("llm_status_off", model=model))
 
 
 @command(["offline mode on", "turn offline on", "go offline"], "Use on-device speech recognition (no internet needed for listening)")
@@ -9384,6 +9744,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="Allow the optional Gemini AI fallback (key stays on this device).",
     )
     parser.add_argument(
+        "--llm",
+        action="store_true",
+        help="Use the on-device LLM brain (default on when a model is "
+        "downloaded; see README for the one-time setup).",
+    )
+    parser.add_argument(
+        "--no-llm",
+        action="store_true",
+        help="Do not use the on-device LLM brain for this run.",
+    )
+    parser.add_argument(
         "--wake-word",
         action="store_true",
         help="Wait for 'Hey Peter' before listening (off by default; uses "
@@ -9437,6 +9808,10 @@ def main(argv=None) -> int:
         telegram=args.telegram,
         battery_saver=args.battery_saver,
     )
+    if args.no_llm:
+        assistant.llm_enabled = False
+    elif args.llm:
+        assistant.llm_enabled = True
     assistant.run()
     return 0
 

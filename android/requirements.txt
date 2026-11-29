@@ -10,6 +10,16 @@ webrtcvad==2.0.10
 # (SpeechRecognition 3.18.0 declares the same two as dependencies.)
 audioop-lts; python_version >= "3.13"
 standard-aifc; python_version >= "3.13"
+# Optional: on-device LLM brain (v3.5.0, --llm / "llm on"). Needs the
+# one-time model download (~1 GB, see README). On Termux there is no
+# prebuilt wheel, so pip compiles llama.cpp from source — install
+# cmake + clang first (pkg install cmake clang) and keep the phone
+# charging; it takes a while. The laptop runs the same model best
+# (more RAM/CPU). Install only if you want the local AI brain:
+# llama-cpp-python
+# Optional: PDF reading for the second brain (v3.5.0, "mere notes me
+# ..."). Without it, PDFs in ~/peter-files/ are skipped and reported:
+# pypdf
 # Optional: on-device offline recognition (v3.2.0, --offline). Install only
 # if you want offline mode, then download a Vosk model (see README):
 # vosk

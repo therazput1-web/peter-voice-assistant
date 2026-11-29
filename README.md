@@ -1,7 +1,7 @@
 # Peter — Voice Assistant for Windows
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
-![Version](https://img.shields.io/badge/version-3.3.0-green)
+![Version](https://img.shields.io/badge/version-3.5.0-green)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 ![Platform](https://img.shields.io/badge/platform-Windows-lightblue)
 
@@ -43,6 +43,7 @@ and **never** pushed to the repo.
 - **88 commands** — time, date, websites, apps, search, YouTube, Wikipedia, weather, jokes, calculator, notes, screenshots, volume, lock, system status, IP address, shutdown/restart, plus timer, alarm, news, currency, dictionary, unit converter, quotes, Hindi commands, file opener, memory, history, daily reminders, speed test, brightness, window management, directions, translate, cricket scores, Wi-Fi status, voice change, notes search, HUD dashboard, good-morning routine, morning briefing, and web Q&A fallback (DuckDuckGo, no key)
 - **Offline mode** — `python main.py --offline` recognises speech on-device with Vosk (needs a one-time model download, see below); Google stays the default
 - **Optional Gemini AI** — `python main.py --gemini` (or "gemini on") asks Gemini when Peter cannot answer; your key stays on this device only, off by default
+- **AI brain (on-device LLM + second brain)** — free-form questions Peter cannot answer another way go to a small model running on this device with llama.cpp (needs a one-time ~1 GB model download, see below; the laptop runs it best); "mere notes me X kya hai" answers from your own notes, quiz banks and files in `~/peter-files/` — all local, nothing uploaded
 - **Laptop-phone sync** — `python main.py sync export` / `sync import` moves taught memory + reminders + expenses + deadlines + habits + daily alarms between devices by a file you move yourself; nothing is ever uploaded
 - **Train status, quiz, OCR, SOS, habits, diary, nudges, Telegram, YouTube stats, Gmail** — see "What's new in 3.4.0" below; all opt-in, all local files, nothing uploaded
 - **Safe by design** — shutdown and restart always ask for a voice "yes" first; the calculator only accepts digits and operators, never code
@@ -50,10 +51,18 @@ and **never** pushed to the repo.
 - **Did you mean?** — an unrecognised command gets the closest known command suggested instead of a flat "I didn't understand"
 - **Expenses, study mode, deadlines** — "kharcha 100 chai" records an expense; "study mode" starts a 25-minute Pomodoro; "assignment dbms 10 december yaad rakhna" stores a deadline and the morning briefing lists it; "exam countdown" speaks the days left. All stored locally, never pushed
 - **Call contacts by name** — "call mom" looks the name up in a local `contacts.json` (see `contacts.example.json`) and shows the number (dialling is phone-only)
-- **Local web dashboard** — `python main.py --dashboard` serves a read-only status page on 127.0.0.1 (version, language, reminders, expenses, deadlines, battery, recent commands)
+- **Local web dashboard** — `python main.py --dashboard` serves a status page on 127.0.0.1 (version, language, reminders, expenses, deadlines, battery, recent commands) plus a `POST /command` endpoint the Android app uses to talk to Peter
+- **Real Android app (APK v1)** — native Kotlin app in `android-app/`: mic tap-to-talk, conversation list, Android TTS replies, language setting, connection status. Talks to Peter over the local dashboard server — start Peter with `--dashboard` first. Delivered as a file for sideloading; see `android-app/README.md`
 - **Optional Piper voice** — `python main.py --tts piper` speaks with a natural Hindi voice (one-time ~63 MB voice download, see below); falls back to the normal voice when missing
 - **Optional speaker check (EXPERIMENTAL)** — "meri awaaz seekho" enrolls your voice; UPI, calls, SMS send and expense deletes then require the speaker to be you (WeSpeaker model, one-time ~26 MB download). Fails closed — model missing means the PIN gate instead, never auto-allow. The PIN remains the real protection
-- **Tested** — 436 tests pass, 3 skipped (`pytest`); every run is logged to `peter.log`
+- **Tested** — 516 tests pass, 3 skipped (`pytest`); every run is logged to `peter.log`
+
+## What's new in 3.5.0
+
+- **AI brain: on-device LLM + second brain** — free-form questions go to a small model running on this device (llama.cpp, one-time ~1 GB model download; the laptop runs it best). "Mere notes me X kya hai" answers from your own notes, quiz banks and files in `~/peter-files/` — all local, nothing uploaded. Honest note: real inference was not verified in this VM — the first real answer needs the model download on his laptop/phone.
+- **Real Android app (APK v1)** — a native Kotlin app (`android-app/`, `com.peter.voiceassistant`): mic tap-to-talk, conversation list, Android TTS replies, language setting, connection status. It talks to Peter over the local dashboard server, so start Peter with `--dashboard` first. The APK is delivered as a file for sideloading (not in the repo). v1 limits: tap-to-talk only (no wake word in the app yet), SpeechRecognizer needs internet unless an on-device pack is installed. The APK has not been run on a real phone yet — see `android-app/README.md`.
+- **Dashboard POST /command** — `POST /command {"text": "..."}` on `http://127.0.0.1:8765/` returns Peter's reply as JSON, on laptop and phone. The APK uses it.
+- See [CHANGELOG.md](CHANGELOG.md) for the full list.
 
 ## What's new in 3.4.0
 
@@ -137,6 +146,9 @@ python main.py --text
 | "Good morning" / "Suprabhat" | Time, weather, news, reminders, today's classes in one go |
 | "Morning briefing" | Same as good morning, on demand |
 | "Gemini on" / "Gemini off" | Turn the optional Gemini AI fallback on/off (key stays on this device) |
+| "LLM on" / "LLM off" / "LLM status" | Turn the on-device LLM brain on/off, or check whether its model is downloaded (needs the one-time ~1 GB download, see below) |
+| "Mere notes me DBMS kya hai" | Answer from your own notes, quiz banks and files (second brain, local only) |
+| "Rebuild my notes" | Re-index your notes after adding files to `~/peter-files/` |
 | "Offline mode on" / "Offline mode off" | On-device speech recognition (needs a Vosk model, see below) |
 | "Sync export" / "Sync import" | Save/import a sync file to move memory + reminders to your phone |
 | "Latest news" | Reads the top headlines (Google News RSS, no key) |
@@ -209,6 +221,8 @@ Copy `config.example.json` to `config.json` and edit it, or set environment vari
 | Real voice detection (default on) | `vad_enabled` | `PETER_VAD` |
 | Offline mode (default off) | `offline` | `PETER_OFFLINE` |
 | Gemini fallback (default off) | `gemini_enabled` | `PETER_GEMINI` |
+| On-device LLM brain (default on when a model is downloaded) | `llm_enabled` | `PETER_LLM` |
+| Second-brain files folder (default `~/peter-files/`) | `peter_files_dir` | `PETER_FILES_DIR` |
 
 Other flags: `python main.py --version` prints the version, `python main.py --config my-config.json` uses a different config file, `python main.py --offline` / `--gemini` / `--lang hi` turn those modes on for one run.
 
@@ -301,6 +315,35 @@ For questions Peter cannot answer, Gemini can answer instead — only when you t
 
 DuckDuckGo stays the default web fallback. Gemini answers are labelled "AI se" / "From Gemini AI" so you know the source. No screen-vision, no key in code.
 
+## AI brain: on-device LLM + second brain (v3.5.0)
+
+For questions Peter cannot answer any other way, a small AI model running **on this device** answers — no cloud, no API key, nothing leaves the device. The laptop runs it best (more RAM/CPU); the phone works too, but answers more slowly. The order is always: commands first → what you taught Peter → DuckDuckGo web search → **on-device LLM** → Gemini (only if you turned it on). LLM answers are labelled "on-device AI se" / "From on-device AI" so you know the source.
+
+**One-time setup — the model (~1.0 GB, downloaded once):**
+
+1. Install the runner:
+   - Laptop: `pip install llama-cpp-python`
+   - Phone (Termux): `pkg install cmake clang` then `pip install llama-cpp-python` — there is no prebuilt wheel for Android, so pip compiles llama.cpp from source; it takes a while, keep the phone charging.
+2. Download the model once into `~/.peter/models/` (same folder on laptop and phone):
+   ```
+   mkdir -p ~/.peter/models && cd ~/.peter/models
+   curl -L -o qwen2.5-1.5b-instruct-q4_k_m.gguf https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf
+   ```
+   Recommended model: **Qwen2.5-1.5B-Instruct, Q4_K_M** (~1.0 GB, needs ~2 GB free RAM while answering). Low-RAM phone? Use the ~380 MB **Qwen2.5-0.5B-Instruct, Q4_K_M** instead: https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf
+3. Just ask Peter a question he cannot answer another way — the model loads on first use only, so startup stays fast. Say "llm off" to stop it, "llm status" to check whether the model is ready.
+
+Without a model (or without `llama-cpp-python`) Peter simply skips the LLM step and says he does not know — a missing model is never faked, and real inference still needs the first download on his laptop/phone.
+
+**Second brain — "mere notes me X kya hai":**
+
+Peter can answer from your own files instead of the web:
+
+1. Put `.txt`, `.md` or `.pdf` files in `~/peter-files/` (laptop and phone; change it with `PETER_FILES_DIR` or `peter_files_dir` in `config.json`).
+2. Ask: "mere notes me DBMS kya hai" — Peter searches his local index and answers from your notes, quiz banks (`quiz/*.json` ships with the repo) and `notes.txt`. With the LLM downloaded, the answer is generated from your notes; without it, the best matching notes are quoted with the file they came from.
+3. After adding files, say "rebuild my notes" to re-index.
+
+Everything is local-only: the index is a SQLite file at `~/.peter/secondbrain.db`, your files stay in `~/peter-files/`, and nothing is ever uploaded or pushed. `my_info_private.json` (phone, date of birth, emails) is **never** indexed. PDFs need `pypdf` (`pip install pypdf`); without it a PDF is skipped and reported, never pretended to be read.
+
 ## Project structure
 
 ```
@@ -319,6 +362,8 @@ peter-voice-assistant/
 │   ├── vad.py              # Real voice-activity detection (webrtcvad)
 │   ├── gemini.py           # Optional Gemini AI fallback (off by default)
 │   ├── offline.py          # Offline recognition with Vosk
+│   ├── llm.py              # On-device LLM brain (llama.cpp, lazy-loaded, v3.5.0)
+│   ├── secondbrain.py      # Second brain: local FTS5 index over your files (v3.5.0)
 │   ├── sync.py             # Laptop-phone sync (local file, nothing uploaded)
 │   ├── suggest.py          # "Did you mean?" suggestions (v3.3.0)
 │   ├── contacts.py         # Contact lookup by name (v3.3.0)
@@ -327,7 +372,7 @@ peter-voice-assistant/
 │   ├── study.py            # Pomodoro focus sessions (v3.3.0)
 │   ├── hotword.py          # OpenWakeWord "Hey Peter" model (v3.3.0)
 │   ├── piper_tts.py        # Piper natural Hindi voice (v3.3.0)
-│   ├── dashboard.py        # Read-only local web dashboard (v3.3.0)
+│   ├── dashboard.py        # Local web dashboard + POST /command for the Android app (v3.3.0, /command v3.5.0)
 │   ├── voiceprint.py       # Speaker verification, EXPERIMENTAL (v3.3.0)
 │   ├── train.py            # Train / PNR status, key-based provider (v3.4.0)
 │   ├── quiz.py             # Quiz mode question banks + scoring (v3.4.0)
@@ -353,6 +398,10 @@ peter-voice-assistant/
 │   ├── boot/               # Termux:Boot auto-start script (v3.3.0)
 │   ├── scripts/            # Phone helper scripts (v3.3.0)
 │   └── shortcuts/          # Termux:Widget one-tap launchers
+├── android-app/            # Real Android app (Kotlin, v3.5.0) — see android-app/README.md
+│   ├── app/src/main/java/com/peter/voiceassistant/  # MainActivity, PeterClient, ChatAdapter
+│   ├── app/src/main/res-icons/  # Launcher icons as base64 text (decoded at build time)
+│   └── tools/build-manual.sh + decode-icons.sh  # Plain-tools APK build (Gradle does not run in this VM)
 ├── knowledge.json          # Alex's safe profile facts
 ├── quiz/                   # Quiz question banks: dbms, networks, python (v3.4.0)
 ├── my_train.example.json   # Copy to my_train.json, fill your real PNR (v3.4.0)
@@ -373,6 +422,8 @@ peter-voice-assistant/
 │   └── test_v34.py         # v3.4.0 integration tests (train, quiz, OCR, SOS,
 │                           #   alarms, habits, diary, nudges, Telegram,
 │                           #   YouTube, Gmail, battery saver, multi-turn)
+│   ├── test_v35a.py        # v3.5.0 AI brain tests (LLM + second brain)
+│   └── test_v35b.py        # v3.5.0 dashboard /command tests (laptop + phone)
 ├── config.json             # Your settings
 ├── config.example.json     # Template settings
 ├── requirements.txt        # Runtime dependencies
@@ -416,6 +467,8 @@ ruff check peter/ tests/    # lint
 Peter never sends your voice, notes or screenshots anywhere. Notes and screenshots stay in this folder on your laptop. The only internet calls are Google speech recognition, Wikipedia, wttr.in weather, api.ipify.org, Google News RSS, open.er-api.com (currency), dictionaryapi.dev, DuckDuckGo instant answers, Cricinfo RSS, MyMemory translation and the Cloudflare speed test — the services behind the commands you ask for. `memory.json`, `history.json`, `schedules.json`, `timetable.json`, `gemini_key.txt`, `peter-sync.json` and `my_info_private.json` are local-only and never pushed.
 
 **Gemini AI fallback (optional, off by default).** Turned on only with `--gemini` or "gemini on", it sends only the question text to Google's Gemini API with your own key (stored only on your device, never logged). It never sees your screen. DuckDuckGo stays the default web fallback.
+
+**AI brain (v3.5.0).** The on-device LLM runs entirely on your laptop/phone: no question, note or file ever leaves the device for it. The model file lives in `~/.peter/models/`, the second-brain index in `~/.peter/secondbrain.db`, and your files in `~/peter-files/` — all local-only, never pushed. `my_info_private.json` is never indexed.
 
 ## Roadmap
 

@@ -86,8 +86,8 @@ FAKE_CONTACTS = [
 # ------------------------------------------------------------- version
 
 
-def test_version_is_3_4_0():
-    assert ja.__version__ == "3.4.0"
+def test_version_is_3_5_0():
+    assert ja.__version__ == "3.5.0"
 
 
 # ------------------------------------------------------------- strings: bho

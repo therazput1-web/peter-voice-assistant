@@ -20,6 +20,9 @@ Peter on your phone — speak a command, it listens and acts. Built for Alex's S
 | "Morning briefing" | Same as good morning, on demand |
 | "Set an alarm for 7 am" / "Alarm 7 baje" | Real alarm — notification + vibrate + voice when it fires |
 | "Gemini on" / "Gemini off" | Turn the optional Gemini AI fallback on/off (key stays on this device) |
+| "LLM on" / "LLM off" / "LLM status" | Turn the on-device LLM brain on/off, or check whether its model is downloaded (needs the one-time ~1 GB download, see below) |
+| "Mere notes me DBMS kya hai" | Answer from your own notes, quiz banks and files (second brain, local only) |
+| "Rebuild my notes" | Re-index your notes after adding files to `~/peter-files/` |
 | "Offline mode on" / "Offline mode off" | On-device speech recognition (needs a Vosk model, see below) |
 | "Sync export" / "Sync import" | Save/import a sync file to move memory + reminders to your laptop |
 | "Take a note buy milk tomorrow" | Saves it in `notes.txt` with date and time |
@@ -269,6 +272,8 @@ python peter_android.py --max-seconds 45 # allow longer commands
 python peter_android.py --seconds 15     # fixed-length fallback recording
 python peter_android.py --offline        # on-device Vosk recognition (needs a model, see below)
 python peter_android.py --gemini         # allow the optional Gemini AI fallback (key on this device only)
+python peter_android.py --llm            # use the on-device LLM brain (needs the one-time model, see below)
+python peter_android.py --no-llm         # do not use the on-device LLM brain for this run
 python peter_android.py --wake-word      # wait for "Hey Peter" first (off by default, uses more battery)
 python peter_android.py --tts piper      # natural Hindi Piper voice (needs the one-time download)
 python peter_android.py --dashboard      # also start the read-only local web dashboard
@@ -397,8 +402,7 @@ phone's default TTS:
 or say "dashboard on" / "web dashboard": a read-only status page on
 `http://127.0.0.1:8765/` — version, language, reminders, today's
 expenses, upcoming deadlines, battery (via `termux-battery-status`)
-and recent commands. It binds 127.0.0.1 only and has no control
-buttons; nothing leaves the phone.
+and recent commands. It binds 127.0.0.1 only and nothing leaves the phone. The page itself has no control buttons — but the server also accepts `POST /command` with `{"text": "..."}` and returns Peter's reply as JSON; that is how the real Android app talks to Peter (see "What's new in v3.5.0").
 
 **Speaker / voice check (EXPERIMENTAL).** UPI payments, calls, SMS
 sending and expense deletion check the speaker once enrolled:
@@ -419,6 +423,14 @@ sending and expense deletion check the speaker once enrolled:
    small and real-voice accuracy is unvalidated. Treat this as an
    extra layer, **not** strong security — the PIN remains the real
    protection.
+
+## What's new in v3.5.0
+
+**AI brain: on-device LLM + second brain.** Free-form questions Peter cannot answer another way go to a small model running on the phone (llama.cpp, Qwen2.5-1.5B-Instruct Q4_K_M, one-time ~1 GB download to `~/.peter/models/`; ~380 MB 0.5B fallback for low-RAM phones). The laptop runs it best. "Mere notes me X kya hai" answers from your own notes, quiz banks and files in `~/peter-files/` — all local, nothing uploaded. Honest note: real inference was not verified in this VM and the Termux compile is unproven on a real phone — the first phone install is the real test; without a model Peter skips the step and never fakes it.
+
+**Real Android app (APK v1).** A native Kotlin app (`android-app/`, `com.peter.voiceassistant`): mic tap-to-talk, conversation list, Android TTS replies, language setting, connection status. It talks to Peter over the local dashboard server — start Peter with `--dashboard` first. The APK is delivered as a file for sideloading (not in the repo). v1 limits: tap-to-talk only (no wake word in the app yet), SpeechRecognizer needs internet unless an on-device pack is installed. The APK has not been run on a real phone yet — see `android-app/README.md`.
+
+**Dashboard POST /command.** The local dashboard server now accepts `POST /command {"text": "..."}` and returns Peter's reply as JSON. The APK uses it.
 
 ## What's new in v3.4.0
 
@@ -603,6 +615,35 @@ For questions Peter cannot answer, Gemini can answer instead — only when you t
 
 DuckDuckGo stays the default web fallback. Gemini answers are labelled "Gemini AI se" so you know the source. No screen-vision, no key in code.
 
+## AI brain: on-device LLM + second brain (v3.5.0)
+
+For questions Peter cannot answer any other way, a small AI model running **on this phone** answers — no cloud, no API key, nothing leaves the phone. The order is always: commands first → what you taught Peter → DuckDuckGo web search → **on-device LLM** → Gemini (only if you turned it on). LLM answers are labelled "on-device AI se" so you know the source. The laptop runs the same model best (more RAM/CPU); on the phone it works but answers more slowly.
+
+**One-time setup — the model (~1.0 GB, downloaded once):**
+
+1. Install the runner (no prebuilt wheel exists for Android, so pip compiles llama.cpp from source — it takes a while, keep the phone charging):
+   ```
+   pkg install cmake clang
+   pip install llama-cpp-python
+   ```
+2. Download the model once into `~/.peter/models/`:
+   ```
+   mkdir -p ~/.peter/models && cd ~/.peter/models
+   curl -L -o qwen2.5-1.5b-instruct-q4_k_m.gguf https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf
+   ```
+   Recommended model: **Qwen2.5-1.5B-Instruct, Q4_K_M** (~1.0 GB, needs ~2 GB free RAM while answering). Low-RAM phone? Use the ~380 MB **Qwen2.5-0.5B-Instruct, Q4_K_M** instead: https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf
+3. Update Peter from the repo (whole-repo copy, so the shared `peter/llm.py` and `peter/secondbrain.py` are on the phone too), then just ask a question he cannot answer another way — the model loads on first use only, so startup stays fast. Say "llm off" to stop it, "llm status" to check whether the model is ready.
+
+Without a model (or without `llama-cpp-python`) Peter simply skips the LLM step and says he does not know — a missing model is never faked. Whether the llama.cpp build actually works on Termux is **not yet verified on a real phone** — it is expected to compile (llama.cpp supports Android/aarch64), but the first phone install is the real test.
+
+**Second brain — "mere notes me X kya hai":**
+
+1. Put `.txt`, `.md` or `.pdf` files in `~/peter-files/` on the phone (same folder as on the laptop).
+2. Ask: "mere notes me DBMS kya hai" — Peter searches his local index and answers from your notes, quiz banks and `notes.txt`. With the LLM downloaded, the answer is generated from your notes; without it, the best matching notes are quoted with the file they came from.
+3. After adding files, say "rebuild my notes" to re-index.
+
+Everything is local-only: the index is a SQLite file at `~/.peter/secondbrain.db`, your files stay in `~/peter-files/`, and nothing is ever uploaded or pushed. `my_info_private.json` (phone, date of birth, emails) is **never** indexed. PDFs need `pypdf` (`pip install pypdf`); without it a PDF is skipped and reported, never pretended to be read.
+
 ## How voice works
 
 1. `termux-microphone-record` (Termux:API) records until you stop
@@ -668,7 +709,7 @@ Want reminders that work even when Peter is closed? That needs Termux:Boot (from
 
 | File | What it is |
 |---|---|
-| `peter_android.py` | The whole assistant — one self-contained script (v3.4.0) |
+| `peter_android.py` | The whole assistant — one self-contained script (v3.5.0) |
 | `boot/peter-boot.sh` | Termux:Boot auto-start script (copy to `~/.termux/boot/`, see above) |
 | `scripts/record_hotword_samples.sh` | Records ~10 "Hey Peter" samples to train your own hotword model |
 | `requirements.txt` | Python libraries it needs |
@@ -707,4 +748,4 @@ Want reminders that work even when Peter is closed? That needs Termux:Boot (from
 
 ## Privacy
 
-Your voice recordings stay in the `android` folder on your phone and are deleted after each command is recognised (only the `.peter_rec.wav` file from the last command remains). Notes, reminders and drafts stay on your phone. The only internet calls are Google speech recognition, Wikipedia, wttr.in weather, api.ipify.org, Google News RSS, open.er-api.com (currency), dictionaryapi.dev, DuckDuckGo instant answers, Cricinfo RSS, MyMemory translation and the Cloudflare speed test — the services behind the commands you ask for — plus, only when you use those v3.4.0 features, the RailwayAPI train provider, the YouTube Data API, Gmail IMAP (imap.gmail.com, headers only) and the Telegram Bot API. `memory.json`, `history.json`, `schedules.json`, `peter_config.json`, `payees.json`, `expenses.json`, `deadlines.json`, `contacts.json`, `study.json`, `voiceprint.json`, `habits.json`, `alarms.json`, `emergency_contact.json`, `my_train.json`, `train_key.txt`, `telegram_token.txt`, `youtube_key.txt`, `gmail_creds.json`, `timetable.json`, `gemini_key.txt` and `peter-sync.json` are local-only and never pushed. SMS message bodies are never written to the log or the history file. Gemini (only when you turn it on) sends only the question text to Google's Gemini API with your own key.
+Your voice recordings stay in the `android` folder on your phone and are deleted after each command is recognised (only the `.peter_rec.wav` file from the last command remains). Notes, reminders and drafts stay on your phone. The only internet calls are Google speech recognition, Wikipedia, wttr.in weather, api.ipify.org, Google News RSS, open.er-api.com (currency), dictionaryapi.dev, DuckDuckGo instant answers, Cricinfo RSS, MyMemory translation and the Cloudflare speed test — the services behind the commands you ask for — plus, only when you use those v3.4.0 features, the RailwayAPI train provider, the YouTube Data API, Gmail IMAP (imap.gmail.com, headers only) and the Telegram Bot API. `memory.json`, `history.json`, `schedules.json`, `peter_config.json`, `payees.json`, `expenses.json`, `deadlines.json`, `contacts.json`, `study.json`, `voiceprint.json`, `habits.json`, `alarms.json`, `emergency_contact.json`, `my_train.json`, `train_key.txt`, `telegram_token.txt`, `youtube_key.txt`, `gmail_creds.json`, `timetable.json`, `gemini_key.txt`, `peter-sync.json`, `secondbrain.db`, `*.gguf` model files in `~/.peter/models/` and your `~/peter-files/` folder are local-only and never pushed. SMS message bodies are never written to the log or the history file. Gemini (only when you turn it on) sends only the question text to Google's Gemini API with your own key.

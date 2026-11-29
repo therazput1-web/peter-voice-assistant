@@ -93,6 +93,12 @@ class Assistant:
         self.offline = bool(getattr(config, "offline", False))
         self.gemini_enabled = bool(getattr(config, "gemini_enabled", False))
         self._offline_recognizer: OfflineRecognizer | None = None
+        # v3.5.0: on-device LLM brain + second brain. Both lazy: the
+        # model file is only opened on the first question that needs it,
+        # and the notes index is only built on first use.
+        self.llm_enabled = bool(getattr(config, "llm_enabled", True))
+        self._llm = None
+        self._second_brain = None
         # Set by CLI flags: --wake-word, --conversation.
         self.wake_word = False
         self.conversation_mode = False
@@ -135,6 +141,34 @@ class Assistant:
         if self._offline_recognizer is None:
             self._offline_recognizer = OfflineRecognizer()
         return self._offline_recognizer
+
+    def llm(self):
+        """Lazily built on-device LLM (None when no model/backend).
+
+        Lazy import (v3.5.0 fast startup): importing llama_cpp pulls
+        in the compiled llama.cpp runtime, so it is only loaded when a
+        question actually reaches the LLM step.
+        """
+        if self._llm is None:
+            # Lazy import: llm pulls in llama_cpp, so it is only
+            # loaded when the on-device model is actually used.
+            from .llm import LocalLLM
+
+            self._llm = LocalLLM()
+        return self._llm if self._llm.available() else None
+
+    def second_brain(self):
+        """Lazily built local notes index (built on first use)."""
+        if self._second_brain is None:
+            # Lazy import: secondbrain is stdlib-only, but the index
+            # build itself is deferred until the first notes question.
+            from .secondbrain import SecondBrain
+
+            files_dir = getattr(self.config, "peter_files_dir", "") or None
+            self._second_brain = SecondBrain(
+                files_dir=files_dir, project_root=self.project_root
+            )
+        return self._second_brain
 
     # -- input / output ----------------------------------------------
     def say(self, text: str) -> None:
@@ -409,11 +443,21 @@ class Assistant:
             return self._dashboard_url
         try:
             server, url = serve_in_background(
-                self._dashboard_getter, port=DASHBOARD_PORT
+                self._dashboard_getter,
+                port=DASHBOARD_PORT,
+                # v3.5.0: POST /command routes through telegram_reply —
+                # the normal handler with say() captured and follow-up
+                # questions short-circuited (no microphone over HTTP).
+                # This is the entry point the Peter APK talks to.
+                command_handler=self.telegram_reply,
             )
         except OSError:
             # Port busy — take any free port instead.
-            server, url = serve_in_background(self._dashboard_getter, port=0)
+            server, url = serve_in_background(
+                self._dashboard_getter,
+                port=0,
+                command_handler=self.telegram_reply,
+            )
         self._dashboard_server = server
         self._dashboard_url = url
         return url
@@ -586,8 +630,10 @@ class Assistant:
         """DuckDuckGo instant answer for an unmatched question.
 
         Returns True when an answer was spoken. Free, no key. When
-        DuckDuckGo has nothing and Gemini is enabled (opt-in, key on
-        this device only), Gemini is asked instead and labelled as AI.
+        DuckDuckGo has nothing, the on-device LLM is asked next (no
+        cloud, no key — only when a model is downloaded), and only then
+        Gemini, when enabled (opt-in, key on this device only).
+        Gemini stays last so the local model is always preferred.
         """
         try:
             url = (
@@ -603,6 +649,8 @@ class Assistant:
         if answer:
             self.say(self.t("from_web", answer=answer))
             return True
+        if self._ask_llm(query):
+            return True
         if not self.gemini_enabled:
             return False
         api_key = load_api_key(self.project_root)
@@ -613,6 +661,27 @@ class Assistant:
         if not gemini_answer:
             return False
         self.say(self.t("from_gemini", answer=gemini_answer))
+        return True
+
+    def _ask_llm(self, query: str) -> bool:
+        """Ask the on-device LLM. Returns True when an answer was spoken.
+
+        Skipped (False) when the LLM is off, or when no model file or
+        backend is on this device — the caller then tries Gemini or
+        says it does not know. A missing model is never faked.
+        """
+        if not self.llm_enabled:
+            return False
+        llm = self.llm()
+        if llm is None:
+            return False
+        answer = llm.ask(query)
+        if not answer:
+            return False
+        # Remember the topic so "aur batao" / "usko yaad rakhna" can
+        # refer back to this question (v3.4.0 multi-turn).
+        self.context.note_topic(query)
+        self.say(self.t("from_llm", answer=answer))
         return True
 
     @staticmethod

@@ -54,6 +54,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="Allow the optional Gemini AI fallback (key stays on this device).",
     )
     parser.add_argument(
+        "--llm",
+        action="store_true",
+        help="Use the on-device LLM brain (default on when a model is "
+        "downloaded; see README for the one-time setup).",
+    )
+    parser.add_argument(
+        "--no-llm",
+        action="store_true",
+        help="Do not use the on-device LLM brain for this run.",
+    )
+    parser.add_argument(
         "--lang",
         choices=["hi", "en", "bho"],
         default=None,
@@ -168,6 +179,10 @@ def main(argv=None) -> int:
         config.offline = True
     if args.gemini:
         config.gemini_enabled = True
+    if args.llm:
+        config.llm_enabled = True
+    if args.no_llm:
+        config.llm_enabled = False
     if args.battery_saver:
         config.battery_saver = True
     assistant = Assistant(config, PROJECT_ROOT, text_mode=args.text)

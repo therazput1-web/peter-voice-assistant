@@ -2,6 +2,15 @@
 
 All notable changes to Peter are documented here.
 
+## 3.5.0 — 30 Nov 2026 (laptop + phone)
+
+Both future directions at once, as Alex ordered ("dono kerro ik sath"): the AI brain and the real Android app. The laptop stays first-class — the LLM runs best there, and the dashboard /command endpoint works on the laptop too. Full suite: 516 passed + 3 skipped (was 436 passed + 3 skipped).
+
+- **AI brain: on-device LLM (llama.cpp)** — free-form questions Peter cannot answer another way now go to a small model running on the device (Qwen2.5-1.5B-Instruct Q4_K_M, ~1.0 GB, one-time download to `~/.peter/models/`; ~380 MB 0.5B fallback for low-RAM phones). Order: commands → taught memory → DuckDuckGo → on-device LLM → Gemini (opt-in, last). Replies labelled "on-device AI se". The model loads only on first use, so startup stays fast. Honest note: real inference was NOT verified in this VM (llama-cpp-python has no prebuilt wheel here and the source build could not complete) — the first real answer needs the one-time model download on his laptop/phone; without a model Peter skips the step and never fakes it. The Termux compile is likewise unproven on a real phone.
+- **Second brain** — "mere notes me X kya hai" answers from a local SQLite FTS5 index over `~/peter-files/` (txt/md/pdf) + notes + taught memory + quiz banks. LLM answer when a model is present, otherwise quoted notes with source file names. All local-only; `my_info_private.json` is never indexed.
+- **Real Android app (APK v1)** — native Kotlin app in `android-app/` (`com.peter.voiceassistant`): mic tap-to-talk, conversation list, Android TTS replies, language setting, connection status. It talks to Peter over the local dashboard server, so Peter must run with `--dashboard` first. The APK is delivered as a file for sideloading (not in the repo — snapshots reject binaries); see `android-app/README.md`. Honest notes: Gradle does not run in this VM (the sandbox blocks loopback TCP for Java), so the APK was built with the plain-tools pipeline (`aapt2` + `kotlinc` + `d8` + `zipalign` + `apksigner`) from the same sources and verified (`aapt2 dump badging`, `apksigner verify` pass) — it has NOT been installed or run on a real phone yet. v1 limits: tap-to-talk only (no wake word in the app yet), Android SpeechRecognizer needs internet unless an on-device pack is installed (no offline STT yet).
+- **Dashboard POST /command** — the local dashboard server (127.0.0.1 only) now accepts `POST /command {"text": "..."}` and returns Peter's reply as JSON, on laptop and phone. The APK uses it; so can anything else on the device.
+
 ## 3.4.0 — 30 Nov 2026 (laptop + phone)
 
 All 12 improvements Alex ordered on 30 Nov 2026 ("Sab kuch bana do").

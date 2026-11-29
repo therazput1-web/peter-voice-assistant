@@ -37,9 +37,31 @@ alarms.json
 telegram_token.txt
 youtube_key.txt
 gmail_creds.json
+# v3.5.0 local-only files (AI brain: GGUF model + second-brain index +
+# his own files folder; the index lives in ~/.peter/, the models in
+# ~/.peter/models/ — these entries cover anyone who puts them in the
+# repo by mistake).
+*.gguf
+secondbrain.db
+peter-files/
+# v3.5.0 APK (workstream B): build outputs + the APK binary itself
+# are never committed — the APK is large and is delivered as a file.
+# local.properties holds the SDK path on the build machine.
+android-app/local.properties
+android-app/.gradle/
+android-app/**/build/
+android-app/**/*.apk
+*.apk
 # Downloaded ML models (Piper voice / speaker model) live in ~/.peter/
 # on the device, never in the repo. The one exception is the shipped
-# "Hey Peter" hotword model, models/hey-peter.onnx, which IS in the repo.
+# "Hey Peter" hotword model, which ships as base64 TEXT
+# (models/hey-peter.onnx.b64); the decoded binary models/hey-peter.onnx
+# is a local-only build artifact, never pushed.
+models/hey-peter.onnx
+# Decoded launcher icon PNGs (android-app): the shipped form is the
+# base64 text in app/src/main/res-icons/; the PNGs are rebuilt by
+# tools/decode-icons.sh (or the Gradle decodeIcons task).
+android-app/app/src/main/res/mipmap-*/ic_launcher*.png
 .pytest_cache/
 *.egg-info/
 dist/

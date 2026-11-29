@@ -709,6 +709,96 @@ def search_my_notes(ctx, query):
     ctx.say(ctx.t("notes_found", count=len(matches), word=word, items=" ".join(shown)))
 
 
+# ------------------------------------------------------------- second brain (v3.5.0)
+
+def _clean_brain_topic(topic: str) -> str:
+    """Strip leftover question words from a notes question.
+
+    "mere notes me dbms kya hai" arrives translated as
+    "mere notes me dbms kya" — drop the trailing "kya"/"what is"
+    and any leading "what is" so the index is searched for "dbms".
+    """
+    words = (topic or "").strip().split()
+    fillers = {"kya", "what", "is", "hai", "hain", "batao", "tell", "me"}
+    while words and words[0] in fillers:
+        words.pop(0)
+    while words and words[-1] in fillers:
+        words.pop()
+    return " ".join(words)
+
+
+def _get_brain(ctx):
+    """The second brain: the Assistant's lazy one, or a fresh index.
+
+    Test fakes have no ``second_brain()`` — they get a plain index
+    over the same project root instead.
+    """
+    accessor = getattr(ctx, "second_brain", None)
+    if callable(accessor):
+        return accessor()
+    from .secondbrain import SecondBrain
+
+    return SecondBrain(project_root=ctx.project_root)
+
+
+def _get_llm(ctx):
+    """The on-device LLM for second-brain answers, or None."""
+    accessor = getattr(ctx, "llm", None)
+    if callable(accessor):
+        try:
+            return accessor()
+        except Exception:
+            return None
+    return None
+
+
+@command(["rebuild my notes", "reindex my notes", "rebuild notes", "reindex notes"],
+         "Rebuild the second-brain index after adding files")
+def rebuild_second_brain(ctx, query):
+    brain = _get_brain(ctx)
+    stats = brain.rebuild()
+    if not stats.get("chunks"):
+        from .secondbrain import DEFAULT_FILES_DIR
+
+        ctx.say(ctx.t("brain_no_files", folder=DEFAULT_FILES_DIR))
+        return
+    ctx.say(
+        ctx.t(
+            "brain_indexed",
+            chunks=stats["chunks"],
+            files=stats["files"],
+        )
+    )
+
+
+@command(
+    ["mere notes me", "my notes me", "in my notes", "mere files me",
+     "in my files", "second brain", "mere notes", "my notes"],
+    "Answer from your own notes, quiz banks and files (local only)",
+)
+def search_second_brain(ctx, query):
+    topic = _clean_brain_topic(
+        extract_topic(
+            query,
+            "mere notes me", "my notes me", "in my notes",
+            "mere files me", "in my files", "second brain",
+            "mere notes", "my notes",
+        )
+    )
+    if not topic:
+        topic = _clean_brain_topic(ctx.ask(ctx.t("brain_how")))
+    if not topic:
+        return
+    brain = _get_brain(ctx)
+    if not brain.is_indexed():
+        brain.build()
+    answer, sources = brain.answer(topic, llm=_get_llm(ctx))
+    if answer is None:
+        ctx.say(ctx.t("brain_empty", topic=topic))
+        return
+    ctx.say(ctx.t("brain_found", sources=", ".join(sources), answer=answer))
+
+
 @command(["stop talking", "be quiet", "quiet"], "Stop Peter mid-sentence")
 def stop_talking(ctx, query):
     from .speech import request_stop_speaking
@@ -1155,6 +1245,39 @@ def gemini_on(ctx, query):
 def gemini_off(ctx, query):
     ctx.gemini_enabled = False
     ctx.say(ctx.t("gemini_off"))
+
+
+@command(["llm on", "turn llm on", "on-device ai on", "ai brain on"],
+         "Turn the on-device LLM brain on (model stays on this device)")
+def llm_on(ctx, query):
+    ctx.llm_enabled = True
+    from .llm import LocalLLM
+
+    llm = LocalLLM()
+    if not llm.available():
+        ctx.say(ctx.t("llm_no_model"))
+        return
+    ctx.say(ctx.t("llm_on"))
+
+
+@command(["llm off", "turn llm off", "on-device ai off", "ai brain off"],
+         "Turn the on-device LLM brain off")
+def llm_off(ctx, query):
+    ctx.llm_enabled = False
+    ctx.say(ctx.t("llm_off"))
+
+
+@command(["llm status", "ai brain status", "on-device ai status"],
+         "Check whether the on-device LLM model is ready")
+def llm_status(ctx, query):
+    from .llm import LocalLLM
+
+    llm = LocalLLM()
+    model = llm.status().get("model_name") or "no model downloaded yet"
+    if getattr(ctx, "llm_enabled", True):
+        ctx.say(ctx.t("llm_status_on", model=model))
+    else:
+        ctx.say(ctx.t("llm_status_off", model=model))
 
 
 @command(["offline mode on", "turn offline on", "go offline"], "Use on-device speech recognition (no internet needed for listening)")
