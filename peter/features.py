@@ -237,6 +237,8 @@ def random_quote(lang: str = "en") -> str:
     """A motivational quote in the reply language."""
     if lang == "hi":
         return random.choice(HINDI_QUOTES)
+    if lang == "bho":
+        return random.choice(BHOJPURI_QUOTES)
     return random.choice(QUOTES)
 
 
@@ -434,6 +436,108 @@ def translate_hindi(query: str) -> str:
         return HINDI_WORDS.get(match.group(0), match.group(0))
 
     return _WORD_RE.sub(_swap, query)
+
+
+# --------------------------------------------------------------------------
+# Bhojpuri command words (v3.3.0) — Roman Bhojpuri -> the English words
+# Peter understands. There is no native Bhojpuri TTS engine, so Bhojpuri
+# replies are written in Roman script and read by the Hindi TTS voice.
+# --------------------------------------------------------------------------
+
+BHOJPURI_WORDS = {
+    "ka": "what",
+    "ba": "is",
+    "kahan": "where",
+    "kaun": "who",
+    "kaisan": "how",
+    "kab": "when",
+    "kitna": "how",
+    "hamar": "my",
+    "tohar": "your",
+    "naam": "name",
+    "samay": "time",
+    "bajal": "time",
+    "mausam": "weather",
+    "khabar": "news",
+    "samachar": "news",
+    "kharcha": "expense",
+    "batawa": "tell",
+    "suna": "tell",
+    "khol": "open",
+    "khola": "open",
+    "band": "stop",
+    "padhai": "study",
+    "likha": "note",
+    "matlab": "meaning",
+    "gaana": "play",
+    "mazaak": "joke",
+    "ke": "",
+    "chahi": "",
+    "rahal": "is",
+    "kaila": "did",
+}
+
+_BHOJPURI_PHRASES = {
+    "ka haal ba": "hello",
+    "kaa ba": "what is",
+    "ka ba": "what is",
+    "suprabhat": "good morning",
+}
+
+
+def translate_bhojpuri(query: str) -> str:
+    """Replace Roman-Bhojpuri words (and the "ka haal ba" greeting) with
+    the English words Peter understands."""
+    low = query.lower()
+    for phrase, english in _BHOJPURI_PHRASES.items():
+        low = low.replace(phrase, english)
+
+    def _swap(match):
+        return BHOJPURI_WORDS.get(match.group(0), match.group(0))
+
+    return _WORD_RE.sub(_swap, low)
+
+
+_BHOJPURI_WEEKDAYS = [
+    "Somvaar", "Mangalvaar", "Budhvaar", "Guruvaar", "Shukrvaar", "Shanivaar", "Ravivaar",
+]
+_BHOJPURI_MONTHS = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+]
+
+
+def _bhojpuri_daypart(hour: int) -> str:
+    if 5 <= hour < 12:
+        return "subah"
+    if 12 <= hour < 17:
+        return "dopahar"
+    if 17 <= hour < 21:
+        return "shaam"
+    return "raat"
+
+
+def format_time_bhojpuri(moment) -> str:
+    """'shaam 5:21' style 12-hour time for Bhojpuri replies (Roman)."""
+    hour12 = moment.hour % 12 or 12
+    return f"{_bhojpuri_daypart(moment.hour)} {hour12}:{moment.minute:02d}"
+
+
+def format_date_bhojpuri(moment) -> str:
+    """'Ravivaar, 29 November 2026' style date for Bhojpuri replies."""
+    return (
+        f"{_BHOJPURI_WEEKDAYS[moment.weekday()]}, "
+        f"{moment.day} {_BHOJPURI_MONTHS[moment.month - 1]} {moment.year}"
+    )
+
+
+BHOJPURI_QUOTES = [
+    "Bhavishya ke sabse achha bhavishyavani use banana ba.",
+    "Mehnat karne wala ke kabhi haar na hola.",
+    "Chhota chhota kadam roz bhi bada nateeja de la.",
+    "Seekha jaise hamesha jeena ba, jiya jaise kal marna ba.",
+    "Sapna dekha aur use poora kara ke dikhawa.",
+]
 
 
 # --------------------------------------------------------------------------

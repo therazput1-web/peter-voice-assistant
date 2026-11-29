@@ -19,6 +19,15 @@ schedules.json
 timetable.json
 gemini_key.txt
 peter-sync.json
+# v3.3.0 local-only files (expenses, deadlines, contacts, study, voiceprint).
+expenses.json
+deadlines.json
+contacts.json
+study.json
+voiceprint.json
+# Downloaded ML models (Piper voice / speaker model) live in ~/.peter/
+# on the device, never in the repo. The one exception is the shipped
+# "Hey Peter" hotword model, models/hey-peter.onnx, which IS in the repo.
 .pytest_cache/
 *.egg-info/
 dist/

@@ -24,7 +24,20 @@ Peter on your phone — speak a command, it listens and acts. Built for Alex's S
 | "Sync export" / "Sync import" | Save/import a sync file to move memory + reminders to your laptop |
 | "Take a note buy milk tomorrow" | Saves it in `notes.txt` with date and time |
 | "Call 9876543210" | Opens the dialler with the number — you press Call |
+| "Call mom" / "Mom ko call karo" | Finds Mom in your contacts (Termux contacts first, contacts.json fallback) and opens the dialler — you press Call |
 | "Text 9876543210 hello" | Opens Messages with the text ready — you press Send |
+| "Mere message padho" | Reads your latest unread SMS out loud (needs the SMS permission) |
+| "Reply hello, coming home" | Replies to the last SMS you read (PIN + voice checked) |
+| "Kharcha 100 chai" / "100 rupay kharcha likh lo" | Records a ₹100 expense |
+| "Aaj ka kharcha" / "Is mahine ka kharcha" / "Kharcha summary" | Speaks today's / this month's totals |
+| "Study mode" / "Padhai mode" | 25-minute focus timer, then a 5-minute break (notification + vibrate + voice) |
+| "Assignment DBMS 10 December yaad rakhna" | Remembers the deadline; the morning briefing lists upcoming ones |
+| "Exam countdown" | Days left to your stored exam date |
+| "Bhojpuri" / "Speak Hindi" / "Speak English" | Switches Peter's replies (Bhojpuri is Roman script, read by the Hindi voice) |
+| "Piper voice" / "Normal voice" | Natural Hindi voice on/off (needs the one-time voice download) |
+| "Dashboard on" / "Web dashboard" | Read-only status page on the phone itself (127.0.0.1 only) |
+| "Meri awaaz seekho" | Learns your voice — sensitive actions then check it is you (experimental) |
+| "Hotword on" / "Hotword off" | Real "Hey Peter" wake-word model on/off (needs the decoded model, see below) |
 | "Flashlight on / off" | Turns the torch on or off |
 | "Volume up / down / mute" | Changes the media volume |
 | "Battery" | Speaks battery level and charging status |
@@ -202,7 +215,7 @@ termux-setup-storage
 Tap **Allow** when Android asks. This lets Peter save notes and drafts.
 
 **3. Allow the microphone.**
-Open Termux:API once (tap its icon), then go to Android Settings → Apps → Termux:API → Permissions → Microphone → Allow. Do the same for Termux itself if it asks.
+Open Termux:API once (tap its icon), then go to Android Settings → Apps → Termux:API → Permissions → Microphone → Allow. Do the same for Termux itself if it asks. While you are there, also allow **Contacts** (for "call mom") and **SMS** (for "mere message padho" / "reply ...") — Peter asks for them only when you use those features, and they stay off until you allow them.
 
 **4. Install Python, Termux:API tools and the libraries.**
 In Termux, run:
@@ -237,11 +250,14 @@ fixed recording time: keep talking, and Peter stops listening about
 Useful flags:
 ```
 python peter_android.py --lang en        # English replies instead of Hindi
+python peter_android.py --lang bho       # Bhojpuri replies (Roman script, Hindi voice)
 python peter_android.py --max-seconds 45 # allow longer commands
 python peter_android.py --seconds 15     # fixed-length fallback recording
 python peter_android.py --offline        # on-device Vosk recognition (needs a model, see below)
 python peter_android.py --gemini         # allow the optional Gemini AI fallback (key on this device only)
 python peter_android.py --wake-word      # wait for "Hey Peter" first (off by default, uses more battery)
+python peter_android.py --tts piper      # natural Hindi Piper voice (needs the one-time download)
+python peter_android.py --dashboard      # also start the read-only local web dashboard
 ```
 
 **Try text mode first (no mic needed):**
@@ -262,13 +278,158 @@ Without a model Peter says so plainly and uses Google recognition instead — of
 ## Wake word ("Hey Peter", off by default)
 
 Run `python peter_android.py --wake-word` and Peter waits quietly until
-you say "Hey Peter". It is an **energy-gated spotter, not a dedicated
-hotword model**: it records short 2-second bursts and only recognises
-the loud ones, so a loud TV can wake it, and it uses more battery than
-idle — keep the phone charging for long sessions. It is off by default
-for that reason. OpenWakeWord is not bundled (it needs a "hey peter"
-model file); if you install it, Peter logs that and keeps using the
-spotter.
+you say "Hey Peter". With the model below it is a **real on-device
+hotword model** (OpenWakeWord) that scores the microphone directly.
+Without a model it falls back to the v3.2.0 **energy-gated spotter**:
+it records short 2-second bursts and only recognises the loud ones,
+so a loud TV can wake it, and it uses more battery than idle — keep
+the phone charging for long sessions. It is off by default for that
+reason.
+
+**One-time setup — decode the model (the model ships as text):**
+the trained model cannot go through the snapshot push as a binary, so
+it ships as base64 text at `models/hey-peter.onnx.b64` (266 KB). After
+downloading the ZIP, decode it once on the phone (Termux has `base64`):
+```
+base64 -d models/hey-peter.onnx.b64 > ~/.peter/hey-peter.onnx
+```
+(or decode it into `models/hey-peter.onnx` in the repo folder — Peter
+looks in both places, plus `PETER_HOTWORD_MODEL`). Then install the
+detector and try it:
+```
+pip install openwakeword onnxruntime
+python peter_android.py --wake-word
+```
+Say "hotword on" / "hotword off" to switch it while Peter runs. The
+default threshold is 0.7 (override with `PETER_HOTWORD_THRESHOLD`).
+
+**Honest numbers for the shipped model:** it was trained on synthetic
+TTS voices, not on your voice. Held-out TTS samples: TPR 1.00, FAR
+0.08 at threshold 0.7. Known false trigger: "peter pan" scores 0.99.
+Real-voice accuracy is unvalidated. For a model trained on YOUR voice:
+1. On the phone, run `bash android/scripts/record_hotword_samples.sh`
+   and say "Hey Peter" ~10 times when asked (WAVs land in
+   `~/peter-hotword-samples/`, never uploaded anywhere).
+2. Copy the folder to the laptop and run
+   `python scripts/train_hotword.py --samples-dir <folder>`.
+3. The model is saved to `~/.peter/hey-peter.onnx` (copy it to the
+   phone's `~/.peter/` too). The script prints an honest TPR/FAR —
+   use the new model only if both numbers look good.
+
+## What's new in v3.3.0
+
+**Bhojpuri.** `python peter_android.py --lang bho`, or say "bhojpuri"
+("speak hindi" / "speak english" to go back). All of Peter's replies
+switch to Roman Bhojpuri — "ka ba" (what is), "samay ka ba", "kharcha
+100 chai" all work. Honest limit: there is **no native Bhojpuri TTS
+engine** — the phone's Hindi voice reads the Roman Bhojpuri text, so
+it is intelligible but not a native Bhojpuri voice.
+
+**Did you mean?** A misheard command no longer gets a flat "I did not
+understand" — Peter suggests the closest known command ("tine" →
+"time", "wether" → "weather").
+
+**Call contacts by name.** "Call mom" / "mom ko call karo" looks the
+name up in your phone contacts (`termux-contact-list`) with fuzzy
+matching, and falls back to a local `contacts.json` (same format as
+the laptop: `[{"name": ..., "number": ...}]`) when Termux contacts are
+unavailable. No match asks again; several matches asks which one.
+Needs the Contacts permission for Termux:API (Settings → Apps →
+Termux:API → Permissions → Contacts → Allow). The dialler still opens
+and **you** press Call; calls are PIN-gated (and voice-checked once
+enrolled, see below).
+
+**SMS read + reply (phone only).** "Mere message padho" reads your
+latest unread SMS via `termux-sms-inbox`; "reply <text>" sends a reply
+via `termux-sms-send` to that sender. Needs the SMS permission for
+Termux:API (Settings → Apps → Termux:API → Permissions → SMS → Allow).
+Sending is PIN-gated and voice-checked once enrolled. **Privacy: SMS
+bodies are never written to `peter_android.log` or `history.json` —
+they are spoken through a private channel and kept on the phone only.**
+
+**Expenses.** "Kharcha 100 chai" records ₹100 in a local-only
+`expenses.json` (same format as the laptop, so sync can move it).
+"Aaj ka kharcha", "is mahine ka kharcha" and "kharcha summary" speak
+the totals. Deleting an expense ("delete expense 100") is
+voice-checked once enrolled.
+
+**Study mode + deadlines.** "Study mode" / "padhai mode" starts a
+25-minute Pomodoro, then a 5-minute break — when focus ends you get a
+notification, a vibration and a voice message. Today's completed
+sessions live in `study.json` ("kitne pomodoro" asks). "Assignment
+DBMS 10 December yaad rakhna" stores a deadline in `deadlines.json`
+(dates understood: "10 december", "10 dec", "2026-12-10", "10/12/2026",
+"tomorrow"/"kal"); the morning briefing lists upcoming deadlines, and
+"exam countdown" speaks the days left to a stored exam date ("exam on
+15 january" sets it).
+
+**Piper voice (optional).** A more natural Hindi voice than the
+phone's default TTS:
+1. `pip install piper-tts` and `pkg install espeak-ng`.
+2. Download the voice once (~63 MB): `hi_IN-pratham-medium.onnx` +
+   `hi_IN-pratham-medium.onnx.json` from
+   https://huggingface.co/rhasspy/piper-voices/tree/main/hi/hi_IN/pratham/medium
+   into `~/.peter/piper/` (never in the repo).
+3. Run `python peter_android.py --tts piper` or say "piper voice";
+   "normal voice" goes back. Without the package or the voice model
+   Peter says so plainly and uses the normal voice — never faked.
+   Validated in the VM: real synthesis, non-silent, 0.74 s for
+   "Hey Peter" — but the voice itself still needs its first run on
+   your phone.
+
+**Phone dashboard (optional).** `python peter_android.py --dashboard`
+or say "dashboard on" / "web dashboard": a read-only status page on
+`http://127.0.0.1:8765/` — version, language, reminders, today's
+expenses, upcoming deadlines, battery (via `termux-battery-status`)
+and recent commands. It binds 127.0.0.1 only and has no control
+buttons; nothing leaves the phone.
+
+**Speaker / voice check (EXPERIMENTAL).** UPI payments, calls, SMS
+sending and expense deletion check the speaker once enrolled:
+1. `pip install onnxruntime numpy`.
+2. Download the model once (~26 MB): `voxceleb_resnet34_LM.onnx` from
+   https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM
+   into `~/.peter/` (never in the repo).
+3. Say "meri awaaz seekho" and say "Hey Peter" 3 times when asked.
+   Only the 256-number embedding is stored, in local-only
+   `voiceprint.json` (gitignored) — no audio is kept.
+4. If the model is missing, or the voice cannot be recorded, Peter
+   **refuses** the sensitive action (fails closed) and says to use the
+   PIN instead — it never auto-allows. If the voice does not match,
+   he refuses outright.
+   Honest limit: validated mechanically only — same-voice 3 s clips
+   scored 0.948–0.987, but synthetic Google TTS voices from different
+   locales scored up to 0.824, so the margin on synthetic voices is
+   small and real-voice accuracy is unvalidated. Treat this as an
+   extra layer, **not** strong security — the PIN remains the real
+   protection.
+
+## Boot auto-start (Termux:Boot, optional)
+
+Peter can start by himself when the phone boots:
+1. Install **Termux:Boot** from F-Droid — from the **same** F-Droid
+   source as Termux itself, or it will not talk to Termux.
+2. Copy the script and make it executable:
+   ```
+   mkdir -p ~/.termux/boot
+   cp android/boot/peter-boot.sh ~/.termux/boot/
+   chmod +x ~/.termux/boot/peter-boot.sh
+   ```
+   It defaults to the repo at `$HOME/peter-voice-assistant` — change
+   `INSTALL_PATH` at the top of the script if yours is elsewhere.
+3. Reboot (or run the script once to test it).
+4. To stop Peter starting at boot: `rm ~/.termux/boot/peter-boot.sh`.
+
+What it starts: Peter in **voice mode with the wake word OFF**, so he
+listens for commands straight after boot. That is the safe default
+for a boot script: it only runs because you put it in
+`~/.termux/boot/` yourself, and it posts a notification the moment
+Peter starts ("Peter started at boot and is listening"), so he never
+listens without you knowing. **Battery:** continuous listening keeps
+the microphone on and holds a wake lock, so it drains the battery
+faster than idle — keep the phone charging for long sessions, and
+remove the file when you do not want Peter running. Say "stop" (or
+kill the Termux session) to stop him until the next boot.
 
 ## College timetable
 
@@ -323,7 +484,7 @@ If a recording cannot be read, Peter retries once after converting it with
 
 "Remind me in 5 minutes to call mom" starts a background timer inside the running script. When the time comes, you get a toast message, a vibration and a spoken reminder. **Reminders only fire while Peter is running.** If you close Termux, the reminder is lost (it is still written to `reminders.txt` so you can see what was set).
 
-Want reminders that work even when Peter is closed? That needs Termux:Boot (from F-Droid) to start a script at boot, or `termux-job-scheduler` to run a script on a schedule. That is an optional advanced step — ask and it can be set up.
+Want reminders that work even when Peter is closed? That needs Termux:Boot (from F-Droid) to start a script at boot — see "Boot auto-start" above for the ready-made `android/boot/peter-boot.sh` — or `termux-job-scheduler` to run a script on a schedule.
 
 ## Honest limits — please read
 
@@ -334,7 +495,11 @@ Want reminders that work even when Peter is closed? That needs Termux:Boot (from
 - **UPI: Peter opens the payment link, you pay with your own PIN.** Peter never asks for, stores, types or handles the UPI PIN and never auto-sends money. A spoken UPI PIN would be unsafe and no app can submit one anyway.
 - **Malware scan is a basic static check, not a full antivirus.** Real protection is Google Play Protect + Play Store only.
 - **Link check is rule-based only** (no API key on the phone) and never opens the link.
-- **Wake word is a lightweight spotter, not a hotword model.** `--wake-word` waits for "Hey Peter" by recording short bursts and recognising only the loud ones — a loud TV can wake it, and it uses more battery than idle. Off by default; keep the phone charging for long sessions.
+- **Wake word is a real model only when decoded.** `--wake-word` uses the OpenWakeWord model once you decode `models/hey-peter.onnx.b64` (see above) — without it, it falls back to a lightweight spotter that records short bursts and recognises only the loud ones, so a loud TV can wake it. Either way it uses more battery than idle. Off by default; keep the phone charging for long sessions. The shipped model was trained on synthetic voices, false-triggers on "peter pan", and real-voice accuracy is unvalidated.
+- **Bhojpuri has no native voice.** Bhojpuri replies are Roman script read by the Hindi TTS voice — intelligible, not a native Bhojpuri voice.
+- **Voice check is experimental.** It is an extra layer only, validated mechanically — the PIN remains the real protection for UPI, calls, SMS and expense deletes.
+- **SMS bodies stay private.** They are never written to the log or history — but they are spoken out loud, so do not read messages where others can hear.
+- **Boot auto-start listens after boot.** Only install `peter-boot.sh` if you want Peter listening from boot; remove it to stop that.
 - **Voice recognition needs internet — unless offline mode is on.** With `--offline` and a downloaded Vosk model, listening works without internet (answers that need the web still do not).
 - **Keep Termux open.** Peter only listens while the script is running. Switching to another app pauses it (Android may stop background Termux after a while).
 - **Real VAD, not perfect VAD.** Peter now uses webrtcvad to decide when you finished speaking — a pause mid-sentence no longer cuts you off. Very loud steady noise can still look like speech to it, and the 30-second cap stays as a safety net. Speak in one flow, in a reasonably quiet room.
@@ -356,7 +521,9 @@ Want reminders that work even when Peter is closed? That needs Termux:Boot (from
 
 | File | What it is |
 |---|---|
-| `peter_android.py` | The whole assistant — one self-contained script |
+| `peter_android.py` | The whole assistant — one self-contained script (v3.3.0) |
+| `boot/peter-boot.sh` | Termux:Boot auto-start script (copy to `~/.termux/boot/`, see above) |
+| `scripts/record_hotword_samples.sh` | Records ~10 "Hey Peter" samples to train your own hotword model |
 | `requirements.txt` | Python libraries it needs |
 | `shortcuts/peter.sh` | Termux:Widget one-tap launcher (voice mode) |
 | `shortcuts/peter-text.sh` | Termux:Widget one-tap launcher (text mode) |
@@ -371,12 +538,18 @@ Want reminders that work even when Peter is closed? That needs Termux:Boot (from
 | `schedules.json` | Your daily reminders (local only, never pushed) |
 | `peter_config.json` | Peter PIN hash + optional `"lang"` (local only, never pushed) |
 | `payees.json` | Saved UPI payees (local only, never pushed) |
+| `expenses.json` | Your recorded expenses (local only, never pushed) |
+| `deadlines.json` | Assignment deadlines + exam date (local only, never pushed) |
+| `contacts.json` | Contacts fallback for "call mom" (local only, never pushed) |
+| `study.json` | Completed Pomodoro sessions per day (local only, never pushed) |
+| `voiceprint.json` | Your voice embedding, numbers only, no audio (local only, never pushed) |
+| `../models/hey-peter.onnx.b64` | The shipped hotword model as base64 text — decode once on the phone (see above). The binary model is never in the repo. |
 | `../timetable.json` | Your real class timings for the briefing (local only, never pushed) |
 | `../timetable.example.json` | Placeholder timetable to copy and fill in |
 | `../gemini_key.txt` | Your Gemini API key, if you use it (local only, never pushed) |
 | `peter-sync.json` | Sync file to move between laptop and phone (you move it yourself) |
-| `peter_android.log` | Activity log |
+| `peter_android.log` | Activity log (never contains SMS bodies or passwords) |
 
 ## Privacy
 
-Your voice recordings stay in the `android` folder on your phone and are deleted after each command is recognised (only the `.peter_rec.wav` file from the last command remains). Notes, reminders and drafts stay on your phone. The only internet calls are Google speech recognition, Wikipedia, wttr.in weather, api.ipify.org, Google News RSS, open.er-api.com (currency), dictionaryapi.dev, DuckDuckGo instant answers, Cricinfo RSS, MyMemory translation and the Cloudflare speed test — the services behind the commands you ask for. `memory.json`, `history.json`, `schedules.json`, `peter_config.json`, `payees.json`, `timetable.json`, `gemini_key.txt` and `peter-sync.json` are local-only and never pushed. Gemini (only when you turn it on) sends only the question text to Google's Gemini API with your own key.
+Your voice recordings stay in the `android` folder on your phone and are deleted after each command is recognised (only the `.peter_rec.wav` file from the last command remains). Notes, reminders and drafts stay on your phone. The only internet calls are Google speech recognition, Wikipedia, wttr.in weather, api.ipify.org, Google News RSS, open.er-api.com (currency), dictionaryapi.dev, DuckDuckGo instant answers, Cricinfo RSS, MyMemory translation and the Cloudflare speed test — the services behind the commands you ask for. `memory.json`, `history.json`, `schedules.json`, `peter_config.json`, `payees.json`, `expenses.json`, `deadlines.json`, `contacts.json`, `study.json`, `voiceprint.json`, `timetable.json`, `gemini_key.txt` and `peter-sync.json` are local-only and never pushed. SMS message bodies are never written to the log or the history file. Gemini (only when you turn it on) sends only the question text to Google's Gemini API with your own key.

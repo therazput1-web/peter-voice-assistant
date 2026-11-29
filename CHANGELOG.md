@@ -2,6 +2,95 @@
 
 All notable changes to Peter are documented here.
 
+## 3.3.0 — 30 Nov 2026 (laptop + phone)
+
+All 11 improvements Alex ordered on 29 Nov 2026 ("Sab kuch bana do").
+Full suite: 255 passed + 3 skipped (was 212).
+
+- **Real "Hey Peter" hotword model (item 1):** OpenWakeWord integration
+  (`peter/hotword.py`) with a trained model that SHIPS in the repo as
+  base64 text (`models/hey-peter.onnx.b64` — binary files cannot go
+  through the snapshot push, same pattern as the phone icons; decode
+  it once with `base64 -d models/hey-peter.onnx.b64 > ~/.peter/hey-peter.onnx`).
+  Peter" (4 gTTS accents x 3 speeds + noise) and validated honestly on
+  held-out audio from *different* voices (Piper Hindi voice + gTTS
+  Canadian accent): TPR 1.00, FAR 0.08 at the 0.7 threshold. Known
+  false trigger: "peter pan" scores 0.99 — it will wake Peter. The
+  model is NOT trained on Alex's real voice, so real-voice accuracy is
+  unvalidated and will be worse; `scripts/train_hotword.py` + the
+  phone's `android/scripts/record_hotword_samples.sh` let him record
+  ~10 of his own samples and retrain. When no model file is found
+  Peter falls back to the v3.2.0 spotter. Wake word stays OFF by
+  default. Two bugs found while validating are fixed: scores came back
+  as numpy scalars (the isinstance check dropped them) and the
+  streaming model needs ~1.3 s of audio before its first window, so
+  short clips are padded with silence first.
+- **"Did you mean?" (item 2):** unrecognised commands get the closest
+  known command suggested ("kya tumhara matlab X tha?") via difflib
+  over the registered triggers, in the active language, in `--text`
+  mode too. New: `peter/suggest.py` (+ tests: "tine" -> "time",
+  "wether" -> "weather").
+- **Call contacts by name (item 3):** "Mom ko call karo" / "call mom"
+  looks the name up (fuzzy) — on the phone via `termux-contact-list`,
+  on the laptop in a local-only `contacts.json` (example:
+  `contacts.example.json`; the dialler only opens on the phone, the
+  laptop just shows the number). PIN gate stays. New:
+  `peter/contacts.py`.
+- **SMS read + reply (item 4):** phone only — "mere message padho"
+  reads the latest unread SMS (`termux-sms-inbox`), "reply <text>"
+  sends it (`termux-sms-send`), sending is PIN-gated. SMS bodies are
+  never logged or pushed. The laptop says so in help.
+- **Expense tracking (item 5):** "100 rupay kharcha likh lo" /
+  "kharcha 100 chai" records amount + note + date in a local-only
+  `expenses.json`; "aaj ka kharcha", "is mahine ka kharcha" and
+  "kharcha summary" speak totals. Deletes are voice-check/PIN gated.
+  Expenses + deadlines ride along in the existing sync export/import.
+  New: `peter/expenses.py`.
+- **Bhojpuri (item 6):** a full Roman-Bhojpuri language layer like the
+  Hindi one — `--lang bho` / "bhojpuri" command, Bhojpuri command
+  words ("time ka ba", "ka haal ba") and replies, Roman time/date.
+  Honest limit: there is no standard Bhojpuri TTS engine — the Hindi
+  TTS voice reads the Roman Bhojpuri text, intelligible but not a
+  native Bhojpuri voice.
+- **Boot auto-start (item 7, phone):** `android/boot/peter-boot.sh`
+  for Termux:Boot — Peter starts in voice mode with the wake word OFF
+  after a reboot. Copy it to `~/.termux/boot/`; remove it to disable.
+  Battery impact is documented in `android/README.md`.
+- **Study mode (item 8):** "study mode" / "padhai mode" starts a
+  25-minute Pomodoro with a break reminder (notification + vibrate +
+  voice on the phone) and counts today's completed sessions in a
+  local-only `study.json`. "assignment <subject> <date> yaad rakhna"
+  stores deadlines in a local-only `deadlines.json` and the morning
+  briefing lists upcoming ones; "exam countdown" speaks the days left.
+  New: `peter/study.py`, `peter/deadlines.py`.
+- **Better Hindi voice — Piper TTS (item 9):** `piper-tts` is an
+  optional engine (`--tts piper` / "piper voice" command) with the
+  hi_IN-pratham-medium voice, falling back to the existing engines
+  when Piper or the voice model is missing. One-time voice download
+  (~63 MB) + `espeak-ng` documented in both READMEs. Validated live
+  in the VM: real non-silent synthesis ("Hey Peter" 0.74 s, max
+  amplitude full scale). One real bug fixed along the way: this
+  piper-tts version's `synthesize()` returns audio chunks — it does
+  not take a WAV file argument, so the old call produced 0 frames.
+- **Phone dashboard (item 10):** a read-only local web page on
+  127.0.0.1 only (`--dashboard` flag or "web dashboard" command)
+  showing version, language, reminders, this month's expenses,
+  upcoming deadlines, battery and recent commands. New:
+  `peter/dashboard.py` (stdlib `http.server`, no control actions).
+- **Speaker / voice check (item 11, EXPERIMENTAL):** UPI, call, SMS
+  send and expense delete require the speaker to be Alex when a
+  voiceprint is enrolled ("meri awaaz seekho" records ~3 samples,
+  stores a 256-dim embedding locally only in `voiceprint.json`).
+  Real on-device model: WeSpeaker voxceleb_resnet34_LM ONNX (~26 MB
+  one-time download, never shipped). FAIL CLOSED: model missing ->
+  PIN gate, verification failed -> refused, never auto-allowed.
+  Validated mechanically in the VM (enroll + verify run end-to-end;
+  same-voice 3 s clips scored 0.948), but on synthetic Google TTS
+  voices a different locale still scored 0.824 — the margin on
+  synthetic voices is small, real-voice accuracy is unvalidated, and
+  the PIN remains the real protection. New: `peter/voiceprint.py`,
+  threshold 0.70.
+
 ## 3.2.0 — 29 Nov 2026 (laptop + phone)
 
 All 10 improvements Alex ordered on 29 Nov 2026 ("Sab kuch bana do").

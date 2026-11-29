@@ -19,6 +19,7 @@ DEFAULTS = {
     "vad_enabled": True,
     "offline": False,
     "gemini_enabled": False,
+    "tts_engine": "auto",
 }
 
 _ENV_MAP = {
@@ -30,6 +31,7 @@ _ENV_MAP = {
     "PETER_VAD": "vad_enabled",
     "PETER_OFFLINE": "offline",
     "PETER_GEMINI": "gemini_enabled",
+    "PETER_TTS_ENGINE": "tts_engine",
 }
 
 _BOOL_KEYS = {"vad_enabled", "offline", "gemini_enabled"}
@@ -45,6 +47,12 @@ class Config:
     vad_enabled: bool = True
     offline: bool = False
     gemini_enabled: bool = False
+    # TTS engine preference: "auto" (pyttsx3, then fallbacks) or "piper"
+    # (natural Hindi voice, needs the one-time voice model download).
+    tts_engine: str = "auto"
+    # Speech-recognition language override (Bhojpuri replies use the
+    # Hindi recogniser). Empty means "same as language".
+    recognition_language: str = ""
 
     @classmethod
     def load(cls, path: str | None = None) -> "Config":

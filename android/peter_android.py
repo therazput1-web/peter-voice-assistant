@@ -30,9 +30,11 @@ Honest limits (also in android/README.md):
 - Voice replies need the phone's text-to-speech engine and the Termux:API
   app to respond; if termux-tts-speak fails, Peter falls back to espeak-ng
   and then gTTS automatically, and only goes text-only when all three fail.
-- The wake word ("--wake-word") is an energy-gated spotter, not a
-  dedicated hotword model: a loud TV can wake it, and it uses more
-  battery than idle. It is off by default.
+- The wake word ("--wake-word") uses a real on-device OpenWakeWord
+  "Hey Peter" model when one is decoded on the phone (see README),
+  and falls back to the v3.2.0 energy-gated spotter when no model is
+  found: a loud TV can wake the spotter, and it uses more battery
+  than idle. It is off by default.
 - Offline mode needs a Vosk model downloaded once (see README); without
   it Peter says so and uses Google recognition instead.
 - Fetched content (news headlines, Wikipedia text, web answers, English
@@ -44,6 +46,9 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import difflib
+import html
+import http.server
 import json
 import logging
 import math
@@ -51,6 +56,7 @@ import os
 import random
 import re
 import shutil
+import socketserver
 import struct
 import subprocess
 import sys
@@ -61,7 +67,7 @@ import xml.etree.ElementTree as ET
 from logging.handlers import RotatingFileHandler
 from urllib.parse import quote_plus, urlencode
 
-__version__ = "3.2.0"
+__version__ = "3.3.0"
 __author__ = "Alex Sharma"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -79,6 +85,25 @@ PRIVATE_PATH = os.path.normpath(os.path.join(BASE_DIR, "..", "my_info_private.js
 PIN_CONFIG_PATH = os.path.join(BASE_DIR, "peter_config.json")
 # Saved UPI payees (phone only, gitignored, never in the repo).
 PAYEES_PATH = os.path.join(BASE_DIR, "payees.json")
+# v3.3.0 local-only files (phone only, gitignored, never in the repo).
+# Same formats as the laptop side so sync can move them (see peter/sync.py).
+EXPENSES_PATH = os.path.join(BASE_DIR, "expenses.json")
+DEADLINES_PATH = os.path.join(BASE_DIR, "deadlines.json")
+CONTACTS_PATH = os.path.join(BASE_DIR, "contacts.json")
+STUDY_PATH = os.path.join(BASE_DIR, "study.json")
+VOICEPRINT_PATH = os.path.join(BASE_DIR, "voiceprint.json")
+# Downloaded ML models live in ~/.peter/ on the device, never in the repo.
+# The one exception is the shipped "Hey Peter" hotword model, which ships
+# as base64 TEXT (models/hey-peter.onnx.b64) and is decoded once on the
+# phone — the binary models/hey-peter.onnx is never in the repo.
+PETER_HOME = os.path.join(os.path.expanduser("~"), ".peter")
+HOTWORD_MODEL_NAMES = ("hey-peter.onnx", "hey_peter.onnx")
+PIPER_VOICE_DIR = os.path.join(PETER_HOME, "piper")
+PIPER_VOICE_NAMES = {
+    "hi": ("hi_IN-pratham-medium.onnx",),
+    "en": ("en_US-lessac-medium.onnx", "en_GB-alan-medium.onnx"),
+}
+VOICEPRINT_MODEL_NAMES = ("voxceleb_resnet34_LM.onnx", "wespeaker_resnet34_LM.onnx")
 
 USER_NAME = "Alex"
 ASSISTANT_NAME = "Peter"
@@ -127,425 +152,936 @@ def setup_logging() -> None:
 # UPI, PIN, security) stay in their source language for now.
 STRINGS = {
     "hi": {
-        "greeting": "{part}, {name}. मैं पीटर हूँ, आपका फोन असिस्टेंट। मैं आपकी क्या मदद कर सकता हूँ?",
-        "goodbye": "अलविदा, {name}। आपका दिन शुभ हो।",
-        "goodbye_short": "अलविदा, {name}।",
-        "unknown": "माफ़ कीजिए, मैं समझ नहीं पाया। समय पूछकर देखें, या कहें 'YouTube खोलो'।",
-        "could_not_understand": "माफ़ कीजिए, मैं रिकॉर्डिंग समझ नहीं पाया। कृपया दोबारा कोशिश करें।",
-        "could_not_record": "माफ़ कीजिए, मैं रिकॉर्ड नहीं कर पाया। माइक्रोफ़ोन की अनुमति जाँचें।",
-        "no_internet": "माफ़ कीजिए, इंटरनेट नहीं मिल रहा। आवाज़ पहचानने के लिए इंटरनेट चाहिए।",
-        "speech_not_installed": "Speech recognition इंस्टॉल नहीं है। पहले `pip install -r android/requirements.txt` चलाएँ।",
-        "flac_missing": "FLAC नहीं मिला — Termux में `pkg install flac` चलाएँ, फिर दोबारा कोशिश करें।",
-        "listening": "सुन रहा हूँ... बोलिए — जब तक आप बोलेंगे, मैं सुनता रहूँगा।",
-        "listening_fixed": "सुन रहा हूँ... बोलिए, {seconds} सेकंड रिकॉर्ड हो रहा है।",
-        "time_is": "अभी {time} बजे हैं।",
-        "date_is": "आज {date} है।",
-        "weather_is": "{city} में मौसम {condition} है।",
-        "weather_fail": "माफ़ कीजिए, मुझे {city} का मौसम नहीं मिल पाया।",
-        "weather_unreachable": "माफ़ कीजिए, मौसम सेवा से संपर्क नहीं हो पाया।",
-        "voice_needs_api": "आवाज़ के लिए Termux:API चाहिए। F-Droid से इंस्टॉल करें और माइक्रोफ़ोन की अनुमति दें।",
-        "went_wrong": "माफ़ कीजिए, कुछ गड़बड़ हो गई। कृपया दोबारा कोशिश करें।",
-        "answer_is": "जवाब है {answer}।",
-        "cannot_calculate": "माफ़ कीजिए, मैं इसका हिसाब नहीं लगा पाया।",
-        "calculate_what": "किसका हिसाब लगाऊँ?",
-        "from_web": "वेब से: {answer}",
-        "from_gemini": "Gemini AI से: {answer}",
-        "introduce": "मैं पीटर हूँ, इस फोन पर आपका पर्सनल वॉइस असिस्टेंट। मुझे {name} के लिए बनाया गया है।",
-        "thanks": "आपका स्वागत है।",
-        "dont_know_about_user": "माफ़ कीजिए, मैं Alex के बारे में ये नहीं जानता।",
-        "timer_how_long": "कितनी देर के लिए? जैसे कहें, 5 मिनट का टाइमर लगाओ।",
-        "timer_set": "{label} का टाइमर लग गया। पूरा होते ही बता दूँगा।",
-        "timer_finished": "टाइमर पूरा हुआ — {label}।",
-        "alarm_set": "{time} का अलार्म लग गया। उस समय जगा दूँगा।",
-        "alarm_fired": "अलार्म — {time} बज गए हैं। उठने का समय है!",
-        "alarm_how": "किस समय? जैसे कहें, सुबह 7 बजे का अलार्म लगाओ।",
-        "news_fail": "माफ़ कीजिए, अभी खबरें नहीं मिल पाईं। इंटरनेट जाँचकर दोबारा कोशिश करें।",
-        "news_empty": "माफ़ कीजिए, अभी खबरें नहीं मिल पाईं।",
-        "news_headlines": "ताज़ा सुर्खियाँ: {titles}।",
-        "convert_cannot": "माफ़ कीजिए, मैं {src} को {dst} में नहीं बदल सकता।",
-        "convert_result": "{value} {src}, {result} {dst} के बराबर है।",
-        "convert_how": "बताइए क्या बदलना है — जैसे, 5 km को miles में बदलो, या 100 usd को inr में बदलो।",
-        "convert_unreachable": "माफ़ कीजिए, अभी करेंसी सेवा से संपर्क नहीं हो पाया।",
-        "convert_no_rate": "माफ़ कीजिए, मुझे {dst} का रेट नहीं पता।",
-        "dictionary_fail": "माफ़ कीजिए, अभी {word} का मतलब नहीं देख पाया।",
-        "dictionary_none": "माफ़ कीजिए, मुझे {word} की परिभाषा नहीं मिली।",
-        "dictionary_result": "{word}: {definition}",
-        "jokes_not_installed": "चुटकुले वाली सुविधा इंस्टॉल नहीं है।",
-        "open_file_not_found": "माफ़ कीजिए, मुझे Downloads, Documents या DCIM में {name} नाम की फाइल नहीं मिली।",
-        "opening": "{name} खोल रहा हूँ।",
-        "open_file_failed": "मुझे ये {path} पर मिली, लेकिन मैं यहाँ से खोल नहीं पाया ({error})।",
-        "clipboard_copied": "क्लिपबोर्ड पर कॉपी हो गया।",
-        "clipboard_copy_failed": "मैं ये कॉपी नहीं कर पाया ({error})।",
-        "clipboard_read_failed": "मैं क्लिपबोर्ड पढ़ नहीं पाया ({error})।",
-        "clipboard_is": "आपका क्लिपबोर्ड कहता है: {text}",
-        "clipboard_empty": "आपका क्लिपबोर्ड खाली है।",
-        "remember_how": "बताइए क्या याद रखूँ — जैसे, याद रखो मेरा पसंदीदा रंग नीला है।",
-        "remember_saved": "ठीक है, याद रखूँगा कि आपका {label}, {value} है।",
-        "remember_failed": "माफ़ कीजिए, मैं इसे सहेज नहीं पाया।",
-        "history_empty": "अभी कोई history नहीं है। पहले कोई कमांड दीजिए।",
-        "history_list": "आपके हाल के कमांड: {items}।",
-        "reminder_how": "जैसे कहें: हर दिन सुबह 7 बजे मुझे पढ़ने की याद दिलाओ।",
-        "reminder_saved": "ठीक है, हर दिन {when} बजे आपको {task} की याद दिलाऊँगा — जब तक मैं चल रहा हूँ।",
-        "reminder_save_failed": "माफ़ कीजिए, मैं ये reminder सहेज नहीं पाया।",
-        "reminders_empty": "आपका कोई daily reminder नहीं है।",
-        "reminders_list": "आपके daily reminders: {items}।",
-        "notes_not_found": "मुझे आपके नोट्स में {word} नहीं मिला।",
-        "notes_found": "{word} वाले {count} नोट मिले: {items}।",
-        "battery_ann_on": "बैटरी announcements चालू। जब तक मैं चल रहा हूँ, हर घंटे समय और बैटरी बताऊँगा।",
-        "battery_ann_already": "बैटरी announcements पहले से चालू हैं।",
-        "battery_ann_off": "बैटरी announcements बंद।",
-        "remind_how": "ऐसे कहिए: 5 मिनट में मुझे माँ को कॉल करने की याद दिलाओ। कितनी देर, और क्या याद दिलाऊँ?",
-        "remind_set": "ठीक है, {minutes} मिनट में आपको {text} की याद दिलाऊँगा। Peter खुला रखिए — reminders तभी काम करते हैं जब मैं खुला हूँ।",
-        "reminder_fired": "याद दिलाना: {text}",
-        "open_failed": "माफ़ कीजिए, मैं {name} नहीं खोल पाया: {error}",
-        "open_unknown": "माफ़ कीजिए, मैं ये खोलना नहीं जानता।",
-        "open_api_missing": "माफ़ कीजिए, मैं {name} नहीं खोल पाया। Termux:API इंस्टॉल नहीं है — ये F-Droid से मिलता है।",
-        "search_ask": "क्या खोजूँ?",
-        "play_ask": "क्या बजाऊँ?",
-        "wiki_ask": "किसके बारे में देखूँ?",
-        "wiki_not_found": "माफ़ कीजिए, मुझे {topic} के बारे में कुछ नहीं मिला।",
-        "note_ask": "क्या लिखूँ?",
-        "note_saved": "नोट सहेज लिया।",
-        "file_ask": "कौन सी फाइल खोलूँ?",
-        "copy_ask": "क्लिपबोर्ड पर क्या कॉपी करूँ?",
-        "call_ask": "किस नंबर पर कॉल करूँ?",
-        "call_no_number": "माफ़ कीजिए, मुझे कोई सही नंबर नहीं मिला।",
-        "call_opening": "{number} के लिए डायलर खोल रहा हूँ। कॉल दबाकर बात कीजिए।",
-        "call_failed": "माफ़ कीजिए, मैं डायलर नहीं खोल पाया: {error}",
-        "sms_ask_number": "किस नंबर पर मैसेज भेजूँ?",
-        "sms_no_number": "माफ़ कीजिए, मुझे कोई सही नंबर नहीं मिला।",
-        "sms_ask_text": "मैसेज में क्या लिखूँ?",
-        "sms_opening": "{number} के लिए मैसेज तैयार है। Messages ऐप में Send दबाइए।",
-        "sms_failed": "माफ़ कीजिए, मैं Messages नहीं खोल पाया: {error}",
-        "flashlight_ask": "फ्लैशलाइट ऑन करूँ या ऑफ?",
-        "flashlight_same": "ठीक है, फ्लैशलाइट जैसी है वैसी ही रहेगी।",
-        "flashlight_set": "फ्लैशलाइट {action}।",
-        "flashlight_fail": "माफ़ कीजिए, फ्लैशलाइट काम नहीं की। Termux:API इंस्टॉल या अनुमति नहीं है: {error}",
-        "volume_read_fail": "माफ़ कीजिए, वॉल्यूम पढ़ नहीं पाया। Termux:API इंस्टॉल या अनुमति नहीं है।",
-        "volume_parse_fail": "माफ़ कीजिए, वॉल्यूम का स्तर समझ नहीं पाया।",
-        "volume_how": "कहिए वॉल्यूम बढ़ाओ, वॉल्यूम घटाओ, या म्यूट।",
-        "volume_set": "वॉल्यूम {level} कर दिया, कुल {maximum} में से।",
-        "volume_set_fail": "माफ़ कीजिए, वॉल्यूम नहीं बदल पाया: {error}",
-        "battery_read_fail": "माफ़ कीजिए, बैटरी पढ़ नहीं पाया। Termux:API इंस्टॉल या अनुमति नहीं है।",
-        "battery_parse_fail": "माफ़ कीजिए, बैटरी की जानकारी समझ नहीं पाया।",
-        "battery_no_level": "माफ़ कीजिए, बैटरी का स्तर पढ़ नहीं पाया।",
-        "battery_is": "बैटरी {percent} प्रतिशत है{extra}।",
-        "system_status": "सिस्टम स्थिति: {parts}।",
-        "ip_is": "आपका पब्लिक IP पता {ip} है।",
-        "ip_fail": "माफ़ कीजिए, आपका IP पता नहीं मिल पाया।",
-        "draft_topic_ask": "पोस्ट किस बारे में है?",
-        "draft_app_ask": "कौन सा ऐप — Instagram, Facebook या WhatsApp?",
-        "draft_saved": "{app} के लिए ड्राफ्ट सहेज लिया। मैंने {app} खोल दिया है — post-draft.txt से ड्राफ्ट कॉपी करके खुद पोस्ट कीजिए। मैं आपके लिए Post नहीं दबा सकता।",
-        "link_ask": "कौन सा लिंक जाँचूँ? पेस्ट कीजिए या बोलिए।",
-        "link_no_link": "मुझे कोई लिंक नहीं मिला।",
-        "link_verdict": "{verdict} — लिंक सुरक्षा जाँच (सिर्फ़ नियमों से, मैंने लिंक खोला नहीं)।",
-        "link_reasons": "वजह: {reasons}।",
-        "link_safe_note": "ठीक लगता है, फिर भी सावधान रहिए — ये जाँच 100 प्रतिशत गारंटी नहीं है।",
-        "link_danger_note": "इसे मत खोलिए, और वहाँ कभी OTP या पासवर्ड शेयर मत कीजिए।",
-        "phone_security_intro": "फोन सुरक्षा जाँच:",
-        "phone_security_note": "जिन चीज़ों की जाँच नहीं कर पाया, उन्हें खुद Settings या Play Store में देखिए।",
-        "password_ask": "पासवर्ड क्या है? मैं सिर्फ़ रेट करूँगा — इसे कभी स्टोर या भेजता नहीं हूँ।",
-        "password_strength": "पासवर्ड मज़बूती: {label}, 5 में से {score}।",
-        "password_tips": "सुझाव: {tips}।",
-        "password_private": "मैंने आपका पासवर्ड कहीं स्टोर या भेजा नहीं है।",
-        "malware_not_found": "मुझे {target} नहीं मिला। फोन पर कोई फाइल या फ़ोल्डर का रास्ता दीजिए।",
-        "malware_no_apk": "{folder} में कोई APK फाइल नहीं मिली।",
-        "malware_scanned": "{folder} में {count} ऐप फाइल जाँचीं।",
-        "malware_suspicious": "{name}: शक्की — {reasons}।",
-        "malware_safe": "{name}: सुरक्षित।",
-        "malware_suspicious_note": "{count} शक्की फाइल — इन्हें इंस्टॉल मत कीजिए। ये सिर्फ़ एक बुनियादी जाँच है, पूरा एंटीवायरस नहीं: असली सुरक्षा Google Play Protect और सिर्फ़ Play Store से इंस्टॉल करना है।",
-        "malware_safe_note": "कुछ शक्की नहीं मिला — लेकिन ये सिर्फ़ एक बुनियादी जाँच है, पूरा एंटीवायरस नहीं।",
-        "photo_saved": "फोटो {path} में सहेज ली।",
-        "photo_failed": "मैं फोटो नहीं ले पाया ({error})। Termux:API को कैमरा की अनुमति दीजिए और दोबारा कोशिश करें।",
-        "location_failed": "मैं आपकी लोकेशन नहीं ले पाया ({error})। GPS चालू कीजिए और Termux:API को लोकेशन की अनुमति दीजिए।",
-        "location_is": "आप {latitude} अक्षांश, {longitude} देशांतर पर हैं।",
-        "location_parse_fail": "लोकेशन का जवाब मिला, लेकिन मैं समझ नहीं पाया।",
-        "vibrate_needs_api": "वाइब्रेशन के लिए Termux:API चाहिए, जो यहाँ उपलब्ध नहीं है।",
-        "vibrating": "वाइब्रेट कर रहा हूँ।",
-        "whatsapp_no_number": "WhatsApp किस नंबर पर खोलूँ? जैसे कहें, whatsapp 9876543210 hello।",
-        "whatsapp_opened": "{number} के साथ WhatsApp चैट खोल दी। मैसेज खुद लिखिए और Send दबाइए — मैं आपके लिए मैसेज नहीं भेजता।",
-        "whatsapp_failed": "मैं WhatsApp नहीं खोल पाया ({error})।",
-        "upi_how": "रकम और किसको देना है, बताइए — जैसे, pay 500 to mom।",
-        "upi_no_payee": "मेरे पास {recipient} का UPI ID नहीं है। पहले सहेजिए: save payee {recipient} name@bank।",
-        "upi_confirm": "{amount} रुपये {recipient} ({upi_id}) को दें? हाँ कहकर अपना UPI ऐप खोलिए।",
-        "upi_confirm_big": "ये 1000 रुपये से ऊपर है — {amount} रुपये {recipient} को। क्या आप पक्का हैं? हाँ कहकर आगे बढ़िए।",
-        "upi_cancelled": "ठीक है, पेमेंट रद्द। मैंने कुछ नहीं खोला।",
-        "upi_opened": "{amount} रुपये {recipient} को देने के लिए आपका UPI ऐप खोल दिया। ऐप के अंदर अपने UPI PIN से पेमेंट पूरा कीजिए — मैं आपका UPI PIN कभी नहीं माँगता, और खुद पैसे नहीं भेज सकता।",
-        "upi_open_failed": "मैं पेमेंट लिंक नहीं खोल पाया ({error})। लिंक ये था: {link} — मैं आपका UPI PIN कभी नहीं माँगता; अगर फिर भी देना है तो लिंक खुद अपने UPI ऐप में खोलिए।",
-        "payee_how": "कहिए: save payee <name> <upi-id>। जैसे: save payee mom mom@okhdfcbank।",
-        "payee_bad_id": "{upi_id} UPI ID जैसा नहीं लगता — इसमें @ होना चाहिए, जैसे name@okhdfcbank।",
-        "payee_saved": "{name} को {upi_id} के रूप में सिर्फ़ इस फोन पर सहेज लिया। मैं payees कहीं अपलोड नहीं करता।",
-        "payee_failed": "माफ़ कीजिए, मैं ये payee सहेज नहीं पाया।",
-        "directions_ask": "कहाँ के रास्ते चाहिए?",
-        "directions_opening": "{place} के रास्ते खोल रहा हूँ।",
-        "directions_failed": "मैं रास्ते नहीं खोल पाया ({error})।",
-        "translate_how": "जैसे कहें: hello को Hindi में translate करो।",
-        "translate_unknown_lang": "माफ़ कीजिए, मुझे {language} भाषा नहीं आती। Hindi, Spanish या French आज़माएँ।",
-        "translate_unreachable": "माफ़ कीजिए, अभी अनुवाद सेवा से संपर्क नहीं हो पाया।",
-        "translate_busy": "माफ़ कीजिए, अनुवाद सेवा अभी व्यस्त है। थोड़ी देर बाद कोशिश करें।",
-        "translate_result": "{language} में: {text}",
-        "cricket_fail": "माफ़ कीजिए, अभी क्रिकेट स्कोर नहीं मिल पाया।",
-        "cricket_empty": "माफ़ कीजिए, अभी कोई लाइव क्रिकेट स्कोर नहीं है।",
-        "cricket_scores": "लाइव क्रिकेट स्कोर: {titles}।",
-        "wifi_fail": "मैं Wi-Fi स्थिति नहीं जाँच पाया ({error})।",
-        "wifi_not_connected": "लगता है आप Wi-Fi से जुड़े नहीं हैं।",
-        "wifi_on": "आप Wi-Fi {ssid} पर हैं।",
-        "speed_fail": "माफ़ कीजिए, इंटरनेट स्पीड नाप नहीं पाया। कनेक्शन जाँचिए।",
-        "speed_result": "आपकी डाउनलोड स्पीड लगभग {speed} है।",
-        "speed_ping": " Ping {ping} मिलीसेकंड है।",
-        "wallpaper_changed": "वॉलपेपर बदल दिया: {name}।",
-        "wallpaper_failed": "मैं वॉलपेपर नहीं बदल पाया ({error})।",
-        "wallpaper_none": "मुझे कोई वॉलपेपर इमेज नहीं मिली। पहले DCIM या Pictures में Wallpapers फ़ोल्डर में कुछ JPG या PNG इमेज रखिए।",
-        "voice_change_unavailable": "आवाज़ बदलना यहाँ उपलब्ध नहीं है — Termux:API कोई TTS इंजन नहीं बता पाया।",
-        "voice_change_failed": "मैं {engine} वाली आवाज़ पर नहीं जा पाया। पुरानी आवाज़ ही रहेगी।",
-        "voice_changed": "आवाज़ बदल दी: {engine}।",
-        "lock_explain": "मैं Termux से स्क्रीन लॉक नहीं कर सकता — Android सिर्फ़ पावर बटन या डिवाइस-एडमिन ऐप को ही ये करने देता है। कृपया पावर बटन दबाइए।",
-        "poweroff_explain": "मैं फोन बंद नहीं कर सकता — Android बिना root के किसी भी सामान्य ऐप को ये करने नहीं देता। कृपया पावर बटन दबाकर रखिए।",
-        "pin_ask": "आगे बढ़ने के लिए अपना PIN बताइए।",
-        "pin_wrong": "गलत PIN। दोबारा कोशिश कीजिए।",
-        "pin_wrong_3x": "तीन बार गलत PIN। रद्द कर दिया।",
-        "good_morning": "सुप्रभात, {name}। अभी {time} बजे हैं, {date} है। {weather} {news} {reminders} {classes}",
-        "briefing": "ये रही आपकी ब्रीफ़िंग, {name}। अभी {time} बजे हैं, {date} है। {weather} {news} {reminders} {classes}",
-        "briefing_weather": "{city} में मौसम {condition} है।",
-        "briefing_weather_fail": "मौसम नहीं मिल पाया।",
-        "briefing_news": "मुख्य सुर्खियाँ: {titles}।",
-        "briefing_news_fail": "अभी कोई खबर नहीं है।",
-        "briefing_reminders": "आज के आपके reminders: {items}।",
-        "briefing_no_reminders": "आज आपका कोई reminder नहीं है।",
-        "briefing_classes": "आज की आपकी क्लासें: {items}।",
-        "briefing_no_classes": "आज timetable में कोई क्लास नहीं है — timetable.json में अपनी असली क्लास टाइमिंग भरिए।",
-        "briefing_timetable_empty": "आपका timetable खाली है — timetable.json में अपनी असली क्लास टाइमिंग भरिए, फिर मैं यहाँ पढ़कर सुनाऊँगा।",
-        "gemini_on": "Gemini AI चालू हो गया। जब मुझे जवाब नहीं पता होगा, मैं Gemini से पूछूँगा। आपकी key इसी डिवाइस पर रहती है।",
-        "gemini_off": "Gemini AI बंद हो गया। अब मैं सिर्फ़ मुफ़्त वेब सर्च इस्तेमाल करूँगा।",
-        "gemini_no_key": "Gemini चालू है, लेकिन इस डिवाइस पर कोई API key नहीं है। अपनी key PETER_GEMINI_API_KEY में या gemini_key.txt में डालिए (कभी शेयर नहीं होती)।",
-        "offline_on": "ऑफ़लाइन मोड चालू हो गया। अब मैं बिना इंटरनेट के, डिवाइस पर ही सुनूँगा।",
-        "offline_off": "ऑफ़लाइन मोड बंद हो गया। अब मैं Google speech recognition इस्तेमाल करूँगा।",
-        "offline_no_model": "ऑफ़लाइन मोड के लिए पहले Vosk मॉडल चाहिए — एक बार के डाउनलोड के लिए README देखिए। अभी Google recognition पर वापस जा रहा हूँ।",
-        "sync_exported": "Sync फाइल {path} में सहेज ली। इसे खुद अपने दूसरे डिवाइस पर ले जाइए (USB, केबल या फाइल भेजकर) और वहाँ sync import कहिए। कुछ भी कहीं अपलोड नहीं हुआ।",
-        "sync_imported": "{path} से sync हो गया: {memory} यादें और {schedules} reminders मिल गए। कुछ भी कहीं अपलोड नहीं हुआ।",
-        "sync_failed": "माफ़ कीजिए, मैं ये sync फाइल पढ़ नहीं पाया।",
-        "sync_how": "कहिए: sync export — मैं एक फाइल सहेज दूँगा जिसे आप दूसरे डिवाइस पर ले जा सकते हैं। या: sync import <file>।",
-        "vad_fallback": "नोट: असली voice detection यहाँ इंस्टॉल नहीं है, इसलिए मैं आवाज़ की ज़ोर से अंदाज़ा लगा रहा हूँ। सही detection के लिए pip install webrtcvad चलाएँ।",
+        'greeting': '{part}, {name}. मैं पीटर हूँ, आपका फोन असिस्टेंट। मैं आपकी क्या मदद कर सकता हूँ?',
+        'goodbye': 'अलविदा, {name}। आपका दिन शुभ हो।',
+        'goodbye_short': 'अलविदा, {name}।',
+        'unknown': "माफ़ कीजिए, मैं समझ नहीं पाया। समय पूछकर देखें, या कहें 'YouTube खोलो'।",
+        'could_not_understand': 'माफ़ कीजिए, मैं रिकॉर्डिंग समझ नहीं पाया। कृपया दोबारा कोशिश करें।',
+        'could_not_record': 'माफ़ कीजिए, मैं रिकॉर्ड नहीं कर पाया। माइक्रोफ़ोन की अनुमति जाँचें।',
+        'no_internet': 'माफ़ कीजिए, इंटरनेट नहीं मिल रहा। आवाज़ पहचानने के लिए इंटरनेट चाहिए।',
+        'speech_not_installed': 'Speech recognition इंस्टॉल नहीं है। पहले `pip install -r android/requirements.txt` चलाएँ।',
+        'flac_missing': 'FLAC नहीं मिला — Termux में `pkg install flac` चलाएँ, फिर दोबारा कोशिश करें।',
+        'listening': 'सुन रहा हूँ... बोलिए — जब तक आप बोलेंगे, मैं सुनता रहूँगा।',
+        'listening_fixed': 'सुन रहा हूँ... बोलिए, {seconds} सेकंड रिकॉर्ड हो रहा है।',
+        'time_is': 'अभी {time} बजे हैं।',
+        'date_is': 'आज {date} है।',
+        'weather_is': '{city} में मौसम {condition} है।',
+        'weather_fail': 'माफ़ कीजिए, मुझे {city} का मौसम नहीं मिल पाया।',
+        'weather_unreachable': 'माफ़ कीजिए, मौसम सेवा से संपर्क नहीं हो पाया।',
+        'voice_needs_api': 'आवाज़ के लिए Termux:API चाहिए। F-Droid से इंस्टॉल करें और माइक्रोफ़ोन की अनुमति दें।',
+        'went_wrong': 'माफ़ कीजिए, कुछ गड़बड़ हो गई। कृपया दोबारा कोशिश करें।',
+        'answer_is': 'जवाब है {answer}।',
+        'cannot_calculate': 'माफ़ कीजिए, मैं इसका हिसाब नहीं लगा पाया।',
+        'calculate_what': 'किसका हिसाब लगाऊँ?',
+        'from_web': 'वेब से: {answer}',
+        'from_gemini': 'Gemini AI से: {answer}',
+        'introduce': 'मैं पीटर हूँ, इस फोन पर आपका पर्सनल वॉइस असिस्टेंट। मुझे {name} के लिए बनाया गया है।',
+        'thanks': 'आपका स्वागत है।',
+        'dont_know_about_user': 'माफ़ कीजिए, मैं Alex के बारे में ये नहीं जानता।',
+        'timer_how_long': 'कितनी देर के लिए? जैसे कहें, 5 मिनट का टाइमर लगाओ।',
+        'timer_set': '{label} का टाइमर लग गया। पूरा होते ही बता दूँगा।',
+        'timer_finished': 'टाइमर पूरा हुआ — {label}।',
+        'alarm_set': '{time} का अलार्म लग गया। उस समय जगा दूँगा।',
+        'alarm_fired': 'अलार्म — {time} बज गए हैं। उठने का समय है!',
+        'alarm_how': 'किस समय? जैसे कहें, सुबह 7 बजे का अलार्म लगाओ।',
+        'news_fail': 'माफ़ कीजिए, अभी खबरें नहीं मिल पाईं। इंटरनेट जाँचकर दोबारा कोशिश करें।',
+        'news_empty': 'माफ़ कीजिए, अभी खबरें नहीं मिल पाईं।',
+        'news_headlines': 'ताज़ा सुर्खियाँ: {titles}।',
+        'convert_cannot': 'माफ़ कीजिए, मैं {src} को {dst} में नहीं बदल सकता।',
+        'convert_result': '{value} {src}, {result} {dst} के बराबर है।',
+        'convert_how': 'बताइए क्या बदलना है — जैसे, 5 km को miles में बदलो, या 100 usd को inr में बदलो।',
+        'convert_unreachable': 'माफ़ कीजिए, अभी करेंसी सेवा से संपर्क नहीं हो पाया।',
+        'convert_no_rate': 'माफ़ कीजिए, मुझे {dst} का रेट नहीं पता।',
+        'dictionary_fail': 'माफ़ कीजिए, अभी {word} का मतलब नहीं देख पाया।',
+        'dictionary_none': 'माफ़ कीजिए, मुझे {word} की परिभाषा नहीं मिली।',
+        'dictionary_result': '{word}: {definition}',
+        'jokes_not_installed': 'चुटकुले वाली सुविधा इंस्टॉल नहीं है।',
+        'open_file_not_found': 'माफ़ कीजिए, मुझे Downloads, Documents या DCIM में {name} नाम की फाइल नहीं मिली।',
+        'opening': '{name} खोल रहा हूँ।',
+        'open_file_failed': 'मुझे ये {path} पर मिली, लेकिन मैं यहाँ से खोल नहीं पाया ({error})।',
+        'clipboard_copied': 'क्लिपबोर्ड पर कॉपी हो गया।',
+        'clipboard_copy_failed': 'मैं ये कॉपी नहीं कर पाया ({error})।',
+        'clipboard_read_failed': 'मैं क्लिपबोर्ड पढ़ नहीं पाया ({error})।',
+        'clipboard_is': 'आपका क्लिपबोर्ड कहता है: {text}',
+        'clipboard_empty': 'आपका क्लिपबोर्ड खाली है।',
+        'remember_how': 'बताइए क्या याद रखूँ — जैसे, याद रखो मेरा पसंदीदा रंग नीला है।',
+        'remember_saved': 'ठीक है, याद रखूँगा कि आपका {label}, {value} है।',
+        'remember_failed': 'माफ़ कीजिए, मैं इसे सहेज नहीं पाया।',
+        'history_empty': 'अभी कोई history नहीं है। पहले कोई कमांड दीजिए।',
+        'history_list': 'आपके हाल के कमांड: {items}।',
+        'reminder_how': 'जैसे कहें: हर दिन सुबह 7 बजे मुझे पढ़ने की याद दिलाओ।',
+        'reminder_saved': 'ठीक है, हर दिन {when} बजे आपको {task} की याद दिलाऊँगा — जब तक मैं चल रहा हूँ।',
+        'reminder_save_failed': 'माफ़ कीजिए, मैं ये reminder सहेज नहीं पाया।',
+        'reminders_empty': 'आपका कोई daily reminder नहीं है।',
+        'reminders_list': 'आपके daily reminders: {items}।',
+        'notes_not_found': 'मुझे आपके नोट्स में {word} नहीं मिला।',
+        'notes_found': '{word} वाले {count} नोट मिले: {items}।',
+        'battery_ann_on': 'बैटरी announcements चालू। जब तक मैं चल रहा हूँ, हर घंटे समय और बैटरी बताऊँगा।',
+        'battery_ann_already': 'बैटरी announcements पहले से चालू हैं।',
+        'battery_ann_off': 'बैटरी announcements बंद।',
+        'remind_how': 'ऐसे कहिए: 5 मिनट में मुझे माँ को कॉल करने की याद दिलाओ। कितनी देर, और क्या याद दिलाऊँ?',
+        'remind_set': 'ठीक है, {minutes} मिनट में आपको {text} की याद दिलाऊँगा। Peter खुला रखिए — reminders तभी काम करते हैं जब मैं खुला हूँ।',
+        'reminder_fired': 'याद दिलाना: {text}',
+        'open_failed': 'माफ़ कीजिए, मैं {name} नहीं खोल पाया: {error}',
+        'open_unknown': 'माफ़ कीजिए, मैं ये खोलना नहीं जानता।',
+        'open_api_missing': 'माफ़ कीजिए, मैं {name} नहीं खोल पाया। Termux:API इंस्टॉल नहीं है — ये F-Droid से मिलता है।',
+        'search_ask': 'क्या खोजूँ?',
+        'play_ask': 'क्या बजाऊँ?',
+        'wiki_ask': 'किसके बारे में देखूँ?',
+        'wiki_not_found': 'माफ़ कीजिए, मुझे {topic} के बारे में कुछ नहीं मिला।',
+        'note_ask': 'क्या लिखूँ?',
+        'note_saved': 'नोट सहेज लिया।',
+        'file_ask': 'कौन सी फाइल खोलूँ?',
+        'copy_ask': 'क्लिपबोर्ड पर क्या कॉपी करूँ?',
+        'call_ask': 'किस नंबर पर कॉल करूँ?',
+        'call_no_number': 'माफ़ कीजिए, मुझे कोई सही नंबर नहीं मिला।',
+        'call_opening': '{number} के लिए डायलर खोल रहा हूँ। कॉल दबाकर बात कीजिए।',
+        'call_failed': 'माफ़ कीजिए, मैं डायलर नहीं खोल पाया: {error}',
+        'sms_ask_number': 'किस नंबर पर मैसेज भेजूँ?',
+        'sms_no_number': 'माफ़ कीजिए, मुझे कोई सही नंबर नहीं मिला।',
+        'sms_ask_text': 'मैसेज में क्या लिखूँ?',
+        'sms_opening': '{number} के लिए मैसेज तैयार है। Messages ऐप में Send दबाइए।',
+        'sms_failed': 'माफ़ कीजिए, मैं Messages नहीं खोल पाया: {error}',
+        'flashlight_ask': 'फ्लैशलाइट ऑन करूँ या ऑफ?',
+        'flashlight_same': 'ठीक है, फ्लैशलाइट जैसी है वैसी ही रहेगी।',
+        'flashlight_set': 'फ्लैशलाइट {action}।',
+        'flashlight_fail': 'माफ़ कीजिए, फ्लैशलाइट काम नहीं की। Termux:API इंस्टॉल या अनुमति नहीं है: {error}',
+        'volume_read_fail': 'माफ़ कीजिए, वॉल्यूम पढ़ नहीं पाया। Termux:API इंस्टॉल या अनुमति नहीं है।',
+        'volume_parse_fail': 'माफ़ कीजिए, वॉल्यूम का स्तर समझ नहीं पाया।',
+        'volume_how': 'कहिए वॉल्यूम बढ़ाओ, वॉल्यूम घटाओ, या म्यूट।',
+        'volume_set': 'वॉल्यूम {level} कर दिया, कुल {maximum} में से।',
+        'volume_set_fail': 'माफ़ कीजिए, वॉल्यूम नहीं बदल पाया: {error}',
+        'battery_read_fail': 'माफ़ कीजिए, बैटरी पढ़ नहीं पाया। Termux:API इंस्टॉल या अनुमति नहीं है।',
+        'battery_parse_fail': 'माफ़ कीजिए, बैटरी की जानकारी समझ नहीं पाया।',
+        'battery_no_level': 'माफ़ कीजिए, बैटरी का स्तर पढ़ नहीं पाया।',
+        'battery_is': 'बैटरी {percent} प्रतिशत है{extra}।',
+        'system_status': 'सिस्टम स्थिति: {parts}।',
+        'ip_is': 'आपका पब्लिक IP पता {ip} है।',
+        'ip_fail': 'माफ़ कीजिए, आपका IP पता नहीं मिल पाया।',
+        'draft_topic_ask': 'पोस्ट किस बारे में है?',
+        'draft_app_ask': 'कौन सा ऐप — Instagram, Facebook या WhatsApp?',
+        'draft_saved': '{app} के लिए ड्राफ्ट सहेज लिया। मैंने {app} खोल दिया है — post-draft.txt से ड्राफ्ट कॉपी करके खुद पोस्ट कीजिए। मैं आपके लिए Post नहीं दबा सकता।',
+        'link_ask': 'कौन सा लिंक जाँचूँ? पेस्ट कीजिए या बोलिए।',
+        'link_no_link': 'मुझे कोई लिंक नहीं मिला।',
+        'link_verdict': '{verdict} — लिंक सुरक्षा जाँच (सिर्फ़ नियमों से, मैंने लिंक खोला नहीं)।',
+        'link_reasons': 'वजह: {reasons}।',
+        'link_safe_note': 'ठीक लगता है, फिर भी सावधान रहिए — ये जाँच 100 प्रतिशत गारंटी नहीं है।',
+        'link_danger_note': 'इसे मत खोलिए, और वहाँ कभी OTP या पासवर्ड शेयर मत कीजिए।',
+        'phone_security_intro': 'फोन सुरक्षा जाँच:',
+        'phone_security_note': 'जिन चीज़ों की जाँच नहीं कर पाया, उन्हें खुद Settings या Play Store में देखिए।',
+        'password_ask': 'पासवर्ड क्या है? मैं सिर्फ़ रेट करूँगा — इसे कभी स्टोर या भेजता नहीं हूँ।',
+        'password_strength': 'पासवर्ड मज़बूती: {label}, 5 में से {score}।',
+        'password_tips': 'सुझाव: {tips}।',
+        'password_private': 'मैंने आपका पासवर्ड कहीं स्टोर या भेजा नहीं है।',
+        'malware_not_found': 'मुझे {target} नहीं मिला। फोन पर कोई फाइल या फ़ोल्डर का रास्ता दीजिए।',
+        'malware_no_apk': '{folder} में कोई APK फाइल नहीं मिली।',
+        'malware_scanned': '{folder} में {count} ऐप फाइल जाँचीं।',
+        'malware_suspicious': '{name}: शक्की — {reasons}।',
+        'malware_safe': '{name}: सुरक्षित।',
+        'malware_suspicious_note': '{count} शक्की फाइल — इन्हें इंस्टॉल मत कीजिए। ये सिर्फ़ एक बुनियादी जाँच है, पूरा एंटीवायरस नहीं: असली सुरक्षा Google Play Protect और सिर्फ़ Play Store से इंस्टॉल करना है।',
+        'malware_safe_note': 'कुछ शक्की नहीं मिला — लेकिन ये सिर्फ़ एक बुनियादी जाँच है, पूरा एंटीवायरस नहीं।',
+        'photo_saved': 'फोटो {path} में सहेज ली।',
+        'photo_failed': 'मैं फोटो नहीं ले पाया ({error})। Termux:API को कैमरा की अनुमति दीजिए और दोबारा कोशिश करें।',
+        'location_failed': 'मैं आपकी लोकेशन नहीं ले पाया ({error})। GPS चालू कीजिए और Termux:API को लोकेशन की अनुमति दीजिए।',
+        'location_is': 'आप {latitude} अक्षांश, {longitude} देशांतर पर हैं।',
+        'location_parse_fail': 'लोकेशन का जवाब मिला, लेकिन मैं समझ नहीं पाया।',
+        'vibrate_needs_api': 'वाइब्रेशन के लिए Termux:API चाहिए, जो यहाँ उपलब्ध नहीं है।',
+        'vibrating': 'वाइब्रेट कर रहा हूँ।',
+        'whatsapp_no_number': 'WhatsApp किस नंबर पर खोलूँ? जैसे कहें, whatsapp 9876543210 hello।',
+        'whatsapp_opened': '{number} के साथ WhatsApp चैट खोल दी। मैसेज खुद लिखिए और Send दबाइए — मैं आपके लिए मैसेज नहीं भेजता।',
+        'whatsapp_failed': 'मैं WhatsApp नहीं खोल पाया ({error})।',
+        'upi_how': 'रकम और किसको देना है, बताइए — जैसे, pay 500 to mom।',
+        'upi_no_payee': 'मेरे पास {recipient} का UPI ID नहीं है। पहले सहेजिए: save payee {recipient} name@bank।',
+        'upi_confirm': '{amount} रुपये {recipient} ({upi_id}) को दें? हाँ कहकर अपना UPI ऐप खोलिए।',
+        'upi_confirm_big': 'ये 1000 रुपये से ऊपर है — {amount} रुपये {recipient} को। क्या आप पक्का हैं? हाँ कहकर आगे बढ़िए।',
+        'upi_cancelled': 'ठीक है, पेमेंट रद्द। मैंने कुछ नहीं खोला।',
+        'upi_opened': '{amount} रुपये {recipient} को देने के लिए आपका UPI ऐप खोल दिया। ऐप के अंदर अपने UPI PIN से पेमेंट पूरा कीजिए — मैं आपका UPI PIN कभी नहीं माँगता, और खुद पैसे नहीं भेज सकता।',
+        'upi_open_failed': 'मैं पेमेंट लिंक नहीं खोल पाया ({error})। लिंक ये था: {link} — मैं आपका UPI PIN कभी नहीं माँगता; अगर फिर भी देना है तो लिंक खुद अपने UPI ऐप में खोलिए।',
+        'payee_how': 'कहिए: save payee <name> <upi-id>। जैसे: save payee mom mom@okhdfcbank।',
+        'payee_bad_id': '{upi_id} UPI ID जैसा नहीं लगता — इसमें @ होना चाहिए, जैसे name@okhdfcbank।',
+        'payee_saved': '{name} को {upi_id} के रूप में सिर्फ़ इस फोन पर सहेज लिया। मैं payees कहीं अपलोड नहीं करता।',
+        'payee_failed': 'माफ़ कीजिए, मैं ये payee सहेज नहीं पाया।',
+        'directions_ask': 'कहाँ के रास्ते चाहिए?',
+        'directions_opening': '{place} के रास्ते खोल रहा हूँ।',
+        'directions_failed': 'मैं रास्ते नहीं खोल पाया ({error})।',
+        'translate_how': 'जैसे कहें: hello को Hindi में translate करो।',
+        'translate_unknown_lang': 'माफ़ कीजिए, मुझे {language} भाषा नहीं आती। Hindi, Spanish या French आज़माएँ।',
+        'translate_unreachable': 'माफ़ कीजिए, अभी अनुवाद सेवा से संपर्क नहीं हो पाया।',
+        'translate_busy': 'माफ़ कीजिए, अनुवाद सेवा अभी व्यस्त है। थोड़ी देर बाद कोशिश करें।',
+        'translate_result': '{language} में: {text}',
+        'cricket_fail': 'माफ़ कीजिए, अभी क्रिकेट स्कोर नहीं मिल पाया।',
+        'cricket_empty': 'माफ़ कीजिए, अभी कोई लाइव क्रिकेट स्कोर नहीं है।',
+        'cricket_scores': 'लाइव क्रिकेट स्कोर: {titles}।',
+        'wifi_fail': 'मैं Wi-Fi स्थिति नहीं जाँच पाया ({error})।',
+        'wifi_not_connected': 'लगता है आप Wi-Fi से जुड़े नहीं हैं।',
+        'wifi_on': 'आप Wi-Fi {ssid} पर हैं।',
+        'speed_fail': 'माफ़ कीजिए, इंटरनेट स्पीड नाप नहीं पाया। कनेक्शन जाँचिए।',
+        'speed_result': 'आपकी डाउनलोड स्पीड लगभग {speed} है।',
+        'speed_ping': ' Ping {ping} मिलीसेकंड है।',
+        'wallpaper_changed': 'वॉलपेपर बदल दिया: {name}।',
+        'wallpaper_failed': 'मैं वॉलपेपर नहीं बदल पाया ({error})।',
+        'wallpaper_none': 'मुझे कोई वॉलपेपर इमेज नहीं मिली। पहले DCIM या Pictures में Wallpapers फ़ोल्डर में कुछ JPG या PNG इमेज रखिए।',
+        'voice_change_unavailable': 'आवाज़ बदलना यहाँ उपलब्ध नहीं है — Termux:API कोई TTS इंजन नहीं बता पाया।',
+        'voice_change_failed': 'मैं {engine} वाली आवाज़ पर नहीं जा पाया। पुरानी आवाज़ ही रहेगी।',
+        'voice_changed': 'आवाज़ बदल दी: {engine}।',
+        'lock_explain': 'मैं Termux से स्क्रीन लॉक नहीं कर सकता — Android सिर्फ़ पावर बटन या डिवाइस-एडमिन ऐप को ही ये करने देता है। कृपया पावर बटन दबाइए।',
+        'poweroff_explain': 'मैं फोन बंद नहीं कर सकता — Android बिना root के किसी भी सामान्य ऐप को ये करने नहीं देता। कृपया पावर बटन दबाकर रखिए।',
+        'pin_ask': 'आगे बढ़ने के लिए अपना PIN बताइए।',
+        'pin_wrong': 'गलत PIN। दोबारा कोशिश कीजिए।',
+        'pin_wrong_3x': 'तीन बार गलत PIN। रद्द कर दिया।',
+        'good_morning': 'सुप्रभात, {name}। अभी {time} बजे हैं, {date} है। {weather} {news} {reminders} {classes} {deadlines}',
+        'briefing': 'ये रही आपकी ब्रीफ़िंग, {name}। अभी {time} बजे हैं, {date} है। {weather} {news} {reminders} {classes} {deadlines}',
+        'briefing_weather': '{city} में मौसम {condition} है।',
+        'briefing_weather_fail': 'मौसम नहीं मिल पाया।',
+        'briefing_news': 'मुख्य सुर्खियाँ: {titles}।',
+        'briefing_news_fail': 'अभी कोई खबर नहीं है।',
+        'briefing_reminders': 'आज के आपके reminders: {items}।',
+        'briefing_no_reminders': 'आज आपका कोई reminder नहीं है।',
+        'briefing_classes': 'आज की आपकी क्लासें: {items}।',
+        'briefing_no_classes': 'आज timetable में कोई क्लास नहीं है — timetable.json में अपनी असली क्लास टाइमिंग भरिए।',
+        'briefing_timetable_empty': 'आपका timetable खाली है — timetable.json में अपनी असली क्लास टाइमिंग भरिए, फिर मैं यहाँ पढ़कर सुनाऊँगा।',
+        'gemini_on': 'Gemini AI चालू हो गया। जब मुझे जवाब नहीं पता होगा, मैं Gemini से पूछूँगा। आपकी key इसी डिवाइस पर रहती है।',
+        'gemini_off': 'Gemini AI बंद हो गया। अब मैं सिर्फ़ मुफ़्त वेब सर्च इस्तेमाल करूँगा।',
+        'gemini_no_key': 'Gemini चालू है, लेकिन इस डिवाइस पर कोई API key नहीं है। अपनी key PETER_GEMINI_API_KEY में या gemini_key.txt में डालिए (कभी शेयर नहीं होती)।',
+        'offline_on': 'ऑफ़लाइन मोड चालू हो गया। अब मैं बिना इंटरनेट के, डिवाइस पर ही सुनूँगा।',
+        'offline_off': 'ऑफ़लाइन मोड बंद हो गया। अब मैं Google speech recognition इस्तेमाल करूँगा।',
+        'offline_no_model': 'ऑफ़लाइन मोड के लिए पहले Vosk मॉडल चाहिए — एक बार के डाउनलोड के लिए README देखिए। अभी Google recognition पर वापस जा रहा हूँ।',
+        'sync_exported': 'Sync फाइल {path} में सहेज ली। इसे खुद अपने दूसरे डिवाइस पर ले जाइए (USB, केबल या फाइल भेजकर) और वहाँ sync import कहिए। कुछ भी कहीं अपलोड नहीं हुआ।',
+        'sync_imported': '{path} से sync हो गया: {memory} यादें और {schedules} reminders मिल गए। कुछ भी कहीं अपलोड नहीं हुआ।',
+        'sync_failed': 'माफ़ कीजिए, मैं ये sync फाइल पढ़ नहीं पाया।',
+        'sync_how': 'कहिए: sync export — मैं एक फाइल सहेज दूँगा जिसे आप दूसरे डिवाइस पर ले जा सकते हैं। या: sync import <file>।',
+        'vad_fallback': 'नोट: असली voice detection यहाँ इंस्टॉल नहीं है, इसलिए मैं आवाज़ की ज़ोर से अंदाज़ा लगा रहा हूँ। सही detection के लिए pip install webrtcvad चलाएँ।',
+        'greet': '{part}, {name}. मैं {assistant} हूँ, आपका पर्सनल असिस्टेंट। मैं आपकी क्या मदद कर सकता हूँ?',
+        'hello': '{part}, {name}. मैं आपकी क्या मदद कर सकता हूँ?',
+        'wake_reply': 'जी, {name}?',
+        'currency_result': '{amount} {src}, {converted} {dst} के बराबर है।',
+        'recall_empty': "मुझे अभी कुछ याद नहीं है। 'याद रखो...' कहकर सिखाइए।",
+        'recall_list': 'मुझे याद है: {items}।',
+        'recall_one': 'आपका {label}, {value} है।',
+        'help_intro': 'मैं ये सब कर सकता हूँ: {items}।',
+        'brightness_needs_pkg': 'ब्राइटनेस बदलने के लिए screen-brightness-control पैकेज चाहिए, जो इंस्टॉल नहीं है।',
+        'brightness_how': 'ब्राइटनेस कितनी रखूँ — जैसे, ब्राइटनेस 70 प्रतिशत, या ब्राइटनेस बढ़ाओ।',
+        'brightness_set': 'ब्राइटनेस {target} प्रतिशत कर दी।',
+        'brightness_fail': 'माफ़ कीजिए, इस कंप्यूटर पर ब्राइटनेस नहीं बदल पाया। ये Windows पर काम करता है।',
+        'window_how': 'जैसे कहें: विंडो छोटी करो, Chrome पर जाओ, या विंडो बंद करो।',
+        'window_unavailable': 'विंडो मैनेजमेंट इस कंप्यूटर पर उपलब्ध नहीं है। ये Windows पर काम करता है।',
+        'window_not_found': 'मुझे कोई खुली विंडो नहीं मिली।',
+        'window_minimised': 'विंडो छोटी कर दी।',
+        'window_closed': 'विंडो बंद कर दी।',
+        'window_switch_which': 'किस ऐप पर जाऊँ?',
+        'window_app_not_found': 'मुझे {app} की विंडो नहीं मिली।',
+        'window_switched': '{title} पर चला गया।',
+        'window_fail': 'माफ़ कीजिए, इस कंप्यूटर पर विंडो नहीं संभाल पाया। ये Windows पर काम करता है।',
+        'wifi_needs_windows': 'Wi-Fi स्थिति के लिए Windows (netsh) चाहिए। इस कंप्यूटर पर मैं जाँच नहीं सकता।',
+        'wifi_signal': ' सिग्नल {signal} है।',
+        'voice_needs_mode': 'आवाज़ बदलने के लिए वॉइस मोड चाहिए — टेक्स्ट मोड में कोई आवाज़ नहीं होती।',
+        'stop_talking': 'ठीक है, मैं चुप हो जाता हूँ।',
+        'dashboard_open': 'डैशबोर्ड खुल गया।',
+        'dashboard_fail': 'माफ़ कीजिए, यहाँ डैशबोर्ड नहीं खुल पाया — इसके लिए स्क्रीन चाहिए। ये आपके Windows लैपटॉप पर काम करता है।',
+        'search_google': 'Google पर {topic} खोज रहा हूँ।',
+        'play_music': 'आपके म्यूज़िक से {song} बजा रहा हूँ।',
+        'play_music_failed': 'आपके म्यूज़िक में {file} मिला, लेकिन मैं यहाँ से बजा नहीं पाया।',
+        'play_youtube': 'YouTube पर {song} बजा रहा हूँ।',
+        'screenshot_not_installed': 'स्क्रीनशॉट वाली सुविधा इंस्टॉल नहीं है।',
+        'screenshot_saved': 'स्क्रीनशॉट सहेज लिया।',
+        'volume_not_installed': 'वॉल्यूम वाली सुविधा इंस्टॉल नहीं है।',
+        'volume_muted': 'वॉल्यूम बंद कर दिया।',
+        'volume_up': 'वॉल्यूम बढ़ा दिया।',
+        'volume_down': 'वॉल्यूम कम कर दिया।',
+        'locking': 'स्क्रीन लॉक कर रहा हूँ।',
+        'system_needs_psutil': 'सिस्टम स्थिति के लिए psutil पैकेज चाहिए, जो इंस्टॉल नहीं है।',
+        'power_confirm': 'क्या आप सच में लैपटॉप {action} करना चाहते हैं? हाँ कहकर पुष्टि करें।',
+        'power_doing': 'ठीक है, अभी {action} कर रहा हूँ। अलविदा, {name}।',
+        'power_cancelled': 'ठीक है, रद्द कर दिया।',
+        'did_you_mean': "क्या आपका मतलब '{suggestion}' था?",
+        'contact_no_contact': 'माफ़ कीजिए, मुझे आपके contacts में {name} नहीं मिला।',
+        'contact_which': 'मुझे एक से ज़्यादा मिले: {names}। कौन सा?',
+        'contact_number_is': '{name} का नंबर {number} है।',
+        'contacts_empty': 'आपकी contacts फ़ाइल खाली है — पहले contacts.json में नाम भरिए।',
+        'contacts_how': 'पहले contacts.json में contact भरिए — contacts.example.json देखिए।',
+        'sms_not_on_laptop': 'SMS फ़ोन वाली सुविधा है — ये लैपटॉप पर काम नहीं करती।',
+        'expense_saved': '{amount} रुपये {note} के लिए सहेज लिए।',
+        'expense_how': 'रकम बताइए — जैसे, खर्चा 100 चाय।',
+        'expense_today': 'आज आपने {amount} रुपये खर्च किए।',
+        'expense_month': 'इस महीने आपने {amount} रुपये खर्च किए, {count} खर्चों में।',
+        'expense_summary': 'इस महीने: {amount} रुपये, {count} खर्चों में। {breakdown}',
+        'expense_empty': 'अभी कोई खर्चा दर्ज नहीं है।',
+        'expense_deleted': '{amount} रुपये {note} वाला खर्चा मिटा दिया।',
+        'expense_delete_how': 'कौन सा खर्चा? जैसे कहें, delete expense 1।',
+        'expense_not_found': 'मैं ये खर्चा नहीं पा सका।',
+        'study_started': 'स्टडी मोड चालू — 25 मिनट ध्यान, फिर 5 मिनट का ब्रेक। शुभकामनाएँ!',
+        'study_already': 'एक स्टडी सेशन पहले से चल रहा है।',
+        'study_focus_done': '25 मिनट पूरे — शाबाश! अब 5 मिनट का ब्रेक लीजिए।',
+        'study_break_done': 'ब्रेक खत्म — वापस पढ़ाई! एक और राउंड के लिए स्टडी मोड कहिए।',
+        'study_today': 'आज आपने {count} फोकस सेशन पूरे किए।',
+        'study_stopped': 'स्टडी मोड बंद कर दिया।',
+        'deadline_saved': 'ठीक है, याद रखूँगा: {subject}, {date} को बाकी है।',
+        'deadline_how': 'विषय और तारीख बताइए — जैसे, assignment dbms 10 december yaad rakhna।',
+        'deadlines_empty': 'आपकी कोई deadline सहेजी नहीं है।',
+        'deadlines_list': 'आपकी deadlines: {items}।',
+        'exam_set': 'परीक्षा सहेज ली: {subject}, {date} को।',
+        'exam_countdown': 'आपकी {subject} परीक्षा {date} को है, {days} दिन बाकी हैं।',
+        'exam_countdown_today': 'आपकी {subject} परीक्षा आज है!',
+        'exam_none': 'अभी कोई परीक्षा तारीख सहेजी नहीं है। जैसे कहें, exam on 15 january।',
+        'briefing_deadlines': 'आने वाली deadlines: {items}।',
+        'briefing_no_deadlines': 'कोई deadline आने वाली नहीं है।',
+        'dashboard_web_open': 'वेब डैशबोर्ड {url} पर चल रहा है। ब्राउज़र में खोलिए।',
+        'hotword_on': "वेक वर्ड चालू है — 'Hey Peter' कहिए और मैं सुनूँगा।",
+        'hotword_off': 'वेक वर्ड बंद है।',
+        'hotword_no_model': 'वेक वर्ड के लिए पहले हॉटवर्ड मॉडल चाहिए — ट्रेनिंग के लिए README देखिए। अभी सामान्य सुनने पर वापस जा रहा हूँ।',
+        'hotword_model_found': "हॉटवर्ड मॉडल लोड हो गया — मैं 'Hey Peter' सुनूँगा।",
+        'piper_on': 'Piper आवाज़ चालू है — अब मैं प्राकृतिक हिंदी आवाज़ में बोलूँगा।',
+        'piper_off': 'Piper आवाज़ बंद है — वापस सामान्य आवाज़ पर।',
+        'piper_no_model': 'Piper के लिए पहले उसका वॉइस मॉडल चाहिए — एक बार के डाउनलोड के लिए README देखिए।',
+        'voice_enroll_start': "मैं आपकी आवाज़ सीखूँगा। जब मैं कहूँ, 'Hey Peter' तीन बार कहिए।",
+        'voice_enroll_say': "'Hey Peter' कहिए — सैंपल {n} of 3।",
+        'voice_enroll_done': 'हो गया — मैंने आपकी आवाज़ सीख ली। अब संवेदनशील कामों से पहले जाँच होगी कि आप ही हैं।',
+        'voice_enroll_failed': 'माफ़ कीजिए, मैं आपकी आवाज़ सीख नहीं पाया। शांत जगह पर दोबारा कोशिश कीजिए।',
+        'voice_no_model': 'आवाज़ जाँच के लिए पहले स्पीकर मॉडल चाहिए — एक बार के डाउनलोड के लिए README देखिए। इसकी जगह आपका PIN इस्तेमाल कर रहा हूँ।',
+        'voice_not_you': 'ये आपकी आवाज़ नहीं लगती, इसलिए मैं ये नहीं करूँगा।',
+        'voice_check_failed': 'माफ़ कीजिए, अभी आपकी आवाज़ जाँच नहीं पाया।',
+        'voice_not_enrolled': "आपकी आवाज़ अभी सीखी नहीं है। पहले 'learn my voice' कहिए।",
+        'voice_enroll_text_mode': 'आवाज़ सीखने के लिए वॉइस मोड चाहिए — टेक्स्ट मोड में मैं आपको सुन नहीं सकता।',
+        'lang_set': 'भाषा {language} कर दी।',
+        'lang_unknown': 'माफ़ कीजिए, मुझे ये भाषा नहीं आती। Hindi, English या Bhojpuri आज़माएँ।',
+        'sms_read_fail': 'माफ़ कीजिए, मैं मैसेज पढ़ नहीं पाया। Termux:API को SMS की अनुमति दीजिए।',
+        'sms_none': 'कोई नया मैसेज नहीं है।',
+        'sms_from': '{sender} का मैसेज:',
+        'sms_reply_how': 'किसको जवाब दूँ? पहले कोई मैसेज पढ़िए — जैसे कहें, मेरे message padho।',
+        'sms_sent': 'मैसेज भेज दिया।',
+        'sms_send_failed': 'माफ़ कीजिए, मैं मैसेज भेज नहीं पाया: {error}।',
     },
     "en": {
-        "greeting": "{part}, {name}. I am Peter, your phone assistant. How can I help you?",
-        "goodbye": "Goodbye, {name}. Have a great day.",
-        "goodbye_short": "Goodbye, {name}.",
-        "unknown": "Sorry, I did not understand that. Try asking for the time, or say open YouTube.",
-        "could_not_understand": "Sorry, I could not understand the recording. Please try again.",
-        "could_not_record": "Sorry, I could not record. Check the microphone permission.",
-        "no_internet": "Sorry, I could not reach the internet. Voice recognition needs internet.",
-        "speech_not_installed": "Speech recognition is not installed. Run pip install -r android/requirements.txt first.",
-        "flac_missing": "FLAC is missing — run `pkg install flac` in Termux, then try again.",
-        "listening": "Listening... speak — I will keep listening as long as you talk.",
-        "listening_fixed": "Listening... (speak now, recording {seconds} seconds)",
-        "time_is": "It is {time}.",
-        "date_is": "Today is {date}.",
-        "weather_is": "In {city}, the weather is {condition}.",
-        "weather_fail": "Sorry, I could not get the weather for {city}.",
-        "weather_unreachable": "Sorry, I could not reach the weather service.",
-        "voice_needs_api": "Voice needs Termux:API. Please install it from F-Droid and allow the microphone permission.",
-        "went_wrong": "Sorry, something went wrong. Please try again.",
-        "answer_is": "The answer is {answer}.",
-        "cannot_calculate": "Sorry, I could not calculate that.",
-        "calculate_what": "What should I calculate?",
-        "from_web": "From the web: {answer}",
-        "from_gemini": "From Gemini AI: {answer}",
-        "introduce": "I am Peter, your personal voice assistant on this phone. I was built for {name}.",
-        "thanks": "You are welcome, sir.",
-        "dont_know_about_user": "Sorry, I don't know that about Alex.",
-        "timer_how_long": "For how long? Say, for example, set a timer for 5 minutes.",
-        "timer_set": "Timer set for {label}. I will tell you when it finishes.",
-        "timer_finished": "Timer finished — {label}.",
-        "alarm_set": "Alarm set for {time}. I will wake you then.",
-        "alarm_fired": "Alarm — it is {time}. Time to wake up!",
-        "alarm_how": "At what time? Say, for example, set an alarm for 7 am.",
-        "news_fail": "Sorry, I could not fetch the news right now. Check your internet and try again.",
-        "news_empty": "Sorry, I could not fetch the news right now.",
-        "news_headlines": "Here are the latest headlines: {titles}.",
-        "convert_cannot": "Sorry, I cannot convert {src} to {dst}.",
-        "convert_result": "{value} {src} is {result} {dst}.",
-        "convert_how": "Tell me what to convert — for example, convert 5 km to miles, or convert 100 usd to inr.",
-        "convert_unreachable": "Sorry, I could not reach the currency service right now.",
-        "convert_no_rate": "Sorry, I do not know the rate for {dst}.",
-        "dictionary_fail": "Sorry, I could not look up {word} right now.",
-        "dictionary_none": "Sorry, I could not find a definition for {word}.",
-        "dictionary_result": "{word}: {definition}",
-        "jokes_not_installed": "The jokes feature is not installed.",
-        "open_file_not_found": "Sorry, I could not find a file named {name} in Downloads, Documents or DCIM.",
-        "opening": "Opening {name}.",
-        "open_file_failed": "Found it at {path}, but I could not open it here ({error}).",
-        "clipboard_copied": "Copied to the clipboard.",
-        "clipboard_copy_failed": "I could not copy that ({error}).",
-        "clipboard_read_failed": "I could not read the clipboard ({error}).",
-        "clipboard_is": "Your clipboard says: {text}",
-        "clipboard_empty": "Your clipboard is empty.",
-        "remember_how": "Tell me what to remember — for example, remember that my favourite colour is blue.",
-        "remember_saved": "Okay, I will remember that your {label} is {value}.",
-        "remember_failed": "Sorry, I could not save that.",
-        "history_empty": "No history yet. Give me a command first.",
-        "history_list": "Your recent commands: {items}.",
-        "reminder_how": "Say, for example: remind me every day at 7 am to study.",
-        "reminder_saved": "Okay, I will remind you every day at {when} to {task} — while I am running.",
-        "reminder_save_failed": "Sorry, I could not save that reminder.",
-        "reminders_empty": "You have no daily reminders set.",
-        "reminders_list": "Your daily reminders: {items}.",
-        "notes_not_found": "I did not find {word} in your notes.",
-        "notes_found": "Found {count} note(s) with {word}: {items}.",
-        "battery_ann_on": "Battery announcements on. I will tell you the time and battery level every hour while I am running.",
-        "battery_ann_already": "Battery announcements are already on.",
-        "battery_ann_off": "Battery announcements off.",
-        "remind_how": "Say it like this: remind me in 5 minutes to call mom. How long, and what should I remind you about?",
-        "remind_set": "Okay, I will remind you in {minutes} minutes to {text}. Keep Peter running — reminders only work while I am open.",
-        "reminder_fired": "Reminder: {text}",
-        "open_failed": "Sorry, I could not open {name}: {error}",
-        "open_unknown": "Sorry, I do not know how to open that yet.",
-        "open_api_missing": "Sorry, I could not open {name}. Termux:API may not be installed — it comes from F-Droid.",
-        "search_ask": "What should I search for?",
-        "play_ask": "What should I play?",
-        "wiki_ask": "What should I look up on Wikipedia?",
-        "wiki_not_found": "Sorry, I could not find anything about {topic}.",
-        "note_ask": "What should I write down?",
-        "note_saved": "Note saved.",
-        "file_ask": "Which file should I open?",
-        "copy_ask": "What should I copy to the clipboard?",
-        "call_ask": "What number should I call?",
-        "call_no_number": "Sorry, I did not get a valid number.",
-        "call_opening": "Opening the dialler for {number}. Press Call when ready.",
-        "call_failed": "Sorry, I could not open the dialler: {error}",
-        "sms_ask_number": "What number should I text?",
-        "sms_no_number": "Sorry, I did not get a valid number.",
-        "sms_ask_text": "What should the message say?",
-        "sms_opening": "Message ready for {number}. Press Send in the Messages app.",
-        "sms_failed": "Sorry, I could not open Messages: {error}",
-        "flashlight_ask": "Should the flashlight be on or off?",
-        "flashlight_same": "Okay, leaving the flashlight as it is.",
-        "flashlight_set": "Flashlight {action}.",
-        "flashlight_fail": "Sorry, the flashlight did not work. Termux:API may not be installed or allowed: {error}",
-        "volume_read_fail": "Sorry, I could not read the volume. Termux:API may not be installed or allowed.",
-        "volume_parse_fail": "Sorry, I could not understand the volume levels.",
-        "volume_how": "Say volume up, volume down, or mute.",
-        "volume_set": "Volume set to {level} out of {maximum}.",
-        "volume_set_fail": "Sorry, I could not set the volume: {error}",
-        "battery_read_fail": "Sorry, I could not read the battery. Termux:API may not be installed or allowed.",
-        "battery_parse_fail": "Sorry, I could not understand the battery information.",
-        "battery_no_level": "Sorry, I could not read the battery level.",
-        "battery_is": "Battery is at {percent} percent{extra}.",
-        "system_status": "System status: {parts}.",
-        "ip_is": "Your public IP address is {ip}.",
-        "ip_fail": "Sorry, I could not find your IP address.",
-        "draft_topic_ask": "What is the post about?",
-        "draft_app_ask": "Which app — Instagram, Facebook or WhatsApp?",
-        "draft_saved": "Draft saved for {app}. I opened {app} — copy the draft from post-draft.txt and post it yourself. I cannot press Post for you.",
-        "link_ask": "Which link should I check? Paste it or say it.",
-        "link_no_link": "I did not get a link to check.",
-        "link_verdict": "{verdict} — link safety check (rule-based only, I did not open the link).",
-        "link_reasons": "Reasons: {reasons}.",
-        "link_safe_note": "It looks okay, but stay careful — this check is not a 100 percent guarantee.",
-        "link_danger_note": "Do not open it, and never share OTP or passwords there.",
-        "phone_security_intro": "Phone security check:",
-        "phone_security_note": "For the things I could not check, look in Settings or the Play Store yourself.",
-        "password_ask": "What is the password? I will only rate it — I never store or send it.",
-        "password_strength": "Password strength: {label}, {score} out of 5.",
-        "password_tips": "Tips: {tips}.",
-        "password_private": "I did not store or send your password anywhere.",
-        "malware_not_found": "I could not find {target}. Give me a file or folder path on the phone.",
-        "malware_no_apk": "No APK files found in {folder}.",
-        "malware_scanned": "Scanned {count} app file(s) in {folder}.",
-        "malware_suspicious": "{name}: SUSPICIOUS — {reasons}.",
-        "malware_safe": "{name}: SAFE.",
-        "malware_suspicious_note": "{count} suspicious file(s) — do not install them. This is a basic check, not a full antivirus: real protection is Google Play Protect plus installing only from the Play Store.",
-        "malware_safe_note": "Nothing suspicious found — but this is only a basic check, not a full antivirus.",
-        "photo_saved": "Photo saved to {path}.",
-        "photo_failed": "I could not take a photo ({error}). Allow camera permission for Termux:API and try again.",
-        "location_failed": "I could not get your location ({error}). Turn on GPS and allow location permission for Termux:API.",
-        "location_is": "You are at latitude {latitude}, longitude {longitude}.",
-        "location_parse_fail": "I got a location reply I could not understand.",
-        "vibrate_needs_api": "Vibration needs Termux:API, which is not available here.",
-        "vibrating": "Vibrating.",
-        "whatsapp_no_number": "Which number should I open on WhatsApp? Say, for example, whatsapp 9876543210 hello.",
-        "whatsapp_opened": "Opened a WhatsApp chat with {number}. Type your message and press send yourself — I never send messages for you.",
-        "whatsapp_failed": "I could not open WhatsApp ({error}).",
-        "upi_how": "Tell me the amount and who to pay — for example, pay 500 to mom.",
-        "upi_no_payee": "I do not have a UPI ID for {recipient}. Save it first with: save payee {recipient} name@bank.",
-        "upi_confirm": "Pay {amount} rupees to {recipient} ({upi_id})? Say yes to open your UPI app.",
-        "upi_confirm_big": "This is above 1000 rupees — {amount} rupees to {recipient}. Are you sure? Say yes to continue.",
-        "upi_cancelled": "Okay, payment cancelled. I did not open anything.",
-        "upi_opened": "Opened your UPI app to pay {amount} rupees to {recipient}. Complete the payment inside the app with your own UPI PIN — I never ask for or handle your UPI PIN, and I cannot send money myself.",
-        "upi_open_failed": "I could not open the payment link ({error}). The link was: {link} — I never ask for or handle your UPI PIN; open the link in your UPI app yourself if you still want to pay.",
-        "payee_how": "Say: save payee <name> <upi-id>. For example: save payee mom mom@okhdfcbank.",
-        "payee_bad_id": "{upi_id} does not look like a UPI ID — it must contain @, like name@okhdfcbank.",
-        "payee_saved": "Saved {name} as {upi_id} on this phone only. I never upload payees anywhere.",
-        "payee_failed": "Sorry, I could not save that payee.",
-        "directions_ask": "Directions to where?",
-        "directions_opening": "Opening directions to {place}.",
-        "directions_failed": "I could not open directions ({error}).",
-        "translate_how": "Say, for example: translate hello to Hindi.",
-        "translate_unknown_lang": "Sorry, I do not know the language {language}. Try Hindi, Spanish or French.",
-        "translate_unreachable": "Sorry, I could not reach the translation service right now.",
-        "translate_busy": "Sorry, the translation service is busy right now. Try again later.",
-        "translate_result": "In {language}: {text}",
-        "cricket_fail": "Sorry, I could not fetch the cricket scores right now.",
-        "cricket_empty": "Sorry, there are no live cricket scores right now.",
-        "cricket_scores": "Live cricket scores: {titles}.",
-        "wifi_fail": "I could not check the Wi-Fi status ({error}).",
-        "wifi_not_connected": "You do not seem to be connected to Wi-Fi.",
-        "wifi_on": "You are on Wi-Fi {ssid}.",
-        "speed_fail": "Sorry, I could not measure your internet speed. Check your connection.",
-        "speed_result": "Your download speed is about {speed}.",
-        "speed_ping": " Ping is {ping} milliseconds.",
-        "wallpaper_changed": "Wallpaper changed to {name}.",
-        "wallpaper_failed": "I could not set the wallpaper ({error}).",
-        "wallpaper_none": "I did not find any wallpaper images. Put some JPG or PNG images in the Wallpapers folder in your DCIM or Pictures folder first.",
-        "voice_change_unavailable": "Voice changing is not available here — Termux:API could not list any TTS engines.",
-        "voice_change_failed": "I could not switch to the voice {engine}. Keeping the current voice.",
-        "voice_changed": "Voice changed to {engine}.",
-        "lock_explain": "I cannot lock the screen from Termux — Android only allows the power button or a device-admin app to do that. Please press the power button.",
-        "poweroff_explain": "I cannot switch the phone off — Android does not let any normal app do that without root. Please hold the power button.",
-        "pin_ask": "Please tell me your PIN to continue.",
-        "pin_wrong": "Wrong PIN. Please try again.",
-        "pin_wrong_3x": "Wrong PIN three times. Cancelled.",
-        "good_morning": "Good morning, {name}. It is {time} on {date}. {weather} {news} {reminders} {classes}",
-        "briefing": "Here is your briefing, {name}. It is {time} on {date}. {weather} {news} {reminders} {classes}",
-        "briefing_weather": "In {city}, the weather is {condition}.",
-        "briefing_weather_fail": "I could not get the weather.",
-        "briefing_news": "Top headlines: {titles}.",
-        "briefing_news_fail": "No news right now.",
-        "briefing_reminders": "Your reminders today: {items}.",
-        "briefing_no_reminders": "You have no reminders today.",
-        "briefing_classes": "Your classes today: {items}.",
-        "briefing_no_classes": "No classes in your timetable today — fill timetable.json with your real class timings.",
-        "briefing_timetable_empty": "Your timetable is empty — fill timetable.json with your real class timings and I will read them here.",
-        "gemini_on": "Gemini AI is on. I will ask Gemini when I do not know an answer. Your key stays on this device.",
-        "gemini_off": "Gemini AI is off. I will only use the free web search.",
-        "gemini_no_key": "Gemini is on, but I have no API key on this device. Put your key in the PETER_GEMINI_API_KEY environment variable or in gemini_key.txt (never shared).",
-        "offline_on": "Offline mode is on. I will use on-device speech recognition — no internet needed for listening.",
-        "offline_off": "Offline mode is off. I will use Google speech recognition.",
-        "offline_no_model": "Offline mode needs a Vosk model first — see the README for the one-time download. Falling back to Google recognition.",
-        "sync_exported": "Sync file saved to {path}. Move it to your other device yourself (USB, cable or as a file) and say sync import there. Nothing was uploaded anywhere.",
-        "sync_imported": "Sync imported from {path}: {memory} memories and {schedules} reminders merged. Nothing was uploaded anywhere.",
-        "sync_failed": "Sorry, I could not read that sync file.",
-        "sync_how": "Say: sync export, and I will save a file you can move to your other device. Or: sync import <file>.",
-        "vad_fallback": "Note: real voice detection is not installed here, so I am using loudness instead. Install webrtcvad for proper voice detection.",
+        'greeting': '{part}, {name}. I am Peter, your phone assistant. How can I help you?',
+        'goodbye': 'Goodbye, {name}. Have a great day.',
+        'goodbye_short': 'Goodbye, {name}.',
+        'unknown': 'Sorry, I did not understand that. Try asking for the time, or say open YouTube.',
+        'could_not_understand': 'Sorry, I could not understand the recording. Please try again.',
+        'could_not_record': 'Sorry, I could not record. Check the microphone permission.',
+        'no_internet': 'Sorry, I could not reach the internet. Voice recognition needs internet.',
+        'speech_not_installed': 'Speech recognition is not installed. Run pip install -r android/requirements.txt first.',
+        'flac_missing': 'FLAC is missing — run `pkg install flac` in Termux, then try again.',
+        'listening': 'Listening... speak — I will keep listening as long as you talk.',
+        'listening_fixed': 'Listening... (speak now, recording {seconds} seconds)',
+        'time_is': 'It is {time}.',
+        'date_is': 'Today is {date}.',
+        'weather_is': 'In {city}, the weather is {condition}.',
+        'weather_fail': 'Sorry, I could not get the weather for {city}.',
+        'weather_unreachable': 'Sorry, I could not reach the weather service.',
+        'voice_needs_api': 'Voice needs Termux:API. Please install it from F-Droid and allow the microphone permission.',
+        'went_wrong': 'Sorry, something went wrong. Please try again.',
+        'answer_is': 'The answer is {answer}.',
+        'cannot_calculate': 'Sorry, I could not calculate that.',
+        'calculate_what': 'What should I calculate?',
+        'from_web': 'From the web: {answer}',
+        'from_gemini': 'From Gemini AI: {answer}',
+        'introduce': 'I am Peter, your personal voice assistant on this phone. I was built for {name}.',
+        'thanks': 'You are welcome, sir.',
+        'dont_know_about_user': "Sorry, I don't know that about Alex.",
+        'timer_how_long': 'For how long? Say, for example, set a timer for 5 minutes.',
+        'timer_set': 'Timer set for {label}. I will tell you when it finishes.',
+        'timer_finished': 'Timer finished — {label}.',
+        'alarm_set': 'Alarm set for {time}. I will wake you then.',
+        'alarm_fired': 'Alarm — it is {time}. Time to wake up!',
+        'alarm_how': 'At what time? Say, for example, set an alarm for 7 am.',
+        'news_fail': 'Sorry, I could not fetch the news right now. Check your internet and try again.',
+        'news_empty': 'Sorry, I could not fetch the news right now.',
+        'news_headlines': 'Here are the latest headlines: {titles}.',
+        'convert_cannot': 'Sorry, I cannot convert {src} to {dst}.',
+        'convert_result': '{value} {src} is {result} {dst}.',
+        'convert_how': 'Tell me what to convert — for example, convert 5 km to miles, or convert 100 usd to inr.',
+        'convert_unreachable': 'Sorry, I could not reach the currency service right now.',
+        'convert_no_rate': 'Sorry, I do not know the rate for {dst}.',
+        'dictionary_fail': 'Sorry, I could not look up {word} right now.',
+        'dictionary_none': 'Sorry, I could not find a definition for {word}.',
+        'dictionary_result': '{word}: {definition}',
+        'jokes_not_installed': 'The jokes feature is not installed.',
+        'open_file_not_found': 'Sorry, I could not find a file named {name} in Downloads, Documents or DCIM.',
+        'opening': 'Opening {name}.',
+        'open_file_failed': 'Found it at {path}, but I could not open it here ({error}).',
+        'clipboard_copied': 'Copied to the clipboard.',
+        'clipboard_copy_failed': 'I could not copy that ({error}).',
+        'clipboard_read_failed': 'I could not read the clipboard ({error}).',
+        'clipboard_is': 'Your clipboard says: {text}',
+        'clipboard_empty': 'Your clipboard is empty.',
+        'remember_how': 'Tell me what to remember — for example, remember that my favourite colour is blue.',
+        'remember_saved': 'Okay, I will remember that your {label} is {value}.',
+        'remember_failed': 'Sorry, I could not save that.',
+        'history_empty': 'No history yet. Give me a command first.',
+        'history_list': 'Your recent commands: {items}.',
+        'reminder_how': 'Say, for example: remind me every day at 7 am to study.',
+        'reminder_saved': 'Okay, I will remind you every day at {when} to {task} — while I am running.',
+        'reminder_save_failed': 'Sorry, I could not save that reminder.',
+        'reminders_empty': 'You have no daily reminders set.',
+        'reminders_list': 'Your daily reminders: {items}.',
+        'notes_not_found': 'I did not find {word} in your notes.',
+        'notes_found': 'Found {count} note(s) with {word}: {items}.',
+        'battery_ann_on': 'Battery announcements on. I will tell you the time and battery level every hour while I am running.',
+        'battery_ann_already': 'Battery announcements are already on.',
+        'battery_ann_off': 'Battery announcements off.',
+        'remind_how': 'Say it like this: remind me in 5 minutes to call mom. How long, and what should I remind you about?',
+        'remind_set': 'Okay, I will remind you in {minutes} minutes to {text}. Keep Peter running — reminders only work while I am open.',
+        'reminder_fired': 'Reminder: {text}',
+        'open_failed': 'Sorry, I could not open {name}: {error}',
+        'open_unknown': 'Sorry, I do not know how to open that yet.',
+        'open_api_missing': 'Sorry, I could not open {name}. Termux:API may not be installed — it comes from F-Droid.',
+        'search_ask': 'What should I search for?',
+        'play_ask': 'What should I play?',
+        'wiki_ask': 'What should I look up on Wikipedia?',
+        'wiki_not_found': 'Sorry, I could not find anything about {topic}.',
+        'note_ask': 'What should I write down?',
+        'note_saved': 'Note saved.',
+        'file_ask': 'Which file should I open?',
+        'copy_ask': 'What should I copy to the clipboard?',
+        'call_ask': 'What number should I call?',
+        'call_no_number': 'Sorry, I did not get a valid number.',
+        'call_opening': 'Opening the dialler for {number}. Press Call when ready.',
+        'call_failed': 'Sorry, I could not open the dialler: {error}',
+        'sms_ask_number': 'What number should I text?',
+        'sms_no_number': 'Sorry, I did not get a valid number.',
+        'sms_ask_text': 'What should the message say?',
+        'sms_opening': 'Message ready for {number}. Press Send in the Messages app.',
+        'sms_failed': 'Sorry, I could not open Messages: {error}',
+        'flashlight_ask': 'Should the flashlight be on or off?',
+        'flashlight_same': 'Okay, leaving the flashlight as it is.',
+        'flashlight_set': 'Flashlight {action}.',
+        'flashlight_fail': 'Sorry, the flashlight did not work. Termux:API may not be installed or allowed: {error}',
+        'volume_read_fail': 'Sorry, I could not read the volume. Termux:API may not be installed or allowed.',
+        'volume_parse_fail': 'Sorry, I could not understand the volume levels.',
+        'volume_how': 'Say volume up, volume down, or mute.',
+        'volume_set': 'Volume set to {level} out of {maximum}.',
+        'volume_set_fail': 'Sorry, I could not set the volume: {error}',
+        'battery_read_fail': 'Sorry, I could not read the battery. Termux:API may not be installed or allowed.',
+        'battery_parse_fail': 'Sorry, I could not understand the battery information.',
+        'battery_no_level': 'Sorry, I could not read the battery level.',
+        'battery_is': 'Battery is at {percent} percent{extra}.',
+        'system_status': 'System status: {parts}.',
+        'ip_is': 'Your public IP address is {ip}.',
+        'ip_fail': 'Sorry, I could not find your IP address.',
+        'draft_topic_ask': 'What is the post about?',
+        'draft_app_ask': 'Which app — Instagram, Facebook or WhatsApp?',
+        'draft_saved': 'Draft saved for {app}. I opened {app} — copy the draft from post-draft.txt and post it yourself. I cannot press Post for you.',
+        'link_ask': 'Which link should I check? Paste it or say it.',
+        'link_no_link': 'I did not get a link to check.',
+        'link_verdict': '{verdict} — link safety check (rule-based only, I did not open the link).',
+        'link_reasons': 'Reasons: {reasons}.',
+        'link_safe_note': 'It looks okay, but stay careful — this check is not a 100 percent guarantee.',
+        'link_danger_note': 'Do not open it, and never share OTP or passwords there.',
+        'phone_security_intro': 'Phone security check:',
+        'phone_security_note': 'For the things I could not check, look in Settings or the Play Store yourself.',
+        'password_ask': 'What is the password? I will only rate it — I never store or send it.',
+        'password_strength': 'Password strength: {label}, {score} out of 5.',
+        'password_tips': 'Tips: {tips}.',
+        'password_private': 'I did not store or send your password anywhere.',
+        'malware_not_found': 'I could not find {target}. Give me a file or folder path on the phone.',
+        'malware_no_apk': 'No APK files found in {folder}.',
+        'malware_scanned': 'Scanned {count} app file(s) in {folder}.',
+        'malware_suspicious': '{name}: SUSPICIOUS — {reasons}.',
+        'malware_safe': '{name}: SAFE.',
+        'malware_suspicious_note': '{count} suspicious file(s) — do not install them. This is a basic check, not a full antivirus: real protection is Google Play Protect plus installing only from the Play Store.',
+        'malware_safe_note': 'Nothing suspicious found — but this is only a basic check, not a full antivirus.',
+        'photo_saved': 'Photo saved to {path}.',
+        'photo_failed': 'I could not take a photo ({error}). Allow camera permission for Termux:API and try again.',
+        'location_failed': 'I could not get your location ({error}). Turn on GPS and allow location permission for Termux:API.',
+        'location_is': 'You are at latitude {latitude}, longitude {longitude}.',
+        'location_parse_fail': 'I got a location reply I could not understand.',
+        'vibrate_needs_api': 'Vibration needs Termux:API, which is not available here.',
+        'vibrating': 'Vibrating.',
+        'whatsapp_no_number': 'Which number should I open on WhatsApp? Say, for example, whatsapp 9876543210 hello.',
+        'whatsapp_opened': 'Opened a WhatsApp chat with {number}. Type your message and press send yourself — I never send messages for you.',
+        'whatsapp_failed': 'I could not open WhatsApp ({error}).',
+        'upi_how': 'Tell me the amount and who to pay — for example, pay 500 to mom.',
+        'upi_no_payee': 'I do not have a UPI ID for {recipient}. Save it first with: save payee {recipient} name@bank.',
+        'upi_confirm': 'Pay {amount} rupees to {recipient} ({upi_id})? Say yes to open your UPI app.',
+        'upi_confirm_big': 'This is above 1000 rupees — {amount} rupees to {recipient}. Are you sure? Say yes to continue.',
+        'upi_cancelled': 'Okay, payment cancelled. I did not open anything.',
+        'upi_opened': 'Opened your UPI app to pay {amount} rupees to {recipient}. Complete the payment inside the app with your own UPI PIN — I never ask for or handle your UPI PIN, and I cannot send money myself.',
+        'upi_open_failed': 'I could not open the payment link ({error}). The link was: {link} — I never ask for or handle your UPI PIN; open the link in your UPI app yourself if you still want to pay.',
+        'payee_how': 'Say: save payee <name> <upi-id>. For example: save payee mom mom@okhdfcbank.',
+        'payee_bad_id': '{upi_id} does not look like a UPI ID — it must contain @, like name@okhdfcbank.',
+        'payee_saved': 'Saved {name} as {upi_id} on this phone only. I never upload payees anywhere.',
+        'payee_failed': 'Sorry, I could not save that payee.',
+        'directions_ask': 'Directions to where?',
+        'directions_opening': 'Opening directions to {place}.',
+        'directions_failed': 'I could not open directions ({error}).',
+        'translate_how': 'Say, for example: translate hello to Hindi.',
+        'translate_unknown_lang': 'Sorry, I do not know the language {language}. Try Hindi, Spanish or French.',
+        'translate_unreachable': 'Sorry, I could not reach the translation service right now.',
+        'translate_busy': 'Sorry, the translation service is busy right now. Try again later.',
+        'translate_result': 'In {language}: {text}',
+        'cricket_fail': 'Sorry, I could not fetch the cricket scores right now.',
+        'cricket_empty': 'Sorry, there are no live cricket scores right now.',
+        'cricket_scores': 'Live cricket scores: {titles}.',
+        'wifi_fail': 'I could not check the Wi-Fi status ({error}).',
+        'wifi_not_connected': 'You do not seem to be connected to Wi-Fi.',
+        'wifi_on': 'You are on Wi-Fi {ssid}.',
+        'speed_fail': 'Sorry, I could not measure your internet speed. Check your connection.',
+        'speed_result': 'Your download speed is about {speed}.',
+        'speed_ping': ' Ping is {ping} milliseconds.',
+        'wallpaper_changed': 'Wallpaper changed to {name}.',
+        'wallpaper_failed': 'I could not set the wallpaper ({error}).',
+        'wallpaper_none': 'I did not find any wallpaper images. Put some JPG or PNG images in the Wallpapers folder in your DCIM or Pictures folder first.',
+        'voice_change_unavailable': 'Voice changing is not available here — Termux:API could not list any TTS engines.',
+        'voice_change_failed': 'I could not switch to the voice {engine}. Keeping the current voice.',
+        'voice_changed': 'Voice changed to {engine}.',
+        'lock_explain': 'I cannot lock the screen from Termux — Android only allows the power button or a device-admin app to do that. Please press the power button.',
+        'poweroff_explain': 'I cannot switch the phone off — Android does not let any normal app do that without root. Please hold the power button.',
+        'pin_ask': 'Please tell me your PIN to continue.',
+        'pin_wrong': 'Wrong PIN. Please try again.',
+        'pin_wrong_3x': 'Wrong PIN three times. Cancelled.',
+        'good_morning': 'Good morning, {name}. It is {time} on {date}. {weather} {news} {reminders} {classes} {deadlines}',
+        'briefing': 'Here is your briefing, {name}. It is {time} on {date}. {weather} {news} {reminders} {classes} {deadlines}',
+        'briefing_weather': 'In {city}, the weather is {condition}.',
+        'briefing_weather_fail': 'I could not get the weather.',
+        'briefing_news': 'Top headlines: {titles}.',
+        'briefing_news_fail': 'No news right now.',
+        'briefing_reminders': 'Your reminders today: {items}.',
+        'briefing_no_reminders': 'You have no reminders today.',
+        'briefing_classes': 'Your classes today: {items}.',
+        'briefing_no_classes': 'No classes in your timetable today — fill timetable.json with your real class timings.',
+        'briefing_timetable_empty': 'Your timetable is empty — fill timetable.json with your real class timings and I will read them here.',
+        'gemini_on': 'Gemini AI is on. I will ask Gemini when I do not know an answer. Your key stays on this device.',
+        'gemini_off': 'Gemini AI is off. I will only use the free web search.',
+        'gemini_no_key': 'Gemini is on, but I have no API key on this device. Put your key in the PETER_GEMINI_API_KEY environment variable or in gemini_key.txt (never shared).',
+        'offline_on': 'Offline mode is on. I will use on-device speech recognition — no internet needed for listening.',
+        'offline_off': 'Offline mode is off. I will use Google speech recognition.',
+        'offline_no_model': 'Offline mode needs a Vosk model first — see the README for the one-time download. Falling back to Google recognition.',
+        'sync_exported': 'Sync file saved to {path}. Move it to your other device yourself (USB, cable or as a file) and say sync import there. Nothing was uploaded anywhere.',
+        'sync_imported': 'Sync imported from {path}: {memory} memories and {schedules} reminders merged. Nothing was uploaded anywhere.',
+        'sync_failed': 'Sorry, I could not read that sync file.',
+        'sync_how': 'Say: sync export, and I will save a file you can move to your other device. Or: sync import <file>.',
+        'vad_fallback': 'Note: real voice detection is not installed here, so I am using loudness instead. Install webrtcvad for proper voice detection.',
+        'greet': '{part}, {name}. I am {assistant}, your personal assistant. How can I help you?',
+        'hello': '{part}, {name}. How can I help you?',
+        'wake_reply': 'Yes, {name}?',
+        'currency_result': '{amount} {src} is {converted} {dst}.',
+        'recall_empty': "I don't remember anything yet. Teach me with: remember that ...",
+        'recall_list': 'I remember: {items}.',
+        'recall_one': 'Your {label} is {value}.',
+        'help_intro': 'I can do these things: {items}.',
+        'brightness_needs_pkg': 'Brightness control needs the screen-brightness-control package, which is not installed.',
+        'brightness_how': 'Tell me a brightness level — for example, brightness 70 percent, or brightness up.',
+        'brightness_set': 'Brightness set to {target} percent.',
+        'brightness_fail': 'Sorry, I could not change the brightness on this computer. Brightness control works on Windows.',
+        'window_how': 'Say, for example: minimise window, switch to Chrome, or close window.',
+        'window_unavailable': 'Window management is not available on this computer. It works on Windows.',
+        'window_not_found': 'I could not find an active window.',
+        'window_minimised': 'Window minimised.',
+        'window_closed': 'Window closed.',
+        'window_switch_which': 'Switch to which app?',
+        'window_app_not_found': 'I could not find a window for {app}.',
+        'window_switched': 'Switched to {title}.',
+        'window_fail': 'Sorry, I could not manage windows on this computer. Window management works on Windows.',
+        'wifi_needs_windows': 'Wi-Fi status needs Windows (netsh). On this computer I cannot check it.',
+        'wifi_signal': ' Signal strength {signal}.',
+        'voice_needs_mode': 'Voice changing needs voice mode — in text mode there is no voice to change.',
+        'stop_talking': 'Okay, I will stop talking.',
+        'dashboard_open': 'Dashboard open.',
+        'dashboard_fail': 'Sorry, I could not open the dashboard here — it needs a screen. It works on your Windows laptop.',
+        'search_google': 'Searching Google for {topic}.',
+        'play_music': 'Playing {song} from your music.',
+        'play_music_failed': 'Found {file} in your music, but I could not play it here.',
+        'play_youtube': 'Playing {song} on YouTube.',
+        'screenshot_not_installed': 'The screenshot feature is not installed.',
+        'screenshot_saved': 'Screenshot saved.',
+        'volume_not_installed': 'The volume feature is not installed.',
+        'volume_muted': 'Volume muted.',
+        'volume_up': 'Volume increased.',
+        'volume_down': 'Volume decreased.',
+        'locking': 'Locking the screen.',
+        'system_needs_psutil': 'System status needs the psutil package, which is not installed.',
+        'power_confirm': 'Are you sure you want to {action} the laptop? Say yes to confirm.',
+        'power_doing': 'Okay, {action}ing now. Goodbye, {name}.',
+        'power_cancelled': 'Okay, cancelled.',
+        'did_you_mean': "Did you mean '{suggestion}'?",
+        'contact_no_contact': 'Sorry, I could not find {name} in your contacts.',
+        'contact_which': 'I found more than one: {names}. Which one?',
+        'contact_number_is': "{name}'s number is {number}.",
+        'contacts_empty': 'Your contacts file is empty — add names to contacts.json first.',
+        'contacts_how': 'Add contacts to contacts.json first — see contacts.example.json.',
+        'sms_not_on_laptop': 'SMS is a phone feature — it does not work on the laptop.',
+        'expense_saved': 'Saved {amount} rupees for {note}.',
+        'expense_how': 'Tell me the amount — for example, kharcha 100 chai.',
+        'expense_today': 'Today you spent {amount} rupees.',
+        'expense_month': 'This month you spent {amount} rupees in {count} expenses.',
+        'expense_summary': 'This month: {amount} rupees in {count} expenses. {breakdown}',
+        'expense_empty': 'No expenses recorded yet.',
+        'expense_deleted': 'Deleted the expense of {amount} rupees for {note}.',
+        'expense_delete_how': 'Which expense? Say, for example, delete expense 1.',
+        'expense_not_found': 'I could not find that expense.',
+        'study_started': 'Study mode on — 25 minutes of focus, then a 5-minute break. Good luck!',
+        'study_already': 'A study session is already running.',
+        'study_focus_done': '25 minutes done — well done! Take a 5-minute break now.',
+        'study_break_done': 'Break over — back to study! Say study mode for another round.',
+        'study_today': 'You finished {count} focus sessions today.',
+        'study_stopped': 'Study mode stopped.',
+        'deadline_saved': 'Okay, I will remind you: {subject} is due on {date}.',
+        'deadline_how': 'Tell me the subject and date — for example, assignment dbms 10 december yaad rakhna.',
+        'deadlines_empty': 'You have no deadlines saved.',
+        'deadlines_list': 'Your deadlines: {items}.',
+        'exam_set': 'Exam saved: {subject} on {date}.',
+        'exam_countdown': 'Your {subject} exam is in {days} days, on {date}.',
+        'exam_countdown_today': 'Your {subject} exam is today!',
+        'exam_none': 'No exam date saved yet. Say, for example, exam on 15 january.',
+        'briefing_deadlines': 'Upcoming deadlines: {items}.',
+        'briefing_no_deadlines': 'No deadlines coming up.',
+        'dashboard_web_open': 'Web dashboard is up at {url}. Open it in your browser.',
+        'hotword_on': "Wake word is on — say 'Hey Peter' and I will listen.",
+        'hotword_off': 'Wake word is off.',
+        'hotword_no_model': 'Wake word needs a hotword model first — see the README for training one. Using normal listening for now.',
+        'hotword_model_found': "Hotword model loaded — I will listen for 'Hey Peter'.",
+        'piper_on': 'Piper voice is on — I will speak with the natural Hindi voice.',
+        'piper_off': 'Piper voice is off — back to the normal voice.',
+        'piper_no_model': 'Piper needs its voice model first — see the README for the one-time download.',
+        'voice_enroll_start': "I will learn your voice. Say 'Hey Peter' three times when I ask.",
+        'voice_enroll_say': "Say 'Hey Peter' — sample {n} of 3.",
+        'voice_enroll_done': 'Done — I have learned your voice. Sensitive actions will now check it is you.',
+        'voice_enroll_failed': 'Sorry, I could not learn your voice. Try again in a quiet room.',
+        'voice_no_model': 'Voice check needs the speaker model first — see the README for the one-time download. Using your PIN instead.',
+        'voice_not_you': 'That does not sound like you, so I will not do that.',
+        'voice_check_failed': 'Sorry, I could not check your voice right now.',
+        'voice_not_enrolled': "Your voice is not enrolled yet. Say 'learn my voice' first.",
+        'voice_enroll_text_mode': 'Voice enrollment needs voice mode — it cannot hear you in text mode.',
+        'lang_set': 'Language set to {language}.',
+        'lang_unknown': 'Sorry, I do not know that language. Try Hindi, English or Bhojpuri.',
+        'sms_read_fail': 'Sorry, I could not read your messages. Allow the SMS permission for Termux:API.',
+        'sms_none': 'No new messages.',
+        'sms_from': 'Message from {sender}:',
+        'sms_reply_how': 'Reply to whom? Read a message first — say, read my messages.',
+        'sms_sent': 'Message sent.',
+        'sms_send_failed': 'Sorry, I could not send the message: {error}.',
+    },
+    "bho": {
+        'greeting': '{part}, {name}. Hum Peter hain, tohar phone assistant. Ka madad kari?',
+        'goodbye': 'Alvida, {name}. Tohar din shubh rahe.',
+        'goodbye_short': 'Alvida, {name}.',
+        'unknown': "Maaf kara, hum samajh na paili. Samay puchh ke dekha, ya kaha 'YouTube khola'.",
+        'could_not_understand': 'Maaf kara, hum recording samajh na paili. Dobara koshish kara.',
+        'could_not_record': 'Maaf kara, hum record na kar paili. Microphone ke anumati jaancha.',
+        'no_internet': 'Maaf kara, internet na milal. Awaaz pehchaane khatir internet chahi.',
+        'speech_not_installed': 'Speech recognition install na ba. Pahile `pip install -r android/requirements.txt` chalawa.',
+        'flac_missing': 'FLAC na milal — Termux me `pkg install flac` chalawa, phir dobara koshish kara.',
+        'listening': 'Sun rhe hain... bola — jab tak tu bolba, hum sunat rahab.',
+        'listening_fixed': 'Sun rhe hain... bola, {seconds} second record ho rhe ba.',
+        'time_is': 'Abhi {time} bajal ba.',
+        'date_is': 'Aaj {date} ba.',
+        'weather_is': '{city} me mausam {condition} ba.',
+        'weather_fail': 'Maaf kara, humke {city} ke mausam na mil pail.',
+        'weather_unreachable': 'Maaf kara, mausam seva se sampark na ho pail.',
+        'voice_needs_api': 'Awaaz khatir Termux:API chahi. F-Droid se install kara aur microphone ke anumati da.',
+        'went_wrong': 'Maaf kara, kuch gadbad ho gail. Dobara koshish kara.',
+        'answer_is': 'Jawaab hai {answer}.',
+        'cannot_calculate': 'Maaf kara, hum iske hisaab na laga paili.',
+        'calculate_what': 'Kekar hisaab lagawi?',
+        'from_web': 'Web se: {answer}',
+        'from_gemini': 'Gemini AI se: {answer}',
+        'introduce': 'Hum Peter hain, ih phone par tohar personal voice assistant. Humke {name} khatir banawal gail ba.',
+        'thanks': 'Tohar swagat ba.',
+        'dont_know_about_user': 'Maaf kara, hum Alex ke baare me ih na janat.',
+        'timer_how_long': 'Ketna der khatir? Jaise kaha, 5 minute ke timer lagawa.',
+        'timer_set': '{label} ke timer lag gail. Poora hote hi bata deb.',
+        'timer_finished': 'Timer poora bhail — {label}.',
+        'alarm_set': '{time} ke alarm lag gail. Uh samay jaga deb.',
+        'alarm_fired': 'Alarm — {time} baj gail. Uthe ke samay ba!',
+        'alarm_how': 'Ke samay? Jaise kaha, subah 7 baje ke alarm lagawa.',
+        'news_fail': 'Maaf kara, abhi khabar na mil pail. Internet jaanch ke dobara koshish kara.',
+        'news_empty': 'Maaf kara, abhi khabar na mil pail.',
+        'news_headlines': 'Taaza surkhi: {titles}.',
+        'convert_cannot': 'Maaf kara, hum {src} ke {dst} me na badal sakat.',
+        'convert_result': '{value} {src}, {result} {dst} ke barabar ba.',
+        'convert_how': 'Batawa ka badle ke ba — jaise, 5 km ke miles me badla, ya 100 usd ke inr me badla.',
+        'convert_unreachable': 'Maaf kara, abhi currency seva se sampark na ho pail.',
+        'convert_no_rate': 'Maaf kara, humke {dst} ke rate na pata.',
+        'dictionary_fail': 'Maaf kara, abhi {word} ke matlab na dekh paili.',
+        'dictionary_none': 'Maaf kara, humke {word} ke paribhasha na milal.',
+        'dictionary_result': '{word}: {definition}',
+        'jokes_not_installed': 'Chutkula wala suvidha install na ba.',
+        'open_file_not_found': 'Maaf kara, humke Desktop, Documents ya Downloads me {name} naam ke file na milal.',
+        'opening': '{name} khol rhe hain.',
+        'open_file_failed': 'Humke ih {path} par milal, lekin hum ihan se khol na paili ({error}).',
+        'clipboard_copied': 'Clipboard par copy ho gail.',
+        'clipboard_copy_failed': 'Hum ih copy na kar paili ({error}).',
+        'clipboard_read_failed': 'Hum clipboard padh na paili ({error}).',
+        'clipboard_is': 'Tohar clipboard kahe la: {text}',
+        'clipboard_empty': 'Tohar clipboard khaali ba.',
+        'remember_how': 'Batawa ka yaad rakhi — jaise, yaad rakha hamar pasandida rang neela ba.',
+        'remember_saved': 'Thik ba, yaad rakh lebi ki tohar {label}, {value} ba.',
+        'remember_failed': 'Maaf kara, hum ihke sahaj na paili.',
+        'history_empty': 'Abhi koi history na ba. Pahile koi command da.',
+        'history_list': 'Tohar haal ke command: {items}.',
+        'reminder_how': 'Jaise kaha: har din subah 7 baje humke padhe ke yaad dila.',
+        'reminder_saved': 'Thik ba, har din {when} baje toke {task} ke yaad dilaib — jab tak hum chal rhe hain.',
+        'reminder_save_failed': 'Maaf kara, hum ih reminder sahaj na paili.',
+        'reminders_empty': 'Tohar koi daily reminder na ba.',
+        'reminders_list': 'Tohar daily reminders: {items}.',
+        'notes_not_found': 'Humke tohar notes me {word} na milal.',
+        'notes_found': '{word} wala {count} note milal: {items}.',
+        'battery_ann_on': 'Battery announcements chalu. Jab tak hum chal rhe hain, har ghanta samay aur battery bataib.',
+        'battery_ann_already': 'Battery announcements pahile se chalu ba.',
+        'battery_ann_off': 'Battery announcements band.',
+        'remind_how': 'Aisan kaha: 5 minute me humke mom ke call kare ke yaad dila. Ketna der, aur ka yaad dilawi?',
+        'remind_set': 'Thik ba, {minutes} minute me toke {text} ke yaad dilaib. Peter khula rakha — reminders tabhi kaam kare la jab hum khula hain.',
+        'reminder_fired': 'Yaad dilawe: {text}.',
+        'open_failed': 'Maaf kara, hum {name} na khol paili: {error}.',
+        'open_unknown': 'Maaf kara, hum ih kholna na janat.',
+        'open_api_missing': 'Maaf kara, hum {name} na khol paili. Termux:API install na ba — ih F-Droid se mile la.',
+        'search_ask': 'Ka khoji?',
+        'play_ask': 'Ka bajawi?',
+        'wiki_ask': 'Kekar baare me dekhi?',
+        'wiki_not_found': 'Maaf kara, humke {topic} ke baare me kuch na milal.',
+        'note_ask': 'Ka likhi?',
+        'note_saved': 'Note sahaj lihal.',
+        'file_ask': 'Ke file kholi?',
+        'copy_ask': 'Clipboard par ka copy kari?',
+        'call_ask': 'Ke number par call kari?',
+        'call_no_number': 'Maaf kara, humke koi sahi number na milal.',
+        'call_opening': '{number} khatir dialler khol rhe hain. Call dabake baat kara.',
+        'call_failed': 'Maaf kara, hum dialler na khol paili: {error}.',
+        'sms_ask_number': 'Ke number par message bhejji?',
+        'sms_no_number': 'Maaf kara, humke koi sahi number na milal.',
+        'sms_ask_text': 'Message me ka likhi?',
+        'sms_opening': '{number} khatir message taiyaar ba. Messages app me Send dabawa.',
+        'sms_failed': 'Maaf kara, hum Messages na khol paili: {error}.',
+        'flashlight_ask': 'Flashlight on kari ya off?',
+        'flashlight_same': 'Thik ba, flashlight jaisan ba waisan hi rahi.',
+        'flashlight_set': 'Flashlight {action}.',
+        'flashlight_fail': 'Maaf kara, flashlight kaam na kail. Termux:API install ya anumati na ba: {error}.',
+        'volume_read_fail': 'Maaf kara, volume padh na paili. Termux:API install ya anumati na ba.',
+        'volume_parse_fail': 'Maaf kara, volume ke star samajh na paili.',
+        'volume_how': 'Kaha volume badhawa, volume ghatawa, ya mute.',
+        'volume_set': 'Volume {level} kar dihal, kul {maximum} me se.',
+        'volume_set_fail': 'Maaf kara, volume na badal paili: {error}.',
+        'battery_read_fail': 'Maaf kara, battery padh na paili. Termux:API install ya anumati na ba.',
+        'battery_parse_fail': 'Maaf kara, battery ke jaankari samajh na paili.',
+        'battery_no_level': 'Maaf kara, battery ke star padh na paili.',
+        'battery_is': 'Battery {percent} percent ba{extra}.',
+        'system_status': 'System sthiti: {parts}.',
+        'ip_is': 'Tohar public IP pata {ip} ba.',
+        'ip_fail': 'Maaf kara, tohar IP pata na mil pail.',
+        'draft_topic_ask': 'Post ke baare me ba?',
+        'draft_app_ask': 'Ke app — Instagram, Facebook ya WhatsApp?',
+        'draft_saved': '{app} khatir draft sahaj lihal. Hum {app} khol dihal — post-draft.txt se draft copy karke khud post kara. Hum tohar khatir Post na daba sakat.',
+        'link_ask': 'Ke link jaanchi? Paste kara ya bol da.',
+        'link_no_link': 'Humke koi link na milal.',
+        'link_verdict': '{verdict} — link suraksha jaanch (sirf niyam se, hum link kholali na).',
+        'link_reasons': 'Wajah: {reasons}.',
+        'link_safe_note': 'Thik lage ta, phir bhi saavdhaan raha — ih jaanch 100 percent guarantee na ba.',
+        'link_danger_note': 'Ihke mat khola, aur huan kabhi OTP ya password share mat kara.',
+        'phone_security_intro': 'Phone suraksha jaanch:',
+        'phone_security_note': 'Je cheez ke jaanch na kar paili, huke khud Settings ya Play Store me dekha.',
+        'password_ask': 'Password ka ba? Hum sirf rate karab — ihke kabhi store ya bhejab na.',
+        'password_strength': 'Password mazbooti: {label}, 5 me se {score}.',
+        'password_tips': 'Sujaav: {tips}.',
+        'password_private': 'Hum tohar password kahi store ya bhejal na ba.',
+        'malware_not_found': 'Humke {target} na milal. Phone par koi file ya folder ke rasta da.',
+        'malware_no_apk': '{folder} me koi APK file na milal.',
+        'malware_scanned': '{folder} me {count} app file jaanchli.',
+        'malware_suspicious': '{name}: SHAQI — {reasons}.',
+        'malware_safe': '{name}: surakshit.',
+        'malware_suspicious_note': '{count} shaqi file — ihke install mat kara. Ih sirf ek buniyadi jaanch ba, poora antivirus na: asli suraksha Google Play Protect aur sirf Play Store se install karna ba.',
+        'malware_safe_note': 'Kuch shaqi na milal — lekin ih sirf ek buniyadi jaanch ba, poora antivirus na. Asli suraksha Google Play Protect aur sirf Play Store se install karna ba.',
+        'photo_saved': 'Photo {path} me sahaj lihal.',
+        'photo_failed': 'Hum photo na le paili ({error}). Termux:API ke camera ke anumati da aur dobara koshish kara.',
+        'location_failed': 'Hum tohar location na le paili ({error}). GPS chalu kara aur Termux:API ke location ke anumati da.',
+        'location_is': 'Tu {latitude} akshaansh, {longitude} deshaantar par hawa.',
+        'location_parse_fail': 'Location ke jawaab milal, lekin hum samajh na paili.',
+        'vibrate_needs_api': 'Vibration khatir Termux:API chahi, jo ihan uplabdh na ba.',
+        'vibrating': 'Vibrate kar rhe hain.',
+        'whatsapp_no_number': 'WhatsApp ke number par kholi? Jaise kaha, whatsapp 9876543210 hello.',
+        'whatsapp_opened': '{number} ke saath WhatsApp chat khol dihal. Message khud likha aur Send dabawa — hum tohar khatir message na bhejab.',
+        'whatsapp_failed': 'Hum WhatsApp na khol paili ({error}).',
+        'upi_how': 'Rakam aur keke dena ba, batawa — jaise, pay 500 to mom.',
+        'upi_no_payee': 'Hamre paas {recipient} ke UPI ID na ba. Pahile sahaja: save payee {recipient} name@bank.',
+        'upi_confirm': '{amount} rupiya {recipient} ({upi_id}) ke di? Haan kah ke apan UPI app khola.',
+        'upi_confirm_big': 'Ih 1000 rupiya se upar ba — {amount} rupiya {recipient} ke. Ka tu pakka hawa? Haan kah ke aage badha.',
+        'upi_cancelled': 'Thik ba, payment radd. Hum kuch na kholali.',
+        'upi_opened': '{amount} rupiya {recipient} ke dene khatir tohar UPI app khol dihal. App ke andar apan UPI PIN se payment poora kara — hum tohar UPI PIN kabhi na maangat, aur khud paisa na bhej sakat.',
+        'upi_open_failed': 'Hum payment link na khol paili ({error}). Link ih rahal: {link} — hum tohar UPI PIN kabhi na maangat; agar phir bhi dena ba ta link khud apan UPI app me khola.',
+        'payee_how': 'Kaha: save payee <name> <upi-id>. Jaise: save payee mom mom@okhdfcbank.',
+        'payee_bad_id': '{upi_id} UPI ID jaisan na lage la — ihme @ hona chahi, jaise name@okhdfcbank.',
+        'payee_saved': '{name} ke {upi_id} ke roop me sirf ih phone par sahaj lihal. Hum payees kahi upload na karat.',
+        'payee_failed': 'Maaf kara, hum ih payee sahaj na paili.',
+        'directions_ask': 'Kahan ke rasta chahi?',
+        'directions_opening': '{place} ke rasta khol rhe hain.',
+        'directions_failed': 'Hum rasta na khol paili ({error}).',
+        'translate_how': 'Jaise kaha: hello ke Hindi me translate kara.',
+        'translate_unknown_lang': 'Maaf kara, humke {language} bhasha na aawat. Hindi, Spanish ya French aazmawa.',
+        'translate_unreachable': 'Maaf kara, abhi anuvaad seva se sampark na ho pail.',
+        'translate_busy': 'Maaf kara, anuvaad seva abhi vyast ba. Thoda der baad koshish kara.',
+        'translate_result': '{language} me: {text}',
+        'cricket_fail': 'Maaf kara, abhi cricket score na mil pail.',
+        'cricket_empty': 'Maaf kara, abhi koi live cricket score na ba.',
+        'cricket_scores': 'Live cricket score: {titles}.',
+        'wifi_fail': 'Hum Wi-Fi sthiti na jaanch paili ({error}).',
+        'wifi_not_connected': 'Lage ta tu Wi-Fi se judal na hawa.',
+        'wifi_on': 'Tu Wi-Fi {ssid} par hawa.',
+        'speed_fail': 'Maaf kara, internet speed naap na paili. Connection jaancha.',
+        'speed_result': 'Tohar download speed lagbhag {speed} ba.',
+        'speed_ping': ' Ping {ping} millisecond ba.',
+        'wallpaper_changed': 'Wallpaper badal dihal: {name}.',
+        'wallpaper_failed': 'Hum wallpaper na badal paili ({error}).',
+        'wallpaper_none': 'Humke koi wallpaper image na milal. Pahile DCIM ya Pictures me Wallpapers folder me kuch JPG ya PNG image rakha.',
+        'voice_change_unavailable': 'Awaaz badalna ihan uplabdh na ba — Termux:API koi TTS engine na bata pailas.',
+        'voice_change_failed': 'Maaf kara, hum {engine} wala awaaz par na ja paili. Puran awaaz hi rahi.',
+        'voice_changed': 'Awaaz badal dihal: {engine}.',
+        'lock_explain': 'Hum Termux se screen lock na kar sakat — Android sirf power button ya device-admin app ke ih kare de la. Power button dabawa.',
+        'poweroff_explain': 'Hum phone band na kar sakat — Android bina root ke kisi bhi normal app ke ih kare na de la. Power button dabake rakha.',
+        'pin_ask': 'Aage badhe khatir apan PIN batawa.',
+        'pin_wrong': 'Galat PIN. Dobara koshish kara.',
+        'pin_wrong_3x': 'Teen baar galat PIN. Radd kar dihal.',
+        'good_morning': 'Suprabhat, {name}. Abhi {time} bajal ba, {date} ba. {weather} {news} {reminders} {classes} {deadlines}',
+        'briefing': 'Ih rahal tohar briefing, {name}. Abhi {time} bajal ba, {date} ba. {weather} {news} {reminders} {classes} {deadlines}',
+        'briefing_weather': '{city} me mausam {condition} ba.',
+        'briefing_weather_fail': 'Mausam na mil pail.',
+        'briefing_news': 'Mukhya surkhi: {titles}.',
+        'briefing_news_fail': 'Abhi koi khabar na ba.',
+        'briefing_reminders': 'Aaj ke tohar reminders: {items}.',
+        'briefing_no_reminders': 'Aaj tohar koi reminder na ba.',
+        'briefing_classes': 'Aaj ke tohar class: {items}.',
+        'briefing_no_classes': 'Aaj timetable me koi class na ba — timetable.json me apan asli class timing bhara.',
+        'briefing_timetable_empty': 'Tohar timetable khaali ba — timetable.json me apan asli class timing bhara, phir hum ihan padh ke sunaib.',
+        'gemini_on': 'Gemini AI chalu ho gail. Jab humke jawaab na pata hoi, hum Gemini se puchhab. Tohar key ihai device par rahe la.',
+        'gemini_off': 'Gemini AI band ho gail. Ab hum sirf muft web search istemal karab.',
+        'gemini_no_key': 'Gemini chalu ba, lekin ih device par koi API key na ba. Apan key PETER_GEMINI_API_KEY me ya gemini_key.txt me daala (kabhi share na hola).',
+        'offline_on': 'Offline mode chalu ho gail. Ab hum bina internet ke, device par hi sunab.',
+        'offline_off': 'Offline mode band ho gail. Ab hum Google speech recognition istemal karab.',
+        'offline_no_model': 'Offline mode khatir pahile Vosk model chahi — ek baar ke download khatir README dekha. Abhi Google recognition par wapas ja rhe hain.',
+        'sync_exported': 'Sync file {path} me sahaj lihal. Ihke khud apan dusra device par le ja (USB, cable ya file bhej ke) aur huan sync import kaha. Kuch bhi kahi upload na bhail.',
+        'sync_imported': '{path} se sync ho gail: {memory} yaad aur {schedules} reminders mil gail. Kuch bhi kahi upload na bhail.',
+        'sync_failed': 'Maaf kara, hum ih sync file padh na paili.',
+        'sync_how': 'Kaha: sync export — hum ek file sahaj deb jeke tu dusra device par le ja sakat hawa. Ya: sync import <file>.',
+        'vad_fallback': 'Note: asli voice detection ihan install na ba, isliye hum awaaz ke zor se andaaz laga rhe hain. Sahi detection khatir webrtcvad install kara.',
+        'greet': '{part}, {name}. Hum {assistant} hain, tohar personal assistant. Ka madad kari?',
+        'hello': '{part}, {name}. Ka madad kari?',
+        'wake_reply': 'Ji, {name}?',
+        'currency_result': '{amount} {src}, {converted} {dst} ke barabar ba.',
+        'recall_empty': "Humke abhi kuch yaad na ba. 'Yaad rakha...' kah ke sikhawa.",
+        'recall_list': 'Humke yaad ba: {items}.',
+        'recall_one': 'Tohar {label}, {value} ba.',
+        'help_intro': 'Hum ih sab kar sakat hain: {items}.',
+        'brightness_needs_pkg': 'Brightness badle khatir screen-brightness-control package chahi, jo install na ba.',
+        'brightness_how': 'Brightness ketna rakhi — jaise, brightness 70 percent, ya brightness badhawa.',
+        'brightness_set': 'Brightness {target} percent kar dihal.',
+        'brightness_fail': 'Maaf kara, ih computer par brightness na badal paili. Ih Windows par kaam kare la.',
+        'window_how': 'Jaise kaha: window chhota kara, Chrome par ja, ya window band kara.',
+        'window_unavailable': 'Window management ih computer par uplabdh na ba. Ih Windows par kaam kare la.',
+        'window_not_found': 'Humke koi khulal window na milal.',
+        'window_minimised': 'Window chhota kar dihal.',
+        'window_closed': 'Window band kar dihal.',
+        'window_switch_which': 'Ke app par jayi?',
+        'window_app_not_found': 'Humke {app} ke window na milal.',
+        'window_switched': '{title} par chala gail.',
+        'window_fail': 'Maaf kara, ih computer par window na sambhal paili. Ih Windows par kaam kare la.',
+        'wifi_needs_windows': 'Wi-Fi sthiti khatir Windows (netsh) chahi. Ih computer par hum jaanch na sakat.',
+        'wifi_signal': ' Signal {signal} ba.',
+        'voice_needs_mode': 'Awaaz badle khatir voice mode chahi — text mode me koi awaaz na hola.',
+        'stop_talking': 'Thik ba, hum chup ho jat hain.',
+        'dashboard_open': 'Dashboard khul gail.',
+        'dashboard_fail': 'Maaf kara, ihan dashboard na khul pail — ihke khatir screen chahi. Ih tohar Windows laptop par kaam kare la.',
+        'search_google': 'Google par {topic} khoj rhe hain.',
+        'play_music': 'Tohar music se {song} baja rhe hain.',
+        'play_music_failed': 'Tohar music me {file} milal, lekin hum ihan se baja na paili.',
+        'play_youtube': 'YouTube par {song} baja rhe hain.',
+        'screenshot_not_installed': 'Screenshot wala suvidha install na ba.',
+        'screenshot_saved': 'Screenshot sahaj lihal.',
+        'volume_not_installed': 'Volume wala suvidha install na ba.',
+        'volume_muted': 'Volume band kar dihal.',
+        'volume_up': 'Volume badha dihal.',
+        'volume_down': 'Volume ghata dihal.',
+        'locking': 'Screen lock kar rhe hain.',
+        'system_needs_psutil': 'System sthiti khatir psutil package chahi, jo install na ba.',
+        'power_confirm': 'Ka tu sach me laptop {action} karal chahat hawa? Haan kah ke pushti kara.',
+        'power_doing': 'Thik ba, abhi {action} kar rhe hain. Alvida, {name}.',
+        'power_cancelled': 'Thik ba, radd kar dihal.',
+        'did_you_mean': "Ka tohar matlab '{suggestion}' rahal ka?",
+        'contact_no_contact': 'Maaf kara, humke contact me {name} na milal.',
+        'contact_which': 'Ek se zyada milal: {names}. Ke ke?',
+        'contact_number_is': '{name} ke number {number} ba.',
+        'contacts_empty': 'Tohar contacts file khaali ba — pahile contacts.json me naam bhara.',
+        'contacts_how': 'Pahile contacts.json me contact bhara — contacts.example.json dekha.',
+        'sms_not_on_laptop': 'SMS phone wala suvidha ba — ih laptop par kaam na kare la.',
+        'expense_saved': '{amount} rupiya {note} khatir sahaj lihal.',
+        'expense_how': 'Rakam batawa — jaise, kharcha 100 chai.',
+        'expense_today': 'Aaj tu {amount} rupiya kharcha kail.',
+        'expense_month': 'Ih mahina tu {amount} rupiya kharcha kail, {count} kharcha me.',
+        'expense_summary': 'Ih mahina: {amount} rupiya, {count} kharcha me. {breakdown}',
+        'expense_empty': 'Abhi koi kharcha likhal na ba.',
+        'expense_deleted': '{amount} rupiya {note} wala kharcha mita dihal.',
+        'expense_delete_how': 'Ke kharcha? Jaise kaha, delete expense 1.',
+        'expense_not_found': 'Hum ih kharcha ke paa na paili.',
+        'study_started': 'Study mode chalu — 25 minute dhyaan, phir 5 minute break. All the best!',
+        'study_already': 'Ek study session pahile se chal rhe ba.',
+        'study_focus_done': '25 minute poora — badhai! Ab 5 minute break la.',
+        'study_break_done': 'Break khatam — wapas padhai! Dusra round khatir study mode kaha.',
+        'study_today': 'Aaj tu {count} focus session poora kail.',
+        'study_stopped': 'Study mode band kar dihal.',
+        'deadline_saved': 'Thik ba, yaad rakh lebi: {subject}, {date} ke baaki ba.',
+        'deadline_how': 'Subject aur date batawa — jaise, assignment dbms 10 december yaad rakhna.',
+        'deadlines_empty': 'Tohar koi deadline sahajal na ba.',
+        'deadlines_list': 'Tohar deadlines: {items}.',
+        'exam_set': 'Exam sahaj lihal: {subject}, {date} ke.',
+        'exam_countdown': 'Tohar {subject} exam {date} ke ba, {days} din baaki ba.',
+        'exam_countdown_today': 'Tohar {subject} exam aaj ba!',
+        'exam_none': 'Abhi koi exam date sahajal na ba. Jaise kaha, exam on 15 january.',
+        'briefing_deadlines': 'Aane wala deadlines: {items}.',
+        'briefing_no_deadlines': 'Koi deadline aane wala na ba.',
+        'dashboard_web_open': 'Web dashboard chalu ba {url} par. Browser me khola.',
+        'hotword_on': "Wake word chalu ba — 'Hey Peter' kaha aur hum sunab.",
+        'hotword_off': 'Wake word band ba.',
+        'hotword_no_model': 'Wake word khatir pahile hotword model chahi — training khatir README dekha. Abhi normal sunne par wapas ja rhe hain.',
+        'hotword_model_found': "Hotword model load ho gail — hum 'Hey Peter' sunab.",
+        'piper_on': 'Piper awaaz chalu ba — hum natural Hindi awaaz me bolab.',
+        'piper_off': 'Piper awaaz band ba — wapas normal awaaz par.',
+        'piper_no_model': 'Piper khatir pahile uske voice model chahi — ek baar ke download khatir README dekha.',
+        'voice_enroll_start': "Hum tohar awaaz seekh lebi. Jab hum kahi, 'Hey Peter' teen baar kaha.",
+        'voice_enroll_say': "'Hey Peter' kaha — sample {n} of 3.",
+        'voice_enroll_done': 'Ho gail — hum tohar awaaz seekh lihal. Ab sensitive kaam se pahile jaanch hoi ki tu hi hawa.',
+        'voice_enroll_failed': 'Maaf kara, hum tohar awaaz seekh na paili. Shaant jagah par dobara koshish kara.',
+        'voice_no_model': 'Voice jaanch khatir pahile speaker model chahi — ek baar ke download khatir README dekha. PIN istemal kar rhe hain.',
+        'voice_not_you': 'Ih tohar awaaz na lage ta, isliye hum ih na karab.',
+        'voice_check_failed': 'Maaf kara, abhi tohar awaaz jaanch na paili.',
+        'voice_not_enrolled': "Tohar awaaz abhi seekhal na ba. Pahile 'learn my voice' kaha.",
+        'voice_enroll_text_mode': 'Voice seekhe khatir voice mode chahi — text mode me hum toke sun na sakat.',
+        'lang_set': 'Bhasha {language} kar dihal gail.',
+        'lang_unknown': 'Maaf kara, hum ih bhasha na janat. Hindi, English ya Bhojpuri aazmawa.',
+        'sms_read_fail': 'Maaf kara, hum message padh na paili. Termux:API ke SMS ke anumati da.',
+        'sms_none': 'Koi naya message na ba.',
+        'sms_from': '{sender} ke message:',
+        'sms_reply_how': 'Keke jawaab di? Pahile koi message padha — jaise kaha, mere message padho.',
+        'sms_sent': 'Message bhej dihal.',
+        'sms_send_failed': 'Maaf kara, hum message bhej na paili: {error}.',
     },
 }
 
-
 def msg(key: str, lang: str = "hi", **kwargs) -> str:
-    """A core reply in the given language (Hindi by default)."""
-    table = STRINGS.get(lang) or STRINGS["hi"]
-    template = table.get(key) or STRINGS["en"][key]
-    return template.format(**kwargs)
+    """A core reply in the given language (Hindi by default).
+
+    Falls back bho -> hi -> en so a missing Bhojpuri line still speaks
+    Hindi instead of failing (same as the laptop side). An unknown
+    language falls back to Hindi, the phone default.
+    """
+    chains = {"bho": ("bho", "hi", "en"), "hi": ("hi", "en"), "en": ("en",)}
+    for candidate in chains.get(lang, ("hi", "en")):
+        template = (STRINGS.get(candidate) or {}).get(key)
+        if template is not None:
+            return template.format(**kwargs)
+    return key
 
 
 def _lang_of(ctx) -> str:
     """Reply language of a handler context (FakeCtx in tests has none)."""
     lang = getattr(ctx, "lang", "hi")
-    return lang if lang in ("hi", "en") else "hi"
+    return lang if lang in ("hi", "en", "bho") else "hi"
 
 
 def recognition_languages(lang: str) -> tuple[str, ...]:
-    """Speech-recognition languages to try, in order. Hindi first."""
+    """Speech-recognition languages to try, in order. Hindi first.
+
+    Bhojpuri has no Google recognition language; the Hindi one hears
+    Roman Bhojpuri well enough (same as the laptop side).
+    """
+    if lang == "bho":
+        return ("hi-IN", "en-IN")
     return RECOGNITION_LANGUAGES.get(lang, RECOGNITION_LANGUAGES["hi"])
 
 
@@ -563,7 +1099,7 @@ def load_lang_preference() -> str:
     try:
         with open(PIN_CONFIG_PATH, encoding="utf-8") as f:
             data = json.load(f)
-        if isinstance(data, dict) and data.get("lang") in ("hi", "en"):
+        if isinstance(data, dict) and data.get("lang") in ("hi", "en", "bho"):
             return data["lang"]
     except Exception:
         pass
@@ -1424,10 +1960,21 @@ QUOTES = [
 ]
 
 
+BHOJPURI_QUOTES = [
+    "Bhavishya ke sabse achha bhavishyavani use banana ba.",
+    "Mehnat karne wala ke kabhi haar na hola.",
+    "Chhota chhota kadam roz bhi bada nateeja de la.",
+    "Seekha jaise hamesha jeena ba, jiya jaise kal marna ba.",
+    "Sapna dekha aur use poora kara ke dikhawa.",
+]
+
+
 def random_quote(lang: str = "en") -> str:
     """A motivational quote in the reply language."""
     if lang == "hi":
         return random.choice(HINDI_QUOTES)
+    if lang == "bho":
+        return random.choice(BHOJPURI_QUOTES)
     return random.choice(QUOTES)
 
 
@@ -1503,8 +2050,111 @@ def translate_hindi(query: str) -> str:
     return _HINDI_WORD_RE.sub(_swap, query)
 
 
+# --------------------------------------------------------------------------
+# Bhojpuri command words (v3.3.0) — Roman Bhojpuri -> the English words
+# Peter understands. Same table as the laptop side (peter/features.py).
+# There is no native Bhojpuri TTS engine, so Bhojpuri replies are written
+# in Roman script and read by the Hindi TTS voice: intelligible, but not
+# a native Bhojpuri voice.
+# --------------------------------------------------------------------------
+
+BHOJPURI_WORDS = {
+    "ka": "what",
+    "ba": "is",
+    "kahan": "where",
+    "kaun": "who",
+    "kaisan": "how",
+    "kab": "when",
+    "kitna": "how",
+    "hamar": "my",
+    "tohar": "your",
+    "naam": "name",
+    "samay": "time",
+    "bajal": "time",
+    "mausam": "weather",
+    "khabar": "news",
+    "samachar": "news",
+    "kharcha": "expense",
+    "batawa": "tell",
+    "suna": "tell",
+    "khol": "open",
+    "khola": "open",
+    "band": "stop",
+    "padhai": "study",
+    "likha": "note",
+    "matlab": "meaning",
+    "gaana": "play",
+    "mazaak": "joke",
+    "ke": "",
+    "chahi": "",
+    "rahal": "is",
+    "kaila": "did",
+}
+
+_BHOJPURI_PHRASES = {
+    "ka haal ba": "hello",
+    "kaa ba": "what is",
+    "ka ba": "what is",
+    "suprabhat": "good morning",
+}
+
+
+def translate_bhojpuri(query: str) -> str:
+    """Replace Roman-Bhojpuri words (and the "ka haal ba" greeting) with
+    the English words Peter understands."""
+    low = query.lower()
+    for phrase, english in _BHOJPURI_PHRASES.items():
+        low = low.replace(phrase, english)
+
+    def _swap(match):
+        return BHOJPURI_WORDS.get(match.group(0), match.group(0))
+
+    return _HINDI_WORD_RE.sub(_swap, low)
+
+
+_BHOJPURI_WEEKDAYS = [
+    "Somvaar", "Mangalvaar", "Budhvaar", "Guruvaar", "Shukrvaar", "Shanivaar", "Ravivaar",
+]
+_BHOJPURI_MONTHS = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+]
+
+
+def _bhojpuri_daypart(hour: int) -> str:
+    if 5 <= hour < 12:
+        return "subah"
+    if 12 <= hour < 17:
+        return "dopahar"
+    if 17 <= hour < 21:
+        return "shaam"
+    return "raat"
+
+
+def format_time_bhojpuri(moment) -> str:
+    """'shaam 5:21' style 12-hour time for Bhojpuri replies (Roman)."""
+    hour12 = moment.hour % 12 or 12
+    return f"{_bhojpuri_daypart(moment.hour)} {hour12}:{moment.minute:02d}"
+
+
+def format_date_bhojpuri(moment) -> str:
+    """'Ravivaar, 29 November 2026' style date for Bhojpuri replies."""
+    return (
+        f"{_BHOJPURI_WEEKDAYS[moment.weekday()]}, "
+        f"{moment.day} {_BHOJPURI_MONTHS[moment.month - 1]} {moment.year}"
+    )
+
+
 def greeting_for_hour(hour: int, lang: str = "en") -> str:
     """Good morning / afternoon / evening / night for a 0-23 hour."""
+    if lang == "bho":
+        if 5 <= hour < 12:
+            return "Suprabhat"
+        if 12 <= hour < 17:
+            return "Namaste"
+        if 17 <= hour < 21:
+            return "Shubh sandhya"
+        return "Shubh ratri"
     if lang == "hi":
         if 5 <= hour < 12:
             return "शुभ प्रभात"
@@ -2399,6 +3049,1190 @@ def vibrate(milliseconds: int = 200) -> None:
 
 
 # --------------------------------------------------------------------------
+# v3.3.0 — vendored from the laptop side (peter/*.py), same file formats
+# and string keys so laptop/phone sync works. This file is standalone:
+# it does not import from the peter/ package.
+#
+#   suggest.py     -> suggest_command          (did-you-mean)
+#   contacts.py    -> load/find/parse_contact_call
+#   expenses.py    -> parse/add/delete/summary (expenses.json)
+#   deadlines.py   -> parse_date/parse_deadline (deadlines.json)
+#   study.py       -> Pomodoro                  (study.json)
+#   hotword.py     -> HotwordDetector          (OpenWakeWord model)
+#   piper_tts.py   -> PiperSpeaker             (Piper voice)
+#   voiceprint.py  -> Voiceprint               (speaker check, EXPERIMENTAL)
+#   dashboard.py   -> render/collect/start     (127.0.0.1 read-only page)
+# --------------------------------------------------------------------------
+
+# --- did-you-mean (mirror peter/suggest.py) --------------------------------
+
+SUGGEST_MIN_RATIO = 0.6
+
+
+def _suggest_normalise(text: str) -> str:
+    return " ".join(text.strip().lower().split())
+
+
+def suggest_command(query: str, commands) -> str | None:
+    """Closest known command phrase for ``query``, or None.
+
+    ``commands`` is an iterable of (keywords, description) pairs like
+    :data:`COMMANDS` holds, or a plain iterable of trigger phrases.
+    Matching is done per phrase and per word, so both "wether" (a typo
+    of "weather") and "tine" (a typo of "time") find their command.
+    """
+    query = _suggest_normalise(query)
+    if not query:
+        return None
+    phrases: list[str] = []
+    for entry in commands:
+        if isinstance(entry, (list, tuple)) and entry and isinstance(entry[0], (list, tuple)):
+            phrases.extend(_suggest_normalise(word) for word in entry[0] if word)
+        elif isinstance(entry, dict):
+            phrases.extend(
+                _suggest_normalise(word) for word in entry.get("keywords", []) if word
+            )
+        elif isinstance(entry, str):
+            phrases.append(_suggest_normalise(entry))
+        elif isinstance(entry, (list, tuple)):
+            phrases.extend(_suggest_normalise(word) for word in entry if isinstance(word, str))
+    if not phrases:
+        return None
+    close = difflib.get_close_matches(query, phrases, n=1, cutoff=SUGGEST_MIN_RATIO)
+    if close:
+        return close[0]
+    best: tuple[float, str] | None = None
+    for word in query.split():
+        for phrase in phrases:
+            for token in phrase.split():
+                ratio = difflib.SequenceMatcher(None, word, token).ratio()
+                if ratio >= SUGGEST_MIN_RATIO and (best is None or ratio > best[0]):
+                    best = (ratio, phrase)
+    return best[1] if best else None
+
+
+# --- contacts by name (mirror peter/contacts.py) ----------------------------
+
+CONTACT_MIN_RATIO = 0.55
+
+
+def load_contacts(path: str) -> list[dict]:
+    """Contacts from a JSON file: [{"name": ..., "number": ...}].
+
+    Returns [] when the file is missing or broken. Entries without a
+    name or a number are dropped.
+    """
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return []
+    contacts = []
+    if isinstance(data, list):
+        entries = data
+    elif isinstance(data, dict):
+        entries = [
+            {"name": name, "number": number}
+            for name, number in data.items()
+        ]
+    else:
+        return []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        name = str(entry.get("name", "")).strip()
+        number = str(entry.get("number", "")).strip()
+        if name and number:
+            contacts.append({"name": name, "number": number})
+    return contacts
+
+
+def load_termux_contacts() -> list[dict]:
+    """Contacts from Termux:API ``termux-contact-list`` (same format).
+
+    Returns [] when Termux:API is missing or the list cannot be read.
+    The caller falls back to contacts.json then.
+    """
+    ok, out = run_cmd(["termux-contact-list"], timeout=15)
+    if not ok or not out.strip():
+        return []
+    try:
+        data = json.loads(out)
+    except ValueError:
+        return []
+    contacts = []
+    if isinstance(data, list):
+        for entry in data:
+            if not isinstance(entry, dict):
+                continue
+            name = str(entry.get("name", "")).strip()
+            number = str(entry.get("number", "")).strip()
+            if name and number:
+                contacts.append({"name": name, "number": number})
+    return contacts
+
+
+def _contact_score(name: str, needle: str) -> float:
+    """How well ``needle`` matches a contact ``name`` (0..1)."""
+    name = name.strip().lower()
+    needle = needle.strip().lower()
+    if not name or not needle:
+        return 0.0
+    if needle == name:
+        return 1.0
+    if needle in name or name in needle:
+        return 0.9
+    best = difflib.SequenceMatcher(None, needle, name).ratio()
+    for token in name.split():
+        best = max(best, difflib.SequenceMatcher(None, needle, token).ratio())
+    return best
+
+
+def find_contact(name: str, contacts: list[dict]) -> dict | None:
+    """Best matching contact for ``name``, or None when nothing is close."""
+    needle = (name or "").strip().lower()
+    if not needle or not contacts:
+        return None
+    scored = sorted(
+        ((entry, _contact_score(entry.get("name", ""), needle)) for entry in contacts),
+        key=lambda item: item[1],
+        reverse=True,
+    )
+    best, score = scored[0]
+    return best if score >= CONTACT_MIN_RATIO else None
+
+
+def find_contacts(name: str, contacts: list[dict]) -> list[dict]:
+    """All contacts close to ``name``, best first (for "which one?" asks)."""
+    needle = (name or "").strip().lower()
+    if not needle or not contacts:
+        return []
+    scored = sorted(
+        ((entry, _contact_score(entry.get("name", ""), needle)) for entry in contacts),
+        key=lambda item: item[1],
+        reverse=True,
+    )
+    return [entry for entry, score in scored if score >= CONTACT_MIN_RATIO]
+
+
+def parse_contact_call(query: str) -> str | None:
+    """Name out of "call mom" / "phone mummy" / "mom ko call karo".
+
+    The call words are stripped wherever they sit, so both "call mom"
+    and the Hindi word order "mom ko call karo" give "mom". Returns
+    None when the query is a bare number (handled by the number
+    dialler) or has no name at all.
+    """
+    text = (query or "").strip().lower()
+    for word in ("call", "phone", "dial", "karo", "kar do", "ko", "please", "to"):
+        text = re.sub(rf"\b{re.escape(word)}\b", " ", text)
+    name = " ".join(text.split()).strip(" .")
+    if not name or name.replace("+", "").replace(" ", "").isdigit():
+        return None
+    return name
+
+
+# --- expenses (mirror peter/expenses.py) ------------------------------------
+
+_EXPENSE_AMOUNT_RE = re.compile(r"(\d+(?:\.\d{1,2})?)")
+_RUPEE_WORDS = ("rupay", "rupaye", "rupees", "rs", "₹")
+
+
+def parse_expense(text: str) -> tuple[float, str] | None:
+    """Parse "kharcha 100 chai" / "100 rupay kharcha likh lo" -> (100.0, "chai").
+
+    The amount is the first number in the sentence; the note is whatever
+    words are left after removing the amount, "kharcha"/"expense" and
+    rupee words. Returns None when no amount is found.
+    """
+    low = (text or "").strip().lower()
+    match = _EXPENSE_AMOUNT_RE.search(low)
+    if not match:
+        return None
+    try:
+        amount = float(match.group(1))
+    except ValueError:
+        return None
+    if amount <= 0:
+        return None
+    note = low[: match.start()] + " " + low[match.end():]
+    for word in ("kharcha", "expense", "likh lo", "likh", "add", "karo", "kar do"):
+        note = note.replace(word, " ")
+    for word in _RUPEE_WORDS:
+        note = re.sub(rf"\b{re.escape(word)}\b", " ", note)
+    note = " ".join(note.split()).strip(" .")
+    return amount, note
+
+
+def _load_expenses(path: str) -> list:
+    data = load_json_file(path)
+    return data if isinstance(data, list) else []
+
+
+def add_expense(
+    path: str, amount: float, note: str = "", when: datetime.datetime | None = None
+) -> dict | None:
+    """Append one expense. Returns the saved entry or None on failure."""
+    when = when or datetime.datetime.now()
+    entry = {
+        "amount": round(float(amount), 2),
+        "note": (note or "").strip(),
+        "date": when.strftime("%Y-%m-%d"),
+        "time": when.strftime("%H:%M"),
+    }
+    expenses = _load_expenses(path)
+    expenses.append(entry)
+    return entry if save_json_file(path, expenses) else None
+
+
+def delete_expense(path: str, index: int) -> dict | None:
+    """Delete the expense at ``index`` (0-based, oldest first). None when invalid."""
+    expenses = _load_expenses(path)
+    if index < 0 or index >= len(expenses):
+        return None
+    removed = expenses.pop(index)
+    return removed if save_json_file(path, expenses) else None
+
+
+def expenses_on(path: str, day: datetime.date | None = None) -> list[dict]:
+    """Expenses for one day (today by default), oldest first."""
+    day = day or datetime.date.today()
+    return [e for e in _load_expenses(path) if e.get("date") == day.isoformat()]
+
+
+def expenses_month(path: str, year: int | None = None, month: int | None = None) -> list[dict]:
+    """Expenses for one month (this month by default)."""
+    today = datetime.date.today()
+    year = year or today.year
+    month = month or today.month
+    prefix = f"{year:04d}-{month:02d}"
+    return [e for e in _load_expenses(path) if str(e.get("date", "")).startswith(prefix)]
+
+
+def total_expenses(expenses: list[dict]) -> float:
+    """Sum of amounts (ignores broken entries)."""
+    result = 0.0
+    for entry in expenses:
+        try:
+            result += float(entry.get("amount", 0))
+        except (TypeError, ValueError):
+            continue
+    return round(result, 2)
+
+
+def totals_by_note(expenses: list[dict]) -> dict[str, float]:
+    """Total spent per note ("" becomes "other")."""
+    totals: dict[str, float] = {}
+    for entry in expenses:
+        try:
+            amount = float(entry.get("amount", 0))
+        except (TypeError, ValueError):
+            continue
+        key = (entry.get("note") or "").strip() or "other"
+        totals[key] = round(totals.get(key, 0.0) + amount, 2)
+    return totals
+
+
+def expense_summary(path: str) -> dict:
+    """Totals for today + this month + per-note breakdown of the month."""
+    today = datetime.date.today()
+    month_expenses = expenses_month(path, today.year, today.month)
+    return {
+        "today": total_expenses(expenses_on(path, today)),
+        "month": total_expenses(month_expenses),
+        "month_count": len(month_expenses),
+        "by_note": totals_by_note(month_expenses),
+    }
+
+
+# --- deadlines + exam countdown (mirror peter/deadlines.py) -----------------
+
+_DEADLINE_MONTHS = {
+    "january": 1, "jan": 1, "february": 2, "feb": 2, "march": 3, "mar": 3,
+    "april": 4, "apr": 4, "may": 5, "june": 6, "jun": 6, "july": 7, "jul": 7,
+    "august": 8, "aug": 8, "september": 9, "sep": 9, "sept": 9,
+    "october": 10, "oct": 10, "november": 11, "nov": 11,
+    "december": 12, "dec": 12,
+}
+_DEADLINE_WEEKDAYS = {
+    "monday": 0, "tuesday": 1, "wednesday": 2, "thursday": 3,
+    "friday": 4, "saturday": 5, "sunday": 6,
+}
+
+_DEADLINE_DATE_RE = re.compile(
+    r"(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]+)(?:\s+(\d{4}))?", re.IGNORECASE
+)
+_DEADLINE_ISO_RE = re.compile(r"(\d{4})-(\d{1,2})-(\d{1,2})")
+_DEADLINE_DMY_RE = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{2,4})")
+
+
+def parse_date(text: str, today: datetime.date | None = None) -> datetime.date | None:
+    """Parse a date from free text. None when nothing parseable is found.
+
+    Understands "10 december", "10 dec", "2026-12-10", "10/12/2026",
+    "tomorrow"/"kal", "today"/"aaj" and weekday names. A date without a
+    year means the next occurrence of that day.
+    """
+    today = today or datetime.date.today()
+    low = (text or "").strip().lower()
+    if "tomorrow" in low or re.search(r"\bkal\b", low):
+        return today + datetime.timedelta(days=1)
+    if "today" in low or re.search(r"\baaj\b", low):
+        return today
+    match = _DEADLINE_ISO_RE.search(low)
+    if match:
+        try:
+            return datetime.date(int(match.group(1)), int(match.group(2)), int(match.group(3)))
+        except ValueError:
+            return None
+    match = _DEADLINE_DMY_RE.search(low)
+    if match:
+        day, month, year = int(match.group(1)), int(match.group(2)), int(match.group(3))
+        if year < 100:
+            year += 2000
+        try:
+            return datetime.date(year, month, day)
+        except ValueError:
+            return None
+    match = _DEADLINE_DATE_RE.search(low)
+    if match:
+        day = int(match.group(1))
+        month = _DEADLINE_MONTHS.get(match.group(2).lower())
+        if not month:
+            return None
+        year = int(match.group(3)) if match.group(3) else today.year
+        try:
+            parsed = datetime.date(year, month, day)
+        except ValueError:
+            return None
+        if not match.group(3) and parsed < today:
+            try:
+                parsed = datetime.date(year + 1, month, day)
+            except ValueError:
+                return None
+        return parsed
+    for name, weekday in _DEADLINE_WEEKDAYS.items():
+        if re.search(rf"\bnext\s+{name}\b", low):
+            delta = (weekday - today.weekday()) % 7 or 7
+            return today + datetime.timedelta(days=delta + 7)
+        if re.search(rf"\b{name}\b", low):
+            delta = (weekday - today.weekday()) % 7 or 7
+            return today + datetime.timedelta(days=delta)
+    return None
+
+
+def parse_deadline(text: str) -> tuple[str, datetime.date] | None:
+    """Parse "assignment dbms 10 december yaad rakhna" -> ("dbms", date).
+
+    Returns None when no date is found or the subject is empty.
+    """
+    low = (text or "").strip().lower()
+    date = parse_date(low)
+    if date is None:
+        return None
+    subject = low
+    for word in (
+        "assignment", "yaad rakhna", "yaad rakh", "remember", "deadline",
+        # "yaad" is translated to "note" before matching, so strip both.
+        "note", "rakhna", "rakh",
+    ):
+        subject = subject.replace(word, " ")
+    subject = _DEADLINE_ISO_RE.sub(" ", subject)
+    subject = _DEADLINE_DMY_RE.sub(" ", subject)
+    subject = _DEADLINE_DATE_RE.sub(" ", subject)
+    for name in list(_DEADLINE_MONTHS) + list(_DEADLINE_WEEKDAYS):
+        subject = re.sub(rf"\b{name}\b", " ", subject)
+    subject = re.sub(r"\b(tomorrow|today|kal|aaj|next)\b", " ", subject)
+    subject = " ".join(subject.split()).strip(" .")
+    if not subject:
+        return None
+    return subject, date
+
+
+def _load_deadlines(path: str) -> list:
+    data = load_json_file(path)
+    return data if isinstance(data, list) else []
+
+
+def add_deadline(
+    path: str, subject: str, date: datetime.date, kind: str = "assignment"
+) -> dict | None:
+    """Store one deadline. Returns the saved entry or None on failure."""
+    entry = {
+        "subject": (subject or "").strip(),
+        "date": date.isoformat(),
+        "kind": kind,
+    }
+    deadlines = _load_deadlines(path)
+    deadlines.append(entry)
+    return entry if save_json_file(path, deadlines) else None
+
+
+def set_exam(path: str, date: datetime.date, subject: str = "exam") -> dict | None:
+    """Store (or replace) the exam date. Only one exam is tracked."""
+    deadlines = [e for e in _load_deadlines(path) if e.get("kind") != "exam"]
+    entry = {"subject": (subject or "exam").strip(), "date": date.isoformat(), "kind": "exam"}
+    deadlines.append(entry)
+    return entry if save_json_file(path, deadlines) else None
+
+
+def list_deadlines(path: str) -> list[dict]:
+    """All stored deadlines, soonest first."""
+    entries = [e for e in _load_deadlines(path) if e.get("date") and e.get("subject")]
+    return sorted(entries, key=lambda e: str(e.get("date")))
+
+
+def upcoming_deadlines(path: str, days: int = 14, today: datetime.date | None = None) -> list[dict]:
+    """Deadlines due within ``days`` (including overdue ones)."""
+    today = today or datetime.date.today()
+    limit = today + datetime.timedelta(days=days)
+    result = []
+    for entry in list_deadlines(path):
+        try:
+            due = datetime.date.fromisoformat(str(entry["date"]))
+        except ValueError:
+            continue
+        if due <= limit:
+            result.append({**entry, "days_left": (due - today).days})
+    return result
+
+
+def days_until(date: datetime.date, today: datetime.date | None = None) -> int:
+    """Days from today until ``date`` (negative when past)."""
+    today = today or datetime.date.today()
+    return (date - today).days
+
+
+def exam_countdown(path: str, today: datetime.date | None = None) -> dict | None:
+    """The stored exam entry with days left, or None when no exam is set."""
+    today = today or datetime.date.today()
+    exams = [e for e in list_deadlines(path) if e.get("kind") == "exam"]
+    if not exams:
+        return None
+    entry = exams[-1]
+    try:
+        due = datetime.date.fromisoformat(str(entry["date"]))
+    except ValueError:
+        return None
+    return {**entry, "days_left": (due - today).days}
+
+
+# --- study mode / Pomodoro (mirror peter/study.py) --------------------------
+
+STUDY_FOCUS_SECONDS = 25 * 60
+STUDY_BREAK_SECONDS = 5 * 60
+
+
+def _load_study(path: str) -> dict:
+    data = load_json_file(path)
+    return data if isinstance(data, dict) else {}
+
+
+def pomodoros_today(path: str, today: datetime.date | None = None) -> int:
+    """Completed focus sessions today."""
+    today = today or datetime.date.today()
+    data = _load_study(path)
+    days = data.get("days", {})
+    if not isinstance(days, dict):
+        return 0
+    try:
+        return int(days.get(today.isoformat(), 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def record_pomodoro(path: str, today: datetime.date | None = None) -> int:
+    """Count one completed focus session for today. Returns the new total."""
+    today = today or datetime.date.today()
+    data = _load_study(path)
+    days = data.get("days", {})
+    if not isinstance(days, dict):
+        days = {}
+    key = today.isoformat()
+    try:
+        count = int(days.get(key, 0)) + 1
+    except (TypeError, ValueError):
+        count = 1
+    days[key] = count
+    data["days"] = days
+    save_json_file(path, data)
+    return count
+
+
+class Pomodoro:
+    """One focus session: focus timer, then a break timer.
+
+    ``on_focus_done`` / ``on_break_done`` are called (in timer
+    threads) when each part ends. The session records itself in
+    ``study.json`` when the focus part finishes.
+    """
+
+    def __init__(
+        self,
+        study_path: str,
+        on_focus_done=None,
+        on_break_done=None,
+        focus_seconds: int = STUDY_FOCUS_SECONDS,
+        break_seconds: int = STUDY_BREAK_SECONDS,
+    ):
+        self.study_path = study_path
+        self.on_focus_done = on_focus_done
+        self.on_break_done = on_break_done
+        self.focus_seconds = focus_seconds
+        self.break_seconds = break_seconds
+        self.state = "idle"  # idle | focus | break | done
+        self._focus_timer: threading.Timer | None = None
+        self._break_timer: threading.Timer | None = None
+
+    def start(self) -> bool:
+        """Start the focus timer. False when a session is already running."""
+        if self.state in ("focus", "break"):
+            return False
+        self.state = "focus"
+        self._focus_timer = threading.Timer(
+            self.focus_seconds, self._focus_finished
+        )
+        self._focus_timer.daemon = True
+        self._focus_timer.start()
+        return True
+
+    def _focus_finished(self) -> None:
+        record_pomodoro(self.study_path)
+        self.state = "break"
+        if self.on_focus_done is not None:
+            self.on_focus_done()
+        self._break_timer = threading.Timer(
+            self.break_seconds, self._break_finished
+        )
+        self._break_timer.daemon = True
+        self._break_timer.start()
+
+    def _break_finished(self) -> None:
+        self.state = "done"
+        if self.on_break_done is not None:
+            self.on_break_done()
+
+    def stop(self) -> None:
+        """Cancel any running timers."""
+        for timer in (self._focus_timer, self._break_timer):
+            if timer is not None:
+                timer.cancel()
+        self.state = "idle"
+
+
+# --- real hotword model (mirror peter/hotword.py) ---------------------------
+# Model search order: PETER_HOTWORD_MODEL, then ~/.peter/hey-peter.onnx,
+# then models/hey-peter.onnx in the repo. The model ships as BASE64 TEXT
+# (models/hey-peter.onnx.b64) because the snapshot push rejects binary
+# files — decode it once on the phone (see README) before first use:
+#   base64 -d models/hey-peter.onnx.b64 > ~/.peter/hey-peter.onnx
+# The shipped model was trained on TTS voices (held-out TPR 1.00,
+# FAR 0.08 at threshold 0.7; known false trigger: "peter pan" scores
+# 0.99). Retrain on your own voice with android/scripts/
+# record_hotword_samples.sh + scripts/train_hotword.py for a better one.
+
+HOTWORD_MODEL_FRAMES = 16
+HOTWORD_MODEL_FEATURES = 96
+HOTWORD_DEFAULT_THRESHOLD = 0.7
+
+
+def find_hotword_model(model_path: str | None = None, project_root: str | None = None) -> str | None:
+    """Path of a usable "hey peter" ONNX model, or None.
+
+    Checks the explicit path first, then ``PETER_HOTWORD_MODEL``, then
+    ``~/.peter/hey-peter.onnx``, then ``models/hey-peter.onnx`` in the
+    project. On the phone ``project_root`` defaults to the repo root.
+    """
+    if project_root is None:
+        project_root = os.path.normpath(os.path.join(BASE_DIR, ".."))
+    candidates: list[str] = []
+    if model_path:
+        candidates.append(model_path)
+    env_path = os.environ.get("PETER_HOTWORD_MODEL", "").strip()
+    if env_path:
+        candidates.append(env_path)
+    candidates.extend(os.path.join(PETER_HOME, name) for name in HOTWORD_MODEL_NAMES)
+    candidates.append(os.path.join(project_root, "models", "hey-peter.onnx"))
+    candidates.append(os.path.join(project_root, "models", "hey_peter.onnx"))
+    for path in candidates:
+        if path and os.path.isfile(path):
+            return path
+    return None
+
+
+class HotwordDetector:
+    """Score 16 kHz mono PCM for "Hey Peter" with a real model.
+
+    ``available()`` is True only when OpenWakeWord is installed AND a
+    model file was found. ``score(pcm)`` takes int16 PCM bytes (any
+    length, fed in 1280-sample / 80 ms chunks like the streaming loop)
+    and returns the highest model score seen (0..1), or 0.0 when the
+    model is unavailable.
+    """
+
+    def __init__(self, model_path: str | None = None, project_root: str | None = None,
+                 threshold: float = HOTWORD_DEFAULT_THRESHOLD):
+        env_threshold = os.environ.get("PETER_HOTWORD_THRESHOLD", "").strip()
+        if env_threshold:
+            try:
+                threshold = float(env_threshold)
+            except ValueError:
+                pass
+        self.threshold = threshold
+        self.model_path = find_hotword_model(model_path, project_root)
+        self._model = None
+        self._np = None
+        self.backend = "none"
+        if self.model_path is None:
+            log.info("No 'hey peter' hotword model found — hotword is unavailable.")
+            return
+        try:
+            import numpy as np
+
+            from openwakeword.model import Model as _OWWModel
+
+            self._np = np
+            self._model = _OWWModel(wakeword_model_paths=[self.model_path])
+            self.backend = "openwakeword"
+        except Exception as exc:  # noqa: BLE001 - missing package or bad model
+            log.warning("Could not load the hotword model (%s).", exc)
+            self._model = None
+            self.backend = "none"
+
+    def available(self) -> bool:
+        """True when a real model is loaded and can score audio."""
+        return self._model is not None
+
+    def score(self, pcm: bytes) -> float:
+        """Highest "Hey Peter" score in ``pcm`` (16-bit mono, 16 kHz)."""
+        if self._model is None or not pcm:
+            return 0.0
+        np = self._np
+        samples = np.frombuffer(pcm[: len(pcm) // 2 * 2], dtype=np.int16)
+        if len(samples) < 1280:
+            return 0.0
+        pad = np.zeros(16000, dtype=np.int16)
+        samples = np.concatenate([pad, samples, pad])
+        best = 0.0
+        try:
+            for start in range(0, len(samples) - 1279, 1280):
+                chunk = samples[start:start + 1280]
+                result = self._model.predict(chunk)
+                for value in result.values():
+                    try:
+                        best = max(best, float(value))
+                    except (TypeError, ValueError):
+                        continue
+        except Exception:
+            log.exception("Hotword scoring failed.")
+            return 0.0
+        return best
+
+    def is_wake_word(self, pcm: bytes) -> bool:
+        """True when the audio scores at or above the threshold."""
+        return self.score(pcm) >= self.threshold
+
+
+# --- Piper TTS (mirror peter/piper_tts.py) ----------------------------------
+# Optional natural Hindi voice. The voice model (~63 MB, one-time
+# download to ~/.peter/piper/) is NOT in the repo. ``available()`` is
+# False until both the ``piper`` package and a voice model are present,
+# so the caller falls back plainly instead of pretending Piper spoke.
+
+def find_piper_voice_model(lang: str = "hi", voice_path: str | None = None,
+                           project_root: str | None = None) -> str | None:
+    """Path of a Piper voice model for ``lang``, or None."""
+    if project_root is None:
+        project_root = os.path.normpath(os.path.join(BASE_DIR, ".."))
+    candidates: list[str] = []
+    if voice_path:
+        candidates.append(voice_path)
+    env_path = os.environ.get("PETER_PIPER_VOICE", "").strip()
+    if env_path:
+        candidates.append(env_path)
+    for name in PIPER_VOICE_NAMES.get(lang, PIPER_VOICE_NAMES["hi"]):
+        candidates.append(os.path.join(PIPER_VOICE_DIR, name))
+    for name in PIPER_VOICE_NAMES.get(lang, PIPER_VOICE_NAMES["hi"]):
+        candidates.append(os.path.join(project_root, "models", "piper", name))
+    for path in candidates:
+        if path and os.path.isfile(path):
+            return path
+    return None
+
+
+class PiperSpeaker:
+    """Speak with Piper. ``available()`` is False without package+model."""
+
+    def __init__(self, lang: str = "hi", voice_path: str | None = None,
+                 project_root: str | None = None):
+        self.lang = lang
+        self.voice_path = find_piper_voice_model(lang, voice_path, project_root)
+        self._voice = None
+        if self.voice_path is None:
+            return
+        try:
+            from piper import PiperVoice
+
+            self._voice = PiperVoice.load(self.voice_path)
+        except Exception as exc:  # noqa: BLE001 - missing package or bad model
+            log.warning("Could not load the Piper voice (%s).", exc)
+            self._voice = None
+
+    def available(self) -> bool:
+        """True when Piper and a voice model are both ready."""
+        return self._voice is not None
+
+    def synthesize_wav(self, text: str) -> bytes | None:
+        """Synthesise ``text`` to 16-bit mono WAV bytes. None on failure.
+
+        piper-tts's ``synthesize`` returns an iterable of audio chunks
+        (it does not take a WAV file argument), so the chunks are
+        written out here.
+        """
+        if self._voice is None or not (text or "").strip():
+            return None
+        try:
+            import io
+            import wave
+
+            buffer = io.BytesIO()
+            with wave.open(buffer, "wb") as wav:
+                wav.setnchannels(1)
+                wav.setsampwidth(2)
+                wav.setframerate(self._voice.config.sample_rate)
+                for chunk in self._voice.synthesize(text):
+                    wav.writeframes(chunk.audio_int16_bytes)
+            return buffer.getvalue()
+        except Exception:
+            log.exception("Piper synthesis failed.")
+            return None
+
+    def speak_to_file(self, text: str, out_path: str) -> bool:
+        """Synthesise ``text`` straight to a WAV file. False on failure."""
+        data = self.synthesize_wav(text)
+        if data is None:
+            return False
+        try:
+            with open(out_path, "wb") as f:
+                f.write(data)
+            return True
+        except OSError:
+            return False
+
+
+# --- speaker verification (mirror peter/voiceprint.py, EXPERIMENTAL) --------
+# UPI payments, calls, SMS sending and expense deletion are sensitive.
+# This adds a voice check — "is the person speaking actually Alex?" —
+# with a real on-device speaker-embedding model (WeSpeaker ResNet34,
+# ONNX, ~26 MB one-time download to ~/.peter/, never in the repo).
+# Enrollment stores ONLY the 256-number embedding in a local-only
+# voiceprint.json (gitignored). No audio is kept.
+#
+# FAIL CLOSED: when a voiceprint is enrolled but the model is missing,
+# or the voice cannot be recorded, the sensitive action is REFUSED —
+# never auto-allowed. EXPERIMENTAL: validated mechanically in the VM
+# (enroll + verify run end-to-end; same-voice 3 s clips scored 0.948,
+# but synthetic Google TTS voices from different locales scored up to
+# 0.824 — the margin on synthetic voices is small, real-voice accuracy
+# is unvalidated, the PIN remains the real protection).
+
+VOICEPRINT_EMBEDDING_DIM = 256
+# Cosine similarity at or above this counts as the same speaker.
+VOICEPRINT_VERIFY_THRESHOLD = 0.70
+VOICEPRINT_ENROLL_SAMPLES = 3
+
+
+def find_voiceprint_model(model_path: str | None = None, project_root: str | None = None) -> str | None:
+    """Path of a WeSpeaker ONNX model, or None."""
+    if project_root is None:
+        project_root = os.path.normpath(os.path.join(BASE_DIR, ".."))
+    candidates: list[str] = []
+    if model_path:
+        candidates.append(model_path)
+    env_path = os.environ.get("PETER_VOICEPRINT_MODEL", "").strip()
+    if env_path:
+        candidates.append(env_path)
+    candidates.extend(os.path.join(PETER_HOME, name) for name in VOICEPRINT_MODEL_NAMES)
+    for name in VOICEPRINT_MODEL_NAMES:
+        candidates.append(os.path.join(project_root, "models", name))
+    for path in candidates:
+        if path and os.path.isfile(path):
+            return path
+    return None
+
+
+def _mel_filterbank(n_mels: int = 80, n_fft: int = 512, sample_rate: int = 16000,
+                    low_hz: float = 20.0, high_hz: float = 8000.0):
+    """(n_mels, n_fft//2+1) triangular mel filter weights (numpy)."""
+    import math as _math
+
+    import numpy as np
+
+    def hz_to_mel(hz: float) -> float:
+        return 2595.0 * _math.log10(1.0 + hz / 700.0)
+
+    def mel_to_hz(mel: float) -> float:
+        return 700.0 * (10.0 ** (mel / 2595.0) - 1.0)
+
+    mel_points = np.linspace(hz_to_mel(low_hz), hz_to_mel(high_hz), n_mels + 2)
+    hz_points = mel_to_hz(mel_points)
+    bins = np.floor((n_fft + 1) * hz_points / sample_rate).astype(int)
+    filters = np.zeros((n_mels, n_fft // 2 + 1), dtype=np.float32)
+    for m in range(1, n_mels + 1):
+        left, centre, right = bins[m - 1], bins[m], bins[m + 1]
+        for k in range(left, centre):
+            filters[m - 1, k] = (k - left) / max(1, centre - left)
+        for k in range(centre, right):
+            filters[m - 1, k] = (right - k) / max(1, right - centre)
+    return filters
+
+
+def compute_fbank(pcm: bytes, sample_rate: int = 16000, n_mels: int = 80):
+    """Log-Mel filterbank features for 16-bit mono PCM. Shape (T, 80)."""
+    import numpy as np
+
+    samples = np.frombuffer(pcm[: len(pcm) // 2 * 2], dtype=np.int16).astype(np.float32)
+    if len(samples) == 0:
+        return np.zeros((0, n_mels), dtype=np.float32)
+    samples = np.append(samples[0], samples[1:] - 0.97 * samples[:-1])
+    frame_length, frame_step = 400, 160
+    n_fft = 512
+    if len(samples) < frame_length:
+        samples = np.pad(samples, (0, frame_length - len(samples)))
+    num_frames = 1 + (len(samples) - frame_length) // frame_step
+    frames = np.lib.stride_tricks.sliding_window_view(samples, frame_length)[::frame_step][:num_frames]
+    window = np.hamming(frame_length).astype(np.float32)
+    frames = frames * window
+    spectrum = np.abs(np.fft.rfft(frames, n=n_fft, axis=1)) ** 2
+    filters = _mel_filterbank(n_mels, n_fft, sample_rate)
+    mel_energy = np.maximum(spectrum @ filters.T, 1e-10)
+    return np.log(mel_energy).astype(np.float32)
+
+
+def cosine_similarity(a, b) -> float:
+    """Cosine similarity of two embedding vectors (0..1 for same direction)."""
+    import numpy as np
+
+    a = np.asarray(a, dtype=np.float64)
+    b = np.asarray(b, dtype=np.float64)
+    denom = float(np.linalg.norm(a) * np.linalg.norm(b))
+    if denom == 0:
+        return 0.0
+    return float(np.dot(a, b) / denom)
+
+
+def load_voiceprint(path: str) -> dict | None:
+    """Stored enrollment ({"embedding": [...], ...}) or None."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    embedding = data.get("embedding")
+    if not isinstance(embedding, list) or len(embedding) != VOICEPRINT_EMBEDDING_DIM:
+        return None
+    return data
+
+
+def save_voiceprint(path: str, embedding, samples: int = VOICEPRINT_ENROLL_SAMPLES) -> bool:
+    """Store an enrollment embedding (numbers only, no audio)."""
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(
+                {"embedding": [float(v) for v in embedding], "samples": int(samples)},
+                f,
+            )
+        return True
+    except OSError:
+        return False
+
+
+class Voiceprint:
+    """Enroll + verify a speaker with a WeSpeaker ONNX embedding model.
+
+    ``embed_fn`` is an injectable ``pcm-bytes -> embedding`` used by
+    tests; when None the real ONNX model is used. ``available()`` is
+    True only when an embedding backend exists.
+    """
+
+    def __init__(self, model_path: str | None = None, project_root: str | None = None,
+                 embed_fn=None):
+        self.model_path = find_voiceprint_model(model_path, project_root)
+        self._session = None
+        self._embed_fn = embed_fn
+        self.backend = "none"
+        if embed_fn is not None:
+            self.backend = "stub"
+            return
+        if self.model_path is None:
+            return
+        try:
+            import onnxruntime as ort
+
+            self._session = ort.InferenceSession(
+                self.model_path, providers=["CPUExecutionProvider"]
+            )
+            self.backend = "wespeaker"
+        except Exception as exc:  # noqa: BLE001 - missing package or bad model
+            log.warning("Could not load the speaker model (%s).", exc)
+            self._session = None
+
+    def available(self) -> bool:
+        """True when an embedding backend is ready."""
+        return self._session is not None or self._embed_fn is not None
+
+    def embed(self, pcm: bytes) -> list[float] | None:
+        """256-dim L2-normalised embedding for 16-bit mono PCM, or None."""
+        if self._embed_fn is not None:
+            try:
+                result = self._embed_fn(pcm)
+                return [float(v) for v in result] if result is not None else None
+            except Exception:
+                log.exception("Stub embedding failed.")
+                return None
+        if self._session is None or not pcm:
+            return None
+        try:
+            import numpy as np
+
+            feats = compute_fbank(pcm)
+            if feats.shape[0] == 0:
+                return None
+            outputs = self._session.run(
+                None, {"feats": feats[np.newaxis, :, :].astype(np.float32)}
+            )
+            embedding = np.asarray(outputs[0][0], dtype=np.float64)
+            norm = float(np.linalg.norm(embedding))
+            if norm == 0:
+                return None
+            return (embedding / norm).tolist()
+        except Exception:
+            log.exception("Speaker embedding failed.")
+            return None
+
+    def enroll(self, samples: list[bytes]) -> list[float] | None:
+        """Average the embeddings of ``samples`` into one voiceprint."""
+        import numpy as np
+
+        embeddings = []
+        for sample in samples:
+            embedding = self.embed(sample)
+            if embedding is not None:
+                embeddings.append(np.asarray(embedding, dtype=np.float64))
+        if not embeddings:
+            return None
+        mean = np.mean(embeddings, axis=0)
+        norm = float(np.linalg.norm(mean))
+        if norm == 0:
+            return None
+        return (mean / norm).tolist()
+
+    def verify(self, pcm: bytes, stored_embedding, threshold: float = VOICEPRINT_VERIFY_THRESHOLD) -> tuple[bool, float]:
+        """(matched, score) for a fresh sample against the enrollment."""
+        embedding = self.embed(pcm)
+        if embedding is None or not stored_embedding:
+            return False, 0.0
+        score = cosine_similarity(embedding, stored_embedding)
+        return score >= threshold, score
+
+
+# --- SMS inbox parsing (termux-sms-inbox, phone only) -----------------------
+# SMS content is private: message bodies are NEVER written to the log or
+# to history.json. The read handler speaks the message with a private
+# say (no logging) and only the sender's name/number is ever recorded.
+
+def parse_sms_inbox(text: str) -> list[dict]:
+    """Messages from ``termux-sms-inbox`` JSON output, newest first.
+
+    Each entry keeps only address, date and body. Returns [] when the
+    output is not a JSON list.
+    """
+    try:
+        data = json.loads(text)
+    except (ValueError, TypeError):
+        return []
+    if not isinstance(data, list):
+        return []
+    messages = []
+    for entry in data:
+        if not isinstance(entry, dict):
+            continue
+        messages.append(
+            {
+                "address": str(entry.get("address", "")).strip(),
+                "date": entry.get("date", 0),
+                "read": entry.get("read", 1),
+                "body": str(entry.get("body", "")),
+            }
+        )
+    try:
+        messages.sort(key=lambda m: float(m.get("date") or 0), reverse=True)
+    except (TypeError, ValueError):
+        pass
+    return messages
+
+
+def _sms_is_unread(entry: dict) -> bool:
+    """True when a termux-sms-inbox entry is unread (read == 0 / false)."""
+    read = entry.get("read", 1)
+    if isinstance(read, bool):
+        return not read
+    if isinstance(read, str):
+        return read.strip().lower() in ("0", "false", "no")
+    try:
+        return int(read) == 0
+    except (TypeError, ValueError):
+        return False
+
+
+def latest_unread_sms(messages: list[dict]) -> dict | None:
+    """The newest unread message, or None when there is none."""
+    for entry in messages:
+        if _sms_is_unread(entry):
+            return entry
+    return None
+
+
+# --- battery (termux-battery-status) ----------------------------------------
+
+def read_battery_percent() -> int | None:
+    """Battery percentage from Termux:API, or None when unavailable."""
+    ok, out = run_cmd(["termux-battery-status"], timeout=10)
+    if not ok:
+        return None
+    try:
+        return json.loads(out).get("percentage")
+    except (ValueError, AttributeError):
+        return None
+
+
+# --- local web dashboard (mirror peter/dashboard.py) ------------------------
+# Read-only page on 127.0.0.1 only — nothing leaves the device and there
+# are no control buttons, just status: version, language, today's
+# reminders, expenses, upcoming deadlines, battery and recent commands.
+# Plain stdlib http.server, so it works on the phone too.
+
+DASHBOARD_PORT = 8765
+
+
+def _dashboard_esc(value) -> str:
+    return html.escape(str(value if value is not None else "—"))
+
+
+def render_dashboard(data: dict) -> str:
+    """The dashboard page for ``data`` (see :func:`collect_dashboard`)."""
+    reminders = data.get("reminders") or []
+    expenses = data.get("expenses") or []
+    deadlines = data.get("deadlines") or []
+    history = data.get("history") or []
+    rows = "".join(
+        f"<tr><td>{_dashboard_esc(e.get('date'))}</td><td>{_dashboard_esc(e.get('note') or '—')}</td>"
+        f"<td>₹{_dashboard_esc(e.get('amount'))}</td></tr>"
+        for e in expenses
+    )
+    deadline_rows = "".join(
+        f"<tr><td>{_dashboard_esc(d.get('subject'))}</td><td>{_dashboard_esc(d.get('date'))}</td>"
+        f"<td>{_dashboard_esc(d.get('days_left'))} days</td></tr>"
+        for d in deadlines
+    )
+    history_rows = "".join(
+        f"<tr><td>{_dashboard_esc(h.get('time'))}</td><td>{_dashboard_esc(h.get('command'))}</td></tr>"
+        for h in history
+    )
+    reminder_rows = "".join(
+        f"<tr><td>{_dashboard_esc(r.get('time'))}</td><td>{_dashboard_esc(r.get('task'))}</td></tr>"
+        for r in reminders
+    )
+    return f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Peter — dashboard</title>
+<style>body{{font-family:sans-serif;max-width:720px;margin:2em auto;padding:0 1em}}
+h1{{font-size:1.4em}} table{{border-collapse:collapse;width:100%}}
+td,th{{border:1px solid #ccc;padding:4px 8px;text-align:left}}
+p.muted{{color:#666}}</style></head>
+<body>
+<h1>Peter — personal dashboard</h1>
+<p>Version {_dashboard_esc(data.get('version'))} · Language {_dashboard_esc(data.get('language'))} ·
+Battery {_dashboard_esc(data.get('battery'))} · {datetime.datetime.now().strftime('%d %b %Y, %I:%M %p')}</p>
+<p class="muted">Read-only, served from this device only (127.0.0.1). Nothing is uploaded.</p>
+<h2>Reminders today</h2>
+<table><tr><th>Time</th><th>Task</th></tr>{reminder_rows or '<tr><td colspan="2">No reminders</td></tr>'}</table>
+<h2>Expenses this month (₹{_dashboard_esc(data.get('month_total'))})</h2>
+<table><tr><th>Date</th><th>Note</th><th>Amount</th></tr>{rows or '<tr><td colspan="3">No expenses yet</td></tr>'}</table>
+<h2>Upcoming deadlines</h2>
+<table><tr><th>Subject</th><th>Date</th><th>Due in</th></tr>{deadline_rows or '<tr><td colspan="3">No deadlines</td></tr>'}</table>
+<h2>Recent commands</h2>
+<table><tr><th>Time</th><th>Command</th></tr>{history_rows or '<tr><td colspan="2">No history yet</td></tr>'}</table>
+</body></html>"""
+
+
+def collect_dashboard(getter) -> dict:
+    """Collect dashboard data through ``getter(key)`` (injectable).
+
+    ``getter`` is called with "reminders", "expenses", "deadlines",
+    "history", "battery", "language" and "month_total".
+    """
+    return {
+        "version": __version__,
+        "language": getter("language"),
+        "battery": getter("battery"),
+        "reminders": getter("reminders") or [],
+        "expenses": getter("expenses") or [],
+        "deadlines": getter("deadlines") or [],
+        "history": getter("history") or [],
+        "month_total": getter("month_total"),
+    }
+
+
+def make_dashboard_handler(getter):
+    """An http.server handler class serving the dashboard page."""
+
+    class DashboardHandler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802 - stdlib name
+            if self.path not in ("/", "/index.html"):
+                self.send_error(404, "Not found")
+                return
+            page = render_dashboard(collect_dashboard(getter)).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(page)))
+            self.end_headers()
+            self.wfile.write(page)
+
+        def log_message(self, *args):  # keep the console quiet
+            pass
+
+    return DashboardHandler
+
+
+class _DashboardServer(socketserver.ThreadingTCPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+def start_dashboard(getter, port: int = 0):
+    """Start the dashboard server on 127.0.0.1. Returns (server, url).
+
+    ``port=0`` picks a free port. The caller must keep the server
+    alive (e.g. ``server.serve_forever()`` in a thread) for as long as
+    the page should be up.
+    """
+    server = _DashboardServer(("127.0.0.1", port), make_dashboard_handler(getter))
+    actual_port = server.server_address[1]
+    return server, f"http://127.0.0.1:{actual_port}/"
+
+
+def serve_dashboard_in_background(getter, port: int = 0):
+    """Start the dashboard in a daemon thread. Returns (server, url)."""
+    server, url = start_dashboard(getter, port)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return server, url
+
+
+# --------------------------------------------------------------------------
 # Command registry (same pattern as the laptop version)
 # --------------------------------------------------------------------------
 
@@ -2443,13 +4277,16 @@ class AndroidAssistant:
         offline: bool = False,
         gemini_enabled: bool = False,
         wake_word: bool = False,
+        tts: str = "auto",
+        dashboard: bool = False,
     ):
         self.text_mode = text_mode
         self.record_seconds = record_seconds
         self.max_seconds = max_seconds
-        # Hindi by default; --lang en (or "lang" in peter_config.json) for English.
+        # Hindi by default; --lang en/bho (or "lang" in peter_config.json).
+        # Bhojpuri replies are Roman script read by the Hindi TTS voice.
         self.lang = lang or load_lang_preference()
-        self.tts_lang = "hi-IN" if self.lang == "hi" else "en-IN"
+        self.tts_lang = "hi-IN" if self.lang in ("hi", "bho") else "en-IN"
         self.knowledge = KNOWLEDGE
         self.private_info = PRIVATE_INFO
         self.last_command = ""
@@ -2461,10 +4298,25 @@ class AndroidAssistant:
         self.offline = offline
         self.gemini_enabled = gemini_enabled
         self.wake_word = wake_word
+        # v3.3.0 modes: Piper TTS ("piper" or "auto") and the web
+        # dashboard. Both default OFF.
+        self.tts_choice = tts
+        self.dashboard = dashboard
         self._offline_recognizer: OfflineRecognizer | None = None
         self._offline_warned = False
         self._schedule_thread = None
         self._announce_thread = None
+        # v3.3.0 lazy singletons: hotword model, speaker model, Piper.
+        self._hotword: HotwordDetector | None = None
+        self._voiceprint: Voiceprint | None = None
+        self._piper_speaker: PiperSpeaker | None = None
+        self._pomodoro: Pomodoro | None = None
+        self._dashboard_server = None
+        self._dashboard_url = ""
+        # Last SMS read (in memory only, never logged or saved): "reply
+        # <text>" answers this sender.
+        self._last_sms_number = ""
+        self._last_sms_sender = ""
         # TTS runs in a background thread and never blocks say(). Once every
         # engine has failed, it stays off for the session (logged once)
         # instead of making the user wait on every reply.
@@ -2495,29 +4347,47 @@ class AndroidAssistant:
         print(f"{ASSISTANT_NAME}: {text}", flush=True)
         if self.text_mode or self._tts_disabled:
             return
-        if not termux_cmd_available("termux-tts-speak"):
-            return
-        args = ["termux-tts-speak", "-l", self.tts_lang]
-        if self.tts_engine:
-            args += ["-e", self.tts_engine]
-        args.append(text)
         threading.Thread(
-            target=self._speak_in_background, args=(args,), daemon=True
+            target=self._speak_in_background, args=(text,), daemon=True
         ).start()
 
-    def _speak_in_background(self, args) -> None:
-        """Speak with termux-tts-speak; fall back instead of going silent.
+    def say_private(self, text: str) -> None:
+        """Say ``text`` without writing it to the log (SMS bodies).
 
-        Fallback chain: termux-tts-speak -> espeak-ng (``pkg install
-        espeak-ng``) -> gTTS mp3 via termux-media-player. Only when every
-        engine fails is TTS disabled for the session. A failed engine
-        never blocks more than ~10 seconds.
+        Prints and speaks like :meth:`say`, but the text never reaches
+        ``peter_android.log`` or the history file. Used only for SMS
+        message bodies, which are private.
         """
-        ok, _ = run_cmd(args, timeout=TTS_TIMEOUT)
-        if ok:
-            self._tts_engine_used = "termux-tts-speak"
+        print(f"{ASSISTANT_NAME}: {text}", flush=True)
+        if self.text_mode or self._tts_disabled:
             return
-        text = args[-1]
+        threading.Thread(
+            target=self._speak_in_background, args=(text,), daemon=True
+        ).start()
+
+    def _speak_in_background(self, text) -> None:
+        """Speak ``text``; fall back instead of going silent.
+
+        Fallback chain: Piper (only when ``--tts piper`` / "piper voice"
+        and its voice model is present) -> termux-tts-speak -> espeak-ng
+        (``pkg install espeak-ng``) -> gTTS mp3 via termux-media-player.
+        Only when every engine fails is TTS disabled for the session.
+        A failed engine never blocks more than ~10 seconds.
+        """
+        if isinstance(text, (list, tuple)):
+            text = text[-1]
+        if self._speak_with_piper(text):
+            self._tts_engine_used = "piper"
+            return
+        if termux_cmd_available("termux-tts-speak"):
+            args = ["termux-tts-speak", "-l", self.tts_lang]
+            if self.tts_engine:
+                args += ["-e", self.tts_engine]
+            args.append(text)
+            ok, _ = run_cmd(args, timeout=TTS_TIMEOUT)
+            if ok:
+                self._tts_engine_used = "termux-tts-speak"
+                return
         if self._speak_with_espeak(text):
             self._tts_engine_used = "espeak-ng"
             return
@@ -2531,6 +4401,45 @@ class AndroidAssistant:
                     "All TTS engines failed; TTS disabled for this "
                     "session — continuing in text."
                 )
+
+    def _speak_with_piper(self, text: str) -> bool:
+        """Speak with Piper when it is the chosen engine. False otherwise.
+
+        Synthesises a WAV and plays it with termux-media-player. Only
+        runs when ``self.tts_choice`` is "piper" and a voice model is
+        present — otherwise the normal voice chain runs instead.
+        """
+        if self.tts_choice != "piper":
+            return False
+        speaker = self.piper_speaker()
+        if speaker is None or not speaker.available():
+            return False
+        if not termux_cmd_available("termux-media-player"):
+            return False
+        import tempfile
+
+        path = None
+        try:
+            data = speaker.synthesize_wav(text)
+            if data is None:
+                return False
+            with tempfile.NamedTemporaryFile(
+                suffix=".wav", delete=False, dir="/tmp"
+            ) as tmp:
+                tmp.write(data)
+                path = tmp.name
+            ok, _ = run_cmd(
+                ["termux-media-player", "play", path], timeout=TTS_TIMEOUT + 20
+            )
+            return ok
+        except Exception:
+            return False
+        finally:
+            if path:
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
 
     def _speak_with_espeak(self, text: str) -> bool:
         """Speak with espeak-ng when it is installed. False otherwise."""
@@ -2555,7 +4464,7 @@ class AndroidAssistant:
                 suffix=".mp3", delete=False, dir="/tmp"
             ) as tmp:
                 path = tmp.name
-            lang = "hi" if self.lang == "hi" else "en"
+            lang = "hi" if self.lang in ("hi", "bho") else "en"
             gTTS(text=text, lang=lang).save(path)
             ok, _ = run_cmd(
                 ["termux-media-player", "play", path], timeout=TTS_TIMEOUT
@@ -2597,6 +4506,154 @@ class AndroidAssistant:
                 self.say(self._msg("pin_wrong"))
         self.say(self._msg("pin_wrong_3x"))
         return False
+
+    # -- v3.3.0: hotword model, speaker check, Piper, dashboard -----------
+    def hotword_detector(self) -> HotwordDetector | None:
+        """Lazily built OpenWakeWord detector (None when no model)."""
+        if self._hotword is None:
+            self._hotword = HotwordDetector()
+        return self._hotword if self._hotword.available() else None
+
+    def piper_speaker(self) -> PiperSpeaker | None:
+        """Lazily built Piper speaker (None when no voice model)."""
+        if self._piper_speaker is None:
+            lang = "hi" if self.lang in ("hi", "bho") else "en"
+            self._piper_speaker = PiperSpeaker(lang=lang)
+        return (
+            self._piper_speaker
+            if self._piper_speaker.available()
+            else None
+        )
+
+    def voiceprint(self) -> Voiceprint | None:
+        """Lazily built speaker-verification model (None when missing)."""
+        if self._voiceprint is None:
+            self._voiceprint = Voiceprint()
+        return self._voiceprint if self._voiceprint.available() else None
+
+    def check_speaker(self) -> bool:
+        """True when the speaker is Alex — or no voice check is set up.
+
+        FAIL CLOSED: when a voiceprint is enrolled but the model is
+        missing, or the voice cannot be recorded (text mode), the
+        sensitive action is refused — never auto-allowed. The PIN gate
+        stays as the real protection; this is an extra layer only.
+        """
+        stored = load_voiceprint(VOICEPRINT_PATH)
+        if not stored:
+            return True
+        vp = self.voiceprint()
+        if vp is None:
+            self.say(self._msg("voice_no_model"))
+            return False
+        if self.text_mode or not self.voice_mode:
+            self.say(self._msg("voice_check_failed"))
+            return False
+        pcm = self._record_pcm_16k(seconds=3)
+        if not pcm:
+            self.say(self._msg("voice_check_failed"))
+            return False
+        matched, _score = vp.verify(pcm, stored["embedding"])
+        if not matched:
+            self.say(self._msg("voice_not_you"))
+            return False
+        return True
+
+    def _record_pcm_16k(self, seconds: int = 3) -> bytes | None:
+        """Record ``seconds`` of audio, returned as 16 kHz mono PCM.
+
+        Uses ``termux-microphone-record`` and resamples with the same
+        pure-Python resampler as continuous listening. None when the
+        recorder is missing or the recording cannot be read. Used for
+        hotword scoring and voice enrollment/verification.
+        """
+        if not termux_cmd_available("termux-microphone-record"):
+            return None
+        try:
+            os.remove(REC_PATH)
+        except OSError:
+            pass
+        ok, _ = run_cmd(
+            ["termux-microphone-record", "-f", REC_PATH, "-l", str(seconds)],
+            timeout=seconds + 10,
+        )
+        if not ok or not os.path.exists(REC_PATH):
+            return None
+        try:
+            with open(REC_PATH, "rb") as f:
+                data = f.read()
+        except OSError:
+            return None
+        info = wav_header_info(data)
+        if info is None:
+            # No readable WAV header — try the ffmpeg conversion.
+            converted = self._convert_to_16k(REC_PATH)
+            if not converted:
+                return None
+            try:
+                with open(converted, "rb") as f:
+                    data = f.read()
+            except OSError:
+                return None
+            info = wav_header_info(data)
+            if info is None:
+                return None
+        sample_rate, sample_width, channels = info
+        pcm = data[44:]
+        return resample_pcm_16k(pcm, sample_rate, channels, sample_width)
+
+    def record_voice_samples(self, count: int = 3) -> list[bytes]:
+        """Record ``count`` short voice samples for enrollment."""
+        samples: list[bytes] = []
+        for _ in range(count):
+            pcm = self._record_pcm_16k(seconds=3)
+            if pcm:
+                samples.append(pcm)
+        return samples
+
+    # -- local web dashboard (v3.3.0) --------------------------------------
+    def _dashboard_getter(self, key: str):
+        """Values for the local dashboard (see render_dashboard)."""
+        if key == "language":
+            return self.lang
+        if key == "battery":
+            percent = read_battery_percent()
+            return f"{percent}%" if percent is not None else None
+        if key == "reminders":
+            schedules = load_json_file(SCHEDULES_PATH)
+            if isinstance(schedules, list):
+                return [
+                    {"time": e.get("time"), "task": e.get("task")}
+                    for e in schedules
+                    if e.get("task")
+                ]
+            return []
+        if key == "expenses":
+            return expenses_month(EXPENSES_PATH)
+        if key == "month_total":
+            return total_expenses(expenses_month(EXPENSES_PATH))
+        if key == "deadlines":
+            return upcoming_deadlines(DEADLINES_PATH)
+        if key == "history":
+            return read_history(HISTORY_PATH)[-10:]
+        return None
+
+    def start_web_dashboard(self) -> str:
+        """Start the read-only localhost dashboard; return its URL."""
+        if self._dashboard_server is not None:
+            return self._dashboard_url
+        try:
+            server, url = serve_dashboard_in_background(
+                self._dashboard_getter, port=DASHBOARD_PORT
+            )
+        except OSError:
+            # Port busy — take any free port instead.
+            server, url = serve_dashboard_in_background(
+                self._dashboard_getter, port=0
+            )
+        self._dashboard_server = server
+        self._dashboard_url = url
+        return url
 
     # -- voice ------------------------------------------------------------
     def listen_voice(self) -> str:
@@ -2875,19 +4932,28 @@ class AndroidAssistant:
         query = query.strip().lower()
         if not query:
             return
+        # SMS text is private: a "reply <text>" or "send sms ..." command
+        # carries the message itself, so it is never logged and never
+        # written to the history file (same rule as passwords).
+        sms_private = query.startswith("reply ") or "send sms" in query or "send a sms" in query
         if "password" in query:
             # Never write a password to the log.
             log.info("Heard: [password check — password hidden]")
+        elif sms_private:
+            log.info("Heard: [sms — content hidden]")
         else:
             log.info("Heard: %s", query)
         # Roman-Hindi words ("samay", "mausam", "kholo") map to the English
         # words the skills understand. Devanagari from hi-IN recognition
         # ("समय क्या है") is mapped to Roman first, then to English.
-        if "password" not in query:
+        if "password" not in query and not sms_private:
             # Never record a password check in the history. Record what the
             # user actually said, before the Hindi translation.
             append_history(HISTORY_PATH, query)
         query = translate_hindi(transliterate_devanagari(query))
+        if self.lang == "bho":
+            # Roman Bhojpuri words ("ka ba" -> "what is") map the same way.
+            query = translate_bhojpuri(query)
         self.last_command = query
         if "calculate" in query or self._is_arithmetic(query):
             self._calculate(query)
@@ -2904,6 +4970,12 @@ class AndroidAssistant:
         if handler is None:
             if is_question(query) and self._ask_web(query):
                 return
+            # Did you mean? Suggest the closest known command instead of
+            # just saying "I didn't understand".
+            suggestion = suggest_command(query, COMMANDS)
+            if suggestion:
+                self.say(self._msg("did_you_mean", suggestion=suggestion))
+                return
             self.say(self._msg("unknown"))
             return
         try:
@@ -2911,7 +4983,10 @@ class AndroidAssistant:
         except StopAssistant:
             raise
         except Exception:
-            log.exception("Handler failed for query: %s", query)
+            if sms_private:
+                log.exception("Handler failed for query: [sms — content hidden]")
+            else:
+                log.exception("Handler failed for query: %s", query)
             self.say(self._msg("went_wrong"))
 
     @staticmethod
@@ -2964,12 +5039,11 @@ class AndroidAssistant:
     def wait_for_wake_word(self) -> None:
         """Sleep until someone says "Hey Peter" (voice mode only, off by default).
 
-        Battery-friendly, fully on-device: records short 2-second bursts
-        and only recognises the loud ones. It is NOT a dedicated hotword
-        model — a loud TV can wake it, and it uses more battery than
-        idle, so keep the phone charging for long sessions. If the
-        optional ``openwakeword`` package is installed, it is used
-        instead (see android/README.md).
+        When a real OpenWakeWord model is on this device it scores the
+        microphone directly; otherwise the v3.2.0 spotter (listen for the
+        phrase in recognised speech) runs instead — a loud TV can wake
+        that one, and it uses more battery than idle, so keep the phone
+        charging for long sessions.
         """
         if self.text_mode or not self.voice_mode:
             return
@@ -3006,18 +5080,31 @@ class AndroidAssistant:
                 time.sleep(1)
 
     def _wake_with_openwakeword(self) -> bool:
-        """Wake-word loop with OpenWakeWord when installed. False when absent.
+        """Wake-word loop with the real OpenWakeWord model. False when absent.
 
-        Needs ``pip install openwakeword`` plus the "hey peter" model
-        (see android/README.md). Returns True only when it actually
-        waited and heard the wake word.
+        Needs ``pip install openwakeword`` plus a decoded "hey peter"
+        model (see android/README.md). Scores 2-second microphone
+        bursts with the model; returns True only when it actually
+        waited and heard the wake word. False means "no model" and the
+        caller falls back to the energy-gated spotter.
         """
-        try:
-            from openwakeword.model import Model as _OWWModel  # noqa: F401
-        except Exception:
+        detector = self.hotword_detector()
+        if detector is None:
             return False
-        log.info("OpenWakeWord is installed but no 'hey peter' model is "
-                 "bundled with Peter — falling back to the energy-gated spotter.")
+        print("Hotword model loaded — listening for 'Hey Peter'.")
+        while not self.stop_requested:
+            try:
+                pcm = self._record_pcm_16k(seconds=2)
+                if pcm is None:
+                    time.sleep(1)
+                    continue
+                if detector.is_wake_word(pcm):
+                    return True
+            except (KeyboardInterrupt, EOFError):
+                return False
+            except Exception:
+                log.exception("Hotword listen failed.")
+                time.sleep(1)
         return False
 
     # -- scheduler + battery announcements -----------------------------------
@@ -3104,6 +5191,9 @@ class AndroidAssistant:
                 self.say(self._msg("offline_no_model"))
                 self.offline = False
         self._start_schedule_thread()
+        if self.dashboard:
+            url = self.start_web_dashboard()
+            print(f"Dashboard: {url} (read-only, this device only)")
         if self.wake_word and not self.text_mode:
             self.wait_for_wake_word()
             if self.stop_requested:
@@ -3473,6 +5563,8 @@ def tell_time(ctx, query):
     now = datetime.datetime.now()
     if lang == "hi":
         ctx.say(msg("time_is", lang, time=format_time_hindi(now)))
+    elif lang == "bho":
+        ctx.say(msg("time_is", lang, time=format_time_bhojpuri(now)))
     else:
         ctx.say(msg("time_is", lang, time=now.strftime("%I:%M %p")))
 
@@ -3483,6 +5575,8 @@ def tell_date(ctx, query):
     now = datetime.datetime.now()
     if lang == "hi":
         ctx.say(msg("date_is", lang, date=format_date_hindi(now)))
+    elif lang == "bho":
+        ctx.say(msg("date_is", lang, date=format_date_bhojpuri(now)))
     else:
         ctx.say(msg("date_is", lang, date=now.strftime("%A, %d %B %Y")))
 
@@ -3657,16 +5751,18 @@ def take_note(ctx, query):
 
 # ------------------------------------------------------------- phone
 
-@command(["call"], "Call a number (opens the dialler, you press Call)")
-def call_number(ctx, query):
-    if not ctx.check_pin():
-        return
-    number = parse_phone_number(query)
-    if not number:
-        number = parse_phone_number(ctx.ask(ctx._msg("call_ask")))
-    if not number:
-        ctx.say(ctx._msg("call_no_number"))
-        return
+def _check_speaker(ctx) -> bool:
+    """The voice check gate (True when no voiceprint is enrolled).
+
+    A handler context without a speaker check (e.g. FakeCtx in tests)
+    is treated as "no voiceprint enrolled" and allowed through.
+    """
+    check = getattr(ctx, "check_speaker", None)
+    return check() if callable(check) else True
+
+
+def _dial_number(ctx, number: str) -> None:
+    """Open the dialler for ``number`` (the user presses Call)."""
     ok, error = run_cmd(
         ["am", "start", "-a", "android.intent.action.DIAL", "-d", f"tel:{number}"],
         timeout=10,
@@ -3677,9 +5773,74 @@ def call_number(ctx, query):
         ctx.say(ctx._msg("call_failed", error=error))
 
 
+def call_contact_by_name(ctx, name: str) -> None:
+    """Call a contact by name: Termux contacts first, contacts.json fallback.
+
+    No match / multiple matches asks which one. A single match opens
+    the dialler (the user presses Call), after the voice check and the
+    PIN gate. Numbers are never logged.
+    """
+    contacts = load_termux_contacts()
+    if not contacts:
+        contacts = load_contacts(CONTACTS_PATH)
+    if not contacts:
+        ctx.say(ctx._msg("contacts_empty"))
+        return
+    if not name:
+        ctx.say(ctx._msg("contacts_how"))
+        return
+    matches = find_contacts(name, contacts)
+    if not matches:
+        ctx.say(ctx._msg("contact_no_contact", name=name))
+        return
+    if len(matches) > 1:
+        names = ", ".join(str(m.get("name")) for m in matches)
+        ctx.say(ctx._msg("contact_which", names=names))
+        return
+    contact = matches[0]
+    if not _check_speaker(ctx):
+        return
+    if not ctx.check_pin():
+        return
+    _dial_number(ctx, str(contact.get("number")))
+
+
+@command(["call"], "Call a number or a contact by name (opens the dialler, you press Call)")
+def call_number(ctx, query):
+    number = parse_phone_number(query)
+    if number:
+        if not ctx.check_pin():
+            return
+        if not _check_speaker(ctx):
+            return
+        _dial_number(ctx, number)
+        return
+    name = parse_contact_call(query)
+    if name:
+        # Contact path does its own voice check + PIN (once each).
+        call_contact_by_name(ctx, name)
+        return
+    asked = ctx.ask(ctx._msg("call_ask"))
+    number = parse_phone_number(asked)
+    if number:
+        if not ctx.check_pin():
+            return
+        if not _check_speaker(ctx):
+            return
+        _dial_number(ctx, number)
+        return
+    name = parse_contact_call(asked)
+    if name:
+        call_contact_by_name(ctx, name)
+        return
+    ctx.say(ctx._msg("call_no_number"))
+
+
 @command(["send sms", "send a sms", "text"], "Text someone (opens Messages, you press Send)")
 def send_sms(ctx, query):
     if not ctx.check_pin():
+        return
+    if not _check_speaker(ctx):
         return
     number = parse_phone_number(query)
     if not number:
@@ -3995,6 +6156,9 @@ def upi_pay(ctx, query):
     # Peter PIN lock (if set) guards the payment link, not the UPI PIN.
     if not ctx.check_pin():
         return
+    # Voice check when a voiceprint is enrolled (fails closed).
+    if not _check_speaker(ctx):
+        return
     name = upi_id.split("@")[0] if "@" in recipient else recipient
     link = build_upi_link(upi_id, name, amount)
     yes = ("yes", "confirm", "sure", "yes sure", "haan", "ha")
@@ -4267,6 +6431,16 @@ def _briefing_parts(ctx) -> dict:
             )
         else:
             classes_part = ctx._msg("briefing_no_classes")
+    upcoming = upcoming_deadlines(DEADLINES_PATH)
+    if upcoming:
+        deadlines_part = ctx._msg(
+            "briefing_deadlines",
+            items="; ".join(
+                f"{entry['subject']} ({entry['date']})" for entry in upcoming
+            ),
+        )
+    else:
+        deadlines_part = ctx._msg("briefing_no_deadlines")
     return {
         "time": time_str,
         "date": date_str,
@@ -4274,6 +6448,7 @@ def _briefing_parts(ctx) -> dict:
         "news": news_part,
         "reminders": reminders_part,
         "classes": classes_part,
+        "deadlines": deadlines_part,
     }
 
 
@@ -4349,6 +6524,383 @@ def sync_import(ctx, query):
     )
 
 
+# ------------------------------------------------------------- v3.3.0
+# Language switch, real hotword, SMS read+reply, expenses, study mode
+# + deadlines, Piper voice, web dashboard, voice enrollment.
+# Mirrors the laptop skills in peter/skills.py (same commands, same
+# file formats) — only the phone parts differ (Termux:API, notifications).
+
+def _first_number(text: str):
+    """First number in ``text`` as a float, or None."""
+    match = re.search(r"(\d+(?:\.\d{1,2})?)", text or "")
+    if not match:
+        return None
+    try:
+        return float(match.group(1))
+    except ValueError:
+        return None
+
+
+def _set_language(ctx, lang: str) -> None:
+    """Switch reply language ("en", "hi" or "bho")."""
+    ctx.lang = lang
+    ctx.tts_lang = "hi-IN" if lang in ("hi", "bho") else "en-IN"
+    code = {"en": "en-IN", "hi": "hi-IN", "bho": "bho-IN"}[lang]
+    ctx.say(ctx._msg("lang_set", language=code))
+
+
+@command(["bhojpuri", "speak bhojpuri", "bhojpuri mein bolo"], "Switch replies to Bhojpuri")
+def switch_bhojpuri(ctx, query):
+    _set_language(ctx, "bho")
+
+
+@command(["speak hindi", "hindi mein bolo"], "Switch replies to Hindi")
+def switch_hindi(ctx, query):
+    _set_language(ctx, "hi")
+
+
+@command(["speak english", "english mein bolo"], "Switch replies to English")
+def switch_english(ctx, query):
+    _set_language(ctx, "en")
+
+
+# ------------------------------------------------------------- hotword
+
+
+@command(["hotword on", "wake word on"], "Turn the Hey Peter wake word on")
+def hotword_on(ctx, query):
+    detector = None
+    getter = getattr(ctx, "hotword_detector", None)
+    if callable(getter):
+        detector = getter()
+    else:
+        candidate = HotwordDetector()
+        detector = candidate if candidate.available() else None
+    if detector is not None:
+        ctx.wake_word = True
+        ctx.say(ctx._msg("hotword_on"))
+    else:
+        ctx.say(ctx._msg("hotword_no_model"))
+
+
+@command(["hotword off", "wake word off"], "Turn the Hey Peter wake word off")
+def hotword_off(ctx, query):
+    ctx.wake_word = False
+    ctx.say(ctx._msg("hotword_off"))
+
+
+# ------------------------------------------------------------- SMS (phone only)
+# SMS bodies are private: they are spoken with say_private (never
+# logged) and the "reply <text>" command never reaches history.json
+# (see AndroidAssistant.handle).
+
+@command(["read my messages", "read my sms", "mere message", "my sms", "sms padho"], "Read your latest unread SMS (phone only)")
+def read_sms(ctx, query):
+    ok, out = run_cmd(["termux-sms-inbox"], timeout=15)
+    if not ok:
+        ctx.say(ctx._msg("sms_read_fail"))
+        return
+    entry = latest_unread_sms(parse_sms_inbox(out))
+    if entry is None:
+        ctx.say(ctx._msg("sms_none"))
+        return
+    sender = entry.get("address") or "unknown"
+    ctx._last_sms_number = sender
+    ctx._last_sms_sender = sender
+    ctx.say(ctx._msg("sms_from", sender=sender))
+    body = entry.get("body") or ""
+    say_private = getattr(ctx, "say_private", None)
+    if callable(say_private):
+        say_private(body)
+    else:
+        ctx.say(body)
+
+
+@command(["reply "], "Reply to the last SMS you read (PIN + voice checked)")
+def reply_sms(ctx, query):
+    number = getattr(ctx, "_last_sms_number", "") or ""
+    if not number:
+        ctx.say(ctx._msg("sms_reply_how"))
+        return
+    text = extract_topic(query, "reply").strip()
+    if not _check_speaker(ctx):
+        return
+    if not ctx.check_pin():
+        return
+    if not text:
+        text = ctx.ask(ctx._msg("sms_ask_text"))
+    if not text:
+        return
+    ok, error = run_cmd(["termux-sms-send", "-n", number, text], timeout=15)
+    if ok:
+        ctx.say(ctx._msg("sms_sent"))
+    else:
+        ctx.say(ctx._msg("sms_send_failed", error=error))
+
+
+# ------------------------------------------------------------- expenses
+
+
+@command(["kharcha", "expense", "spent"], "Record or ask about expenses")
+def expenses_handler(ctx, query):
+    path = EXPENSES_PATH
+    if "delete" in query or "hatao" in query or "mitao" in query:
+        amount = _first_number(query)
+        if amount is None:
+            ctx.say(ctx._msg("expense_delete_how"))
+            return
+        if not _check_speaker(ctx):
+            return
+        entries = load_json_file(path)
+        if not isinstance(entries, list):
+            entries = []
+        index = None
+        for i in range(len(entries) - 1, -1, -1):
+            try:
+                if float(entries[i].get("amount", 0)) == amount:
+                    index = i
+                    break
+            except (TypeError, ValueError):
+                continue
+        if index is None:
+            ctx.say(ctx._msg("expense_not_found", amount=amount))
+            return
+        removed = delete_expense(path, index)
+        if removed is None:
+            ctx.say(ctx._msg("expense_not_found", amount=amount))
+        else:
+            ctx.say(
+                ctx._msg(
+                    "expense_deleted",
+                    amount=removed.get("amount", amount),
+                    note=removed.get("note") or "",
+                )
+            )
+        return
+    if "aaj" in query or "today" in query:
+        items = expenses_on(path)
+        ctx.say(ctx._msg("expense_today", amount=total_expenses(items), count=len(items)))
+        return
+    if "mahine" in query or "month" in query:
+        items = expenses_month(path)
+        ctx.say(ctx._msg("expense_month", amount=total_expenses(items), count=len(items)))
+        return
+    if "summary" in query:
+        summary = expense_summary(path)
+        by_note = summary.get("by_note") or {}
+        if not by_note:
+            ctx.say(ctx._msg("expense_empty"))
+            return
+        parts = ", ".join(
+            f"{note}: {amt}"
+            for note, amt in sorted(by_note.items(), key=lambda kv: -kv[1])[:5]
+        )
+        ctx.say(
+            ctx._msg(
+                "expense_summary",
+                amount=summary.get("month"),
+                count=summary.get("month_count"),
+                breakdown=parts,
+            )
+        )
+        return
+    parsed = parse_expense(query)
+    if parsed:
+        amount, note = parsed
+        note = note or ("kharcha" if _lang_of(ctx) in ("hi", "bho") else "expense")
+        if add_expense(path, amount, note) is not None:
+            ctx.say(ctx._msg("expense_saved", amount=amount, note=note))
+        else:
+            ctx.say(ctx._msg("expense_how"))
+        return
+    ctx.say(ctx._msg("expense_how"))
+
+
+# ------------------------------------------------------------- study mode
+
+
+def _study_focus_done(ctx) -> None:
+    """Focus part ended: voice + notification + vibration."""
+    text = ctx._msg("study_focus_done")
+    ctx.say(text)
+    run_cmd(
+        ["termux-notification", "--title", "Peter — study mode", "--content", text],
+        timeout=10,
+    )
+    vibrate(500)
+
+
+def _study_break_done(ctx) -> None:
+    """Break part ended: voice + notification + vibration."""
+    text = ctx._msg("study_break_done")
+    ctx.say(text)
+    run_cmd(
+        ["termux-notification", "--title", "Peter — study mode", "--content", text],
+        timeout=10,
+    )
+    vibrate(500)
+
+
+@command(["study mode", "padhai mode", "focus mode"], "Start a 25-minute Pomodoro focus timer")
+def study_mode(ctx, query):
+    pomodoro = getattr(ctx, "_pomodoro", None)
+    if pomodoro is not None and pomodoro.state in ("focus", "break"):
+        ctx.say(ctx._msg("study_already"))
+        return
+    pomodoro = Pomodoro(
+        STUDY_PATH,
+        on_focus_done=lambda: _study_focus_done(ctx),
+        on_break_done=lambda: _study_break_done(ctx),
+    )
+    ctx._pomodoro = pomodoro
+    pomodoro.start()
+    ctx.say(ctx._msg("study_started", minutes=pomodoro.focus_seconds // 60))
+
+
+@command(["study stop", "stop study", "padhai band"], "Stop the focus timer")
+def study_stop(ctx, query):
+    pomodoro = getattr(ctx, "_pomodoro", None)
+    if pomodoro is None or pomodoro.state not in ("focus", "break"):
+        ctx.say(ctx._msg("study_stopped"))
+        return
+    pomodoro.stop()
+    ctx.say(ctx._msg("study_stopped"))
+
+
+@command(["pomodoro", "kitne pomodoro"], "How many focus sessions completed today")
+def study_today(ctx, query):
+    count = pomodoros_today(STUDY_PATH)
+    ctx.say(ctx._msg("study_today", count=count))
+
+
+# ------------------------------------------------------------- deadlines + exam
+
+
+@command(["my deadlines", "upcoming deadlines", "deadlines list"], "List upcoming deadlines")
+def deadline_list(ctx, query):
+    items = upcoming_deadlines(DEADLINES_PATH)
+    if not items:
+        ctx.say(ctx._msg("deadlines_empty"))
+        return
+    text = "; ".join(f"{d['subject']} ({d['date']})" for d in items)
+    ctx.say(ctx._msg("deadlines_list", items=text))
+
+
+@command(["assignment", "deadline", "yaad rakhna"], "Remember an assignment deadline")
+def deadline_add(ctx, query):
+    parsed = parse_deadline(query)
+    if not parsed:
+        ctx.say(ctx._msg("deadline_how"))
+        return
+    subject, date = parsed
+    if add_deadline(DEADLINES_PATH, subject, date) is None:
+        ctx.say(ctx._msg("deadline_how"))
+        return
+    ctx.say(ctx._msg("deadline_saved", subject=subject, date=date.isoformat()))
+
+
+@command(["exam countdown", "exam kitne din"], "Days left to the exam")
+def exam_countdown_handler(ctx, query):
+    result = exam_countdown(DEADLINES_PATH)
+    if result is None:
+        ctx.say(ctx._msg("exam_none"))
+        return
+    days = result.get("days_left", 0)
+    subject = result.get("subject", "exam")
+    date = result.get("date", "")
+    if days == 0:
+        ctx.say(ctx._msg("exam_countdown_today", subject=subject))
+    else:
+        ctx.say(ctx._msg("exam_countdown", days=days, subject=subject, date=date))
+
+
+@command(["exam date", "set exam", "mera exam", "exam on"], "Store the exam date")
+def exam_set(ctx, query):
+    date = parse_date(query)
+    if date is None:
+        ctx.say(ctx._msg("deadline_how"))
+        return
+    if set_exam(DEADLINES_PATH, date) is None:
+        ctx.say(ctx._msg("deadline_how"))
+        return
+    ctx.say(ctx._msg("exam_set", subject="exam", date=date.isoformat()))
+
+
+# ------------------------------------------------------------- Piper voice
+
+
+@command(["piper voice", "use piper", "natural voice"], "Switch to the Piper Hindi voice")
+def piper_on(ctx, query):
+    lang = "hi" if _lang_of(ctx) in ("hi", "bho") else "en"
+    speaker = PiperSpeaker(lang=lang)
+    if not speaker.available():
+        ctx.say(ctx._msg("piper_no_model"))
+        return
+    ctx.tts_choice = "piper"
+    ctx.say(ctx._msg("piper_on"))
+
+
+@command(["normal voice", "default voice"], "Switch back to the default voice")
+def piper_off(ctx, query):
+    ctx.tts_choice = "auto"
+    ctx.say(ctx._msg("piper_off"))
+
+
+# ------------------------------------------------------------- web dashboard
+
+
+@command(["dashboard on", "web dashboard", "peter dashboard"], "Open the local web dashboard")
+def web_dashboard(ctx, query):
+    starter = getattr(ctx, "start_web_dashboard", None)
+    if starter is None:
+        ctx.say(ctx._msg("dashboard_web_open", url="http://127.0.0.1:8765"))
+        return
+    try:
+        url = starter()
+    except Exception:
+        ctx.say(ctx._msg("dashboard_web_open", url="http://127.0.0.1:8765"))
+        return
+    ctx.say(ctx._msg("dashboard_web_open", url=url))
+
+
+# ------------------------------------------------------------- voice enrollment
+
+
+@command(["meri awaaz seekho", "learn my voice", "remember my voice"], "Enroll your voice for speaker checks")
+def voice_enroll(ctx, query):
+    if getattr(ctx, "text_mode", False):
+        ctx.say(ctx._msg("voice_enroll_text_mode"))
+        return
+    recorder = getattr(ctx, "record_voice_samples", None)
+    record_one = getattr(ctx, "_record_pcm_16k", None)
+    ctx.say(ctx._msg("voice_enroll_start"))
+    samples: list[bytes] = []
+    if callable(record_one):
+        # Prompt per sample so he knows when to speak.
+        for n in (1, 2, 3):
+            ctx.say(ctx._msg("voice_enroll_say", n=n))
+            pcm = record_one(seconds=3)
+            if pcm:
+                samples.append(pcm)
+    elif callable(recorder):
+        samples = recorder(3)
+    if len(samples) < 3:
+        ctx.say(ctx._msg("voice_enroll_failed"))
+        return
+    vp = Voiceprint()
+    if not vp.available():
+        ctx.say(ctx._msg("voice_no_model"))
+        return
+    embedding = vp.enroll(samples)
+    if embedding is None:
+        ctx.say(ctx._msg("voice_enroll_failed"))
+        return
+    if save_voiceprint(VOICEPRINT_PATH, embedding):
+        ctx.say(ctx._msg("voice_enroll_done"))
+    else:
+        ctx.say(ctx._msg("voice_enroll_failed"))
+
+
 # ------------------------------------------------------------- greeting
 # Registered last on purpose: "hello" appears inside other commands
 # ("whatsapp 9876543210 hello", "copy hello to clipboard"), so specific
@@ -4400,9 +6952,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--lang",
-        choices=["hi", "en"],
+        choices=["hi", "en", "bho"],
         default=None,
-        help="Reply language: Hindi (default) or English. Without this, "
+        help="Reply language: Hindi (default), English or Bhojpuri "
+        "(Roman script, read by the Hindi voice). Without this, "
         "the \"lang\" key in peter_config.json is used if set.",
     )
     parser.add_argument(
@@ -4419,7 +6972,22 @@ def build_parser() -> argparse.ArgumentParser:
         "--wake-word",
         action="store_true",
         help="Wait for 'Hey Peter' before listening (off by default; uses "
-        "more battery — see README).",
+        "more battery — see README). Uses the real OpenWakeWord model "
+        "when one is decoded on the phone, else the simple spotter.",
+    )
+    parser.add_argument(
+        "--tts",
+        choices=["auto", "piper"],
+        default="auto",
+        help="Voice engine: the phone default (auto) or the natural "
+        "Hindi Piper voice (needs the one-time voice download, see "
+        "README; falls back to the default voice when missing).",
+    )
+    parser.add_argument(
+        "--dashboard",
+        action="store_true",
+        help="Also start the read-only local web dashboard "
+        "(127.0.0.1 only) and print its URL.",
     )
     return parser
 
@@ -4438,6 +7006,8 @@ def main(argv=None) -> int:
         offline=args.offline,
         gemini_enabled=args.gemini,
         wake_word=args.wake_word,
+        tts=args.tts,
+        dashboard=args.dashboard,
     )
     assistant.run()
     return 0

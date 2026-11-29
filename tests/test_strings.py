@@ -13,9 +13,11 @@ _PLACEHOLDER_RE = re.compile(r"\{([a-z_]+)\}")
 def test_every_key_exists_in_both_languages():
     en_keys = set(STRINGS["en"])
     hi_keys = set(STRINGS["hi"])
-    assert en_keys == hi_keys, (
-        f"keys only in English: {sorted(en_keys - hi_keys)}; "
-        f"keys only in Hindi: {sorted(hi_keys - en_keys)}"
+    bho_keys = set(STRINGS["bho"])
+    assert en_keys == hi_keys == bho_keys, (
+        f"keys only in English: {sorted(en_keys - hi_keys - bho_keys)}; "
+        f"keys only in Hindi: {sorted(hi_keys - en_keys)}; "
+        f"keys only in Bhojpuri: {sorted(bho_keys - en_keys)}"
     )
 
 
@@ -23,9 +25,11 @@ def test_placeholders_match_between_languages():
     for key in STRINGS["en"]:
         en_placeholders = set(_PLACEHOLDER_RE.findall(STRINGS["en"][key]))
         hi_placeholders = set(_PLACEHOLDER_RE.findall(STRINGS["hi"][key]))
-        assert en_placeholders == hi_placeholders, (
+        bho_placeholders = set(_PLACEHOLDER_RE.findall(STRINGS["bho"][key]))
+        assert en_placeholders == hi_placeholders == bho_placeholders, (
             f"{key}: English placeholders {en_placeholders} != "
-            f"Hindi placeholders {hi_placeholders}"
+            f"Hindi placeholders {hi_placeholders} != "
+            f"Bhojpuri placeholders {bho_placeholders}"
         )
 
 

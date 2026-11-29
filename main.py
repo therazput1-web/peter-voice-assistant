@@ -55,9 +55,20 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--lang",
-        choices=["hi", "en"],
+        choices=["hi", "en", "bho"],
         default=None,
-        help="Reply language: Hindi or English (default: from config.json).",
+        help="Reply language: Hindi, English or Bhojpuri (default: from config.json).",
+    )
+    parser.add_argument(
+        "--tts",
+        choices=["auto", "piper"],
+        default=None,
+        help="Voice engine: auto (default) or piper for the natural Hindi voice (needs the one-time voice download, see README).",
+    )
+    parser.add_argument(
+        "--dashboard",
+        action="store_true",
+        help="Start the read-only local web dashboard on 127.0.0.1 and print its URL.",
     )
     parser.add_argument(
         "--version", action="store_true", help="Print the version and exit."
@@ -88,6 +99,8 @@ def run_sync(action: str, sync_file: str | None) -> int:
             os.path.join(PROJECT_ROOT, SCHEDULES_FILE),
             None,
             path,
+            expenses_path=os.path.join(PROJECT_ROOT, "expenses.json"),
+            deadlines_path=os.path.join(PROJECT_ROOT, "deadlines.json"),
         )
         if result:
             print(f"Sync file saved to {result}.")
@@ -103,13 +116,17 @@ def run_sync(action: str, sync_file: str | None) -> int:
         os.path.join(PROJECT_ROOT, SCHEDULES_FILE),
         None,
         path,
+        expenses_path=os.path.join(PROJECT_ROOT, "expenses.json"),
+        deadlines_path=os.path.join(PROJECT_ROOT, "deadlines.json"),
     )
     if counts is None:
         print(f"Could not read the sync file: {path}")
         return 1
     print(
         f"Sync imported from {path}: {counts['memory']} memories, "
-        f"{counts['schedules']} reminders merged."
+        f"{counts['schedules']} reminders, "
+        f"{counts.get('expenses', 0)} expenses, "
+        f"{counts.get('deadlines', 0)} deadlines merged."
     )
     return 0
 
@@ -127,7 +144,9 @@ def main(argv=None) -> int:
     setup_logging(PROJECT_ROOT)
     config = Config.load(args.config)
     if args.lang:
-        config.language = "hi-IN" if args.lang == "hi" else "en-IN"
+        config.language = {"hi": "hi-IN", "en": "en-IN", "bho": "bho-IN"}[args.lang]
+    if args.tts:
+        config.tts_engine = args.tts
     if args.offline:
         config.offline = True
     if args.gemini:
@@ -135,6 +154,9 @@ def main(argv=None) -> int:
     assistant = Assistant(config, PROJECT_ROOT, text_mode=args.text)
     assistant.wake_word = args.wake_word
     assistant.conversation_mode = args.conversation
+    if args.dashboard:
+        url = assistant.start_web_dashboard()
+        print(f"Peter dashboard: {url} (read-only, this device only)")
     if args.hud:
         from peter import hud
 

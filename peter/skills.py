@@ -34,10 +34,12 @@ from .features import (
     find_file_by_name,
     find_music_file,
     format_currency,
+    format_date_bhojpuri,
     format_date_hindi,
     format_duration,
     format_help,
     format_speed,
+    format_time_bhojpuri,
     format_time_hindi,
     load_json_file,
     load_timetable,
@@ -63,11 +65,35 @@ from .features import (
     search_notes,
     seconds_until_alarm,
 )
+from .contacts import CONTACTS_FILE, find_contacts, load_contacts, parse_contact_call
+from .deadlines import (
+    DEADLINES_FILE,
+    add_deadline,
+    exam_countdown,
+    parse_date,
+    parse_deadline,
+    set_exam,
+    upcoming_deadlines,
+)
+from .expenses import (
+    EXPENSES_FILE,
+    add_expense,
+    delete_expense,
+    expense_summary,
+    expenses_month,
+    expenses_on,
+    parse_expense,
+    total,
+)
 from .gemini import load_api_key
+from .hotword import HotwordDetector
 from .knowledge import answer_about_user, short_bio
+from .piper_tts import PiperSpeaker
 from .strings import daypart
+from .study import STUDY_FILE, Pomodoro, pomodoros_today, record_pomodoro
 from .sync import DEFAULT_SYNC_FILE, export_sync_file, import_sync_file
 from .utils import extract_topic, safe_calculate
+from .voiceprint import VOICEPRINT_FILE, Voiceprint, save_voiceprint
 
 log = logging.getLogger(__name__)
 
@@ -605,6 +631,8 @@ def tell_time(ctx, query):
     now = datetime.datetime.now()
     if ctx.lang == "hi":
         ctx.say(ctx.t("time_is", time=format_time_hindi(now)))
+    elif ctx.lang == "bho":
+        ctx.say(ctx.t("time_is", time=format_time_bhojpuri(now)))
     else:
         ctx.say(ctx.t("time_is", time=now.strftime("%I:%M %p")))
 
@@ -614,6 +642,8 @@ def tell_date(ctx, query):
     now = datetime.datetime.now()
     if ctx.lang == "hi":
         ctx.say(ctx.t("date_is", date=format_date_hindi(now)))
+    elif ctx.lang == "bho":
+        ctx.say(ctx.t("date_is", date=format_date_bhojpuri(now)))
     else:
         ctx.say(ctx.t("date_is", date=now.strftime("%A, %d %B %Y")))
 
@@ -739,6 +769,13 @@ def joke(ctx, query):
 
 @command(["take a note", "note"], "Save a note with date and time")
 def take_note(ctx, query):
+    # "yaad" becomes "note" in translation, so a deadline/exam spoken
+    # as "... yaad rakhna" lands here — hand it to the right skill.
+    if "assignment" in query or "deadline" in query:
+        if parse_deadline(query):
+            return deadline_add(ctx, query)
+    if "exam" in query and parse_date(query) is not None:
+        return exam_set(ctx, query)
     text = extract_topic(query, "take a note", "note")
     if not text:
         text = ctx.ask("What should I write down?")
@@ -866,6 +903,10 @@ def hello(ctx, query):
 
 @command(["stop", "bye", "good night", "goodnight", "exit", "quit"], "Exit Peter")
 def stop(ctx, query):
+    # "study stop" / "padhai band" (translated to "padhai stop") must
+    # stop the focus timer, not exit Peter.
+    if "study" in query or "padhai" in query:
+        return study_stop(ctx, query)
     ctx.say(ctx.t("goodbye", name=ctx.config.user_name))
     raise StopAssistant()
 
@@ -904,11 +945,14 @@ def _fetch_weather_text(city: str) -> str | None:
 
 
 def _briefing_parts(ctx) -> dict:
-    """Time, weather, news, reminders and classes for a briefing."""
+    """Time, weather, news, reminders, classes and deadlines for a briefing."""
     now = datetime.datetime.now()
     if ctx.lang == "hi":
         time_str = format_time_hindi(now)
         date_str = format_date_hindi(now)
+    elif ctx.lang == "bho":
+        time_str = format_time_bhojpuri(now)
+        date_str = format_date_bhojpuri(now)
     else:
         time_str = now.strftime("%I:%M %p")
         date_str = now.strftime("%A, %d %B %Y")
@@ -946,6 +990,17 @@ def _briefing_parts(ctx) -> dict:
             )
         else:
             classes_part = ctx.t("briefing_no_classes")
+    # v3.3.0: upcoming assignment deadlines + exam in the briefing.
+    deadlines = upcoming_deadlines(
+        os.path.join(ctx.project_root, DEADLINES_FILE)
+    )
+    if deadlines:
+        items = "; ".join(
+            f"{d.get('subject')} ({d.get('date')})" for d in deadlines
+        )
+        deadlines_part = ctx.t("briefing_deadlines", items=items)
+    else:
+        deadlines_part = ctx.t("briefing_no_deadlines")
     return {
         "time": time_str,
         "date": date_str,
@@ -953,6 +1008,7 @@ def _briefing_parts(ctx) -> dict:
         "news": news_part,
         "reminders": reminders_part,
         "classes": classes_part,
+        "deadlines": deadlines_part,
     }
 
 
@@ -999,7 +1055,7 @@ def offline_off(ctx, query):
     ctx.say(ctx.t("offline_off"))
 
 
-@command(["sync export", "export sync"], "Save a sync file to move memory + reminders to your phone (nothing uploaded)")
+@command(["sync export", "export sync"], "Save a sync file to move memory + reminders + expenses + deadlines to your phone (nothing uploaded)")
 def sync_export(ctx, query):
     out_path = os.path.join(ctx.project_root, DEFAULT_SYNC_FILE)
     result = export_sync_file(
@@ -1008,6 +1064,8 @@ def sync_export(ctx, query):
         os.path.join(ctx.project_root, SCHEDULES_FILE),
         None,
         out_path,
+        expenses_path=os.path.join(ctx.project_root, EXPENSES_FILE),
+        deadlines_path=os.path.join(ctx.project_root, DEADLINES_FILE),
     )
     if result:
         ctx.say(ctx.t("sync_exported", path=result))
@@ -1025,6 +1083,8 @@ def sync_import(ctx, query):
         os.path.join(ctx.project_root, SCHEDULES_FILE),
         None,
         in_path,
+        expenses_path=os.path.join(ctx.project_root, EXPENSES_FILE),
+        deadlines_path=os.path.join(ctx.project_root, DEADLINES_FILE),
     )
     if counts is None:
         ctx.say(ctx.t("sync_failed"))
@@ -1037,3 +1097,372 @@ def sync_import(ctx, query):
             schedules=counts["schedules"],
         )
     )
+
+
+# ============================================================ v3.3.0 ======
+# Hotword model, did-you-mean (in assistant.handle), contacts, SMS,
+# expenses, Bhojpuri, study mode + deadlines, Piper voice, web
+# dashboard and speaker verification.
+# ============================================================
+
+
+def _check_speaker(ctx) -> bool:
+    """The voice check gate (True when no voiceprint is enrolled)."""
+    check = getattr(ctx, "check_speaker", None)
+    return check() if callable(check) else True
+
+
+def _first_number(text: str):
+    import re as _re
+
+    match = _re.search(r"(\d+(?:\.\d{1,2})?)", text or "")
+    if not match:
+        return None
+    try:
+        return float(match.group(1))
+    except ValueError:
+        return None
+
+
+# ------------------------------------------------------------- language
+
+
+def _set_language(ctx, lang: str) -> None:
+    ctx.lang = lang
+    code = {"en": "en-IN", "hi": "hi-IN", "bho": "bho-IN"}[lang]
+    ctx.config.language = code
+    # Bhojpuri has no Google recognition language; the Hindi one hears
+    # Roman Bhojpuri well enough.
+    ctx.config.recognition_language = "hi-IN" if lang == "bho" else ""
+    ctx.say(ctx.t("lang_set", language=code))
+
+
+@command(["bhojpuri", "speak bhojpuri", "bhojpuri mein bolo"], "Switch replies to Bhojpuri")
+def switch_bhojpuri(ctx, query):
+    _set_language(ctx, "bho")
+
+
+@command(["speak hindi", "hindi mein bolo"], "Switch replies to Hindi")
+def switch_hindi(ctx, query):
+    _set_language(ctx, "hi")
+
+
+@command(["speak english", "english mein bolo"], "Switch replies to English")
+def switch_english(ctx, query):
+    _set_language(ctx, "en")
+
+
+# ------------------------------------------------------------- hotword
+
+
+@command(["hotword on", "wake word on"], "Turn the Hey Peter wake word on")
+def hotword_on(ctx, query):
+    detector = HotwordDetector()
+    if detector.available():
+        ctx.wake_word = True
+        ctx.say(ctx.t("hotword_on"))
+    else:
+        ctx.say(ctx.t("hotword_no_model"))
+
+
+@command(["hotword off", "wake word off"], "Turn the Hey Peter wake word off")
+def hotword_off(ctx, query):
+    ctx.wake_word = False
+    ctx.say(ctx.t("hotword_off"))
+
+
+# ------------------------------------------------------------- contacts
+
+
+@command(["call", "phone karo", "call karo", "ko call karo"], "Call a contact by name (laptop: shows the number)")
+def call_contact(ctx, query):
+    name = parse_contact_call(query)
+    contacts = load_contacts(os.path.join(ctx.project_root, CONTACTS_FILE))
+    if not contacts:
+        ctx.say(ctx.t("contacts_empty"))
+        return
+    if not name:
+        ctx.say(ctx.t("contacts_how"))
+        return
+    matches = find_contacts(name, contacts)
+    if not matches:
+        ctx.say(ctx.t("contact_no_contact", name=name))
+        return
+    if len(matches) > 1:
+        names = ", ".join(str(m.get("name")) for m in matches)
+        ctx.say(ctx.t("contact_which", names=names))
+        return
+    contact = matches[0]
+    if not _check_speaker(ctx):
+        return
+    ctx.say(
+        ctx.t(
+            "contact_number_is",
+            name=contact.get("name"),
+            number=contact.get("number"),
+        )
+    )
+
+
+# ------------------------------------------------------------- SMS (phone only)
+
+
+@command(
+    ["read my messages", "read my sms", "mere message", "my sms", "sms padho", "reply "],
+    "Read or reply to SMS (phone only — the laptop has no SMS)",
+)
+def sms_laptop(ctx, query):
+    ctx.say(ctx.t("sms_not_on_laptop"))
+
+
+# ------------------------------------------------------------- expenses
+
+
+@command(["kharcha", "expense", "spent"], "Record or ask about expenses")
+def expenses_handler(ctx, query):
+    path = os.path.join(ctx.project_root, EXPENSES_FILE)
+    if "delete" in query or "hatao" in query or "mitao" in query:
+        amount = _first_number(query)
+        if amount is None:
+            ctx.say(ctx.t("expense_delete_how"))
+            return
+        if not _check_speaker(ctx):
+            return
+        entries = load_json_file(path)
+        if not isinstance(entries, list):
+            entries = []
+        index = None
+        for i in range(len(entries) - 1, -1, -1):
+            try:
+                if float(entries[i].get("amount", 0)) == amount:
+                    index = i
+                    break
+            except (TypeError, ValueError):
+                continue
+        if index is None:
+            ctx.say(ctx.t("expense_not_found", amount=amount))
+            return
+        removed = delete_expense(path, index)
+        if removed is None:
+            ctx.say(ctx.t("expense_not_found", amount=amount))
+        else:
+            ctx.say(
+                ctx.t(
+                    "expense_deleted",
+                    amount=removed.get("amount", amount),
+                    note=removed.get("note") or "",
+                )
+            )
+        return
+    if "aaj" in query or "today" in query:
+        items = expenses_on(path)
+        ctx.say(ctx.t("expense_today", amount=total(items), count=len(items)))
+        return
+    if "mahine" in query or "month" in query:
+        items = expenses_month(path)
+        ctx.say(ctx.t("expense_month", amount=total(items), count=len(items)))
+        return
+    if "summary" in query:
+        summary = expense_summary(path)
+        by_note = summary.get("by_note") or {}
+        if not by_note:
+            ctx.say(ctx.t("expense_empty"))
+            return
+        parts = ", ".join(
+            f"{note}: {amt}"
+            for note, amt in sorted(by_note.items(), key=lambda kv: -kv[1])[:5]
+        )
+        ctx.say(
+            ctx.t(
+                "expense_summary",
+                amount=summary.get("month"),
+                count=summary.get("month_count"),
+                breakdown=parts,
+            )
+        )
+        return
+    parsed = parse_expense(query)
+    if parsed:
+        amount, note = parsed
+        note = note or ("kharcha" if ctx.lang in ("hi", "bho") else "expense")
+        if add_expense(path, amount, note) is not None:
+            ctx.say(ctx.t("expense_saved", amount=amount, note=note))
+        else:
+            ctx.say(ctx.t("expense_how"))
+        return
+    ctx.say(ctx.t("expense_how"))
+
+
+# ------------------------------------------------------------- study mode
+
+
+def _study_focus_done(ctx) -> None:
+    ctx.say(ctx.t("study_focus_done"))
+
+
+def _study_break_done(ctx) -> None:
+    ctx.say(ctx.t("study_break_done"))
+
+
+@command(["study mode", "padhai mode", "focus mode"], "Start a 25-minute Pomodoro focus timer")
+def study_mode(ctx, query):
+    pomodoro = getattr(ctx, "_pomodoro", None)
+    if pomodoro is not None and pomodoro.state in ("focus", "break"):
+        ctx.say(ctx.t("study_already"))
+        return
+    pomodoro = Pomodoro(
+        os.path.join(ctx.project_root, STUDY_FILE),
+        on_focus_done=lambda: _study_focus_done(ctx),
+        on_break_done=lambda: _study_break_done(ctx),
+    )
+    ctx._pomodoro = pomodoro
+    pomodoro.start()
+    ctx.say(ctx.t("study_started", minutes=pomodoro.focus_seconds // 60))
+
+
+@command(["study stop", "stop study", "padhai band"], "Stop the focus timer")
+def study_stop(ctx, query):
+    pomodoro = getattr(ctx, "_pomodoro", None)
+    if pomodoro is None or pomodoro.state not in ("focus", "break"):
+        ctx.say(ctx.t("study_stopped"))
+        return
+    pomodoro.stop()
+    ctx.say(ctx.t("study_stopped"))
+
+
+@command(["pomodoro", "kitne pomodoro"], "How many focus sessions completed today")
+def study_today(ctx, query):
+    count = pomodoros_today(os.path.join(ctx.project_root, STUDY_FILE))
+    ctx.say(ctx.t("study_today", count=count))
+
+
+# ------------------------------------------------------------- deadlines + exam
+
+
+@command(["assignment", "deadline", "yaad rakhna"], "Remember an assignment deadline")
+def deadline_add(ctx, query):
+    parsed = parse_deadline(query)
+    if not parsed:
+        # "my deadlines" / "deadlines" with no date is a list request,
+        # not a new deadline (it contains the "deadline" keyword too).
+        if (
+            any(word in query for word in ("my deadlines", "upcoming", "list", "show"))
+            or query.strip() in ("deadline", "deadlines")
+        ):
+            return deadline_list(ctx, query)
+        ctx.say(ctx.t("deadline_how"))
+        return
+    subject, date = parsed
+    path = os.path.join(ctx.project_root, DEADLINES_FILE)
+    if add_deadline(path, subject, date) is None:
+        ctx.say(ctx.t("deadline_how"))
+        return
+    ctx.say(ctx.t("deadline_saved", subject=subject, date=date.isoformat()))
+
+
+@command(["my deadlines", "upcoming deadlines", "deadlines list"], "List upcoming deadlines")
+def deadline_list(ctx, query):
+    items = upcoming_deadlines(os.path.join(ctx.project_root, DEADLINES_FILE))
+    if not items:
+        ctx.say(ctx.t("deadlines_empty"))
+        return
+    text = "; ".join(f"{d['subject']} ({d['date']})" for d in items)
+    ctx.say(ctx.t("deadlines_list", items=text))
+
+
+@command(["exam countdown", "exam kitne din"], "Days left to the exam")
+def exam_countdown_handler(ctx, query):
+    result = exam_countdown(os.path.join(ctx.project_root, DEADLINES_FILE))
+    if result is None:
+        ctx.say(ctx.t("exam_none"))
+        return
+    days = result.get("days_left", 0)
+    subject = result.get("subject", "exam")
+    date = result.get("date", "")
+    if days == 0:
+        ctx.say(ctx.t("exam_countdown_today", subject=subject))
+    else:
+        ctx.say(ctx.t("exam_countdown", days=days, subject=subject, date=date))
+
+
+@command(["exam date", "set exam", "mera exam", "exam on", "exam "], "Store the exam date")
+def exam_set(ctx, query):
+    date = parse_date(query)
+    if date is None:
+        ctx.say(ctx.t("deadline_how"))
+        return
+    path = os.path.join(ctx.project_root, DEADLINES_FILE)
+    if set_exam(path, date) is None:
+        ctx.say(ctx.t("deadline_how"))
+        return
+    ctx.say(ctx.t("exam_set", subject="exam", date=date.isoformat()))
+
+
+# ------------------------------------------------------------- Piper voice
+
+
+@command(["piper voice", "use piper", "natural voice"], "Switch to the Piper Hindi voice")
+def piper_on(ctx, query):
+    speaker = PiperSpeaker(
+        lang="hi" if ctx.lang in ("hi", "bho") else "en",
+        project_root=ctx.project_root,
+    )
+    if not speaker.available():
+        ctx.say(ctx.t("piper_no_model"))
+        return
+    ctx.config.tts_engine = "piper"
+    ctx.say(ctx.t("piper_on"))
+
+
+@command(["normal voice", "default voice"], "Switch back to the default voice")
+def piper_off(ctx, query):
+    ctx.config.tts_engine = "auto"
+    ctx.say(ctx.t("piper_off"))
+
+
+# ------------------------------------------------------------- web dashboard
+
+
+@command(["dashboard on", "web dashboard", "peter dashboard"], "Open the local web dashboard")
+def web_dashboard(ctx, query):
+    starter = getattr(ctx, "start_web_dashboard", None)
+    if starter is None:
+        ctx.say(ctx.t("dashboard_web_open", url="http://127.0.0.1:8765"))
+        return
+    try:
+        url = starter()
+    except Exception:
+        ctx.say(ctx.t("dashboard_web_open", url="http://127.0.0.1:8765"))
+        return
+    ctx.say(ctx.t("dashboard_web_open", url=url))
+
+
+# ------------------------------------------------------------- voice enrollment
+
+
+@command(["meri awaaz seekho", "learn my voice", "remember my voice"], "Enroll your voice for speaker checks")
+def voice_enroll(ctx, query):
+    recorder = getattr(ctx, "record_voice_samples", None)
+    if recorder is None:
+        ctx.say(ctx.t("voice_enroll_start"))
+        ctx.say(ctx.t("enroll_text_mode"))
+        return
+    ctx.say(ctx.t("voice_enroll_start"))
+    samples = recorder(3)
+    if len(samples) < 3:
+        ctx.say(ctx.t("voice_enroll_failed"))
+        return
+    vp = Voiceprint()
+    if not vp.available():
+        ctx.say(ctx.t("voice_no_model"))
+        return
+    embedding = vp.enroll(samples)
+    if embedding is None:
+        ctx.say(ctx.t("voice_enroll_failed"))
+        return
+    if save_voiceprint(
+        os.path.join(ctx.project_root, VOICEPRINT_FILE), embedding
+    ):
+        ctx.say(ctx.t("voice_enroll_done"))
+    else:
+        ctx.say(ctx.t("voice_enroll_failed"))

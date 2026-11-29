@@ -38,9 +38,14 @@ class Speaker:
     If the primary engine fails, a fallback chain runs instead of going
     silent: ``espeak``/``espeak-ng`` when installed, then gTTS (needs
     internet) played back through the system player. ``last_engine_used``
-    records which engine spoke last ("pyttsx3", "espeak", "gtts" or
-    "none") so the caller can say so. No fallback step blocks more than
-    ~10 seconds.
+    records which engine spoke last ("pyttsx3", "piper", "espeak",
+    "gtts" or "none") so the caller can say so. No fallback step blocks
+    more than ~10 seconds.
+
+    Piper (v3.3.0): when ``config.tts_engine == "piper"`` the natural
+    Hindi Piper voice speaks first (needs the one-time voice model
+    download, see README); when Piper is missing it says so once and
+    the normal chain runs instead.
     """
 
     def __init__(self, config):
@@ -50,6 +55,57 @@ class Speaker:
         self.last_engine_used = "pyttsx3"
         # Injectables for tests: list of (name, callable(text) -> bool).
         self._fallback_speakers = None
+        # Lazily built Piper speaker (None until first use).
+        self._piper = None
+        self._piper_warned = False
+
+    def _piper_speaker(self):
+        """A PiperSpeaker for the reply language, or None when unavailable."""
+        if self._piper is None:
+            from .piper_tts import PiperSpeaker
+
+            lang = "hi" if str(self._config.language).lower().startswith("hi") else "en"
+            self._piper = PiperSpeaker(lang=lang)
+        return self._piper if self._piper.available() else None
+
+    def _speak_piper(self, text: str) -> bool:
+        """Speak with Piper: synthesise to a temp WAV, then play it."""
+        piper = self._piper_speaker()
+        if piper is None:
+            if not self._piper_warned:
+                self._piper_warned = True
+                log.warning("Piper voice is not available (no package or model).")
+            return False
+        path = None
+        try:
+            with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
+                path = tmp.name
+            if not piper.speak_to_file(text, path):
+                return False
+            if os.name == "nt":
+                import winsound
+
+                winsound.PlaySound(path, winsound.SND_FILENAME)
+                return True
+            aplay = shutil.which("aplay")
+            if aplay:
+                result = subprocess.run([aplay, path], capture_output=True, timeout=10)
+                return result.returncode == 0
+            try:
+                import playsound
+
+                playsound.playsound(path)
+                return True
+            except Exception:
+                return False
+        except Exception:
+            return False
+        finally:
+            if path:
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
 
     def _fallbacks(self):
         """Available fallback speakers, in order. Empty when none exist."""
@@ -139,9 +195,16 @@ class Speaker:
     def speak(self, text: str) -> None:
         """Speak, sentence by sentence, stopping early if asked.
 
-        Falls back to a second engine (espeak, then gTTS) when the
-        primary engine fails, instead of going silent.
+        When Piper is the preferred engine it speaks first; otherwise
+        the pyttsx3 engine runs, and a fallback chain (espeak, then
+        gTTS) runs when the primary engine fails, instead of going
+        silent.
         """
+        if getattr(self._config, "tts_engine", "auto") == "piper":
+            if self._speak_piper(text):
+                self.last_engine_used = "piper"
+                return
+            log.warning("Piper failed; falling back to the normal voice.")
         engine = None
         try:
             engine = self._ensure_engine()
@@ -201,12 +264,52 @@ class Listener:
     def __init__(self, config):
         self._config = config
 
+    def _recognition_language(self) -> str:
+        """The Google recognition language (Bhojpuri uses the Hindi one)."""
+        return getattr(self._config, "recognition_language", "") or self._config.language
+
     def _recognize_configured(self, recogniser, audio) -> str:
         try:
-            text = recogniser.recognize_google(audio, language=self._config.language)
+            text = recogniser.recognize_google(
+                audio, language=self._recognition_language()
+            )
             return text.lower()
         except Exception:
             return ""
+
+    def record_pcm(self, seconds: int = 2) -> bytes | None:
+        """Record raw 16 kHz mono PCM from the microphone.
+
+        Used by the OpenWakeWord hotword detector and by speaker
+        verification. Returns None when there is no microphone here.
+        """
+        try:
+            import pyaudio
+        except ImportError:
+            return None
+        audio = pyaudio.PyAudio()
+        try:
+            stream = audio.open(
+                format=pyaudio.paInt16, channels=1, rate=16000,
+                input=True, frames_per_buffer=320,
+            )
+        except Exception:
+            audio.terminate()
+            return None
+        frames: list[bytes] = []
+        try:
+            for _ in range(int(seconds * 16000 / 320)):
+                frames.append(stream.read(320, exception_on_overflow=False))
+        except Exception:
+            return None
+        finally:
+            try:
+                stream.stop_stream()
+                stream.close()
+            except Exception:
+                pass
+            audio.terminate()
+        return b"".join(frames)
 
     def listen(self) -> str:
         """Listen for one command.
@@ -234,7 +337,7 @@ class Listener:
             recogniser.adjust_for_ambient_noise(source, duration=0.5)
             audio = recogniser.listen(source, phrase_time_limit=10)
         try:
-            text = recogniser.recognize_google(audio, language=self._config.language)
+            text = recogniser.recognize_google(audio, language=self._recognition_language())
             print(f"You said: {text}")
             return text.lower()
         except sr.UnknownValueError:
@@ -296,7 +399,7 @@ class Listener:
         audio_data = sr.AudioData(b"".join(frames), 16000, 2)
         try:
             text = recogniser.recognize_google(
-                audio_data, language=self._config.language
+                audio_data, language=self._recognition_language()
             )
             print(f"You said: {text}")
             return text.lower()

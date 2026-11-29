@@ -15,3 +15,15 @@ standard-aifc; python_version >= "3.13"
 # vosk
 # Optional: TTS backup engines (v3.2.0). espeak-ng via pkg, gTTS via pip:
 # gTTS
+# Optional: real "Hey Peter" hotword model (v3.3.0, --wake-word). Install
+# only if you want the OpenWakeWord detector, then train or download a
+# model (see README — the model itself is NOT in this repo):
+# openwakeword
+# onnxruntime
+# Optional: natural Hindi voice (v3.3.0, --tts piper). Needs the one-time
+# voice download (~63 MB, see README) + espeak-ng (`pkg install espeak-ng`):
+# piper-tts
+# Optional: speaker verification for sensitive actions (v3.3.0, "meri
+# awaaz seekho"). Needs the one-time model download (~26 MB, see README):
+# onnxruntime
+# numpy

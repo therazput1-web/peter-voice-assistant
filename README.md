@@ -1,7 +1,7 @@
 # Peter — Voice Assistant for Windows
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
-![Version](https://img.shields.io/badge/version-3.2.0-green)
+![Version](https://img.shields.io/badge/version-3.3.0-green)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 ![Platform](https://img.shields.io/badge/platform-Windows-lightblue)
 
@@ -38,25 +38,31 @@ and **never** pushed to the repo.
 
 - **Voice in, voice out** — listens on the microphone (Google speech recognition, `en-IN`) and answers with a Windows voice. Continuous listening uses real voice-activity detection (`webrtcvad`, on-device) — a pause mid-sentence no longer cuts you off
 - **Text mode** — `python main.py --text` types commands instead of speaking; no microphone needed
-- **Wake word** — `python main.py --wake-word` waits for "Hey Peter" before listening; `--conversation` keeps listening ~8s for a follow-up without the wake word
-- **Hindi everywhere** — `--lang hi` makes every skill reply Hindi (laptop default is English; the phone defaults to Hindi). `--lang en` switches back
+- **Wake word** — `python main.py --wake-word` waits for "Hey Peter" before listening; a real OpenWakeWord model ships in the repo (`models/hey-peter.onnx.b64` — decode it once, see below) and is used when installed, with the simple spotter as fallback. `--conversation` keeps listening ~8s for a follow-up without the wake word
+- **Hindi and Bhojpuri everywhere** — `--lang hi` makes every skill reply Hindi, `--lang bho` Bhojpuri (Roman script, read by the Hindi voice — there is no native Bhojpuri TTS engine). `--lang en` switches back to English (laptop default is English; the phone defaults to Hindi)
 - **53 skills** — time, date, websites, apps, search, YouTube, Wikipedia, weather, jokes, calculator, notes, screenshots, volume, lock, system status, IP address, shutdown/restart, plus timer, alarm, news, currency, dictionary, unit converter, quotes, Hindi commands, file opener, memory, history, daily reminders, speed test, brightness, window management, directions, translate, cricket scores, Wi-Fi status, voice change, notes search, HUD dashboard, good-morning routine, morning briefing, and web Q&A fallback (DuckDuckGo, no key)
 - **Offline mode** — `python main.py --offline` recognises speech on-device with Vosk (needs a one-time model download, see below); Google stays the default
 - **Optional Gemini AI** — `python main.py --gemini` (or "gemini on") asks Gemini when Peter cannot answer; your key stays on this device only, off by default
-- **Laptop-phone sync** — `python main.py sync export` / `sync import` moves taught memory + reminders between devices by a file you move yourself; nothing is ever uploaded
+- **Laptop-phone sync** — `python main.py sync export` / `sync import` moves taught memory + reminders + expenses + deadlines between devices by a file you move yourself; nothing is ever uploaded
 - **Safe by design** — shutdown and restart always ask for a voice "yes" first; the calculator only accepts digits and operators, never code
 - **Easy to extend** — every skill is one small function in `peter/skills.py`; add one and it just works
-- **Tested** — 212 tests (`pytest`); every run is logged to `peter.log`
+- **Did you mean?** — an unrecognised command gets the closest known command suggested instead of a flat "I didn't understand"
+- **Expenses, study mode, deadlines** — "kharcha 100 chai" records an expense; "study mode" starts a 25-minute Pomodoro; "assignment dbms 10 december yaad rakhna" stores a deadline and the morning briefing lists it; "exam countdown" speaks the days left. All stored locally, never pushed
+- **Call contacts by name** — "call mom" looks the name up in a local `contacts.json` (see `contacts.example.json`) and shows the number (dialling is phone-only)
+- **Local web dashboard** — `python main.py --dashboard` serves a read-only status page on 127.0.0.1 (version, language, reminders, expenses, deadlines, battery, recent commands)
+- **Optional Piper voice** — `python main.py --tts piper` speaks with a natural Hindi voice (one-time ~63 MB voice download, see below); falls back to the normal voice when missing
+- **Optional speaker check (EXPERIMENTAL)** — "meri awaaz seekho" enrolls your voice; UPI, calls, SMS send and expense deletes then require the speaker to be you (WeSpeaker model, one-time ~26 MB download). Fails closed — model missing means the PIN gate instead, never auto-allow. The PIN remains the real protection
+- **Tested** — 255 tests (`pytest`); every run is logged to `peter.log`
 
-## What's new in 3.2.0
+## What's new in 3.3.0
 
-- Real voice-activity detection (webrtcvad) instead of loudness for continuous listening
-- Full Hindi replies for every skill (`--lang hi` / `--lang en`)
-- "Good morning" routine and "morning briefing" (time, weather, news, reminders, today's classes)
-- Alarm ("set alarm 7 am"), TTS backup engines (pyttsx3 → espeak → gTTS)
-- Offline mode with Vosk (`--offline`), optional Gemini fallback (`--gemini`, off by default)
-- College timetable from `timetable.json` (see `timetable.example.json` — fill your real timings)
-- Laptop-phone sync by a local file (`sync export` / `sync import`)
+- Real "Hey Peter" hotword model (OpenWakeWord, ships in the repo — validated honestly, see [CHANGELOG.md](CHANGELOG.md))
+- "Did you mean?" suggestions for unrecognised commands
+- Call contacts by name, SMS read + reply (phone), expense tracking, Bhojpuri
+- Study mode (Pomodoro), assignment deadlines in the briefing, exam countdown
+- Piper Hindi voice (`--tts piper`), local web dashboard (`--dashboard`)
+- Speaker / voice check for sensitive actions (EXPERIMENTAL, fails closed)
+- Phone boot auto-start via Termux:Boot (see [`android/README.md`](android/README.md))
 - See [CHANGELOG.md](CHANGELOG.md) for the full list.
 
 ## Quick start (Windows laptop, 5 minutes)
@@ -137,6 +143,16 @@ python main.py --text
 | "Cricket score" | Live scores (Cricinfo RSS, no key) |
 | "Which Wi-Fi am I on?" | Current Wi-Fi network + signal (Windows) |
 | "Change your voice" | Cycles the installed Windows voices |
+| "Bhojpuri" / "Hindi" / "English" | Switch reply language (Bhojpuri is Roman script, read by the Hindi voice) |
+| "Kharcha 100 chai" | Records a 100-rupee expense (local only) |
+| "Aaj ka kharcha" / "Kharcha summary" | Today's / this month's spending |
+| "Study mode" / "Padhai mode" | 25-minute Pomodoro focus timer + break |
+| "Assignment DBMS 10 December yaad rakhna" | Stores a deadline (briefing lists it) |
+| "Exam countdown" | Days left to the stored exam date |
+| "Call Mom" | Looks the contact up and shows the number (dialling is phone-only) |
+| "Piper voice" / "Normal voice" | Switch to the natural Hindi voice / back |
+| "Web dashboard" | Starts the read-only local dashboard (127.0.0.1) |
+| "Meri awaaz seekho" | Enrolls your voice for speaker checks (EXPERIMENTAL) |
 | "Find in my notes milk" | Searches notes.txt |
 | "Show dashboard" | Opens the HUD dashboard window |
 | "What is the capital of France?" | Answered from the web (DuckDuckGo) when no skill matches |
@@ -167,6 +183,63 @@ Other flags: `python main.py --version` prints the version, `python main.py --co
 4. Run `python main.py --offline` or say "offline mode on".
 
 Without a model Peter says so plainly and uses Google recognition instead — offline mode is never faked. The model is never in the repo.
+
+## Piper voice, hotword model and voice check (v3.3.0, one-time setup)
+
+All three are optional. Each needs a one-time download; the files live
+outside the repo (in `~/.peter/`) and are never pushed.
+
+**Piper Hindi voice** — a more natural voice than the Windows default:
+
+1. `pip install piper-tts` (and `espeak-ng` — on Windows install it
+   from https://github.com/espeak-ng/espeak-ng/releases; on the phone
+   `pkg install espeak-ng`).
+2. Download the voice once (~63 MB):
+   `hi_IN-pratham-medium.onnx` + `hi_IN-pratham-medium.onnx.json`
+   from https://huggingface.co/rhasspy/piper-voices/tree/main/hi/hi_IN/pratham/medium
+   into `~/.peter/piper/`.
+3. Run `python main.py --tts piper` or say "piper voice". Say
+   "normal voice" to go back. When Piper or the voice is missing Peter
+   says so and uses the normal voice.
+
+**"Hey Peter" hotword model** — a trained model already ships in the
+repo (`models/hey-peter.onnx.b64` — base64 text, because binary files
+cannot go through the snapshot push). Decode it once after downloading:
+
+```
+base64 -d models/hey-peter.onnx.b64 > ~/.peter/hey-peter.onnx
+```
+
+Then `--wake-word` works out of the box once you
+`pip install openwakeword onnxruntime`. It was trained on
+synthetic TTS voices, not on your voice: it catches held-out TTS
+samples well (TPR 1.00) but false-triggers on "peter pan", and
+real-voice accuracy is unvalidated. For a model trained on YOUR voice:
+
+1. On the phone, run `bash android/scripts/record_hotword_samples.sh`
+   and say "Hey Peter" ~10 times when asked.
+2. Copy the WAVs to the laptop and run
+   `python scripts/train_hotword.py --samples-dir <folder>`.
+3. The model is saved to `~/.peter/hey-peter.onnx` (copy it to the
+   phone's `~/.peter/` too). The script prints an honest TPR/FAR —
+   ship it only if both look good.
+
+**Speaker / voice check (EXPERIMENTAL)** — UPI, calls, SMS send and
+expense deletes require the speaker to be you, once enrolled:
+
+1. `pip install onnxruntime numpy`.
+2. Download the model once (~26 MB):
+   `voxceleb_resnet34_LM.onnx` from
+   https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM
+   into `~/.peter/`.
+3. Say "meri awaaz seekho" and speak 3 short samples when asked.
+   The embedding (numbers only, no audio) is stored locally in
+   `voiceprint.json`, never pushed.
+4. If the model is missing Peter falls back to the PIN gate; if the
+   voice does not match he refuses. Honest limit: validated
+   mechanically only — on synthetic voices the same/different margin
+   is small, so treat this as an extra layer, not strong security.
+   The PIN remains the real protection.
 
 ## College timetable
 
@@ -205,30 +278,47 @@ peter-voice-assistant/
 │   ├── config.py           # config.json + environment overrides
 │   ├── logging_config.py   # Logs to peter.log + console
 │   ├── features.py         # Pure helpers (timer, alarm, timetable, units, memory, ...)
-│   ├── strings.py          # Spoken replies in English + Hindi
+│   ├── strings.py          # Spoken replies in English + Hindi + Bhojpuri
 │   ├── vad.py              # Real voice-activity detection (webrtcvad)
 │   ├── gemini.py           # Optional Gemini AI fallback (off by default)
 │   ├── offline.py          # Offline recognition with Vosk
 │   ├── sync.py             # Laptop-phone sync (local file, nothing uploaded)
+│   ├── suggest.py          # "Did you mean?" suggestions (v3.3.0)
+│   ├── contacts.py         # Contact lookup by name (v3.3.0)
+│   ├── expenses.py         # Expense tracking, local only (v3.3.0)
+│   ├── deadlines.py        # Assignment deadlines + exam countdown (v3.3.0)
+│   ├── study.py            # Pomodoro focus sessions (v3.3.0)
+│   ├── hotword.py          # OpenWakeWord "Hey Peter" model (v3.3.0)
+│   ├── piper_tts.py        # Piper natural Hindi voice (v3.3.0)
+│   ├── dashboard.py        # Read-only local web dashboard (v3.3.0)
+│   ├── voiceprint.py       # Speaker verification, EXPERIMENTAL (v3.3.0)
 │   ├── knowledge.py        # knowledge.json loader + Alex Q&A
 │   ├── hud.py              # Tkinter HUD dashboard
 │   └── utils.py            # Pure helpers (calculator, topic parsing)
+├── models/
+│   └── hey-peter.onnx.b64  # Shipped "Hey Peter" hotword model, base64 (v3.3.0)
+├── scripts/
+│   └── train_hotword.py    # Train a hotword model on your own voice (v3.3.0)
 ├── android/
 │   ├── peter_android.py    # The whole phone assistant (one script)
+│   ├── boot/               # Termux:Boot auto-start script (v3.3.0)
+│   ├── scripts/            # Phone helper scripts (v3.3.0)
 │   └── shortcuts/          # Termux:Widget one-tap launchers
 ├── knowledge.json          # Alex's safe profile facts
 ├── timetable.example.json  # Copy to timetable.json, fill your real classes
+├── contacts.example.json   # Copy to contacts.json, fill your real contacts (v3.3.0)
 ├── tests/
 │   ├── test_skills.py      # pytest tests, no mic/internet needed
 │   ├── test_features.py    # Feature helpers + HUD + speech tests
 │   ├── test_knowledge.py   # Knowledge base tests
 │   ├── test_vad.py         # Real VAD + segmenter (synthetic audio)
-│   ├── test_strings.py     # Hindi/English reply parity
+│   ├── test_strings.py     # Hindi/English/Bhojpuri reply parity
 │   ├── test_sync.py        # Sync export/import + merge
 │   ├── test_gemini.py      # Gemini fallback (mocked HTTP)
 │   ├── test_offline.py     # Offline recognition (fake Vosk module)
 │   ├── test_timetable.py   # Alarm parsing + timetable + Hindi dates
-│   └── test_v32.py         # v3.2.0 integration tests
+│   ├── test_v32.py         # v3.2.0 integration tests
+│   └── test_v33.py         # v3.3.0 integration tests
 ├── config.json             # Your settings
 ├── config.example.json     # Template settings
 ├── requirements.txt        # Runtime dependencies

@@ -1054,15 +1054,15 @@ import struct
 
 
 def test_android_strings_parity():
-    """Every reply key exists in Hindi and English with the same placeholders."""
+    """Every reply key exists in Hindi, English and Bhojpuri with the same placeholders."""
     import re
 
     placeholder = re.compile(r"\{([a-z_]+)\}")
-    assert set(ja.STRINGS["hi"]) == set(ja.STRINGS["en"])
+    assert set(ja.STRINGS["hi"]) == set(ja.STRINGS["en"]) == set(ja.STRINGS["bho"])
     for key in ja.STRINGS["en"]:
         assert set(placeholder.findall(ja.STRINGS["en"][key])) == set(
             placeholder.findall(ja.STRINGS["hi"][key])
-        ), key
+        ) == set(placeholder.findall(ja.STRINGS["bho"][key])), key
 
 
 def test_android_msg_hindi_default():
@@ -1311,4 +1311,4 @@ def test_android_parser_flags():
     assert args.gemini is True
     assert args.wake_word is True
     assert ja.build_parser().parse_args([]).wake_word is False
-    assert ja.__version__ == "3.2.0"
+    assert ja.__version__ == "3.3.0"

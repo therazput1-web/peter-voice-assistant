@@ -13,6 +13,9 @@ import urllib.request
 from urllib.parse import quote as url_quote
 
 from . import skills
+from .dashboard import DASHBOARD_PORT, serve_in_background
+from .deadlines import DEADLINES_FILE, upcoming_deadlines
+from .expenses import EXPENSES_FILE, expenses_month, total as _expenses_total
 from .features import (
     HISTORY_FILE,
     MEMORY_FILE,
@@ -27,9 +30,14 @@ from .features import (
     load_json_file,
     load_timetable,
     parse_duckduckgo_response,
+    read_history,
     save_json_file,
+    translate_bhojpuri,
     translate_hindi,
 )
+from .hotword import HotwordDetector
+from .suggest import suggest_command
+from .voiceprint import VOICEPRINT_FILE, Voiceprint, load_voiceprint
 from .gemini import ask_gemini, load_api_key
 from .knowledge import load_knowledge, load_private_info
 from .offline import OfflineRecognizer
@@ -55,8 +63,13 @@ class Assistant:
         self.private_info = load_private_info(project_root)
         self.last_command = ""
         self.stop_requested = False
-        # Reply language: "hi" when config.language is hi-IN, else "en".
+        # Reply language: "hi" when config.language is hi-IN, "bho" for
+        # bho-IN, else "en".
         self.lang = lang_code(config.language)
+        # Bhojpuri has no Google recognition language of its own — the
+        # Hindi recogniser hears Roman Bhojpuri well enough.
+        if self.lang == "bho":
+            config.recognition_language = "hi-IN"
         # Optional modes (flags / env / voice commands can change them).
         self.offline = bool(getattr(config, "offline", False))
         self.gemini_enabled = bool(getattr(config, "gemini_enabled", False))
@@ -69,6 +82,12 @@ class Assistant:
         self.schedules_path = os.path.join(project_root, SCHEDULES_FILE)
         self.timetable_path = os.path.join(project_root, TIMETABLE_FILE)
         self._schedule_thread = None
+        # v3.3.0: lazy singletons (built on first use, never at startup).
+        self._hotword: HotwordDetector | None = None
+        self._voiceprint: Voiceprint | None = None
+        self._dashboard_server = None
+        self._dashboard_url = ""
+        self.voiceprint_path = os.path.join(project_root, VOICEPRINT_FILE)
 
     def t(self, key: str, **kwargs) -> str:
         """A spoken reply in this assistant's language."""
@@ -126,10 +145,33 @@ class Assistant:
             )
         )
 
-    # -- wake word -------------------------------------------------------
+    # -- wake word (v3.3.0: real OpenWakeWord model, spotter fallback) ----
+    def hotword_detector(self) -> HotwordDetector | None:
+        """Lazily built OpenWakeWord detector (None when no model)."""
+        if self._hotword is None:
+            # project_root matters: the shipped model lives in
+            # models/hey-peter.onnx next to the code.
+            self._hotword = HotwordDetector(project_root=self.project_root)
+        return self._hotword if self._hotword.available() else None
+
     def wait_for_wake_word(self) -> None:
-        """Sleep until someone says "Hey Peter" (voice mode only)."""
+        """Sleep until someone says "Hey Peter" (voice mode only).
+
+        When a real OpenWakeWord model is on this device it scores the
+        microphone directly; otherwise the v3.2.0 spotter (listen for the
+        phrase in recognised speech) runs instead.
+        """
         if self.listener is None:
+            return
+        detector = self.hotword_detector()
+        if detector is not None:
+            print("Waiting for 'Hey Peter'... (say 'stop' to exit)")
+            while not self.stop_requested:
+                pcm = self.listener.record_pcm(seconds=2)
+                if pcm is None:
+                    break
+                if detector.is_wake_word(pcm):
+                    return
             return
         print("Waiting for 'Hey Peter'... (say 'stop' to exit)")
         while not self.stop_requested:
@@ -144,6 +186,96 @@ class Assistant:
                 break
             if contains_wake_word(text):
                 return
+
+    # -- speaker verification (v3.3.0) ------------------------------------
+    def voiceprint(self) -> Voiceprint | None:
+        """Lazily built speaker-verification model (None when missing)."""
+        if self._voiceprint is None:
+            self._voiceprint = Voiceprint(project_root=self.project_root)
+        return self._voiceprint if self._voiceprint.available() else None
+
+    def check_speaker(self) -> bool:
+        """True when the speaker is Alex — or no voice check is set up.
+
+        FAIL CLOSED: when a voiceprint is enrolled but the model is
+        missing, or the voice cannot be recorded (text mode), the
+        sensitive action is refused — never auto-allowed.
+        """
+        stored = load_voiceprint(self.voiceprint_path)
+        if not stored:
+            return True
+        vp = self.voiceprint()
+        if vp is None:
+            self.say(self.t("voice_no_model"))
+            return False
+        if self.text_mode or self.listener is None:
+            self.say(self.t("voice_check_failed"))
+            return False
+        pcm = self.listener.record_pcm(seconds=3)
+        if not pcm:
+            self.say(self.t("voice_check_failed"))
+            return False
+        matched, _score = vp.verify(pcm, stored["embedding"])
+        if not matched:
+            self.say(self.t("voice_not_you"))
+            return False
+        return True
+
+    def record_voice_samples(self, count: int = 3) -> list[bytes]:
+        """Record ``count`` short voice samples for enrollment."""
+        samples: list[bytes] = []
+        if self.listener is None:
+            return samples
+        for _ in range(count):
+            pcm = self.listener.record_pcm(seconds=3)
+            if pcm:
+                samples.append(pcm)
+        return samples
+
+    # -- local web dashboard (v3.3.0) --------------------------------------
+    def _dashboard_getter(self, key: str):
+        """Values for the local dashboard (see peter/dashboard.py)."""
+        if key == "language":
+            return self.lang
+        if key == "battery":
+            return None  # a laptop has no Termux battery reading
+        if key == "reminders":
+            schedules = load_json_file(self.schedules_path)
+            if isinstance(schedules, list):
+                return [
+                    {"time": e.get("time"), "task": e.get("task")}
+                    for e in schedules
+                    if e.get("task")
+                ]
+            return []
+        if key == "expenses":
+            return expenses_month(os.path.join(self.project_root, EXPENSES_FILE))
+        if key == "month_total":
+            return _expenses_total(
+                expenses_month(os.path.join(self.project_root, EXPENSES_FILE))
+            )
+        if key == "deadlines":
+            return upcoming_deadlines(
+                os.path.join(self.project_root, DEADLINES_FILE)
+            )
+        if key == "history":
+            return read_history(self.history_path)[-10:]
+        return None
+
+    def start_web_dashboard(self) -> str:
+        """Start the read-only localhost dashboard; return its URL."""
+        if self._dashboard_server is not None:
+            return self._dashboard_url
+        try:
+            server, url = serve_in_background(
+                self._dashboard_getter, port=DASHBOARD_PORT
+            )
+        except OSError:
+            # Port busy — take any free port instead.
+            server, url = serve_in_background(self._dashboard_getter, port=0)
+        self._dashboard_server = server
+        self._dashboard_url = url
+        return url
 
     # -- scheduler ---------------------------------------------------------
     def _start_schedule_thread(self) -> None:
@@ -190,8 +322,11 @@ class Assistant:
             # user actually said, before the Hindi translation.
             append_history(self.history_path, query)
         # Roman-Hindi words ("samay", "mausam", "kholo") map to the English
-        # words the skills understand.
+        # words the skills understand; same for Roman Bhojpuri when that
+        # language is active ("ka ba" -> "what is", "kharcha" -> "expense").
         query = translate_hindi(query)
+        if self.lang == "bho":
+            query = translate_bhojpuri(query)
         if "calculate" in query or self._is_arithmetic(query):
             self._calculate(query)
             return
@@ -206,6 +341,12 @@ class Assistant:
         handler = skills.find_handler(query)
         if handler is None:
             if is_question(query) and self._ask_web(query):
+                return
+            # Did you mean? Suggest the closest known command instead of
+            # just saying "I didn't understand".
+            suggestion = suggest_command(query, skills.list_commands())
+            if suggestion:
+                self.say(self.t("did_you_mean", suggestion=suggestion))
                 return
             self.say(self.t("unknown"))
             return

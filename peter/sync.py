@@ -54,8 +54,14 @@ def _save(path: str, data) -> bool:
         return False
 
 
-def build_sync_data(memory: dict, schedules: list, reminders: list | None = None) -> dict:
-    """Assemble a sync payload from local data (timestamps = export time)."""
+def build_sync_data(memory: dict, schedules: list, reminders: list | None = None,
+                    expenses: list | None = None, deadlines: list | None = None) -> dict:
+    """Assemble a sync payload from local data (timestamps = export time).
+
+    v3.3.0: ``expenses`` and ``deadlines`` ride along too (local-only
+    lists, merged by content on import). Old sync files without those
+    keys still import fine.
+    """
     stamped = {
         key: {"value": value, "updated_at": _now_iso()}
         for key, value in (memory or {}).items()
@@ -67,7 +73,52 @@ def build_sync_data(memory: dict, schedules: list, reminders: list | None = None
         "memory": stamped,
         "schedules": list(schedules or []),
         "reminders": list(reminders or []),
+        "expenses": list(expenses or []),
+        "deadlines": list(deadlines or []),
     }
+
+
+def merge_expense_lists(local: list, incoming: list) -> tuple[list, int]:
+    """Merge expense entries, deduping by (date, time, amount, note)."""
+    merged = list(local or [])
+    seen = {
+        (str(e.get("date")), str(e.get("time")), str(e.get("amount")), str(e.get("note")))
+        for e in merged
+        if isinstance(e, dict)
+    }
+    added = 0
+    for entry in incoming or []:
+        if not isinstance(entry, dict):
+            continue
+        key = (
+            str(entry.get("date")), str(entry.get("time")),
+            str(entry.get("amount")), str(entry.get("note")),
+        )
+        if key not in seen:
+            seen.add(key)
+            merged.append(entry)
+            added += 1
+    return merged, added
+
+
+def merge_deadline_lists(local: list, incoming: list) -> tuple[list, int]:
+    """Merge deadline entries, deduping by (subject, date, kind)."""
+    merged = list(local or [])
+    seen = {
+        (str(e.get("subject")), str(e.get("date")), str(e.get("kind")))
+        for e in merged
+        if isinstance(e, dict)
+    }
+    added = 0
+    for entry in incoming or []:
+        if not isinstance(entry, dict):
+            continue
+        key = (str(entry.get("subject")), str(entry.get("date")), str(entry.get("kind")))
+        if key not in seen:
+            seen.add(key)
+            merged.append(entry)
+            added += 1
+    return merged, added
 
 
 def merge_sync_data(local_memory: dict, local_schedules: list, incoming: dict):
@@ -115,7 +166,9 @@ def merge_sync_data(local_memory: dict, local_schedules: list, incoming: dict):
 
 
 def export_sync_file(project_root: str, memory_path: str, schedules_path: str,
-                     reminders_path: str | None, out_path: str) -> str | None:
+                     reminders_path: str | None, out_path: str,
+                     expenses_path: str | None = None,
+                     deadlines_path: str | None = None) -> str | None:
     """Write a sync file from the local files. Returns the path or None."""
     memory = _load(memory_path, {})
     schedules = _load(schedules_path, [])
@@ -126,15 +179,23 @@ def export_sync_file(project_root: str, memory_path: str, schedules_path: str,
                 reminders = [line.strip() for line in f if line.strip()]
         except OSError:
             reminders = []
-    payload = build_sync_data(memory, schedules, reminders)
+    expenses = _load(expenses_path, []) if expenses_path else []
+    deadlines = _load(deadlines_path, []) if deadlines_path else []
+    payload = build_sync_data(memory, schedules, reminders, expenses, deadlines)
     if _save(out_path, payload):
         return out_path
     return None
 
 
 def import_sync_file(memory_path: str, schedules_path: str,
-                     reminders_path: str | None, in_path: str) -> dict | None:
-    """Merge a sync file into the local files. Returns counts or None."""
+                     reminders_path: str | None, in_path: str,
+                     expenses_path: str | None = None,
+                     deadlines_path: str | None = None) -> dict | None:
+    """Merge a sync file into the local files. Returns counts or None.
+
+    Counts gains "expenses" and "deadlines" keys (v3.3.0); old sync
+    files without those lists still import fine.
+    """
     try:
         with open(in_path, encoding="utf-8") as f:
             incoming = json.load(f)
@@ -147,6 +208,20 @@ def import_sync_file(memory_path: str, schedules_path: str,
     )
     if not _save(memory_path, memory) or not _save(schedules_path, schedules):
         return None
+    if expenses_path is not None:
+        local_expenses = _load(expenses_path, [])
+        merged, added = merge_expense_lists(
+            local_expenses, incoming.get("expenses") or []
+        )
+        counts["expenses"] = added
+        _save(expenses_path, merged)
+    if deadlines_path is not None:
+        local_deadlines = _load(deadlines_path, [])
+        merged, added = merge_deadline_lists(
+            local_deadlines, incoming.get("deadlines") or []
+        )
+        counts["deadlines"] = added
+        _save(deadlines_path, merged)
     if reminders_path and new_reminders:
         try:
             with open(reminders_path, "a", encoding="utf-8") as f:

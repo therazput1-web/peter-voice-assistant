@@ -15,3 +15,15 @@ pygetwindow==0.0.9
 # vosk
 # Optional: second TTS fallback engine (v3.2.0). Install only if you want it:
 # gTTS
+# Optional: real "Hey Peter" hotword model (v3.3.0, --wake-word). Install
+# only if you want the OpenWakeWord detector, then train or download a
+# model (see README — the model itself is NOT in this repo):
+# openwakeword
+# onnxruntime
+# Optional: natural Hindi voice (v3.3.0, --tts piper). Needs the one-time
+# voice download (~63 MB, see README) + espeak-ng for phonemes:
+# piper-tts
+# Optional: speaker verification for sensitive actions (v3.3.0, "meri
+# awaaz seekho"). Needs the one-time model download (~26 MB, see README):
+# onnxruntime
+# numpy
