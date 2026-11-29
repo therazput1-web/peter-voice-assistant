@@ -6,9 +6,16 @@ notes.txt
 reminders.txt
 post-draft.txt
 screenshots/
-jarvis.log
-jarvis_android.log
-.jarvis_rec*.wav
+peter.log
+peter_android.log
+.peter_rec*.wav
+# Local-only files: never commit or push these.
+my_info_private.json
+peter_config.json
+payees.json
+memory.json
+history.json
+schedules.json
 .pytest_cache/
 *.egg-info/
 dist/

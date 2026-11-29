@@ -1,10 +1,10 @@
-# JARVIS for Android (Termux)
+# Peter for Android (Termux)
 
-JARVIS on your phone — speak a command, it listens and acts. Built for Alex's Samsung Galaxy A15 5G, works on any Android phone with Termux.
+Peter on your phone — speak a command, it listens and acts. Built for Alex's Samsung Galaxy A15 5G, works on any Android phone with Termux.
 
 ## What it can do
 
-| Say this | JARVIS does this |
+| Say this | Peter does this |
 |---|---|
 | "What is the time?" | Speaks the current time |
 | "What is the date today?" | Speaks today's date |
@@ -25,8 +25,137 @@ JARVIS on your phone — speak a command, it listens and acts. Built for Alex's 
 | "System status" | Battery + free storage |
 | "What is my IP address?" | Speaks the public IP address |
 | "Draft a post for Instagram about Diwali" | Saves the caption to `post-draft.txt` and opens the app — **you** press Post |
-| "Remind me in 5 minutes to call mom" | Toast + voice reminder after 5 minutes (only while JARVIS is running) |
-| "Stop" / "Bye" | JARVIS exits |
+| "Remind me in 5 minutes to call mom" | Toast + voice reminder after 5 minutes (only while Peter is running) |
+| "Set a timer for 5 minutes" | Spoken alert when it finishes |
+| "Latest news" | Top headlines (Google News RSS, no key) |
+| "Convert 5 km to miles" / "Convert 100 USD to INR" | Unit / currency converter (no key) |
+| "Meaning of serendipity" | Dictionary definition (no key) |
+| "Motivate me" | A motivational quote |
+| "Samay kya hai?" / "Mausam kaisa hai?" | Hindi commands work too |
+| "Mera naam kya hai?" / "Who is Alex?" | Answers from Alex's profile (knowledge.json) |
+| "Remember that my favourite colour is blue" | Teaches Peter a fact (local memory.json) |
+| "What can you do?" | Lists every skill with an example |
+| "Show my history" | Reads back your recent commands |
+| "Remind me every day at 7 am to study" | Daily reminder (fires while Peter runs) |
+| "Open file report" | Finds and opens a file in Downloads / Documents / DCIM |
+| "Take a photo" | Saves a photo to DCIM/Peter (needs camera permission) |
+| "Where am I?" | Current location (needs GPS permission) |
+| "Copy hello to clipboard" / "What is in my clipboard?" | Clipboard read/write |
+| "Vibrate" | Vibrates the phone |
+| "WhatsApp 9876543210 hello" | Opens the WhatsApp chat — **you** type and press Send |
+| "Check this link <url>" | Link safety: SAFE / SHAK / KHATRA (never opens it) |
+| "Phone security check" | Encryption + Termux:API status (only what can be checked) |
+| "Check my password strength hunter2" | Rates it (never stored or sent) |
+| "Scan for malware" | Scans APKs in Downloads (basic static check, not antivirus) |
+| "Pay 500 to mom" | Opens a prefilled UPI payment link — **you** pay with your own UPI PIN in the app |
+| "Save payee mom mom@okhdfcbank" | Saves a payee on the phone only |
+| "Directions to Example Town" | Opens Google Maps directions |
+| "Translate hello to Hindi" | Translation (MyMemory, no key) |
+| "Cricket score" | Live scores (Cricinfo RSS, no key) |
+| "Which Wi-Fi am I on?" | Current Wi-Fi network |
+| "Check my internet speed" | Download speed + ping (no key) |
+| "Change my wallpaper" | Random image from your Wallpapers folder |
+| "Battery announcements on" | Time + battery every hour (while running) |
+| "Change your voice" | Cycles the TTS engine voices |
+| "Find in my notes milk" | Searches notes.txt |
+| "What is the capital of France?" | Answered from the web (DuckDuckGo) when no skill matches |
+| "Stop" / "Bye" | Peter exits |
+
+## Peter knows Alex
+
+Peter keeps Alex's safe profile in `../knowledge.json` — name, hometown,
+college, course, YouTube channel, bots, Student Ambassador GID, training —
+and answers questions about him: "mera naam kya hai", "mera goal kya hai",
+"who is Alex". He never invents facts: an unknown personal question gets
+an honest "I don't know".
+
+Teach him more with **"remember that my favourite colour is blue"** —
+it goes into a local `memory.json` on the phone (never pushed). Ask
+**"what do you remember about me"** to hear it back.
+
+Private details (phone number, date of birth, email addresses) live only
+in a local `my_info_private.json` in the repo root on your own machine.
+It is gitignored and **never** pushed to the repo.
+
+## Security — phone only, no root needed
+
+| Say this | What happens |
+|---|---|
+| "Check this link <url>" | Rule-based check (same rules as the Telegram Cyber Safety Bot): http vs https, IP host, short links, risky TLDs, brand spoofing, OTP/password/urgency/prize red flags. Verdict SAFE / SHAK / KHATRA with reasons. **Peter never opens the link.** No API key on the phone, so this is rule-based only. |
+| "Phone security check" | Reports what can actually be checked without root: encryption state (`getprop ro.crypto.state`), Termux:API availability. Screen lock and Play Protect say **"could not determine"** — never a faked secure/insecure verdict. |
+| "Check my password strength <password>" | Rates it by length and character variety, with tips. **Never stored, never sent, never logged, never echoed back.** |
+| Peter PIN lock | A simple PIN for sensitive actions (call, SMS, UPI). Off by default. Set it by creating `android/peter_config.json` on the phone with `{"pin_sha256": "<sha256 of your PIN>"}` — make the hash with `python3 -c "import hashlib; print(hashlib.sha256(b'1234').hexdigest())"`. Peter asks for the PIN by voice/text before the action, up to 3 tries. The file is gitignored and never pushed. |
+
+## Malware scan — phone only
+
+"Scan for malware" (or "check this file <path>") scans APK files in your
+Downloads folder. For each `.apk` it opens it as a zip, reads
+`AndroidManifest.xml`, and checks the requested permissions and the package
+name. It flags dangerous combinations (SEND_SMS + READ_CONTACTS +
+RECEIVE_BOOT_COMPLETED, BIND_DEVICE_ADMIN, READ_SMS + INTERNET,
+SYSTEM_ALERT_WINDOW + BIND_ACCESSIBILITY_SERVICE, READ_SMS + SEND_SMS) and
+suspicious package names that mimic system apps (`systemupdate`,
+`googleplay` fakes, `playstore`, `securityupdate`). Verdict SAFE /
+SUSPICIOUS per file, with the exact reasons — and it advises you not to
+install suspicious ones.
+
+**Honest limit: this is a BASIC static check of APK files before
+installing, not a full antivirus. It cannot detect all malware. Real
+protection is Google Play Protect (on by default) plus installing only
+from the Play Store.**
+
+## UPI payments — phone only
+
+**The only safe and real way.** UPI is mobile-only — the laptop version
+cannot do it.
+
+1. Say **"pay 500 to mom"** (or "pay 250 to rahul@okhdfcbank").
+2. Peter confirms the amount and recipient **first**, and asks for a
+   second confirmation for amounts above ₹1000.
+3. If a Peter PIN is set (see Security above), Peter asks for it first.
+4. Peter then opens a prefilled UPI payment link
+   (`upi://pay?pa=...&pn=...&am=...&cu=INR`) in your UPI app (Google Pay /
+   PhonePe / Paytm, whichever is default) with the amount and recipient
+   already filled in.
+5. **You** complete the payment inside the UPI app with **your own UPI
+   PIN**.
+
+**Peter NEVER asks for, stores, types or handles your UPI PIN, and NEVER
+auto-sends money.** No app or script can submit a UPI PIN or authorise a
+transaction — the PIN only works inside the UPI app's own secure screen —
+and a spoken PIN could be overheard or recorded, so Peter must never ask
+for it.
+
+Saved payees: **"save payee mom mom@okhdfcbank"** stores a name → UPI ID
+in a local-only `payees.json` on the phone (gitignored, never pushed).
+The UPI ID must contain `@`.
+
+## Home-screen shortcut — one tap to start Peter
+
+No real APK build — that needs a full Android app and is out of scope.
+The standard route is **Termux:Widget**:
+
+**1. Install Termux:Widget from F-Droid (NOT the Play Store)** — and from
+the same F-Droid source as Termux itself, or the widget will not talk to
+Termux.
+
+**2. Copy the two launcher scripts to `~/.shortcuts/`:**
+```
+cp android/shortcuts/peter.sh ~/.shortcuts/
+cp android/shortcuts/peter-text.sh ~/.shortcuts/
+```
+`peter.sh` starts Peter in voice mode; `peter-text.sh` starts it with
+`--text` (type commands, no microphone needed). Both use an `INSTALL_PATH`
+variable at the top — it defaults to `$HOME/peter-voice-assistant`, so
+change it if you cloned the repo somewhere else.
+
+**3. Long-press the home screen → Widgets → Termux:Widget → pick "Peter"**
+(or "Peter-text"). Tapping it opens Termux and starts Peter listening
+immediately.
+
+Honest note: the shortcut shows the name "Peter" with the standard
+Termux:Widget icon — there is no custom icon image (Termux:Widget does
+not support one).
 
 ## Setup — step by step
 
@@ -41,7 +170,7 @@ The Play Store build of Termux is old and broken. Do this:
 ```
 termux-setup-storage
 ```
-Tap **Allow** when Android asks. This lets JARVIS save notes and drafts.
+Tap **Allow** when Android asks. This lets Peter save notes and drafts.
 
 **3. Allow the microphone.**
 Open Termux:API once (tap its icon), then go to Android Settings → Apps → Termux:API → Permissions → Microphone → Allow. Do the same for Termux itself if it asks.
@@ -57,18 +186,18 @@ pip install -r android/requirements.txt
 
 **5. Get the code.**
 - Easiest: on GitHub, open the repo, tap **Code → Download ZIP**, extract it with any file manager, and move the `android` folder into Termux storage (`/sdcard/Download` works, or use `termux-setup-storage` paths).
-- Or in Termux: `pkg install git` then `git clone https://github.com/therazput1-web/jarvis-voice-assistant.git`
+- Or in Termux: `pkg install git` then `git clone https://github.com/therazput1-web/peter-voice-assistant.git`
 
-**6. Run JARVIS.**
+**6. Run Peter.**
 ```
-cd jarvis-voice-assistant/android
-python jarvis_android.py
+cd peter-voice-assistant/android
+python peter_android.py
 ```
-JARVIS will greet you, then listen. Speak clearly, in English (Indian accent works fine). Each command records about 8 seconds — speak right after it says "Listening...".
+Peter will greet you, then listen. Speak clearly, in English (Indian accent works fine). Each command records about 8 seconds — speak right after it says "Listening...".
 
 **Try text mode first (no mic needed):**
 ```
-python jarvis_android.py --text
+python peter_android.py --text
 ```
 Type your commands instead of speaking. Good for testing.
 
@@ -76,46 +205,57 @@ Type your commands instead of speaking. Good for testing.
 
 1. `termux-microphone-record` (Termux:API) records a few seconds of audio.
 2. Google speech recognition turns it into text (needs internet).
-3. JARVIS answers out loud with `termux-tts-speak`.
+3. Peter answers out loud with `termux-tts-speak`.
 
-If a recording cannot be read, JARVIS retries once after converting it with `ffmpeg` (`pkg install ffmpeg` if you want that fallback).
+If a recording cannot be read, Peter retries once after converting it with `ffmpeg` (`pkg install ffmpeg` if you want that fallback).
 
 ## Reminders — how they work
 
-"Remind me in 5 minutes to call mom" starts a background timer inside the running script. When the time comes, you get a toast message, a vibration and a spoken reminder. **Reminders only fire while JARVIS is running.** If you close Termux, the reminder is lost (it is still written to `reminders.txt` so you can see what was set).
+"Remind me in 5 minutes to call mom" starts a background timer inside the running script. When the time comes, you get a toast message, a vibration and a spoken reminder. **Reminders only fire while Peter is running.** If you close Termux, the reminder is lost (it is still written to `reminders.txt` so you can see what was set).
 
-Want reminders that work even when JARVIS is closed? That needs Termux:Boot (from F-Droid) to start a script at boot, or `termux-job-scheduler` to run a script on a schedule. That is an optional advanced step — ask and it can be set up.
+Want reminders that work even when Peter is closed? That needs Termux:Boot (from F-Droid) to start a script at boot, or `termux-job-scheduler` to run a script on a schedule. That is an optional advanced step — ask and it can be set up.
 
 ## Honest limits — please read
 
-- **Power off: not possible.** Android does not let any normal app switch the phone off without root. JARVIS will tell you this if you ask, instead of pretending. Hold the power button.
+- **Power off: not possible.** Android does not let any normal app switch the phone off without root. Peter will tell you this if you ask, instead of pretending. Hold the power button.
 - **Screen lock: not included.** There is no reliable non-root way to lock the screen from Termux. Press the power button.
-- **Social media: JARVIS drafts, you post.** It can open Instagram, Facebook or WhatsApp and save a caption + hashtags to `post-draft.txt`, but only you can press Post inside those apps. No app lets an outside script post for you, and anything claiming to do that is either fake or needs your password (never share it).
-- **Calls and SMS: JARVIS opens the app, you press the button.** It opens the dialler with the number filled in, or Messages with the text ready. It never calls or texts by itself.
+- **Social media: Peter drafts, you post.** It can open Instagram, Facebook or WhatsApp and save a caption + hashtags to `post-draft.txt`, but only you can press Post inside those apps. No app lets an outside script post for you, and anything claiming to do that is either fake or needs your password (never share it).
+- **Calls and SMS: Peter opens the app, you press the button.** It opens the dialler with the number filled in, or Messages with the text ready. It never calls or texts by itself.
+- **UPI: Peter opens the payment link, you pay with your own PIN.** Peter never asks for, stores, types or handles the UPI PIN and never auto-sends money. A spoken UPI PIN would be unsafe and no app can submit one anyway.
+- **Malware scan is a basic static check, not a full antivirus.** Real protection is Google Play Protect + Play Store only.
+- **Link check is rule-based only** (no API key on the phone) and never opens the link.
+- **Wake word: not on the phone.** Listening continuously for "Hey Peter" would drain the battery. The phone version listens continuously while it is running instead — that is its conversation mode.
 - **Voice recognition needs internet.** Without internet, only `--text` mode works.
-- **Keep Termux open.** JARVIS only listens while the script is running. Switching to another app pauses it (Android may stop background Termux after a while).
+- **Keep Termux open.** Peter only listens while the script is running. Switching to another app pauses it (Android may stop background Termux after a while).
 
 ## Troubleshooting
 
 - **"Termux:API commands were not found"** — Termux:API is not installed, or it was installed from the Play Store. Install it from F-Droid, then open the Termux:API app once.
 - **"Could not record" / mic not working** — Settings → Apps → Termux:API → Permissions → Microphone → Allow. Also allow it for Termux. Then try again.
 - **"Speech recognition is not installed"** — run `pip install -r android/requirements.txt` again inside the `android` folder.
-- **JARVIS doesn't understand me** — speak a little slower and closer to the mic, in a quiet room. Try `--text` mode to check the command itself works.
+- **Peter doesn't understand me** — speak a little slower and closer to the mic, in a quiet room. Try `--text` mode to check the command itself works.
 - **"Could not reach the internet"** — check mobile data / Wi-Fi; voice recognition needs internet.
 - **Termux:API commands do nothing** — open the Termux:API app once after installing, and make sure both Termux and Termux:API are the F-Droid versions (same version family). Mixed Play Store + F-Droid installs do not talk to each other.
-- **Something went wrong?** — check `jarvis_android.log` in the `android` folder; it records every command and error.
+- **Something went wrong?** — check `peter_android.log` in the `android` folder; it records every command and error.
 
 ## Files
 
 | File | What it is |
 |---|---|
-| `jarvis_android.py` | The whole assistant — one self-contained script |
+| `peter_android.py` | The whole assistant — one self-contained script |
 | `requirements.txt` | Python libraries it needs |
+| `shortcuts/peter.sh` | Termux:Widget one-tap launcher (voice mode) |
+| `shortcuts/peter-text.sh` | Termux:Widget one-tap launcher (text mode) |
 | `notes.txt` | Your saved notes (created when you take the first note) |
 | `reminders.txt` | Reminders you set (created on first reminder) |
 | `post-draft.txt` | Social media post drafts (created on first draft) |
-| `jarvis_android.log` | Activity log |
+| `memory.json` | Things you taught Peter (local only, never pushed) |
+| `history.json` | Your recent commands (local only, never pushed) |
+| `schedules.json` | Your daily reminders (local only, never pushed) |
+| `peter_config.json` | Peter PIN hash (local only, never pushed) |
+| `payees.json` | Saved UPI payees (local only, never pushed) |
+| `peter_android.log` | Activity log |
 
 ## Privacy
 
-Your voice recordings stay in the `android` folder on your phone and are deleted after each command is recognised (only the `.jarvis_rec.wav` file from the last command remains). Notes, reminders and drafts stay on your phone. The only internet calls are Google speech recognition, Wikipedia, wttr.in weather and api.ipify.org — the services behind the commands you ask for.
+Your voice recordings stay in the `android` folder on your phone and are deleted after each command is recognised (only the `.peter_rec.wav` file from the last command remains). Notes, reminders and drafts stay on your phone. The only internet calls are Google speech recognition, Wikipedia, wttr.in weather, api.ipify.org, Google News RSS, open.er-api.com (currency), dictionaryapi.dev, DuckDuckGo instant answers, Cricinfo RSS, MyMemory translation and the Cloudflare speed test — the services behind the commands you ask for. `memory.json`, `history.json`, `schedules.json`, `peter_config.json` and `payees.json` are local-only and never pushed.

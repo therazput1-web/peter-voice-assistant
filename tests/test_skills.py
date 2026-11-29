@@ -1,14 +1,14 @@
-"""Tests for the pure parts of JARVIS. Run: ``python -m pytest tests/ -q``
+"""Tests for the pure parts of Peter. Run: ``python -m pytest tests/ -q``
 
 No microphone, speaker or internet is needed for these tests.
 """
 
 import pytest
 
-from jarvis import skills
-from jarvis.assistant import Assistant
-from jarvis.config import Config
-from jarvis.utils import extract_topic, safe_calculate
+from peter import skills
+from peter.assistant import Assistant
+from peter.config import Config
+from peter.utils import extract_topic, safe_calculate
 
 
 def test_safe_calculate_basic():
@@ -66,4 +66,4 @@ def test_config_defaults(tmp_path):
 def test_assistant_handles_time_in_text_mode(capsys):
     assistant = Assistant(Config.load(None), project_root=".", text_mode=True)
     assistant.handle("what is the time")
-    assert "JARVIS:" in capsys.readouterr().out
+    assert "Peter:" in capsys.readouterr().out

@@ -3,9 +3,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "jarvis-voice-assistant"
-version = "2.1.0"
-description = "JARVIS — a voice-controlled personal assistant for Windows"
+name = "peter-voice-assistant"
+version = "3.0.0"
+description = "Peter — a voice-controlled personal assistant for Windows"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -18,10 +18,13 @@ dependencies = [
     "pyautogui==0.9.54",
     "requests==2.31.0",
     "psutil==5.9.8",
+    # Windows-only extras (install fine elsewhere, only run on Windows):
+    "screen-brightness-control==0.24.0",
+    "pygetwindow==0.0.9",
 ]
 
 [project.scripts]
-jarvis = "main:main"
+peter = "main:main"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
