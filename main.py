@@ -11,7 +11,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from peter import __version__
 from peter.assistant import Assistant
 from peter.config import Config
+from peter.features import HISTORY_FILE, MEMORY_FILE, SCHEDULES_FILE
 from peter.logging_config import setup_logging
+from peter.sync import DEFAULT_SYNC_FILE, export_sync_file, import_sync_file
 
 PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 
@@ -42,6 +44,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="Open the Tkinter HUD dashboard window at startup.",
     )
     parser.add_argument(
+        "--offline",
+        action="store_true",
+        help="Use on-device Vosk speech recognition (needs a model, see README).",
+    )
+    parser.add_argument(
+        "--gemini",
+        action="store_true",
+        help="Allow the optional Gemini AI fallback (key stays on this device).",
+    )
+    parser.add_argument(
+        "--lang",
+        choices=["hi", "en"],
+        default=None,
+        help="Reply language: Hindi or English (default: from config.json).",
+    )
+    parser.add_argument(
         "--version", action="store_true", help="Print the version and exit."
     )
     parser.add_argument(
@@ -49,7 +67,51 @@ def build_parser() -> argparse.ArgumentParser:
         default=os.path.join(PROJECT_ROOT, "config.json"),
         help="Path to config.json (default: ./config.json).",
     )
+    # Sync subcommand: `python main.py sync export [file]` / `sync import [file]`
+    parser.add_argument("command", nargs="?", choices=["sync"])
+    parser.add_argument("sync_action", nargs="?", choices=["export", "import"])
+    parser.add_argument("sync_file", nargs="?", default=None)
     return parser
+
+
+def run_sync(action: str, sync_file: str | None) -> int:
+    """`peter sync export|import` — move memory + reminders by hand.
+
+    Nothing is uploaded: the file is written locally and the user moves
+    it to the other device himself.
+    """
+    path = sync_file or os.path.join(PROJECT_ROOT, DEFAULT_SYNC_FILE)
+    if action == "export":
+        result = export_sync_file(
+            PROJECT_ROOT,
+            os.path.join(PROJECT_ROOT, MEMORY_FILE),
+            os.path.join(PROJECT_ROOT, SCHEDULES_FILE),
+            None,
+            path,
+        )
+        if result:
+            print(f"Sync file saved to {result}.")
+            print(
+                "Move it to your other device yourself (USB, cable or as a "
+                "file) and run: python main.py sync import"
+            )
+            return 0
+        print("Could not write the sync file.")
+        return 1
+    counts = import_sync_file(
+        os.path.join(PROJECT_ROOT, MEMORY_FILE),
+        os.path.join(PROJECT_ROOT, SCHEDULES_FILE),
+        None,
+        path,
+    )
+    if counts is None:
+        print(f"Could not read the sync file: {path}")
+        return 1
+    print(
+        f"Sync imported from {path}: {counts['memory']} memories, "
+        f"{counts['schedules']} reminders merged."
+    )
+    return 0
 
 
 def main(argv=None) -> int:
@@ -57,8 +119,19 @@ def main(argv=None) -> int:
     if args.version:
         print(f"Peter {__version__}")
         return 0
+    if args.command == "sync":
+        if args.sync_action not in ("export", "import"):
+            print("Usage: python main.py sync export [file] | sync import [file]")
+            return 2
+        return run_sync(args.sync_action, args.sync_file)
     setup_logging(PROJECT_ROOT)
     config = Config.load(args.config)
+    if args.lang:
+        config.language = "hi-IN" if args.lang == "hi" else "en-IN"
+    if args.offline:
+        config.offline = True
+    if args.gemini:
+        config.gemini_enabled = True
     assistant = Assistant(config, PROJECT_ROOT, text_mode=args.text)
     assistant.wake_word = args.wake_word
     assistant.conversation_mode = args.conversation

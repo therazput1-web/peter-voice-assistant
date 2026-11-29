@@ -16,6 +16,9 @@ DEFAULTS = {
     "voice_rate": 175,
     "language": "en-IN",
     "default_city": "Example City",
+    "vad_enabled": True,
+    "offline": False,
+    "gemini_enabled": False,
 }
 
 _ENV_MAP = {
@@ -24,7 +27,12 @@ _ENV_MAP = {
     "PETER_VOICE_RATE": "voice_rate",
     "PETER_LANGUAGE": "language",
     "PETER_DEFAULT_CITY": "default_city",
+    "PETER_VAD": "vad_enabled",
+    "PETER_OFFLINE": "offline",
+    "PETER_GEMINI": "gemini_enabled",
 }
+
+_BOOL_KEYS = {"vad_enabled", "offline", "gemini_enabled"}
 
 
 @dataclass
@@ -34,6 +42,9 @@ class Config:
     voice_rate: int = 175
     language: str = "en-IN"
     default_city: str = "Example City"
+    vad_enabled: bool = True
+    offline: bool = False
+    gemini_enabled: bool = False
 
     @classmethod
     def load(cls, path: str | None = None) -> "Config":
@@ -46,5 +57,7 @@ class Config:
                 value = os.environ[env_key]
                 if cfg_key == "voice_rate":
                     value = int(value)
+                elif cfg_key in _BOOL_KEYS:
+                    value = str(value).strip().lower() in ("1", "true", "yes", "on")
                 data[cfg_key] = value
         return cls(**{key: data[key] for key in DEFAULTS})

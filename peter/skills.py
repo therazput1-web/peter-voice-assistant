@@ -26,18 +26,23 @@ from .features import (
     LANG_CODES,
     MEMORY_FILE,
     SCHEDULES_FILE,
+    TIMETABLE_FILE,
     answer_from_memory,
     build_directions_url,
+    classes_today,
     convert_units,
     find_file_by_name,
     find_music_file,
     format_currency,
+    format_date_hindi,
     format_duration,
     format_help,
     format_speed,
-    greeting_for_hour,
+    format_time_hindi,
     load_json_file,
+    load_timetable,
     open_file,
+    parse_alarm_time,
     parse_brightness,
     parse_currency_command,
     parse_dictionary_response,
@@ -56,8 +61,12 @@ from .features import (
     recall_memory,
     save_json_file,
     search_notes,
+    seconds_until_alarm,
 )
+from .gemini import load_api_key
 from .knowledge import answer_about_user, short_bio
+from .strings import daypart
+from .sync import DEFAULT_SYNC_FILE, export_sync_file, import_sync_file
 from .utils import extract_topic, safe_calculate
 
 log = logging.getLogger(__name__)
@@ -97,9 +106,8 @@ class StopAssistant(Exception):
 @command(["your name", "who are you", "about yourself"], "Introduce Peter")
 def introduce(ctx, query):
     bio = short_bio(ctx.knowledge)
-    text = (
-        f"I am {ctx.config.assistant_name}, your personal voice assistant. "
-        f"I was built for {ctx.config.user_name} to control this laptop by voice."
+    text = ctx.t(
+        "introduce", assistant=ctx.config.assistant_name, name=ctx.config.user_name
     )
     if bio:
         text += f" {bio}"
@@ -108,7 +116,7 @@ def introduce(ctx, query):
 
 @command(["thank you", "thanks"], "Say you are welcome")
 def thanks(ctx, query):
-    ctx.say("You are welcome, sir.")
+    ctx.say(ctx.t("thanks"))
 
 
 # ------------------------------------------------------------- about Alex
@@ -133,11 +141,11 @@ def about_user(ctx, query):
     # Fall back to things Alex taught Peter ("remember that ...").
     memory = load_json_file(os.path.join(ctx.project_root, MEMORY_FILE))
     if isinstance(memory, dict):
-        taught = answer_from_memory(query, memory)
+        taught = answer_from_memory(query, memory, ctx.lang)
         if taught:
             ctx.say(taught)
             return
-    ctx.say("Sorry, I don't know that about Alex.")
+    ctx.say(ctx.t("dont_know_about_user"))
 
 
 # ------------------------------------------------------------- timers, news, converters
@@ -148,21 +156,44 @@ ACTIVE_TIMERS: list[dict] = []
 
 
 def _timer_fired(ctx, label: str) -> None:
-    ctx.say(f"Timer finished — {label}.")
+    ctx.say(ctx.t("timer_finished", label=label))
 
 
-@command(["set a timer", "set timer", "timer for", "timer", "alarm"], "Set a timer (spoken alert when it fires)")
+@command(["set a timer", "set timer", "timer for", "timer"], "Set a timer (spoken alert when it fires)")
 def set_timer(ctx, query):
     seconds = parse_timer(query)
     if not seconds:
-        ctx.say("For how long? Say, for example, set a timer for 5 minutes.")
+        ctx.say(ctx.t("timer_how_long"))
         return
-    label = format_duration(seconds)
+    label = format_duration(seconds, ctx.lang)
     timer = threading.Timer(seconds, _timer_fired, args=(ctx, label))
     timer.daemon = True  # never block exiting the program
     timer.start()
     ACTIVE_TIMERS.append({"label": label, "seconds": seconds})
-    ctx.say(f"Timer set for {label}. I will tell you when it finishes.")
+    ctx.say(ctx.t("timer_set", label=label))
+
+
+ACTIVE_ALARMS: list[dict] = []
+
+
+def _alarm_fired(ctx, time_label: str) -> None:
+    ctx.say(ctx.t("alarm_fired", time=time_label))
+
+
+@command(["set an alarm", "set alarm", "alarm for", "alarm"], "Set an alarm for a clock time (spoken alert when it fires)")
+def set_alarm(ctx, query):
+    parsed = parse_alarm_time(query)
+    if not parsed:
+        ctx.say(ctx.t("alarm_how"))
+        return
+    hour, minute = parsed
+    delay = seconds_until_alarm(hour, minute)
+    label = f"{hour:02d}:{minute:02d}"
+    timer = threading.Timer(delay, _alarm_fired, args=(ctx, label))
+    timer.daemon = True  # never block exiting the program
+    timer.start()
+    ACTIVE_ALARMS.append({"time": label, "seconds": delay})
+    ctx.say(ctx.t("alarm_set", time=label))
 
 
 @command(["news", "headlines"], "Latest news headlines (Google News RSS, no key)")
@@ -175,12 +206,12 @@ def news(ctx, query):
         with urllib.request.urlopen(req, timeout=10) as resp:
             titles = parse_news_rss(resp.read().decode("utf-8", "replace"))
     except Exception:
-        ctx.say("Sorry, I could not fetch the news right now. Check your internet and try again.")
+        ctx.say(ctx.t("news_fail"))
         return
     if not titles:
-        ctx.say("Sorry, I could not fetch the news right now.")
+        ctx.say(ctx.t("news_empty"))
         return
-    ctx.say("Here are the latest headlines: " + " ".join(titles) + ".")
+    ctx.say(ctx.t("news_headlines", titles=" ".join(titles)))
 
 
 @command(["convert"], "Convert units or currency (e.g. convert 5 km to miles, convert 100 usd to inr)")
@@ -190,13 +221,13 @@ def convert(ctx, query):
         value, src, dst = parsed
         result = convert_units(value, src, dst)
         if result is None:
-            ctx.say(f"Sorry, I cannot convert {src} to {dst}.")
+            ctx.say(ctx.t("convert_cannot", src=src, dst=dst))
             return
-        ctx.say(f"{value:g} {src} is {result:,.2f} {dst}.")
+        ctx.say(ctx.t("convert_result", value=f"{value:g}", src=src, result=f"{result:,.2f}", dst=dst))
         return
     currency = parse_currency_command(query)
     if currency is None:
-        ctx.say("Tell me what to convert — for example, convert 5 km to miles, or convert 100 usd to inr.")
+        ctx.say(ctx.t("convert_how"))
         return
     amount, src, dst = currency
     try:
@@ -204,12 +235,12 @@ def convert(ctx, query):
             f"https://open.er-api.com/v6/latest/{src}", timeout=10
         ) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-        text = format_currency(amount, src, dst, data.get("rates", {}))
+        text = format_currency(amount, src, dst, data.get("rates", {}), ctx.lang)
     except Exception:
-        ctx.say("Sorry, I could not reach the currency service right now.")
+        ctx.say(ctx.t("convert_unreachable"))
         return
     if text is None:
-        ctx.say(f"Sorry, I do not know the rate for {dst}.")
+        ctx.say(ctx.t("convert_no_rate", dst=dst))
         return
     ctx.say(text)
 
@@ -231,17 +262,17 @@ def dictionary(ctx, query):
             data = json.loads(resp.read().decode("utf-8"))
         definition = parse_dictionary_response(data)
     except Exception:
-        ctx.say(f"Sorry, I could not look up {word} right now.")
+        ctx.say(ctx.t("dictionary_fail", word=word))
         return
     if not definition:
-        ctx.say(f"Sorry, I could not find a definition for {word}.")
+        ctx.say(ctx.t("dictionary_none", word=word))
         return
-    ctx.say(f"{word}: {definition}")
+    ctx.say(ctx.t("dictionary_result", word=word, definition=definition))
 
 
 @command(["motivate me", "quote", "inspire", "motivation"], "A motivational quote")
 def quote(ctx, query):
-    ctx.say(random_quote())
+    ctx.say(random_quote(ctx.lang))
 
 
 @command(["open file", "open folder", "find file"], "Open a file by name (Desktop, Documents, Downloads)")
@@ -253,12 +284,12 @@ def open_file_by_name(ctx, query):
         return
     path = find_file_by_name(name)
     if not path:
-        ctx.say(f"Sorry, I could not find a file named {name} in Desktop, Documents or Downloads.")
+        ctx.say(ctx.t("open_file_not_found", name=name))
         return
     if open_file(path):
-        ctx.say(f"Opening {os.path.basename(path)}.")
+        ctx.say(ctx.t("opening", name=os.path.basename(path)))
     else:
-        ctx.say(f"Found it at {path}, but I could not open it here.")
+        ctx.say(ctx.t("open_file_failed", path=path))
 
 
 # ------------------------------------------------------------- memory, help, history, schedules
@@ -267,7 +298,7 @@ def open_file_by_name(ctx, query):
 def remember(ctx, query):
     parsed = parse_remember(query)
     if not parsed:
-        ctx.say("Tell me what to remember — for example, remember that my favourite colour is blue.")
+        ctx.say(ctx.t("remember_how"))
         return
     key, value = parsed
     path = os.path.join(ctx.project_root, MEMORY_FILE)
@@ -277,9 +308,9 @@ def remember(ctx, query):
     memory[key] = value
     if save_json_file(path, memory):
         label = key[3:] if key.startswith("my ") else key
-        ctx.say(f"Okay, I will remember that your {label} is {value}.")
+        ctx.say(ctx.t("remember_saved", label=label, value=value))
     else:
-        ctx.say("Sorry, I could not save that.")
+        ctx.say(ctx.t("remember_failed"))
 
 
 @command(["what do you remember", "what did i tell you", "recall"], "Recall what Peter was taught")
@@ -287,29 +318,29 @@ def recall(ctx, query):
     memory = load_json_file(os.path.join(ctx.project_root, MEMORY_FILE))
     if not isinstance(memory, dict):
         memory = {}
-    ctx.say(recall_memory(memory))
+    ctx.say(recall_memory(memory, ctx.lang))
 
 
 @command(["what can you do", "help", "show commands", "list commands"], "List everything Peter can do")
 def help_command(ctx, query):
-    ctx.say(format_help(list_commands()))
+    ctx.say(format_help(list_commands(), ctx.lang))
 
 
 @command(["show my history", "my history", "show history"], "Show recent commands")
 def show_history(ctx, query):
     entries = read_history(os.path.join(ctx.project_root, HISTORY_FILE))
     if not entries:
-        ctx.say("No history yet. Give me a command first.")
+        ctx.say(ctx.t("history_empty"))
         return
     lines = [f"{entry['time']}: {entry['command']}" for entry in entries]
-    ctx.say("Your recent commands: " + "; ".join(lines) + ".")
+    ctx.say(ctx.t("history_list", items="; ".join(lines)))
 
 
 @command(["remind me every day"], "Set a daily reminder (fires while Peter runs)")
 def schedule_reminder(ctx, query):
     parsed = parse_schedule(query)
     if not parsed:
-        ctx.say("Say, for example: remind me every day at 7 am to study.")
+        ctx.say(ctx.t("reminder_how"))
         return
     when, task = parsed
     path = os.path.join(ctx.project_root, SCHEDULES_FILE)
@@ -318,19 +349,19 @@ def schedule_reminder(ctx, query):
         schedules = []
     schedules.append({"time": when, "task": task, "last_fired": ""})
     if save_json_file(path, schedules):
-        ctx.say(f"Okay, I will remind you every day at {when} to {task} — while I am running.")
+        ctx.say(ctx.t("reminder_saved", when=when, task=task))
     else:
-        ctx.say("Sorry, I could not save that reminder.")
+        ctx.say(ctx.t("reminder_save_failed"))
 
 
 @command(["show my reminders", "list my reminders", "my reminders"], "List daily reminders")
 def list_reminders(ctx, query):
     schedules = load_json_file(os.path.join(ctx.project_root, SCHEDULES_FILE))
     if not isinstance(schedules, list) or not schedules:
-        ctx.say("You have no daily reminders set.")
+        ctx.say(ctx.t("reminders_empty"))
         return
     lines = [f"{entry.get('time')} — {entry.get('task')}" for entry in schedules]
-    ctx.say("Your daily reminders: " + "; ".join(lines) + ".")
+    ctx.say(ctx.t("reminders_list", items="; ".join(lines)))
 
 
 # ------------------------------------------------------------- speed, brightness, windows
@@ -362,15 +393,15 @@ def speed_test(ctx, query):
         seconds = time.monotonic() - start
         speed = format_speed(len(data), seconds)
     except Exception:
-        ctx.say("Sorry, I could not measure your internet speed. Check your connection.")
+        ctx.say(ctx.t("speed_fail"))
         return
     if speed is None:
-        ctx.say("Sorry, I could not measure your internet speed.")
+        ctx.say(ctx.t("speed_fail"))
         return
-    text = f"Your download speed is about {speed}."
+    text = ctx.t("speed_result", speed=speed)
     ping = _measure_ping()
     if ping is not None:
-        text += f" Ping is {ping:g} milliseconds."
+        text += ctx.t("speed_ping", ping=f"{ping:g}")
     ctx.say(text)
 
 
@@ -379,7 +410,7 @@ def brightness(ctx, query):
     try:
         import screen_brightness_control as sbc
     except ImportError:
-        ctx.say("Brightness control needs the screen-brightness-control package, which is not installed.")
+        ctx.say(ctx.t("brightness_needs_pkg"))
         return
     try:
         current_list = sbc.get_brightness()
@@ -388,54 +419,54 @@ def brightness(ctx, query):
         current = None
     target = parse_brightness(query, current)
     if target is None:
-        ctx.say("Tell me a brightness level — for example, brightness 70 percent, or brightness up.")
+        ctx.say(ctx.t("brightness_how"))
         return
     try:
         sbc.set_brightness(target)
-        ctx.say(f"Brightness set to {target} percent.")
+        ctx.say(ctx.t("brightness_set", target=target))
     except Exception:
-        ctx.say("Sorry, I could not change the brightness on this computer. Brightness control works on Windows.")
+        ctx.say(ctx.t("brightness_fail"))
 
 
 @command(["minimise window", "minimize window", "switch to", "close window"], "Manage windows (Windows only)")
 def window_command(ctx, query):
     parsed = parse_window_command(query)
     if parsed is None:
-        ctx.say("Say, for example: minimise window, switch to Chrome, or close window.")
+        ctx.say(ctx.t("window_how"))
         return
     action, app = parsed
     try:
         import pygetwindow as gw
     except Exception:
-        ctx.say("Window management is not available on this computer. It works on Windows.")
+        ctx.say(ctx.t("window_unavailable"))
         return
     try:
         if action == "minimise":
             window = gw.getActiveWindow()
             if window is None:
-                ctx.say("I could not find an active window.")
+                ctx.say(ctx.t("window_not_found"))
                 return
             window.minimize()
-            ctx.say("Window minimised.")
+            ctx.say(ctx.t("window_minimised"))
         elif action == "close":
             window = gw.getActiveWindow()
             if window is None:
-                ctx.say("I could not find an active window.")
+                ctx.say(ctx.t("window_not_found"))
                 return
             window.close()
-            ctx.say("Window closed.")
+            ctx.say(ctx.t("window_closed"))
         else:  # switch
             if not app:
-                ctx.say("Switch to which app?")
+                ctx.say(ctx.t("window_switch_which"))
                 return
             matches = [w for w in gw.getAllWindows() if app.lower() in w.title.lower()]
             if not matches:
-                ctx.say(f"I could not find a window for {app}.")
+                ctx.say(ctx.t("window_app_not_found", app=app))
                 return
             matches[0].activate()
-            ctx.say(f"Switched to {matches[0].title}.")
+            ctx.say(ctx.t("window_switched", title=matches[0].title))
     except Exception:
-        ctx.say("Sorry, I could not manage windows on this computer. Window management works on Windows.")
+        ctx.say(ctx.t("window_fail"))
 
 
 # ------------------------------------------------------------- directions, translate, cricket, wifi
@@ -448,19 +479,19 @@ def directions(ctx, query):
     if not place:
         return
     webbrowser.open(build_directions_url(place))
-    ctx.say(f"Opening directions to {place}.")
+    ctx.say(ctx.t("directions_opening", place=place))
 
 
 @command(["translate"], "Translate text (MyMemory, no key)")
 def translate(ctx, query):
     parsed = parse_translate_command(query)
     if parsed is None:
-        ctx.say("Say, for example: translate hello to Hindi.")
+        ctx.say(ctx.t("translate_how"))
         return
     text, lang_name = parsed
     code = LANG_CODES.get(lang_name)
     if code is None:
-        ctx.say(f"Sorry, I do not know the language {lang_name}. Try Hindi, Spanish or French.")
+        ctx.say(ctx.t("translate_unknown_lang", language=lang_name))
         return
     try:
         url = (
@@ -471,12 +502,12 @@ def translate(ctx, query):
             data = json.loads(resp.read().decode("utf-8"))
         translated = parse_mymemory_response(data)
     except Exception:
-        ctx.say("Sorry, I could not reach the translation service right now.")
+        ctx.say(ctx.t("translate_unreachable"))
         return
     if translated is None:
-        ctx.say("Sorry, the translation service is busy right now. Try again later.")
+        ctx.say(ctx.t("translate_busy"))
         return
-    ctx.say(f"In {lang_name}: {translated}")
+    ctx.say(ctx.t("translate_result", language=lang_name, text=translated))
 
 
 @command(["cricket score", "cricket"], "Live cricket scores (Cricinfo RSS, no key)")
@@ -489,18 +520,18 @@ def cricket(ctx, query):
         with urllib.request.urlopen(req, timeout=10) as resp:
             titles = parse_news_rss(resp.read().decode("utf-8", "replace"), limit=3)
     except Exception:
-        ctx.say("Sorry, I could not fetch the cricket scores right now.")
+        ctx.say(ctx.t("cricket_fail"))
         return
     if not titles:
-        ctx.say("Sorry, there are no live cricket scores right now.")
+        ctx.say(ctx.t("cricket_empty"))
         return
-    ctx.say("Live cricket scores: " + " ".join(titles) + ".")
+    ctx.say(ctx.t("cricket_scores", titles=" ".join(titles)))
 
 
 @command(["which wifi", "wifi am i on", "wifi status"], "Which Wi-Fi network you are on (Windows)")
 def wifi_status(ctx, query):
     if os.name != "nt":
-        ctx.say("Wi-Fi status needs Windows (netsh). On this computer I cannot check it.")
+        ctx.say(ctx.t("wifi_needs_windows"))
         return
     try:
         result = subprocess.run(
@@ -509,14 +540,14 @@ def wifi_status(ctx, query):
         )
         info = parse_netsh_wlan(result.stdout)
     except Exception:
-        ctx.say("Sorry, I could not check the Wi-Fi status.")
+        ctx.say(ctx.t("wifi_fail"))
         return
     if info is None:
-        ctx.say("You do not seem to be connected to Wi-Fi.")
+        ctx.say(ctx.t("wifi_not_connected"))
         return
-    text = f"You are on Wi-Fi {info['ssid']}."
+    text = ctx.t("wifi_on", ssid=info["ssid"])
     if info.get("signal"):
-        text += f" Signal strength {info['signal']}."
+        text += ctx.t("wifi_signal", signal=info["signal"])
     ctx.say(text)
 
 
@@ -525,13 +556,13 @@ def wifi_status(ctx, query):
 @command(["change your voice", "change voice", "next voice"], "Switch to another installed voice")
 def change_voice(ctx, query):
     if ctx.speaker is None:
-        ctx.say("Voice changing needs voice mode — in text mode there is no voice to change.")
+        ctx.say(ctx.t("voice_needs_mode"))
         return
     name = ctx.speaker.cycle_voice()
     if name:
-        ctx.say(f"This is my new voice: {name}.")
+        ctx.say(ctx.t("voice_changed", name=name))
     else:
-        ctx.say("Sorry, I could not change my voice. Only one voice seems to be installed.")
+        ctx.say(ctx.t("voice_change_failed"))
 
 
 @command(["find in my notes", "search my notes", "search notes"], "Search your notes")
@@ -543,10 +574,10 @@ def search_my_notes(ctx, query):
         return
     matches = search_notes(os.path.join(ctx.project_root, "notes.txt"), word)
     if not matches:
-        ctx.say(f"I did not find {word} in your notes.")
+        ctx.say(ctx.t("notes_not_found", word=word))
         return
     shown = matches[-5:]
-    ctx.say(f"Found {len(matches)} note(s) with {word}: " + " ".join(shown) + ".")
+    ctx.say(ctx.t("notes_found", count=len(matches), word=word, items=" ".join(shown)))
 
 
 @command(["stop talking", "be quiet", "quiet"], "Stop Peter mid-sentence")
@@ -554,7 +585,7 @@ def stop_talking(ctx, query):
     from .speech import request_stop_speaking
 
     request_stop_speaking()
-    ctx.say("Okay, I will stop talking.")
+    ctx.say(ctx.t("stop_talking"))
 
 
 @command(["show dashboard", "open dashboard", "open hud", "show hud"], "Open the HUD dashboard window")
@@ -562,21 +593,29 @@ def dashboard(ctx, query):
     from . import hud
 
     if hud.show_hud(ctx):
-        ctx.say("Dashboard open.")
+        ctx.say(ctx.t("dashboard_open"))
     else:
-        ctx.say("Sorry, I could not open the dashboard here — it needs a screen. It works on your Windows laptop.")
+        ctx.say(ctx.t("dashboard_fail"))
 
 
 # ------------------------------------------------------------- time & date
 
 @command(["time"], "Tell the current time")
 def tell_time(ctx, query):
-    ctx.say(f"It is {datetime.datetime.now().strftime('%I:%M %p')}.")
+    now = datetime.datetime.now()
+    if ctx.lang == "hi":
+        ctx.say(ctx.t("time_is", time=format_time_hindi(now)))
+    else:
+        ctx.say(ctx.t("time_is", time=now.strftime("%I:%M %p")))
 
 
 @command(["date", "day is it"], "Tell today's date")
 def tell_date(ctx, query):
-    ctx.say(f"Today is {datetime.datetime.now().strftime('%A, %d %B %Y')}.")
+    now = datetime.datetime.now()
+    if ctx.lang == "hi":
+        ctx.say(ctx.t("date_is", date=format_date_hindi(now)))
+    else:
+        ctx.say(ctx.t("date_is", date=now.strftime("%A, %d %B %Y")))
 
 
 # ------------------------------------------------------------- web
@@ -608,17 +647,17 @@ def open_something(ctx, query):
     for name, url in SITES.items():
         if name in query:
             webbrowser.open(url)
-            ctx.say(f"Opening {name}.")
+            ctx.say(ctx.t("opening", name=name))
             return
     for name, exe in APPS.items():
         if name in query:
             try:
                 subprocess.Popen(exe)
-                ctx.say(f"Opening {name}.")
+                ctx.say(ctx.t("opening", name=name))
             except Exception:
-                ctx.say(f"Sorry, I could not open {name}.")
+                ctx.say(ctx.t("open_failed", name=name))
             return
-    ctx.say("Sorry, I do not know how to open that yet.")
+    ctx.say(ctx.t("open_unknown"))
 
 
 @command(["search"], "Google search")
@@ -628,7 +667,7 @@ def search_web(ctx, query):
         topic = ctx.ask("What should I search for?")
     if topic:
         webbrowser.open(f"https://www.google.com/search?q={quote_plus(topic)}")
-        ctx.say(f"Searching Google for {topic}.")
+        ctx.say(ctx.t("search_google", topic=topic))
 
 
 @command(["play"], "Play something on YouTube (or from ~/Music if it is there)")
@@ -641,14 +680,14 @@ def play(ctx, query):
     music = find_music_file(song, os.path.expanduser("~/Music"))
     if music:
         if open_file(music):
-            ctx.say(f"Playing {song} from your music.")
+            ctx.say(ctx.t("play_music", song=song))
         else:
-            ctx.say(f"Found {os.path.basename(music)} in your music, but I could not play it here.")
+            ctx.say(ctx.t("play_music_failed", file=os.path.basename(music)))
         return
     webbrowser.open(
         f"https://www.youtube.com/results?search_query={quote_plus(song)}"
     )
-    ctx.say(f"Playing {song} on YouTube.")
+    ctx.say(ctx.t("play_youtube", song=song))
 
 
 @command(["wikipedia", "who is", "what is"], "Look something up on Wikipedia")
@@ -666,7 +705,7 @@ def wiki(ctx, query):
         # Wikipedia is not installed or found nothing — ask the web instead.
         if hasattr(ctx, "_ask_web") and ctx._ask_web(query):
             return
-        ctx.say(f"Sorry, I could not find anything about {topic}.")
+        ctx.say(ctx.t("wiki_not_found", topic=topic))
 
 
 @command(["weather"], "Current weather for a city (no API key needed)")
@@ -679,11 +718,11 @@ def weather(ctx, query):
             f"https://wttr.in/{quote_plus(city)}?format=%C+%t", timeout=10
         )
         if resp.ok and resp.text.strip():
-            ctx.say(f"In {city}, the weather is {resp.text.strip()}.")
+            ctx.say(ctx.t("weather_is", city=city, condition=resp.text.strip()))
         else:
-            ctx.say(f"Sorry, I could not get the weather for {city}.")
+            ctx.say(ctx.t("weather_fail", city=city))
     except Exception:
-        ctx.say("Sorry, I could not reach the weather service.")
+        ctx.say(ctx.t("weather_unreachable"))
 
 
 # ------------------------------------------------------------- fun & notes
@@ -695,7 +734,7 @@ def joke(ctx, query):
 
         ctx.say(pyjokes.get_joke())
     except ImportError:
-        ctx.say("The jokes feature is not installed.")
+        ctx.say(ctx.t("jokes_not_installed"))
 
 
 @command(["take a note", "note"], "Save a note with date and time")
@@ -709,7 +748,7 @@ def take_note(ctx, query):
     notes_path = os.path.join(ctx.project_root, "notes.txt")
     with open(notes_path, "a", encoding="utf-8") as f:
         f.write(f"[{stamp}] {text}\n")
-    ctx.say("Note saved.")
+    ctx.say(ctx.t("note_saved"))
 
 
 # ------------------------------------------------------------- system (Windows)
@@ -719,7 +758,7 @@ def screenshot(ctx, query):
     try:
         import pyautogui
     except ImportError:
-        ctx.say("The screenshot feature is not installed.")
+        ctx.say(ctx.t("screenshot_not_installed"))
         return
     folder = os.path.join(ctx.project_root, "screenshots")
     os.makedirs(folder, exist_ok=True)
@@ -727,7 +766,7 @@ def screenshot(ctx, query):
         folder, datetime.datetime.now().strftime("screenshot-%Y%m%d-%H%M%S.png")
     )
     pyautogui.screenshot(path)
-    ctx.say("Screenshot saved.")
+    ctx.say(ctx.t("screenshot_saved"))
 
 
 @command(["volume"], "Change the volume (up / down / mute)")
@@ -735,25 +774,25 @@ def volume(ctx, query):
     try:
         import pyautogui
     except ImportError:
-        ctx.say("The volume feature is not installed.")
+        ctx.say(ctx.t("volume_not_installed"))
         return
     if "mute" in query:
         pyautogui.press("volumemute")
-        ctx.say("Volume muted.")
+        ctx.say(ctx.t("volume_muted"))
     elif "up" in query:
         for _ in range(5):
             pyautogui.press("volumeup")
-        ctx.say("Volume increased.")
+        ctx.say(ctx.t("volume_up"))
     elif "down" in query:
         for _ in range(5):
             pyautogui.press("volumedown")
-        ctx.say("Volume decreased.")
+        ctx.say(ctx.t("volume_down"))
 
 
 @command(["lock"], "Lock the screen")
 def lock(ctx, query):
     os.system("rundll32.exe user32.dll,LockWorkStation")
-    ctx.say("Locking the screen.")
+    ctx.say(ctx.t("locking"))
 
 
 @command(["system status", "battery"], "Battery, CPU and memory status")
@@ -761,7 +800,7 @@ def system_status(ctx, query):
     try:
         import psutil
     except ImportError:
-        ctx.say("System status needs the psutil package, which is not installed.")
+        ctx.say(ctx.t("system_needs_psutil"))
         return
     battery = psutil.sensors_battery()
     parts = []
@@ -774,7 +813,7 @@ def system_status(ctx, query):
     parts.append(f"memory usage is {round(mem.percent)} percent")
     disk = psutil.disk_usage("/")
     parts.append(f"disk usage is {round(disk.percent)} percent")
-    ctx.say("System status: " + ", ".join(parts) + ".")
+    ctx.say(ctx.t("system_status", parts=", ".join(parts)))
 
 
 @command(["my ip", "ip address"], "Speak the public IP address")
@@ -783,9 +822,9 @@ def public_ip(ctx, query):
         import requests
 
         ip = requests.get("https://api.ipify.org", timeout=5).text.strip()
-        ctx.say(f"Your public IP address is {ip}.")
+        ctx.say(ctx.t("ip_is", ip=ip))
     except Exception:
-        ctx.say("Sorry, I could not find your IP address.")
+        ctx.say(ctx.t("ip_fail"))
 
 
 @command(["restart"], "Restart the laptop (asks first)")
@@ -801,16 +840,16 @@ def shutdown(ctx, query):
 def _power(ctx, restart: bool):
     action = "restart" if restart else "shut down"
     answer = ctx.ask(
-        f"Are you sure you want to {action} the laptop? Say yes to confirm."
+        ctx.t("power_confirm", action=action)
     ).lower().strip()
     if answer in ("yes", "confirm", "sure", "yes sure"):
-        ctx.say(f"Okay, {action}ing now. Goodbye, {ctx.config.user_name}.")
+        ctx.say(ctx.t("power_doing", action=action, name=ctx.config.user_name))
         import time
 
         time.sleep(1)
         os.system("shutdown /r /t 5" if restart else "shutdown /s /t 5")
         raise StopAssistant()
-    ctx.say("Okay, cancelled.")
+    ctx.say(ctx.t("power_cancelled"))
 
 
 # ------------------------------------------------------------- greeting
@@ -819,13 +858,182 @@ def _power(ctx, restart: bool):
 
 @command(["hello", "hi peter"], "Greet Peter")
 def hello(ctx, query):
-    part = greeting_for_hour(datetime.datetime.now().hour)
-    ctx.say(f"{part}, {ctx.config.user_name}. How can I help you?")
+    part = daypart(datetime.datetime.now().hour, ctx.lang)
+    ctx.say(ctx.t("hello", part=part, name=ctx.config.user_name))
 
 
 # ------------------------------------------------------------- exit
 
 @command(["stop", "bye", "good night", "goodnight", "exit", "quit"], "Exit Peter")
 def stop(ctx, query):
-    ctx.say(f"Goodbye, {ctx.config.user_name}. Have a great day.")
+    ctx.say(ctx.t("goodbye", name=ctx.config.user_name))
     raise StopAssistant()
+
+
+# ------------------------------------------------------------- v3.2.0
+# Good-morning routine + briefing, Gemini opt-in, offline mode, sync.
+# No keyword overlap with the greeting/exit handlers above, so order
+# here does not matter ("good morning" contains none of their words).
+
+def _fetch_news_titles(limit: int = 3) -> list[str]:
+    """Top news headlines, or [] when the feed is unreachable."""
+    try:
+        req = urllib.request.Request(
+            "https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en",
+            headers={"User-Agent": "Peter/3.0"},
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return parse_news_rss(resp.read().decode("utf-8", "replace"), limit=limit)
+    except Exception:
+        return []
+
+
+def _fetch_weather_text(city: str) -> str | None:
+    """Short weather line ("Sunny +28°C") or None when unreachable."""
+    try:
+        import requests
+
+        resp = requests.get(
+            f"https://wttr.in/{quote_plus(city)}?format=%C+%t", timeout=10
+        )
+        if resp.ok and resp.text.strip():
+            return resp.text.strip()
+    except Exception:
+        return None
+    return None
+
+
+def _briefing_parts(ctx) -> dict:
+    """Time, weather, news, reminders and classes for a briefing."""
+    now = datetime.datetime.now()
+    if ctx.lang == "hi":
+        time_str = format_time_hindi(now)
+        date_str = format_date_hindi(now)
+    else:
+        time_str = now.strftime("%I:%M %p")
+        date_str = now.strftime("%A, %d %B %Y")
+    city = ctx.config.default_city
+    weather = _fetch_weather_text(city)
+    weather_part = (
+        ctx.t("briefing_weather", city=city, condition=weather)
+        if weather
+        else ctx.t("briefing_weather_fail")
+    )
+    titles = _fetch_news_titles(limit=3)
+    news_part = (
+        ctx.t("briefing_news", titles=" ".join(titles))
+        if titles
+        else ctx.t("briefing_news_fail")
+    )
+    schedules = load_json_file(os.path.join(ctx.project_root, SCHEDULES_FILE))
+    if isinstance(schedules, list) and schedules:
+        items = "; ".join(
+            f"{entry.get('time')} — {entry.get('task')}" for entry in schedules
+        )
+        reminders_part = ctx.t("briefing_reminders", items=items)
+    else:
+        reminders_part = ctx.t("briefing_no_reminders")
+    timetable = load_timetable(os.path.join(ctx.project_root, TIMETABLE_FILE))
+    if not timetable:
+        classes_part = ctx.t("briefing_timetable_empty")
+    else:
+        classes = classes_today(timetable)
+        if classes:
+            classes_part = ctx.t(
+                "briefing_classes", items=", ".join(
+                    f"{entry['time']} {entry['subject']}" for entry in classes
+                )
+            )
+        else:
+            classes_part = ctx.t("briefing_no_classes")
+    return {
+        "time": time_str,
+        "date": date_str,
+        "weather": weather_part,
+        "news": news_part,
+        "reminders": reminders_part,
+        "classes": classes_part,
+    }
+
+
+@command(["good morning", "suprabhat", "shubh prabhat"], "Good-morning routine: time, weather, news, reminders, classes")
+def good_morning(ctx, query):
+    parts = _briefing_parts(ctx)
+    ctx.say(ctx.t("good_morning", name=ctx.config.user_name, **parts))
+
+
+@command(["morning briefing", "briefing", "my briefing", "aaj ka plan"], "Morning briefing: time, weather, news, reminders, classes")
+def morning_briefing(ctx, query):
+    parts = _briefing_parts(ctx)
+    ctx.say(ctx.t("briefing", name=ctx.config.user_name, **parts))
+
+
+@command(["gemini on", "turn gemini on", "enable gemini"], "Turn the optional Gemini AI fallback on (key stays on this device)")
+def gemini_on(ctx, query):
+    ctx.gemini_enabled = True
+    if load_api_key(ctx.project_root) is None:
+        ctx.say(ctx.t("gemini_no_key"))
+        return
+    ctx.say(ctx.t("gemini_on"))
+
+
+@command(["gemini off", "turn gemini off", "disable gemini"], "Turn the Gemini AI fallback off")
+def gemini_off(ctx, query):
+    ctx.gemini_enabled = False
+    ctx.say(ctx.t("gemini_off"))
+
+
+@command(["offline mode on", "turn offline on", "go offline"], "Use on-device speech recognition (no internet needed for listening)")
+def offline_on(ctx, query):
+    recognizer = ctx.offline_recognizer()
+    if recognizer is None or not recognizer.available():
+        ctx.say(ctx.t("offline_no_model"))
+        return
+    ctx.offline = True
+    ctx.say(ctx.t("offline_on"))
+
+
+@command(["offline mode off", "turn offline off", "go online"], "Go back to Google speech recognition")
+def offline_off(ctx, query):
+    ctx.offline = False
+    ctx.say(ctx.t("offline_off"))
+
+
+@command(["sync export", "export sync"], "Save a sync file to move memory + reminders to your phone (nothing uploaded)")
+def sync_export(ctx, query):
+    out_path = os.path.join(ctx.project_root, DEFAULT_SYNC_FILE)
+    result = export_sync_file(
+        ctx.project_root,
+        os.path.join(ctx.project_root, MEMORY_FILE),
+        os.path.join(ctx.project_root, SCHEDULES_FILE),
+        None,
+        out_path,
+    )
+    if result:
+        ctx.say(ctx.t("sync_exported", path=result))
+    else:
+        ctx.say(ctx.t("sync_failed"))
+
+
+@command(["sync import", "import sync"], "Import a sync file moved from your phone (nothing uploaded)")
+def sync_import(ctx, query):
+    in_path = extract_topic(query, "sync import", "import sync").strip()
+    if not in_path:
+        in_path = os.path.join(ctx.project_root, DEFAULT_SYNC_FILE)
+    counts = import_sync_file(
+        os.path.join(ctx.project_root, MEMORY_FILE),
+        os.path.join(ctx.project_root, SCHEDULES_FILE),
+        None,
+        in_path,
+    )
+    if counts is None:
+        ctx.say(ctx.t("sync_failed"))
+        return
+    ctx.say(
+        ctx.t(
+            "sync_imported",
+            path=in_path,
+            memory=counts["memory"],
+            schedules=counts["schedules"],
+        )
+    )

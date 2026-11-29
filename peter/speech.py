@@ -13,6 +13,10 @@ sentence boundary instead of playing the whole reply.
 from __future__ import annotations
 
 import logging
+import os
+import shutil
+import subprocess
+import tempfile
 import threading
 
 from .features import next_voice_index, split_sentences
@@ -29,12 +33,92 @@ def request_stop_speaking() -> None:
 
 
 class Speaker:
-    """Text-to-speech using the Windows SAPI5 voice (pyttsx3)."""
+    """Text-to-speech using the Windows SAPI5 voice (pyttsx3).
+
+    If the primary engine fails, a fallback chain runs instead of going
+    silent: ``espeak``/``espeak-ng`` when installed, then gTTS (needs
+    internet) played back through the system player. ``last_engine_used``
+    records which engine spoke last ("pyttsx3", "espeak", "gtts" or
+    "none") so the caller can say so. No fallback step blocks more than
+    ~10 seconds.
+    """
 
     def __init__(self, config):
         self._engine = None
         self._config = config
         self._voice_index = 0
+        self.last_engine_used = "pyttsx3"
+        # Injectables for tests: list of (name, callable(text) -> bool).
+        self._fallback_speakers = None
+
+    def _fallbacks(self):
+        """Available fallback speakers, in order. Empty when none exist."""
+        if self._fallback_speakers is not None:
+            return self._fallback_speakers
+        fallbacks = []
+        espeak = shutil.which("espeak-ng") or shutil.which("espeak")
+        if espeak:
+            fallbacks.append(("espeak", lambda text: self._speak_espeak(text, espeak)))
+        try:
+            import gtts  # noqa: F401
+
+            fallbacks.append(("gtts", self._speak_gtts))
+        except ImportError:
+            pass
+        return fallbacks
+
+    @staticmethod
+    def _speak_espeak(text: str, espeak_cmd: str) -> bool:
+        try:
+            result = subprocess.run(
+                [espeak_cmd, text], capture_output=True, timeout=10
+            )
+            return result.returncode == 0
+        except Exception:
+            return False
+
+    def _speak_gtts(self, text: str) -> bool:
+        """gTTS -> temporary mp3 -> system player. False on any failure."""
+        import threading
+
+        done = threading.Event()
+        result = {"ok": False}
+
+        def _work():
+            try:
+                from gtts import gTTS
+
+                lang = "hi" if str(self._config.language).lower().startswith("hi") else "en"
+                with tempfile.NamedTemporaryFile(
+                    suffix=".mp3", delete=False
+                ) as tmp:
+                    path = tmp.name
+                try:
+                    gTTS(text=text, lang=lang).save(path)
+                    if os.name == "nt":
+                        os.startfile(path)  # noqa: S606 - temp file we made
+                    else:
+                        try:
+                            import playsound
+
+                            playsound.playsound(path)
+                        except Exception:
+                            return
+                    result["ok"] = True
+                finally:
+                    try:
+                        os.remove(path)
+                    except OSError:
+                        pass
+            except Exception:
+                result["ok"] = False
+            finally:
+                done.set()
+
+        thread = threading.Thread(target=_work, daemon=True)
+        thread.start()
+        done.wait(timeout=10)
+        return result["ok"]
 
     def _ensure_engine(self):
         if self._engine is not None:
@@ -53,21 +137,38 @@ class Speaker:
         return engine
 
     def speak(self, text: str) -> None:
-        """Speak, sentence by sentence, stopping early if asked."""
+        """Speak, sentence by sentence, stopping early if asked.
+
+        Falls back to a second engine (espeak, then gTTS) when the
+        primary engine fails, instead of going silent.
+        """
+        engine = None
         try:
             engine = self._ensure_engine()
         except Exception:
-            log.exception("Text-to-speech failed; continuing in text mode.")
-            return
-        STOP_SPEAKING.clear()
-        try:
-            for chunk in split_sentences(text):
-                if STOP_SPEAKING.is_set():
-                    break
-                engine.say(chunk)
-                engine.runAndWait()
-        except Exception:
-            log.exception("Text-to-speech failed; continuing in text mode.")
+            log.exception("Primary text-to-speech failed; trying a fallback.")
+        if engine is not None:
+            STOP_SPEAKING.clear()
+            try:
+                for chunk in split_sentences(text):
+                    if STOP_SPEAKING.is_set():
+                        break
+                    engine.say(chunk)
+                    engine.runAndWait()
+                self.last_engine_used = "pyttsx3"
+                return
+            except Exception:
+                log.exception("Primary text-to-speech failed; trying a fallback.")
+        for name, speak_fn in self._fallbacks():
+            try:
+                if speak_fn(text):
+                    self.last_engine_used = name
+                    log.info("Spoke with fallback TTS engine: %s", name)
+                    return
+            except Exception:
+                log.exception("Fallback TTS engine %s failed.", name)
+        self.last_engine_used = "none"
+        log.warning("All text-to-speech engines failed; continuing in text mode.")
 
     def speak_async(self, text: str) -> threading.Thread:
         """Speak in a background thread (so the caller can keep working)."""
@@ -108,6 +209,21 @@ class Listener:
             return ""
 
     def listen(self) -> str:
+        """Listen for one command.
+
+        Prefers real VAD listening (records until ~1.5 s of silence after
+        speech, max 30 s) when ``pyaudio`` and ``webrtcvad`` are
+        available; falls back to the fixed 10-second listen otherwise.
+        """
+        vad_text = None
+        if getattr(self._config, "vad_enabled", True):
+            try:
+                vad_text = self.listen_vad()
+            except Exception:
+                log.exception("VAD listening failed; falling back.")
+                vad_text = None
+        if vad_text is not None:
+            return vad_text
         import speech_recognition as sr
 
         recogniser = sr.Recognizer()
@@ -119,6 +235,69 @@ class Listener:
             audio = recogniser.listen(source, phrase_time_limit=10)
         try:
             text = recogniser.recognize_google(audio, language=self._config.language)
+            print(f"You said: {text}")
+            return text.lower()
+        except sr.UnknownValueError:
+            return ""
+        except sr.RequestError:
+            log.warning("Speech recognition unreachable (no internet?).")
+            return ""
+        except Exception:
+            log.exception("Listening failed.")
+            return ""
+
+    def listen_vad(self, max_seconds: int = 30) -> str | None:
+        """Listen with real voice-activity detection.
+
+        Returns the recognised text, "" when nothing was said, or None
+        when VAD listening is unavailable here (no ``pyaudio`` or no
+        ``webrtcvad``) so the caller can fall back to :meth:`listen`'s
+        fixed-length path.
+        """
+        try:
+            import pyaudio
+            import speech_recognition as sr
+        except ImportError:
+            return None
+        from .vad import SpeechSegmenter, VoiceActivityDetector, record_until_silence
+
+        detector = VoiceActivityDetector(sample_rate=16000)
+        if detector.backend != "webrtcvad":
+            log.warning(
+                "webrtcvad is not installed — VAD listening uses the RMS "
+                "fallback (pip install webrtcvad for real VAD)."
+            )
+        segmenter = SpeechSegmenter(
+            max_seconds=max_seconds, wait_for_speech=5.0, silence_after_speech=1.5
+        )
+        audio = pyaudio.PyAudio()
+        stream = audio.open(
+            format=pyaudio.paInt16, channels=1, rate=16000,
+            input=True, frames_per_buffer=320,
+        )
+        try:
+            print("Listening... (speak — I stop ~1.5s after you finish)")
+            frames, reason = record_until_silence(
+                lambda: stream.read(320, exception_on_overflow=False),
+                detector,
+                segmenter,
+            )
+        finally:
+            try:
+                stream.stop_stream()
+                stream.close()
+            except Exception:
+                pass
+            audio.terminate()
+        log.info("VAD listen stopped: %s (%d frames)", reason, len(frames))
+        if not frames or reason == "no-speech":
+            return ""
+        recogniser = sr.Recognizer()
+        audio_data = sr.AudioData(b"".join(frames), 16000, 2)
+        try:
+            text = recogniser.recognize_google(
+                audio_data, language=self._config.language
+            )
             print(f"You said: {text}")
             return text.lower()
         except sr.UnknownValueError:
@@ -165,3 +344,50 @@ class Listener:
         except Exception:
             log.exception("Short listen failed.")
             return ""
+
+    def listen_offline(self, max_seconds: int = 30) -> str | None:
+        """Listen with on-device Vosk recognition (offline mode).
+
+        Returns the recognised text, "" when nothing was said, or None
+        when offline recognition is unavailable here (no ``pyaudio``,
+        no ``vosk`` or no model) so the caller can fall back to Google.
+        """
+        try:
+            import pyaudio
+        except ImportError:
+            return None
+        from .offline import OfflineRecognizer
+        from .vad import SpeechSegmenter, VoiceActivityDetector, record_until_silence
+
+        recognizer = OfflineRecognizer()
+        if not recognizer.available():
+            return None
+        detector = VoiceActivityDetector(sample_rate=16000)
+        segmenter = SpeechSegmenter(
+            max_seconds=max_seconds, wait_for_speech=5.0, silence_after_speech=1.5
+        )
+        audio = pyaudio.PyAudio()
+        stream = audio.open(
+            format=pyaudio.paInt16, channels=1, rate=16000,
+            input=True, frames_per_buffer=320,
+        )
+        try:
+            print("Listening offline... (speak — I stop ~1.5s after you finish)")
+            frames, reason = record_until_silence(
+                lambda: stream.read(320, exception_on_overflow=False),
+                detector,
+                segmenter,
+            )
+        finally:
+            try:
+                stream.stop_stream()
+                stream.close()
+            except Exception:
+                pass
+            audio.terminate()
+        if not frames or reason == "no-speech":
+            return ""
+        text = recognizer.recognize_bytes(b"".join(frames))
+        if text:
+            print(f"You said: {text}")
+        return text

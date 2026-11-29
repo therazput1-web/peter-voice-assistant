@@ -17,19 +17,24 @@ from .features import (
     HISTORY_FILE,
     MEMORY_FILE,
     SCHEDULES_FILE,
+    TIMETABLE_FILE,
     answer_from_memory,
     append_history,
+    classes_today,
     contains_wake_word,
     due_schedules,
-    greeting_for_hour,
     is_question,
     load_json_file,
+    load_timetable,
     parse_duckduckgo_response,
     save_json_file,
     translate_hindi,
 )
+from .gemini import ask_gemini, load_api_key
 from .knowledge import load_knowledge, load_private_info
+from .offline import OfflineRecognizer
 from .speech import Listener, Speaker
+from .strings import daypart, get as tr, lang_code
 from .utils import extract_topic, safe_calculate
 
 log = logging.getLogger(__name__)
@@ -50,13 +55,34 @@ class Assistant:
         self.private_info = load_private_info(project_root)
         self.last_command = ""
         self.stop_requested = False
+        # Reply language: "hi" when config.language is hi-IN, else "en".
+        self.lang = lang_code(config.language)
+        # Optional modes (flags / env / voice commands can change them).
+        self.offline = bool(getattr(config, "offline", False))
+        self.gemini_enabled = bool(getattr(config, "gemini_enabled", False))
+        self._offline_recognizer: OfflineRecognizer | None = None
         # Set by CLI flags: --wake-word, --conversation.
         self.wake_word = False
         self.conversation_mode = False
         self.history_path = os.path.join(project_root, HISTORY_FILE)
         self.memory_path = os.path.join(project_root, MEMORY_FILE)
         self.schedules_path = os.path.join(project_root, SCHEDULES_FILE)
+        self.timetable_path = os.path.join(project_root, TIMETABLE_FILE)
         self._schedule_thread = None
+
+    def t(self, key: str, **kwargs) -> str:
+        """A spoken reply in this assistant's language."""
+        return tr(key, self.lang, **kwargs)
+
+    def classes_today(self) -> list[dict]:
+        """Today's college classes from timetable.json (empty when unset)."""
+        return classes_today(load_timetable(self.timetable_path))
+
+    def offline_recognizer(self) -> OfflineRecognizer | None:
+        """Lazily built Vosk recogniser (None when unavailable)."""
+        if self._offline_recognizer is None:
+            self._offline_recognizer = OfflineRecognizer()
+        return self._offline_recognizer
 
     # -- input / output ----------------------------------------------
     def say(self, text: str) -> None:
@@ -68,6 +94,11 @@ class Assistant:
     def listen(self) -> str:
         if self.text_mode:
             return input("You: ").strip().lower()
+        if self.offline:
+            text = self.listener.listen_offline()
+            if text is not None:
+                return text
+            log.warning("Offline recognition unavailable; using Google.")
         return self.listener.listen()
 
     def listen_short(self, timeout: int = 8) -> str:
@@ -85,11 +116,14 @@ class Assistant:
 
     # -- greeting ------------------------------------------------------
     def greet(self) -> None:
-        part = greeting_for_hour(datetime.datetime.now().hour)
+        part = daypart(datetime.datetime.now().hour, self.lang)
         self.say(
-            f"{part}, {self.config.user_name}. "
-            f"I am {self.config.assistant_name}, your personal assistant. "
-            "How can I help you?"
+            self.t(
+                "greet",
+                part=part,
+                name=self.config.user_name,
+                assistant=self.config.assistant_name,
+            )
         )
 
     # -- wake word -------------------------------------------------------
@@ -141,7 +175,7 @@ class Assistant:
         today = now.strftime("%Y-%m-%d")
         for entry in due:
             entry["last_fired"] = today
-            self.say(f"Reminder: {entry.get('task')}.")
+            self.say(self.t("reminder_fired", task=entry.get("task")))
         save_json_file(self.schedules_path, schedules)
 
     # -- routing --------------------------------------------------------
@@ -165,7 +199,7 @@ class Assistant:
         # favourite colour" would otherwise go to Wikipedia).
         memory = load_json_file(self.memory_path)
         if isinstance(memory, dict):
-            taught = answer_from_memory(query, memory)
+            taught = answer_from_memory(query, memory, self.lang)
             if taught:
                 self.say(taught)
                 return
@@ -173,10 +207,7 @@ class Assistant:
         if handler is None:
             if is_question(query) and self._ask_web(query):
                 return
-            self.say(
-                "Sorry, I did not understand that. "
-                "Try asking for the time, or say open YouTube."
-            )
+            self.say(self.t("unknown"))
             return
         try:
             handler(self, query)
@@ -184,12 +215,15 @@ class Assistant:
             raise
         except Exception:
             log.exception("Handler failed for query: %s", query)
-            self.say("Sorry, something went wrong. Please try again.")
+            self.say(self.t("went_wrong"))
+            return
 
     def _ask_web(self, query: str) -> bool:
         """DuckDuckGo instant answer for an unmatched question.
 
-        Returns True when an answer was spoken. Free, no key.
+        Returns True when an answer was spoken. Free, no key. When
+        DuckDuckGo has nothing and Gemini is enabled (opt-in, key on
+        this device only), Gemini is asked instead and labelled as AI.
         """
         try:
             url = (
@@ -201,10 +235,20 @@ class Assistant:
                 data = json.loads(resp.read().decode("utf-8"))
             answer = parse_duckduckgo_response(data)
         except Exception:
+            answer = None
+        if answer:
+            self.say(self.t("from_web", answer=answer))
+            return True
+        if not self.gemini_enabled:
             return False
-        if not answer:
+        api_key = load_api_key(self.project_root)
+        if not api_key:
+            log.warning("Gemini is on but no API key is on this device.")
             return False
-        self.say(f"From the web: {answer}")
+        gemini_answer = ask_gemini(query, api_key)
+        if not gemini_answer:
+            return False
+        self.say(self.t("from_gemini", answer=gemini_answer))
         return True
 
     @staticmethod
@@ -215,15 +259,20 @@ class Assistant:
     def _calculate(self, query: str) -> None:
         expr = extract_topic(query, "calculate", "what is")
         if not expr:
-            expr = self.ask("What should I calculate?")
+            expr = self.ask(self.t("calculate_what"))
         try:
-            self.say(f"The answer is {safe_calculate(expr)}.")
+            self.say(self.t("answer_is", answer=safe_calculate(expr)))
         except ValueError:
-            self.say("Sorry, I could not calculate that.")
+            self.say(self.t("cannot_calculate"))
 
     # -- main loop --------------------------------------------------------
     def run(self) -> None:
         print(f"{self.config.assistant_name} starting... (say 'stop' to exit)")
+        if self.offline:
+            recognizer = self.offline_recognizer()
+            if recognizer is None or not recognizer.available():
+                self.say(self.t("offline_no_model"))
+                self.offline = False
         self._start_schedule_thread()
         if self.wake_word and not self.text_mode:
             self.wait_for_wake_word()
@@ -234,7 +283,7 @@ class Assistant:
             try:
                 query = self.listen()
             except (KeyboardInterrupt, EOFError):
-                self.say(f"Goodbye, {self.config.user_name}.")
+                self.say(self.t("goodbye_short", name=self.config.user_name))
                 break
             if not query:
                 continue
@@ -243,7 +292,7 @@ class Assistant:
             except skills.StopAssistant:
                 break
             except (KeyboardInterrupt, EOFError):
-                self.say(f"Goodbye, {self.config.user_name}.")
+                self.say(self.t("goodbye_short", name=self.config.user_name))
                 break
             if self.stop_requested:
                 break
@@ -263,4 +312,4 @@ class Assistant:
                     self.wait_for_wake_word()
                     if self.stop_requested:
                         break
-                    self.say("Yes, Alex?")
+                    self.say(self.t("wake_reply", name=self.config.user_name))

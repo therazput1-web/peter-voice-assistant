@@ -82,6 +82,17 @@ class FakeCtx:
         self.tts_engine = None
         self.announce_battery = False
         self.announcement_started = False
+        # Handlers speak through ctx._msg(); default to English here so
+        # the older assertions keep working. Hindi is covered separately.
+        self.lang = "en"
+        self.offline = False
+        self.gemini_enabled = False
+
+    def _msg(self, key, **kwargs):
+        return ja.msg(key, self.lang, **kwargs)
+
+    def offline_recognizer(self):
+        return None
 
     def start_announcement_thread(self):
         self.announcement_started = True
@@ -683,7 +694,7 @@ def test_web_fallback_android(monkeypatch, tmp_path, capsys):
 
     monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: FakeResponse())
     monkeypatch.setattr(ja, "HISTORY_PATH", str(tmp_path / "history.json"))
-    assistant = ja.AndroidAssistant(text_mode=True)
+    assistant = ja.AndroidAssistant(text_mode=True, lang="en")
     assistant.handle("what is the capital of France")
     out = capsys.readouterr().out
     assert "From the web: Paris is the capital of France." in out
@@ -881,10 +892,16 @@ def test_load_lang_preference(tmp_path, monkeypatch):
 
 
 def test_say_never_blocks_and_disables_tts_after_failure(monkeypatch):
+    """say() returns at once; after every engine fails, TTS stays off.
+
+    The fallback chain tries termux-tts-speak, then espeak-ng, then gTTS
+    (when installed). Whatever the chain tries, a second say() after the
+    failure must not run any more TTS commands.
+    """
     calls = []
 
     def slow_fail(args, timeout=15):
-        time.sleep(5)
+        time.sleep(1)
         calls.append(args)
         return False, "boom"
 
@@ -894,14 +911,15 @@ def test_say_never_blocks_and_disables_tts_after_failure(monkeypatch):
     start = time.monotonic()
     assistant.say("hello")
     assert time.monotonic() - start < 2, "say() blocked on TTS"
-    deadline = time.monotonic() + 8
+    deadline = time.monotonic() + 15
     while not assistant._tts_disabled and time.monotonic() < deadline:
         time.sleep(0.2)
     assert assistant._tts_disabled
-    assert len(calls) == 1
+    assert [c[0] for c in calls[:2]] == ["termux-tts-speak", "espeak-ng"]
+    tried = len(calls)
     assistant.say("hello again")
     time.sleep(0.3)
-    assert len(calls) == 1, "say() retried TTS after a failure"
+    assert len(calls) == tried, "say() retried TTS after a failure"
 
 
 def test_listen_voice_falls_back_when_continuous_fails(monkeypatch):
@@ -1024,3 +1042,273 @@ def test_listen_voice_drops_stale_recording(monkeypatch, tmp_path):
     monkeypatch.setattr(assistant, "_listen_continuous", fake_continuous)
     assert assistant.listen_voice() == "hello"
     assert seen["exists"] is False
+
+# --------------------------------------------------------------------------
+# v3.2.0 — real VAD, full Hindi, alarm, TTS backup, offline, wake word,
+# briefing + timetable, Gemini, sync.
+# --------------------------------------------------------------------------
+
+import datetime
+import math
+import struct
+
+
+def test_android_strings_parity():
+    """Every reply key exists in Hindi and English with the same placeholders."""
+    import re
+
+    placeholder = re.compile(r"\{([a-z_]+)\}")
+    assert set(ja.STRINGS["hi"]) == set(ja.STRINGS["en"])
+    for key in ja.STRINGS["en"]:
+        assert set(placeholder.findall(ja.STRINGS["en"][key])) == set(
+            placeholder.findall(ja.STRINGS["hi"][key])
+        ), key
+
+
+def test_android_msg_hindi_default():
+    assert ja.msg("time_is", "hi", time="शाम 5:21") == "अभी शाम 5:21 बजे हैं।"
+    assert ja.msg("time_is", "en", time="05:21 PM") == "It is 05:21 PM."
+    assert ja.msg("timer_set", "hi", label="5 मिनट").startswith("5 मिनट का टाइमर")
+
+
+def _pcm_frame(samples):
+    return struct.pack(
+        f"<{len(samples)}h",
+        *[max(-32768, min(32767, int(s))) for s in samples],
+    )
+
+
+def test_vad_silence_vs_tone():
+    pytest.importorskip("webrtcvad")
+    silence = _pcm_frame([0] * 320)
+    tone = _pcm_frame(
+        [12000 * math.sin(2 * math.pi * 440 * i / 16000) for i in range(320)]
+    )
+    assert ja.vad_backend() == "webrtcvad"
+    assert ja.vad_is_speech(silence) is False
+    assert ja.vad_is_speech(tone) is True
+
+
+def test_resample_pcm_16k_length_and_tone():
+    # 1 second of 44.1 kHz tone -> ~1 second (16000 samples) of 16 kHz.
+    src = _pcm_frame(
+        [12000 * math.sin(2 * math.pi * 440 * i / 44100) for i in range(44100)]
+    )
+    out = ja.resample_pcm_16k(src, 44100, 1, 2)
+    assert len(out) == 16000 * 2
+    assert ja.rms_int16(out) > 500
+    # Same rate passes through unchanged.
+    assert ja.resample_pcm_16k(_pcm_frame([1000] * 320), 16000, 1, 2) == _pcm_frame(
+        [1000] * 320
+    )
+    assert ja.resample_pcm_16k(b"", 44100) == b""
+
+
+def test_wav_header_info():
+    header = (
+        b"RIFF" + struct.pack("<I", 36 + 640) + b"WAVE" + b"fmt "
+        + struct.pack("<IHHIIHH", 16, 1, 1, 44100, 88200, 2, 16)
+        + b"data" + struct.pack("<I", 640)
+    )
+    assert ja.wav_header_info(header) == (44100, 2, 1)
+    assert ja.wav_header_info(b"not a wav") is None
+
+
+def test_parse_alarm_time_android():
+    assert ja.parse_alarm_time("set alarm 7 am") == (7, 0)
+    assert ja.parse_alarm_time("alarm 7:30 pm") == (19, 30)
+    assert ja.parse_alarm_time("subah 7 baje ka alarm lagao") == (7, 0)
+    assert ja.parse_alarm_time("what is the time") is None
+
+
+def test_seconds_until_alarm_android():
+    now = datetime.datetime(2026, 11, 29, 18, 0)
+    assert ja.seconds_until_alarm(19, 0, now) == 3600
+    assert ja.seconds_until_alarm(7, 0, now) == 13 * 3600
+
+
+def test_classes_today_android():
+    timetable = {
+        "monday": [
+            {"time": "11:00", "subject": "Python"},
+            {"time": "09:00", "subject": "DBMS"},
+        ]
+    }
+    classes = ja.classes_today(timetable, "monday")
+    assert [entry["subject"] for entry in classes] == ["DBMS", "Python"]
+    assert ja.classes_today({}, "monday") == []
+    assert ja.load_timetable("/nonexistent/timetable.json") == {}
+
+
+def test_set_alarm_handler_android():
+    ctx = FakeCtx()
+    ja.set_alarm(ctx, "set alarm 7 am")
+    assert any("Alarm set for 07:00" in line for line in ctx.said)
+
+
+def test_hindi_skill_replies_android():
+    ctx = FakeCtx()
+    ctx.lang = "hi"
+    ja.set_timer(ctx, "set a timer for 5 minutes")
+    assert any("टाइमर लग गया" in line for line in ctx.said)
+    ctx = FakeCtx()
+    ctx.lang = "hi"
+    ja.help_command(ctx, "what can you do")
+    assert "मैं ये सब कर सकता हूँ" in " ".join(ctx.said)
+
+
+def test_hindi_joke_android():
+    ctx = FakeCtx()
+    ctx.lang = "hi"
+    ja.joke(ctx, "tell me a joke")
+    assert ctx.said
+    # The Hindi joke must actually be Hindi (Devanagari), not the English pyjokes.
+    assert any("\u0900" <= ch <= "\u097f" for line in ctx.said for ch in line)
+
+
+def test_good_morning_handler_android(monkeypatch, tmp_path):
+    monkeypatch.setattr(ja, "_fetch_news_titles", lambda limit=3: ["Headline one"])
+    monkeypatch.setattr(ja, "_fetch_weather_text", lambda city: "Sunny +28°C")
+    monkeypatch.setattr(ja, "TIMETABLE_PATH", str(tmp_path / "missing.json"))
+    ctx = FakeCtx()
+    ja.good_morning(ctx, "good morning")
+    joined = " ".join(ctx.said)
+    assert "Good morning" in joined
+    assert "Sunny +28°C" in joined
+    assert "Headline one" in joined
+    assert "timetable is empty" in joined
+
+
+def test_gemini_handlers_android(monkeypatch, tmp_path):
+    monkeypatch.delenv("PETER_GEMINI_API_KEY", raising=False)
+    monkeypatch.setattr(ja, "GEMINI_KEY_FILE", str(tmp_path / "no-key.txt"))
+    ctx = FakeCtx()
+    ja.gemini_on(ctx, "gemini on")
+    assert any("no API key" in line for line in ctx.said)
+    ctx = FakeCtx()
+    ja.gemini_off(ctx, "gemini off")
+    assert any("Gemini AI is off" in line for line in ctx.said)
+
+
+def test_offline_handler_without_model_android(monkeypatch, tmp_path):
+    monkeypatch.setattr(ja, "find_vosk_model", lambda model_dir=None: None)
+    ctx = FakeCtx()
+    ja.offline_on(ctx, "offline mode on")
+    assert any("Vosk model" in line for line in ctx.said)
+    ctx = FakeCtx()
+    ja.offline_off(ctx, "offline mode off")
+    assert any("Offline mode is off" in line for line in ctx.said)
+
+
+def test_sync_handlers_android(monkeypatch, tmp_path):
+    monkeypatch.setattr(ja, "MEMORY_PATH", str(tmp_path / "memory.json"))
+    monkeypatch.setattr(ja, "SCHEDULES_PATH", str(tmp_path / "schedules.json"))
+    monkeypatch.setattr(ja, "REMINDERS_PATH", str(tmp_path / "reminders.txt"))
+    monkeypatch.setattr(ja, "BASE_DIR", str(tmp_path))
+    import json as _json
+
+    (tmp_path / "memory.json").write_text(
+        _json.dumps({"my colour": "blue"}), encoding="utf-8"
+    )
+    (tmp_path / "schedules.json").write_text(
+        _json.dumps([{"time": "07:00", "task": "study", "last_fired": ""}]),
+        encoding="utf-8",
+    )
+    ctx = FakeCtx()
+    ja.sync_export(ctx, "sync export")
+    sync_file = tmp_path / "peter-sync.json"
+    assert sync_file.exists()
+    assert _json.loads(sync_file.read_text(encoding="utf-8"))["app"] == "peter-sync"
+    # Import on a fresh (empty) device merges the exported entries.
+    (tmp_path / "memory.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "schedules.json").write_text("[]", encoding="utf-8")
+    ctx2 = FakeCtx()
+    ja.sync_import(ctx2, "sync import")
+    assert any("1 memories" in line for line in ctx2.said)
+    assert _json.loads((tmp_path / "memory.json").read_text(encoding="utf-8"))[
+        "my colour"
+    ] == "blue"
+
+
+def test_sync_merge_android():
+    incoming = ja.build_sync_data(
+        {"my colour": "red"}, [{"time": "07:00", "task": "study", "last_fired": ""}]
+    )
+    memory, schedules, reminders, counts = ja.merge_sync_data(
+        {"my colour": "blue"}, [], incoming
+    )
+    assert memory["my colour"] == "red"
+    assert len(schedules) == 1
+    assert counts["memory"] == 1
+
+
+def test_gemini_ask_android(monkeypatch):
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(
+                {
+                    "candidates": [
+                        {"content": {"parts": [{"text": "Paris is the capital."}]}}
+                    ]
+                }
+            ).encode("utf-8")
+
+    monkeypatch.setattr(
+        "urllib.request.urlopen", lambda *a, **k: FakeResponse()
+    )
+    assert ja.ask_gemini("capital of france", "fake-key") == "Paris is the capital."
+    assert ja.ask_gemini("hi", "") is None
+    assert ja.load_gemini_key() is None
+
+
+def test_offline_recognizer_fake_vosk_android(monkeypatch, tmp_path):
+    import sys
+    import types
+    import wave
+
+    model_dir = tmp_path / "vosk-model-small-hi-0.22"
+    (model_dir / "conf").mkdir(parents=True)
+
+    class FakeKaldi:
+        def __init__(self, model, rate):
+            pass
+
+        def AcceptWaveform(self, data):
+            return True
+
+        def FinalResult(self):
+            return json.dumps({"text": "good morning"})
+
+    class FakeModel:
+        def __init__(self, path):
+            pass
+
+    fake = types.ModuleType("vosk")
+    fake.Model = FakeModel
+    fake.KaldiRecognizer = FakeKaldi
+    monkeypatch.setitem(sys.modules, "vosk", fake)
+    recognizer = ja.OfflineRecognizer(model_dir=str(model_dir))
+    assert recognizer.available()
+    wav_path = tmp_path / "test.wav"
+    with wave.open(str(wav_path), "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(16000)
+        wav.writeframes(b"\x00\x00" * 800)
+    assert recognizer.recognize_wav(str(wav_path)) == "good morning"
+    assert ja.OfflineRecognizer(model_dir=str(tmp_path / "nope")).available() is False
+
+
+def test_android_parser_flags():
+    args = ja.build_parser().parse_args(["--offline", "--gemini", "--wake-word"])
+    assert args.offline is True
+    assert args.gemini is True
+    assert args.wake_word is True
+    assert ja.build_parser().parse_args([]).wake_word is False
+    assert ja.__version__ == "3.2.0"

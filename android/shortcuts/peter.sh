@@ -8,8 +8,15 @@
 #   3. Long-press the home screen -> Widgets -> Termux:Widget -> pick "Peter".
 # Tapping the widget opens Termux and starts Peter listening immediately.
 #
-# The widget shows the name "Peter" with the standard Termux:Widget icon
-# (no custom icon image — Termux:Widget does not support one).
+# Custom icon: Termux:Widget >= 0.12 shows a custom home-screen icon when
+# a PNG named peter.sh.png sits in ~/.shortcuts/icons/. This repo ships
+# that icon (as icons/peter.sh.png.b64 — base64 text, because the repo's
+# push tool only handles UTF-8 files). Easiest setup: run
+#   bash android/shortcuts/install-shortcuts.sh
+# from the repo — it copies this script AND the icon into place. If you
+# already made a Peter shortcut before, remove it from the home screen
+# and add it again so the new icon shows (the icon is read when the
+# shortcut is created).
 
 # Where the Peter repo lives on this phone. Change this if you cloned
 # it somewhere else (e.g. under the old repo name jarvis-voice-assistant).

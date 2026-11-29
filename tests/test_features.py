@@ -154,6 +154,12 @@ def test_system_status_runs_with_psutil(capsys):
 
     class Ctx:
         config = Config.load(None)
+        lang = "en"
+
+        def t(self, key, **kwargs):
+            from peter.strings import get
+
+            return get(key, "en", **kwargs)
 
         def say(self, text):
             print(text)
@@ -173,6 +179,13 @@ def test_timer_handler_fires(capsys):
     said = []
 
     class Ctx:
+        lang = "en"
+
+        def t(self, key, **kwargs):
+            from peter.strings import get
+
+            return get(key, "en", **kwargs)
+
         def say(self, text):
             said.append(text)
 

@@ -2,6 +2,94 @@
 
 All notable changes to Peter are documented here.
 
+## 3.2.0 — 29 Nov 2026 (laptop + phone)
+
+All 10 improvements Alex ordered on 29 Nov 2026 ("Sab kuch bana do").
+Laptop version bumped to 3.2.0 too (it was still on 3.0.0 — v3.1.0 was
+phone-only). Full suite: 212 passed (was 144).
+
+- **Real voice-activity detection (item 1):** continuous listening now
+  uses `webrtcvad` (free, on-device, no key, no cloud) instead of RMS
+  loudness — a pause mid-sentence no longer cuts a command short, and
+  steady noise no longer holds the mic open. The 30-second cap and the
+  fixed-recording fallback stay as safety nets. On the phone the
+  recorder's 44.1 kHz audio is resampled to 16 kHz in pure Python
+  first (webrtcvad only accepts 8/16/32/48 kHz). If `webrtcvad` is not
+  installed, Peter says so and falls back to the old RMS check.
+  New: `peter/vad.py` (+ `tests/test_vad.py`, synthetic audio).
+- **Full Hindi (item 2):** every fixed skill reply is now Hindi too when
+  `--lang hi` (phone default) — timer, alarm, news, converters,
+  dictionary, memory, reminders, notes, UPI, security, malware scan,
+  calls, SMS, battery, volume, and all the rest. `--lang en` switches
+  everything back. Jokes are Hindi on the phone too (built-in Hindi
+  jokes; pyjokes is English-only). Fetched content (news headlines,
+  Wikipedia text, web answers) stays in its source language — only
+  Peter's own words are translated. New: `peter/strings.py` (+
+  `tests/test_strings.py` checks both tables have the same keys and
+  placeholders). The phone's `STRINGS` table grew the same way.
+- **"Good morning" routine (item 3):** "good morning" / "suprabhat"
+  speaks time + date + weather + top news headlines + today's
+  reminders in one go, in the active language. Laptop and phone.
+- **Phone alarm (item 4):** "set alarm 7 am" / "alarm 7 baje" sets a
+  real clock-time alarm on Android (notification + vibrate + voice when
+  it fires). Works in `--text` mode too. Laptop alarm added the same
+  way ("set alarm 7 am"); the laptop timer is unchanged.
+- **TTS backup (item 5):** if the primary voice fails, Peter falls back
+  automatically instead of going silent — phone: termux-tts-speak →
+  espeak-ng (`pkg install espeak-ng`) → gTTS mp3 via termux-media-player;
+  laptop: pyttsx3 → espeak → gTTS. Only when every engine fails does
+  TTS go quiet for the session (logged). No engine blocks more than
+  ~10 seconds.
+- **Offline mode (item 6):** `--offline` (or "offline mode on") uses
+  on-device Vosk recognition instead of Google. One-time setup: `pip
+  install vosk`, then download a small model once (~40 MB,
+  vosk-model-small-hi-0.22) and unzip it to `~/.peter/`. Google stays
+  the default. Without a model Peter says so plainly and falls back to
+  Google — offline mode is never faked. The real model is NOT tested in
+  this repo (tests use a stub recogniser); the first run on his
+  phone/laptop must download the model. New: `peter/offline.py` (+
+  `tests/test_offline.py`).
+- **Phone wake word (item 7):** `--wake-word` waits for "Hey Peter" on
+  Android. It is an energy-gated spotter (short 2-second bursts, only
+  loud ones are recognised) — NOT a dedicated hotword model, so a loud
+  TV can wake it and it uses more battery than idle; keep the phone
+  charging for long sessions. Off by default. Laptop wake word
+  unchanged. OpenWakeWord is not bundled (it needs a "hey peter"
+  model); Peter logs that and uses the spotter.
+- **Morning briefing + college timetable (item 8):** "morning briefing"
+  reads time/date/weather/news/reminders AND today's classes from an
+  editable `timetable.json` (gitignored). `timetable.example.json`
+  ships with clearly-marked placeholder slots — **no class timings
+  were invented**; Alex must fill his real Example University BCA III Sem A
+  timetable. With an empty timetable Peter says so and the briefing
+  still works. Laptop and phone.
+- **Gemini AI, optional and off by default (item 9):** for questions
+  Peter cannot answer, an opt-in Gemini fallback (`--gemini` or
+  "gemini on"). The key comes only from `PETER_GEMINI_API_KEY` or a
+  local `gemini_key.txt` (gitignored, never in the repo, never logged).
+  DuckDuckGo stays the default. Gemini answers are labelled "AI se" /
+  "From Gemini AI". No screen-vision, no key in code. New:
+  `peter/gemini.py` (+ `tests/test_gemini.py`, mocked HTTP).
+- **Laptop-phone sync (item 10):** `python main.py sync export` writes
+  a local `peter-sync.json`; Alex moves it himself (USB/cable/file)
+  and runs `sync import` on the other device (or says "sync export" /
+  "sync import" to Peter). Merge is newest-wins per memory entry and
+  dedupes reminders. NOTHING is auto-uploaded: no GitHub, no cloud.
+  `memory.json` stays gitignored and is never pushed. New:
+  `peter/sync.py` (+ `tests/test_sync.py`).
+- **Version & flags:** `python main.py --version` now says 3.2.0;
+  `python main.py --offline --gemini --lang hi` and the matching
+  Android flags (`--offline --gemini --wake-word`) are all wired.
+  `config.json` also accepts `offline`, `gemini_enabled`, `vad_enabled`
+  (env: `PETER_OFFLINE`, `PETER_GEMINI`, `PETER_VAD`).
+- **Honest limits that remain:** VAD decides speech vs non-speech, not
+  words — very loud steady noise can still look like speech to it.
+  The phone wake word is a lightweight spotter, not a hotword model.
+  Offline recognition needs the one-time model download and is only as
+  good as the small Vosk model. Gemini needs his own key and internet.
+  No power-off, no screen lock, no auto-posting, no UPI PIN handling,
+  no full antivirus — all unchanged.
+
 ## 3.1.0 — 29 Nov 2026 (phone / Termux only)
 
 Built from Alex's live test of v3.0.0 on his Galaxy A15 (Termux, Python 3.14).

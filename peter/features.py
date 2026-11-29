@@ -38,11 +38,19 @@ def parse_timer(text: str) -> int | None:
     return total or None
 
 
-def format_duration(seconds: int) -> str:
+def format_duration(seconds: int, lang: str = "en") -> str:
     """90 -> "1 minute 30 seconds"; 3600 -> "1 hour"."""
     parts = []
     hours, rem = divmod(seconds, 3600)
     minutes, secs = divmod(rem, 60)
+    if lang == "hi":
+        if hours:
+            parts.append(f"{hours} घंटा" if hours == 1 else f"{hours} घंटे")
+        if minutes:
+            parts.append(f"{minutes} मिनट")
+        if secs or not parts:
+            parts.append(f"{secs} सेकंड")
+        return " ".join(parts)
     if hours:
         parts.append(f"{hours} hour{'s' if hours != 1 else ''}")
     if minutes:
@@ -151,7 +159,7 @@ def parse_currency_command(text: str) -> tuple[float, str, str] | None:
     return amount, src, dst
 
 
-def format_currency(amount: float, src: str, dst: str, rates: dict) -> str | None:
+def format_currency(amount: float, src: str, dst: str, rates: dict, lang: str = "en") -> str | None:
     """Format a conversion from an open.er-api.com rates dict.
 
     ``rates`` maps currency codes to their rate against the base (``src``).
@@ -161,6 +169,8 @@ def format_currency(amount: float, src: str, dst: str, rates: dict) -> str | Non
     if rate is None:
         return None
     converted = amount * rate
+    if lang == "hi":
+        return f"{amount:g} {src.upper()}, {converted:,.2f} {dst.upper()} के बराबर है।"
     return f"{amount:g} {src.upper()} is {converted:,.2f} {dst.upper()}."
 
 
@@ -223,8 +233,154 @@ QUOTES = [
 ]
 
 
-def random_quote() -> str:
+def random_quote(lang: str = "en") -> str:
+    """A motivational quote in the reply language."""
+    if lang == "hi":
+        return random.choice(HINDI_QUOTES)
     return random.choice(QUOTES)
+
+
+HINDI_QUOTES = [
+    "भविष्य की सबसे अच्छी भविष्यवाणी उसे बनाना है। — अब्राहम लिंकन",
+    "सफलता अंतिम नहीं, असफलता घातक नहीं: जारी रखने का साहस ही मायने रखता है। — विंस्टन चर्चिल",
+    "महान काम करने का एकमात्र तरीका है, अपने काम से प्यार करना। — स्टीव जॉब्स",
+    "जब तक पूरा न हो जाए, तब तक असंभव ही लगता है। — नेल्सन मंडेला",
+    "कड़ी मेहनत प्रतिभा को हरा देती है, जब प्रतिभा कड़ी मेहनत नहीं करती। — टिम नोटके",
+    "आपका समय सीमित है, इसलिए किसी और की ज़िंदगी जीकर इसे बर्बाद मत कीजिए। — स्टीव जॉब्स",
+    "भविष्य इस पर निर्भर करता है कि आप आज क्या करते हैं। — महात्मा गांधी",
+    "रोज़ थोड़ी-थोड़ी तरक्की बड़े नतीजे देती है।",
+    "ऐसे सीखो जैसे हमेशा जीना हो, ऐसे जियो जैसे कल मरना हो। — महात्मा गांधी",
+    "मेहनत करने वालों की कभी हार नहीं होती।",
+]
+
+
+# --------------------------------------------------------------------------
+# Hindi time & date ("शाम 5:21", "रविवार, 29 नवंबर 2026") — mirrors the
+# phone build so Hindi replies sound the same on both devices.
+# --------------------------------------------------------------------------
+
+_HINDI_WEEKDAYS = [
+    "सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार",
+]
+_HINDI_MONTHS = [
+    "जनवरी", "फरवरी", "मार्च", "अप्रैल", "मई", "जून",
+    "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर",
+]
+
+
+def _hindi_daypart(hour: int) -> str:
+    if 5 <= hour < 12:
+        return "सुबह"
+    if 12 <= hour < 17:
+        return "दोपहर"
+    if 17 <= hour < 21:
+        return "शाम"
+    return "रात"
+
+
+def format_time_hindi(moment) -> str:
+    """'शाम 5:21' style 12-hour time for Hindi replies."""
+    hour12 = moment.hour % 12 or 12
+    return f"{_hindi_daypart(moment.hour)} {hour12}:{moment.minute:02d}"
+
+
+def format_date_hindi(moment) -> str:
+    """'रविवार, 29 नवंबर 2026' style date for Hindi replies."""
+    return (
+        f"{_HINDI_WEEKDAYS[moment.weekday()]}, "
+        f"{moment.day} {_HINDI_MONTHS[moment.month - 1]} {moment.year}"
+    )
+
+
+# --------------------------------------------------------------------------
+# v3.2.0 — alarm clock, college timetable, morning briefing helpers
+# --------------------------------------------------------------------------
+
+TIMETABLE_FILE = "timetable.json"
+
+_ALARM_RE = re.compile(
+    r"(\d{1,2})(?::(\d{2}))?\s*(am|pm|baje)?", re.IGNORECASE
+)
+
+
+def parse_alarm_time(text: str, now: datetime.datetime | None = None) -> tuple[int, int] | None:
+    """Parse "set alarm 7 am" / "alarm 7:30 pm" / "alarm 7 baje" -> (hour, minute).
+
+    Without am/pm the next occurrence is used: a time that already
+    passed today means tomorrow. Returns None when no time is found.
+    """
+    import datetime as _dt
+
+    now = now or _dt.datetime.now()
+    match = _ALARM_RE.search(text.lower())
+    if not match:
+        return None
+    hour = int(match.group(1))
+    minute = int(match.group(2) or 0)
+    meridiem = (match.group(3) or "").lower()
+    if meridiem == "pm" and hour < 12:
+        hour += 12
+    elif meridiem == "am" and hour == 12:
+        hour = 0
+    elif meridiem == "baje":
+        # "7 baje" with no am/pm: the next 7 o'clock (morning or evening).
+        if hour > 12:
+            return None
+        if hour == 12:
+            hour = 0
+    if hour > 23 or minute > 59:
+        return None
+    return hour, minute
+
+
+def seconds_until_alarm(hour: int, minute: int, now: datetime.datetime | None = None) -> int:
+    """Seconds from ``now`` until the next occurrence of hour:minute."""
+    import datetime as _dt
+
+    now = now or _dt.datetime.now()
+    target = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if target <= now:
+        target += _dt.timedelta(days=1)
+    return int((target - now).total_seconds())
+
+
+def load_timetable(path: str) -> dict:
+    """College timetable JSON: {"monday": [{"time": "09:00", "subject": ...}]}.
+
+    Returns {} when missing or broken. Keys are lowercase weekday names.
+    """
+    data = load_json_file(path)
+    return data if isinstance(data, dict) else {}
+
+
+def classes_today(timetable: dict, weekday: str | None = None) -> list[dict]:
+    """Today's classes from the timetable, sorted by time.
+
+    ``weekday`` is a lowercase English day name ("monday"); today when
+    omitted. Each entry is {"time": "09:00", "subject": "..."}.
+    """
+    import datetime as _dt
+
+    if weekday is None:
+        weekday = _dt.datetime.now().strftime("%A").lower()
+    entries = timetable.get(weekday.lower()) or []
+    if not isinstance(entries, list):
+        return []
+    classes = [
+        {"time": str(entry.get("time", "")), "subject": str(entry.get("subject", ""))}
+        for entry in entries
+        if isinstance(entry, dict) and entry.get("time") and entry.get("subject")
+    ]
+    return sorted(classes, key=lambda entry: entry["time"])
+
+
+def format_classes(classes: list[dict], lang: str = "en") -> str:
+    """One spoken line listing classes: "09:00 DBMS, 10:00 Python"."""
+    parts = [f"{entry['time']} {entry['subject']}" for entry in classes]
+    joined = ", ".join(parts)
+    if lang == "hi":
+        return f"आज की क्लासें: {joined}।"
+    return f"Today's classes: {joined}."
 
 
 # --------------------------------------------------------------------------
@@ -406,20 +562,26 @@ def save_json_file(path: str, data) -> bool:
         return False
 
 
-def recall_memory(memory: dict) -> str:
+def recall_memory(memory: dict, lang: str = "en") -> str:
     """One spoken line listing everything Peter was taught."""
     if not memory:
+        if lang == "hi":
+            return "मुझे अभी कुछ याद नहीं है। 'याद रखो...' कहकर सिखाइए।"
         return "I don't remember anything yet. Teach me with: remember that ..."
     parts = [f"{key} is {value}" for key, value in memory.items()]
+    if lang == "hi":
+        return "मुझे याद है: " + "; ".join(parts) + "।"
     return "I remember: " + "; ".join(parts) + "."
 
 
-def answer_from_memory(query: str, memory: dict) -> str | None:
+def answer_from_memory(query: str, memory: dict, lang: str = "en") -> str | None:
     """Answer a personal question from taught memory, or None."""
     low = query.lower()
     for key, value in memory.items():
         if key in low:
             label = key[3:] if key.startswith("my ") else key
+            if lang == "hi":
+                return f"आपका {label}, {value} है।"
             return f"Your {label} is {value}."
     return None
 
@@ -528,13 +690,15 @@ def parse_duckduckgo_response(data) -> str | None:
 
 # --- help ---------------------------------------------------------------------
 
-def format_help(commands) -> str:
+def format_help(commands, lang: str = "en") -> str:
     """One spoken line per skill: "time — Tell the current time"."""
     lines = []
     for keywords, description in commands:
         example = keywords[0] if keywords else ""
         if example and description:
             lines.append(f"{example} — {description}")
+    if lang == "hi":
+        return "मैं ये सब कर सकता हूँ: " + "; ".join(lines) + "।"
     return "I can do these things: " + "; ".join(lines) + "."
 
 

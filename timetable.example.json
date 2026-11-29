@@ -1,0 +1,43 @@
+{
+  "_note": "EXAMPLE ONLY — copy this file to timetable.json and fill in YOUR real class timings. The times below are placeholders, not Alex's real timetable. Peter reads timetable.json for the morning briefing ('good morning' / 'briefing'). If timetable.json is missing or empty, Peter says so and the briefing still works without classes.",
+  "monday": [
+    {
+      "time": "09:00",
+      "subject": "[Apni class yahan likho — e.g. DBMS]"
+    },
+    {
+      "time": "10:00",
+      "subject": "[Apni class yahan likho — e.g. Python]"
+    },
+    {
+      "time": "11:00",
+      "subject": "[Apni class yahan likho]"
+    }
+  ],
+  "tuesday": [
+    {
+      "time": "09:00",
+      "subject": "[Apni class yahan likho]"
+    }
+  ],
+  "wednesday": [
+    {
+      "time": "09:00",
+      "subject": "[Apni class yahan likho]"
+    }
+  ],
+  "thursday": [
+    {
+      "time": "09:00",
+      "subject": "[Apni class yahan likho]"
+    }
+  ],
+  "friday": [
+    {
+      "time": "09:00",
+      "subject": "[Apni class yahan likho]"
+    }
+  ],
+  "saturday": [],
+  "sunday": []
+}
