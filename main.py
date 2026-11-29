@@ -71,6 +71,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="Start the read-only local web dashboard on 127.0.0.1 and print its URL.",
     )
     parser.add_argument(
+        "--telegram",
+        action="store_true",
+        help="Also answer on Telegram (needs telegram_token.txt or "
+        "PETER_TELEGRAM_TOKEN; a separate bot from @alex_bot).",
+    )
+    parser.add_argument(
+        "--battery-saver",
+        action="store_true",
+        help="Battery saver: wake word off, nudges off, short replies.",
+    )
+    parser.add_argument(
         "--version", action="store_true", help="Print the version and exit."
     )
     parser.add_argument(
@@ -101,6 +112,8 @@ def run_sync(action: str, sync_file: str | None) -> int:
             path,
             expenses_path=os.path.join(PROJECT_ROOT, "expenses.json"),
             deadlines_path=os.path.join(PROJECT_ROOT, "deadlines.json"),
+            habits_path=os.path.join(PROJECT_ROOT, "habits.json"),
+            alarms_path=os.path.join(PROJECT_ROOT, "alarms.json"),
         )
         if result:
             print(f"Sync file saved to {result}.")
@@ -118,6 +131,8 @@ def run_sync(action: str, sync_file: str | None) -> int:
         path,
         expenses_path=os.path.join(PROJECT_ROOT, "expenses.json"),
         deadlines_path=os.path.join(PROJECT_ROOT, "deadlines.json"),
+        habits_path=os.path.join(PROJECT_ROOT, "habits.json"),
+        alarms_path=os.path.join(PROJECT_ROOT, "alarms.json"),
     )
     if counts is None:
         print(f"Could not read the sync file: {path}")
@@ -126,7 +141,9 @@ def run_sync(action: str, sync_file: str | None) -> int:
         f"Sync imported from {path}: {counts['memory']} memories, "
         f"{counts['schedules']} reminders, "
         f"{counts.get('expenses', 0)} expenses, "
-        f"{counts.get('deadlines', 0)} deadlines merged."
+        f"{counts.get('deadlines', 0)} deadlines, "
+        f"{counts.get('habits', 0)} habits, "
+        f"{counts.get('alarms', 0)} alarms merged."
     )
     return 0
 
@@ -151,9 +168,13 @@ def main(argv=None) -> int:
         config.offline = True
     if args.gemini:
         config.gemini_enabled = True
+    if args.battery_saver:
+        config.battery_saver = True
     assistant = Assistant(config, PROJECT_ROOT, text_mode=args.text)
     assistant.wake_word = args.wake_word
     assistant.conversation_mode = args.conversation
+    if args.telegram:
+        assistant.start_telegram()
     if args.dashboard:
         url = assistant.start_web_dashboard()
         print(f"Peter dashboard: {url} (read-only, this device only)")

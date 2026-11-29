@@ -25,6 +25,18 @@ deadlines.json
 contacts.json
 study.json
 voiceprint.json
+# v3.4.0 local-only files (train, quiz runs are in-memory, OCR text is
+# in-memory, SOS, alarms, habits, Telegram/YouTube/Gmail credentials).
+# habits.json / alarms.json ride along in the sync file; the rest never
+# leave this device. my_train.json holds his real PNR — never push it.
+my_train.json
+train_key.txt
+emergency_contact.json
+habits.json
+alarms.json
+telegram_token.txt
+youtube_key.txt
+gmail_creds.json
 # Downloaded ML models (Piper voice / speaker model) live in ~/.peter/
 # on the device, never in the repo. The one exception is the shipped
 # "Hey Peter" hotword model, models/hey-peter.onnx, which IS in the repo.

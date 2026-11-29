@@ -79,6 +79,20 @@ Peter on your phone — speak a command, it listens and acts. Built for Alex's S
 | "Find in my notes milk" | Searches notes.txt |
 | "What is the capital of France?" | Answered from the web (DuckDuckGo) when no skill matches |
 | "Stop" / "Bye" | Peter exits |
+| "Meri train kahan hai?" / "PNR status 1234567890" | Train / PNR status (needs a provider API key, see below — live data depends on the provider and may be delayed) |
+| "Quiz me on DBMS" / "Mujhse sawal poocho" | Quiz mode — questions one by one from `quiz/*.json` (DBMS, Networks, Python), score kept |
+| "Is photo me kya likha hai?" | Reads the text in the latest photo with Tesseract (needs `pkg install tesseract`, see below) |
+| "Emergency" / "SOS" / "Madad" | **Real SOS:** sends an SMS with live GPS location to your saved emergency contact (see below — NOT PIN-gated, by design) |
+| "Roz subah 7 baje alarm" / "Mere alarm dikhao" / "Alarm band karo" | Daily recurring alarm / list them / cancel one (fires while Peter runs) |
+| "5 minute baad phir yaad dilana" / "Snooze" | Snoozes the reminder/alarm that just fired |
+| "Habit exercise add karo" / "Aaj exercise ho gaya" / "Meri streak dikhao" | Habit tracker with streaks |
+| "Aaj ka diary" / "Din ka summary" | Speaks today back: expenses, Pomodoros, habits, reminders, deadlines |
+| "Nudges on" / "Nudges off" | Proactive reminders while Peter runs: exam tomorrow/today, class in 30 min, deadline today/in 2 days |
+| "Telegram on" / "Telegram off" | Peter on Telegram too (needs its own bot from BotFather — NOT your @alex_bot) |
+| "Mere kitne subscriber hain?" / "Channel stats" | alex-plays channel stats (needs a YouTube API key, see below) |
+| "Mere kitne email aaye?" / "Email dikhao" | Unread Gmail count + latest 3 (needs an app password, see below) |
+| "Battery saver on" / "Battery saver off" | Wake word off, nudges off, short replies |
+| "Aur batao" / "Usko yaad rakhna" / "Wahan ka mausam" | Follow-ups: repeats the last command, remembers the last topic, weather for the last city |
 
 ## Peter knows Alex
 
@@ -258,6 +272,8 @@ python peter_android.py --gemini         # allow the optional Gemini AI fallback
 python peter_android.py --wake-word      # wait for "Hey Peter" first (off by default, uses more battery)
 python peter_android.py --tts piper      # natural Hindi Piper voice (needs the one-time download)
 python peter_android.py --dashboard      # also start the read-only local web dashboard
+python peter_android.py --telegram       # also start Peter on Telegram (needs its own bot token, see below)
+python peter_android.py --battery-saver  # wake word off, nudges off, short replies
 ```
 
 **Try text mode first (no mic needed):**
@@ -404,6 +420,134 @@ sending and expense deletion check the speaker once enrolled:
    extra layer, **not** strong security — the PIN remains the real
    protection.
 
+## What's new in v3.4.0
+
+**Train status / PNR.** "Meri train kahan hai?" / "PNR status" / "train
+14006 kahan hai" reads the live status. Honest position: the free
+no-key sources were tested live on 30 Nov 2026 and **all fail**
+(etrain.info 404, confirmtkt 404, railwayapi no-key unreachable,
+ixigo 403) — so Peter needs a provider API key. Get a free key from
+https://www.railwayapi.com/ and either set the environment variable
+`PETER_TRAIN_API_KEY=your-key` or put the key alone in a file called
+`train_key.txt` in the `android` folder (local only, never pushed,
+never logged). Say "my train PNR 1234567890" (your real 10-digit PNR)
+to save your train — it goes into a local-only `my_train.json`
+(never pushed) — then "meri train" reads it. **Live data depends on
+the provider and may be delayed**; Peter never invents a status and
+says so plainly when the provider fails.
+
+**Quiz mode.** "Quiz me on DBMS" / "mujhse sawal poocho" asks questions
+one by one from the banks in `quiz/` (DBMS, Networks, Python ship in
+the repo), checks the answer (letter a/b/c/d, number 1-4, or the
+answer text), says right/wrong with the correct answer, and keeps the
+score. Say "stop" to end early. "Quiz banao python" tells you how to
+add a subject: make `quiz/python.json` with questions like the DBMS
+bank — each question needs `q`, four `options` and the `answer`
+number. "Exam prep" is not a quiz command — the exam-date skill owns
+"exam".
+
+**Photo OCR.** "Is photo me kya likha hai?" reads the text in your
+latest photo (`/sdcard/DCIM/Camera`) with Tesseract and speaks it
+back; give a file name or path to read a specific photo ("ocr
+note.jpg"). **Needs `pkg install tesseract` on first run** — without
+it Peter says so plainly with the install command and never pretends
+to have read the photo. "Translate karo" translates the text just
+read (MyMemory, no key).
+
+**Emergency SOS (REAL on the phone).** Say "emergency contact mom
+1111111111" once to save a contact (local-only
+`emergency_contact.json`, never pushed). Then "emergency" / "SOS" /
+"madad" asks once ("emergency SMS bheju?") and sends an SMS with
+your live GPS location via `termux-sms-send` — "emergency abhi bhejo"
+skips the confirmation. Needs the Location and SMS permissions for
+Termux:API (Settings → Apps → Termux:API → Permissions). **SOS is
+deliberately NOT PIN-gated and NOT voice-checked** — asking for a PIN
+in an emergency would defeat its purpose. The SMS text is never
+written to the log or history. The laptop version cannot send SMS,
+so it says so there; the phone actually sends it.
+
+**Snooze + recurring alarms.** "Roz subah 7 baje alarm" creates a
+daily alarm (local-only `alarms.json`, never pushed) that fires with
+a notification + vibration + voice while Peter runs; "mere alarm
+dikhao" lists them, "alarm band karo 7 baje" cancels one. "5 minute
+baad phir yaad dilana" / "snooze" reminds you again about the
+reminder or alarm that just fired (default 5 minutes).
+
+**Habits + daily diary.** "Habit exercise add karo" starts tracking
+a habit (local-only `habits.json`, never pushed); "aaj exercise ho
+gaya" marks it done for today; "meri streak dikhao" / "habit list"
+speaks the streaks. "Aaj ka diary" / "din ka summary" speaks today
+back from what Peter already knows locally: today's expenses,
+completed Pomodoros, reminders that fired, habits done, and deadlines
+due soon.
+
+**Proactive nudges.** While Peter runs (voice mode only, once a
+minute at most, cheap date arithmetic over your timetable, deadlines
+and exam), he speaks at the right moment: "kal exam hai, revise kar
+lo", "30 minute me class hai", "aaj assignment due hai". Each nudge
+fires once per day. "Nudges on" / "nudges off" switches them; battery
+saver turns them off too.
+
+**Peter on Telegram.** Run `python peter_android.py --telegram` or say
+"telegram on": Peter answers text messages to his own Telegram bot.
+**You need a separate bot from BotFather — it must NOT use your
+existing @alex_bot token** (that bot is a different n8n+Gemini
+assistant). Put the new bot's token alone in `telegram_token.txt` in
+the `android` folder, or set `PETER_TELEGRAM_TOKEN` (local only,
+never pushed, never logged). Voice notes are not supported yet —
+Peter says so instead of pretending. Say "telegram off" to stop it.
+
+**YouTube stats.** "Mere kitne subscriber hain?" / "channel stats"
+reads your alex-plays channel's subscribers, views and videos via the
+YouTube Data API v3. It needs a free API key: Google Cloud Console →
+enable YouTube Data API v3 → create an API key, then put it alone in
+`youtube_key.txt` in the `android` folder, or set
+`PETER_YOUTUBE_API_KEY` (local only, never pushed, never logged).
+Without a key Peter explains how to add one — it never guesses the
+numbers. Hidden subscriber counts are reported as hidden.
+
+**Gmail by voice.** "Mere kitne email aaye?" speaks the unread count;
+"mere email dikhao" adds the sender + subject of the latest 3. It
+uses IMAP with an app password — **not your normal Gmail password**:
+1. Turn on 2-Step Verification on the Google account (Google Account
+   → Security → 2-Step Verification).
+2. Create an app password (Google Account → Security → App passwords
+   → give it a name, e.g. "Peter") — Google shows 16 letters.
+3. Put your email and the app password (spaces removed) in
+   `gmail_creds.json` in the `android` folder:
+   `{"email": "you@gmail.com", "app_password": "abcdefghijklmnop"}`,
+   or set `PETER_GMAIL_EMAIL` / `PETER_GMAIL_APP_PASSWORD`.
+   The file is local only, never pushed, never logged. **Needs his
+   setup on first run** — it is implemented and stub-tested, but the
+   live login cannot be tested in this VM. Off by default: Peter only
+   touches Gmail when you ask. Only headers (sender, subject, date)
+   are read — never bodies.
+
+**Fast startup + battery saver.** Peter still starts fast: all new
+code is stdlib-only at import time, no new heavy top-level imports —
+measured `python peter_android.py --help` ~0.30 s, same as v3.3.0
+(~0.29 s). `python peter_android.py --battery-saver` or "battery
+saver on" turns the wake word off, nudges off, and keeps replies to
+the first sentence. When the battery drops under 20% in voice mode,
+Peter suggests turning it on ("battery saver off" goes back).
+
+**Multi-turn conversation.** Follow-ups now work in the same session
+(last ~6 turns, never saved): "aur batao" repeats the last real
+command, "usko yaad rakhna" saves the last mentioned topic,
+"wahan ka mausam" re-asks the weather for the last city. Exact
+phrases only — "remember that my favourite colour is blue" still
+teaches Peter a fact and is never swallowed as a follow-up.
+
+**Sync.** Habits and alarms now ride along in `peter-sync.json` too
+(merged by content on import, same as memory and reminders). Old
+sync files without them still import fine.
+
+**Honest limits (v3.4.0):** train status needs the provider key and
+the data may be delayed; OCR needs `pkg install tesseract` first;
+SOS sends a real SMS and is not PIN-gated; Telegram needs its own
+bot token; YouTube stats and Gmail need their key / app password;
+Gmail was stub-tested only and needs the live login on the phone.
+
 ## Boot auto-start (Termux:Boot, optional)
 
 Peter can start by himself when the phone boots:
@@ -500,6 +644,9 @@ Want reminders that work even when Peter is closed? That needs Termux:Boot (from
 - **Voice check is experimental.** It is an extra layer only, validated mechanically — the PIN remains the real protection for UPI, calls, SMS and expense deletes.
 - **SMS bodies stay private.** They are never written to the log or history — but they are spoken out loud, so do not read messages where others can hear.
 - **Boot auto-start listens after boot.** Only install `peter-boot.sh` if you want Peter listening from boot; remove it to stop that.
+- **Emergency SOS sends a real SMS with your live location.** It is deliberately NOT PIN-gated — anyone who can speak to your phone can trigger it, so only save a contact you trust and keep the phone with you.
+- **Gmail needs an app password, not your normal password.** Never put your normal Gmail password in `gmail_creds.json` — use the 16-letter app password (needs 2-Step Verification). Peter reads headers only, never bodies.
+- **Train status depends on the provider.** The free no-key sources were tested 30 Nov 2026 and all fail, so a provider API key is required, and live data may be delayed.
 - **Voice recognition needs internet — unless offline mode is on.** With `--offline` and a downloaded Vosk model, listening works without internet (answers that need the web still do not).
 - **Keep Termux open.** Peter only listens while the script is running. Switching to another app pauses it (Android may stop background Termux after a while).
 - **Real VAD, not perfect VAD.** Peter now uses webrtcvad to decide when you finished speaking — a pause mid-sentence no longer cuts you off. Very loud steady noise can still look like speech to it, and the 30-second cap stays as a safety net. Speak in one flow, in a reasonably quiet room.
@@ -521,7 +668,7 @@ Want reminders that work even when Peter is closed? That needs Termux:Boot (from
 
 | File | What it is |
 |---|---|
-| `peter_android.py` | The whole assistant — one self-contained script (v3.3.0) |
+| `peter_android.py` | The whole assistant — one self-contained script (v3.4.0) |
 | `boot/peter-boot.sh` | Termux:Boot auto-start script (copy to `~/.termux/boot/`, see above) |
 | `scripts/record_hotword_samples.sh` | Records ~10 "Hey Peter" samples to train your own hotword model |
 | `requirements.txt` | Python libraries it needs |
@@ -543,6 +690,14 @@ Want reminders that work even when Peter is closed? That needs Termux:Boot (from
 | `contacts.json` | Contacts fallback for "call mom" (local only, never pushed) |
 | `study.json` | Completed Pomodoro sessions per day (local only, never pushed) |
 | `voiceprint.json` | Your voice embedding, numbers only, no audio (local only, never pushed) |
+| `habits.json` | Tracked habits + done dates (local only, never pushed) |
+| `alarms.json` | Daily recurring alarms (local only, never pushed) |
+| `emergency_contact.json` | SOS contact name + number (local only, never pushed) |
+| `my_train.json` | Your saved PNR / train number (local only, never pushed) |
+| `train_key.txt` | Train API key (local only, never pushed, never logged) |
+| `telegram_token.txt` | Peter's own Telegram bot token — NOT @alex_bot (local only, never pushed, never logged) |
+| `youtube_key.txt` | YouTube Data API key (local only, never pushed, never logged) |
+| `gmail_creds.json` | Gmail address + app password (local only, never pushed, never logged) |
 | `../models/hey-peter.onnx.b64` | The shipped hotword model as base64 text — decode once on the phone (see above). The binary model is never in the repo. |
 | `../timetable.json` | Your real class timings for the briefing (local only, never pushed) |
 | `../timetable.example.json` | Placeholder timetable to copy and fill in |
@@ -552,4 +707,4 @@ Want reminders that work even when Peter is closed? That needs Termux:Boot (from
 
 ## Privacy
 
-Your voice recordings stay in the `android` folder on your phone and are deleted after each command is recognised (only the `.peter_rec.wav` file from the last command remains). Notes, reminders and drafts stay on your phone. The only internet calls are Google speech recognition, Wikipedia, wttr.in weather, api.ipify.org, Google News RSS, open.er-api.com (currency), dictionaryapi.dev, DuckDuckGo instant answers, Cricinfo RSS, MyMemory translation and the Cloudflare speed test — the services behind the commands you ask for. `memory.json`, `history.json`, `schedules.json`, `peter_config.json`, `payees.json`, `expenses.json`, `deadlines.json`, `contacts.json`, `study.json`, `voiceprint.json`, `timetable.json`, `gemini_key.txt` and `peter-sync.json` are local-only and never pushed. SMS message bodies are never written to the log or the history file. Gemini (only when you turn it on) sends only the question text to Google's Gemini API with your own key.
+Your voice recordings stay in the `android` folder on your phone and are deleted after each command is recognised (only the `.peter_rec.wav` file from the last command remains). Notes, reminders and drafts stay on your phone. The only internet calls are Google speech recognition, Wikipedia, wttr.in weather, api.ipify.org, Google News RSS, open.er-api.com (currency), dictionaryapi.dev, DuckDuckGo instant answers, Cricinfo RSS, MyMemory translation and the Cloudflare speed test — the services behind the commands you ask for — plus, only when you use those v3.4.0 features, the RailwayAPI train provider, the YouTube Data API, Gmail IMAP (imap.gmail.com, headers only) and the Telegram Bot API. `memory.json`, `history.json`, `schedules.json`, `peter_config.json`, `payees.json`, `expenses.json`, `deadlines.json`, `contacts.json`, `study.json`, `voiceprint.json`, `habits.json`, `alarms.json`, `emergency_contact.json`, `my_train.json`, `train_key.txt`, `telegram_token.txt`, `youtube_key.txt`, `gmail_creds.json`, `timetable.json`, `gemini_key.txt` and `peter-sync.json` are local-only and never pushed. SMS message bodies are never written to the log or the history file. Gemini (only when you turn it on) sends only the question text to Google's Gemini API with your own key.

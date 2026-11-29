@@ -55,12 +55,14 @@ def _save(path: str, data) -> bool:
 
 
 def build_sync_data(memory: dict, schedules: list, reminders: list | None = None,
-                    expenses: list | None = None, deadlines: list | None = None) -> dict:
+                    expenses: list | None = None, deadlines: list | None = None,
+                    habits: dict | None = None, alarms: list | None = None) -> dict:
     """Assemble a sync payload from local data (timestamps = export time).
 
     v3.3.0: ``expenses`` and ``deadlines`` ride along too (local-only
     lists, merged by content on import). Old sync files without those
-    keys still import fine.
+    keys still import fine. v3.4.0: ``habits`` and ``alarms`` ride
+    along the same way.
     """
     stamped = {
         key: {"value": value, "updated_at": _now_iso()}
@@ -75,6 +77,8 @@ def build_sync_data(memory: dict, schedules: list, reminders: list | None = None
         "reminders": list(reminders or []),
         "expenses": list(expenses or []),
         "deadlines": list(deadlines or []),
+        "habits": dict(habits or {}),
+        "alarms": list(alarms or []),
     }
 
 
@@ -165,10 +169,49 @@ def merge_sync_data(local_memory: dict, local_schedules: list, incoming: dict):
     return memory, schedules, reminders, counts
 
 
+def merge_habit_data(local: dict, incoming: dict) -> tuple[dict, int]:
+    """Merge habit dicts: union of done dates per habit. Returns (merged, added)."""
+    merged = dict(local or {})
+    added = 0
+    for name, habit in (incoming or {}).items():
+        if not isinstance(habit, dict):
+            continue
+        existing = merged.get(name)
+        if existing is None:
+            merged[name] = {"done": list(habit.get("done") or [])}
+            added += 1
+            continue
+        done = set(existing.get("done") or [])
+        for day in habit.get("done") or []:
+            if day not in done:
+                done.add(day)
+                added += 1
+        existing["done"] = sorted(done)
+    return merged, added
+
+
+def merge_alarm_lists(local: list, incoming: list) -> tuple[list, int]:
+    """Merge daily alarms, deduping by time. Returns (merged, added)."""
+    merged = list(local or [])
+    seen = {str(e.get("time")) for e in merged if isinstance(e, dict)}
+    added = 0
+    for entry in incoming or []:
+        if not isinstance(entry, dict):
+            continue
+        key = str(entry.get("time"))
+        if key not in seen:
+            seen.add(key)
+            merged.append(entry)
+            added += 1
+    return merged, added
+
+
 def export_sync_file(project_root: str, memory_path: str, schedules_path: str,
                      reminders_path: str | None, out_path: str,
                      expenses_path: str | None = None,
-                     deadlines_path: str | None = None) -> str | None:
+                     deadlines_path: str | None = None,
+                     habits_path: str | None = None,
+                     alarms_path: str | None = None) -> str | None:
     """Write a sync file from the local files. Returns the path or None."""
     memory = _load(memory_path, {})
     schedules = _load(schedules_path, [])
@@ -181,7 +224,12 @@ def export_sync_file(project_root: str, memory_path: str, schedules_path: str,
             reminders = []
     expenses = _load(expenses_path, []) if expenses_path else []
     deadlines = _load(deadlines_path, []) if deadlines_path else []
-    payload = build_sync_data(memory, schedules, reminders, expenses, deadlines)
+    habits_raw = _load(habits_path, {}) if habits_path else {}
+    habits = habits_raw.get("habits", {}) if isinstance(habits_raw, dict) else {}
+    alarms = _load(alarms_path, []) if alarms_path else []
+    payload = build_sync_data(
+        memory, schedules, reminders, expenses, deadlines, habits, alarms
+    )
     if _save(out_path, payload):
         return out_path
     return None
@@ -190,11 +238,14 @@ def export_sync_file(project_root: str, memory_path: str, schedules_path: str,
 def import_sync_file(memory_path: str, schedules_path: str,
                      reminders_path: str | None, in_path: str,
                      expenses_path: str | None = None,
-                     deadlines_path: str | None = None) -> dict | None:
+                     deadlines_path: str | None = None,
+                     habits_path: str | None = None,
+                     alarms_path: str | None = None) -> dict | None:
     """Merge a sync file into the local files. Returns counts or None.
 
-    Counts gains "expenses" and "deadlines" keys (v3.3.0); old sync
-    files without those lists still import fine.
+    Counts gains "expenses" and "deadlines" keys (v3.3.0) and
+    "habits" and "alarms" keys (v3.4.0); old sync files without those
+    lists still import fine.
     """
     try:
         with open(in_path, encoding="utf-8") as f:
@@ -222,6 +273,24 @@ def import_sync_file(memory_path: str, schedules_path: str,
         )
         counts["deadlines"] = added
         _save(deadlines_path, merged)
+    if habits_path is not None:
+        local_raw = _load(habits_path, {})
+        local_habits = (
+            local_raw.get("habits", {}) if isinstance(local_raw, dict) else {}
+        )
+        incoming_habits = incoming.get("habits") or {}
+        if isinstance(incoming_habits, dict) and "habits" in incoming_habits:
+            incoming_habits = incoming_habits.get("habits") or {}
+        merged, added = merge_habit_data(local_habits, incoming_habits)
+        counts["habits"] = added
+        _save(habits_path, {"habits": merged})
+    if alarms_path is not None:
+        local_alarms = _load(alarms_path, [])
+        merged, added = merge_alarm_lists(
+            local_alarms, incoming.get("alarms") or []
+        )
+        counts["alarms"] = added
+        _save(alarms_path, merged)
     if reminders_path and new_reminders:
         try:
             with open(reminders_path, "a", encoding="utf-8") as f:

@@ -20,6 +20,7 @@ DEFAULTS = {
     "offline": False,
     "gemini_enabled": False,
     "tts_engine": "auto",
+    "battery_saver": False,
 }
 
 _ENV_MAP = {
@@ -32,9 +33,10 @@ _ENV_MAP = {
     "PETER_OFFLINE": "offline",
     "PETER_GEMINI": "gemini_enabled",
     "PETER_TTS_ENGINE": "tts_engine",
+    "PETER_BATTERY_SAVER": "battery_saver",
 }
 
-_BOOL_KEYS = {"vad_enabled", "offline", "gemini_enabled"}
+_BOOL_KEYS = {"vad_enabled", "offline", "gemini_enabled", "battery_saver"}
 
 
 @dataclass
@@ -53,6 +55,8 @@ class Config:
     # Speech-recognition language override (Bhojpuri replies use the
     # Hindi recogniser). Empty means "same as language".
     recognition_language: str = ""
+    # Battery saver (v3.4.0): wake word off, nudges off, short replies.
+    battery_saver: bool = False
 
     @classmethod
     def load(cls, path: str | None = None) -> "Config":

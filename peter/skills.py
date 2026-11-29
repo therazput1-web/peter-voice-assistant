@@ -65,6 +65,7 @@ from .features import (
     search_notes,
     seconds_until_alarm,
 )
+from .alarms import ALARMS_FILE, add_daily_alarm, cancel_alarm, list_alarms
 from .contacts import CONTACTS_FILE, find_contacts, load_contacts, parse_contact_call
 from .deadlines import (
     DEADLINES_FILE,
@@ -75,6 +76,7 @@ from .deadlines import (
     set_exam,
     upcoming_deadlines,
 )
+from .diary import build_diary
 from .expenses import (
     EXPENSES_FILE,
     add_expense,
@@ -86,16 +88,56 @@ from .expenses import (
     total,
 )
 from .gemini import load_api_key
-from .hotword import HotwordDetector
+from .gmail import GmailClient, load_creds as load_gmail_creds
+from .habits import (
+    HABITS_FILE,
+    add_habit,
+    list_habits,
+    mark_done,
+    streaks_all,
+)
 from .knowledge import answer_about_user, short_bio
-from .piper_tts import PiperSpeaker
+from .ocr import find_image_file, latest_photo, ocr_image, tesseract_available
+from .quiz import QUIZ_DIR, QuizSession, list_subjects, load_bank
+from .sos import SOS_FILE, parse_emergency_contact, save_emergency_contact
 from .strings import daypart
 from .study import STUDY_FILE, Pomodoro, pomodoros_today, record_pomodoro
 from .sync import DEFAULT_SYNC_FILE, export_sync_file, import_sync_file
+from .train import (
+    PNR_RE,
+    TRAIN_NO_RE,
+    fetch_live_status,
+    fetch_pnr_status,
+    load_my_train,
+    load_train_key,
+    pnr_reply_lines,
+    save_my_train,
+)
 from .utils import extract_topic, safe_calculate
-from .voiceprint import VOICEPRINT_FILE, Voiceprint, save_voiceprint
+from .youtube_stats import CHANNEL_ID, fetch_channel_stats
+from .youtube_stats import load_api_key as load_youtube_api_key
+
+# NOTE (v3.4.0, fast startup): the heavy modules — hotword (numpy +
+# onnxruntime), piper_tts, voiceprint (numpy) — are NOT imported here.
+# They are imported inside the functions that use them, so starting
+# Peter stays fast until a voice feature is actually switched on.
 
 log = logging.getLogger(__name__)
+
+
+def _note(ctx, topic: str | None = None, city: str | None = None) -> None:
+    """Record the topic/city in the session context (v3.4.0 multi-turn).
+
+    The real Assistant always has ``.context``; test fakes may not —
+    a missing context must never break a skill.
+    """
+    context = getattr(ctx, "context", None)
+    if context is None:
+        return
+    if topic:
+        context.note_topic(topic)
+    if city:
+        context.note_city(city)
 
 COMMANDS: list[dict] = []
 
@@ -182,6 +224,7 @@ ACTIVE_TIMERS: list[dict] = []
 
 
 def _timer_fired(ctx, label: str) -> None:
+    ctx._last_fired = {"kind": "timer", "text": label}
     ctx.say(ctx.t("timer_finished", label=label))
 
 
@@ -203,11 +246,20 @@ ACTIVE_ALARMS: list[dict] = []
 
 
 def _alarm_fired(ctx, time_label: str) -> None:
+    ctx._last_fired = {"kind": "alarm", "text": time_label}
     ctx.say(ctx.t("alarm_fired", time=time_label))
 
 
 @command(["set an alarm", "set alarm", "alarm for", "alarm"], "Set an alarm for a clock time (spoken alert when it fires)")
 def set_alarm(ctx, query):
+    # v3.4.0: recurring / list / cancel all live here, because every
+    # one of those phrases contains "alarm".
+    if any(w in query for w in ("roz", "every day", "daily", "har roz", "pratidin")):
+        return _alarm_add_daily(ctx, query)
+    if any(w in query for w in ("dikhao", "show", "list", "mere alarm", "my alarms")):
+        return _alarm_list(ctx, query)
+    if any(w in query for w in ("stop", "cancel", "band", "hatao", "delete", "remove")):
+        return _alarm_cancel(ctx, query)
     parsed = parse_alarm_time(query)
     if not parsed:
         ctx.say(ctx.t("alarm_how"))
@@ -220,6 +272,56 @@ def set_alarm(ctx, query):
     timer.start()
     ACTIVE_ALARMS.append({"time": label, "seconds": delay})
     ctx.say(ctx.t("alarm_set", time=label))
+
+
+def _alarm_add_daily(ctx, query):
+    """Create a daily recurring alarm (v3.4.0)."""
+    parsed = parse_alarm_time(query)
+    if not parsed:
+        ctx.say(ctx.t("alarm_daily_how"))
+        return
+    hour, minute = parsed
+    label = query
+    # Strip the time itself first ("7 baje" / "07:30"), then the trigger
+    # words — but keep words like "subah"/"sham": they are the label.
+    import re as _re
+
+    label = _re.sub(r"\d{1,2}(:\d{2})?\s*(baje)?", " ", label)
+    for word in ("roz", "every day", "daily", "har roz", "pratidin", "alarm", "set"):
+        label = label.replace(word, " ")
+    label = " ".join(label.split())
+    entry = add_daily_alarm(os.path.join(ctx.project_root, ALARMS_FILE), hour, minute, label)
+    if entry is None:
+        ctx.say(ctx.t("alarm_daily_how"))
+        return
+    ctx.say(ctx.t("alarm_daily_set", time=entry["time"]))
+
+
+def _alarm_list(ctx, query):
+    """List daily recurring alarms (v3.4.0)."""
+    alarms = list_alarms(os.path.join(ctx.project_root, ALARMS_FILE))
+    if not alarms:
+        ctx.say(ctx.t("alarm_daily_empty"))
+        return
+    items = ", ".join(
+        f"{a.get('time')}" + (f" ({a.get('label')})" if a.get("label") else "")
+        for a in alarms
+    )
+    ctx.say(ctx.t("alarm_daily_list", items=items))
+
+
+def _alarm_cancel(ctx, query):
+    """Cancel a daily recurring alarm by time (v3.4.0)."""
+    parsed = parse_alarm_time(query)
+    if not parsed:
+        ctx.say(ctx.t("alarm_daily_how"))
+        return
+    hour, minute = parsed
+    time_label = f"{hour:02d}:{minute:02d}"
+    if cancel_alarm(os.path.join(ctx.project_root, ALARMS_FILE), hour, minute):
+        ctx.say(ctx.t("alarm_daily_cancelled", time=time_label))
+    else:
+        ctx.say(ctx.t("alarm_daily_none", time=time_label))
 
 
 @command(["news", "headlines"], "Latest news headlines (Google News RSS, no key)")
@@ -237,6 +339,7 @@ def news(ctx, query):
     if not titles:
         ctx.say(ctx.t("news_empty"))
         return
+    _note(ctx, topic="news")
     ctx.say(ctx.t("news_headlines", titles=" ".join(titles)))
 
 
@@ -727,6 +830,7 @@ def wiki(ctx, query):
         topic = ctx.ask("What should I look up on Wikipedia?")
     if not topic:
         return
+    _note(ctx, topic=topic)
     try:
         import wikipedia
 
@@ -741,6 +845,7 @@ def wiki(ctx, query):
 @command(["weather"], "Current weather for a city (no API key needed)")
 def weather(ctx, query):
     city = extract_topic(query, "weather in", "weather", "of") or ctx.config.default_city
+    _note(ctx, topic=city, city=city)
     try:
         import requests
 
@@ -769,6 +874,11 @@ def joke(ctx, query):
 
 @command(["take a note", "note"], "Save a note with date and time")
 def take_note(ctx, query):
+    # v3.4.0: "5 minute baad phir yaad dilana" becomes "phir note
+    # dilana" after translation, so it lands here — it is a snooze,
+    # not a note.
+    if "snooze" in query or "phir note" in query or "baad phir" in query:
+        return _snooze(ctx, query)
     # "yaad" becomes "note" in translation, so a deadline/exam spoken
     # as "... yaad rakhna" lands here — hand it to the right skill.
     if "assignment" in query or "deadline" in query:
@@ -834,6 +944,10 @@ def lock(ctx, query):
 
 @command(["system status", "battery"], "Battery, CPU and memory status")
 def system_status(ctx, query):
+    # v3.4.0: "battery saver ..." lives here — "battery" is this
+    # skill's keyword, so it wins the routing for that phrase.
+    if "saver" in query:
+        return _battery_saver_command(ctx, query)
     try:
         import psutil
     except ImportError:
@@ -907,6 +1021,10 @@ def stop(ctx, query):
     # stop the focus timer, not exit Peter.
     if "study" in query or "padhai" in query:
         return study_stop(ctx, query)
+    # v3.4.0: "nudges band karo" (translated to "nudges stop") only
+    # switches the nudges off — it must not exit Peter.
+    if "nudge" in query:
+        return _nudges_toggle(ctx, query)
     ctx.say(ctx.t("goodbye", name=ctx.config.user_name))
     raise StopAssistant()
 
@@ -1066,6 +1184,8 @@ def sync_export(ctx, query):
         out_path,
         expenses_path=os.path.join(ctx.project_root, EXPENSES_FILE),
         deadlines_path=os.path.join(ctx.project_root, DEADLINES_FILE),
+        habits_path=os.path.join(ctx.project_root, HABITS_FILE),
+        alarms_path=os.path.join(ctx.project_root, ALARMS_FILE),
     )
     if result:
         ctx.say(ctx.t("sync_exported", path=result))
@@ -1085,6 +1205,8 @@ def sync_import(ctx, query):
         in_path,
         expenses_path=os.path.join(ctx.project_root, EXPENSES_FILE),
         deadlines_path=os.path.join(ctx.project_root, DEADLINES_FILE),
+        habits_path=os.path.join(ctx.project_root, HABITS_FILE),
+        alarms_path=os.path.join(ctx.project_root, ALARMS_FILE),
     )
     if counts is None:
         ctx.say(ctx.t("sync_failed"))
@@ -1157,6 +1279,10 @@ def switch_english(ctx, query):
 
 @command(["hotword on", "wake word on"], "Turn the Hey Peter wake word on")
 def hotword_on(ctx, query):
+    # Lazy import (v3.4.0 fast startup): hotword pulls in numpy +
+    # onnxruntime, so it is only loaded when the wake word is used.
+    from .hotword import HotwordDetector
+
     detector = HotwordDetector()
     if detector.available():
         ctx.wake_word = True
@@ -1403,6 +1529,9 @@ def exam_set(ctx, query):
 
 @command(["piper voice", "use piper", "natural voice"], "Switch to the Piper Hindi voice")
 def piper_on(ctx, query):
+    # Lazy import (v3.4.0 fast startup): Piper loads its model files.
+    from .piper_tts import PiperSpeaker
+
     speaker = PiperSpeaker(
         lang="hi" if ctx.lang in ("hi", "bho") else "en",
         project_root=ctx.project_root,
@@ -1452,6 +1581,9 @@ def voice_enroll(ctx, query):
     if len(samples) < 3:
         ctx.say(ctx.t("voice_enroll_failed"))
         return
+    # Lazy import (v3.4.0 fast startup): voiceprint pulls in numpy.
+    from .voiceprint import VOICEPRINT_FILE, Voiceprint, save_voiceprint
+
     vp = Voiceprint()
     if not vp.available():
         ctx.say(ctx.t("voice_no_model"))
@@ -1466,3 +1598,566 @@ def voice_enroll(ctx, query):
         ctx.say(ctx.t("voice_enroll_done"))
     else:
         ctx.say(ctx.t("voice_enroll_failed"))
+
+# ============================================================ v3.4.0 ======
+# Train status, quiz mode, photo OCR, emergency SOS, snooze +
+# recurring alarms, habits + diary, proactive nudges, Telegram,
+# YouTube stats, Gmail, fast startup (lazy heavy imports) and
+# multi-turn conversation (handled in assistant.handle).
+#
+# Keyword-collision notes (checked against the handlers above):
+# - "exam prep" is NOT a quiz keyword: the exam-date skill owns
+#   "exam " and would win. Quiz uses "quiz" / "sawal poocho".
+# - "nudges band karo" -> "nudges stop karo" hits stop(): stop()
+#   delegates to _nudges_toggle. "battery saver" hits
+#   system_status(): it delegates to _battery_saver_command.
+# - "phir yaad dilana" -> "phir note dilana" hits take_note():
+#   it delegates to _snooze. "roz ... alarm" / "mere alarm
+#   dikhao" / "alarm band karo" hit set_alarm(): it delegates.
+# - "emergency contact ..." must be registered before the bare
+#   "emergency" handler below ("emergency" is a substring of it).
+# - "habit list" must be registered before the bare "habit" add
+#   handler for the same reason.
+# ============================================================
+
+
+# ------------------------------------------------------------- SOS
+
+
+@command(["emergency contact"], "Save the emergency contact for SOS")
+def sos_set_contact(ctx, query):
+    parsed = parse_emergency_contact(query)
+    if parsed is None:
+        ctx.say(ctx.t("sos_contact_how"))
+        return
+    name, number = parsed
+    if save_emergency_contact(
+        os.path.join(ctx.project_root, SOS_FILE), name, number
+    ):
+        ctx.say(ctx.t("sos_contact_saved", name=name, number=number))
+    else:
+        ctx.say(ctx.t("sos_contact_how"))
+
+
+@command(["emergency", "sos", "madad"], "Emergency SOS (phone: SMS + location to a saved contact)")
+def sos_emergency(ctx, query):
+    # The laptop has no SMS or GPS. The phone build sends the SMS
+    # with the live location; this stays honest about that.
+    ctx.say(ctx.t("sos_not_on_laptop"))
+
+
+# ------------------------------------------------------------- habits
+
+
+def _parse_habit_name(query: str) -> str:
+    """Habit name from "habit exercise add karo" -> "exercise"."""
+    text = query
+    for word in ("habit", "aadat", "add karo", "track karo", "shuru karo", "add", "karo", "start"):
+        text = text.replace(word, " ")
+    return " ".join(text.split())
+
+
+def _parse_habit_done_name(query: str) -> str:
+    """Habit name from "aaj exercise ho gaya" -> "exercise"."""
+    text = query
+    for word in ("aaj", "today", "ho gaya", "ho gya", "done", "ho"):
+        text = text.replace(word, " ")
+    return " ".join(text.split())
+
+
+@command(["habit list", "meri habit", "my habits"], "List your habits and streaks")
+def habits_list(ctx, query):
+    path = os.path.join(ctx.project_root, HABITS_FILE)
+    names = list_habits(path)
+    if not names:
+        ctx.say(ctx.t("habit_list_empty"))
+        return
+    streaks = streaks_all(path)
+    items = ", ".join(
+        f"{name} ({streaks.get(name, 0)}-day streak)" for name in names
+    )
+    ctx.say(ctx.t("habit_list", items=items))
+
+
+@command(["streak", "meri streak"], "Show habit streaks")
+def habits_streaks(ctx, query):
+    streaks = streaks_all(os.path.join(ctx.project_root, HABITS_FILE))
+    if not streaks:
+        ctx.say(ctx.t("habit_list_empty"))
+        return
+    items = ", ".join(f"{name}: {days}" for name, days in streaks.items())
+    ctx.say(ctx.t("habit_streaks", items=items))
+
+
+@command(["ho gaya", "ho gya"], "Mark a habit done for today")
+def habit_done(ctx, query):
+    name = _parse_habit_done_name(query)
+    if not name:
+        name = ctx.ask("Which habit is done?").strip().lower()
+    if not name:
+        return
+    result = mark_done(os.path.join(ctx.project_root, HABITS_FILE), name)
+    if result is None:
+        ctx.say(ctx.t("habit_unknown", name=name))
+        return
+    ctx.say(ctx.t("habit_done", name=name, streak=result))
+
+
+@command(["habit", "aadat"], "Add a habit to track")
+def habit_add(ctx, query):
+    name = _parse_habit_name(query)
+    if not name:
+        name = ctx.ask("Which habit should I add?").strip().lower()
+    if not name:
+        return
+    if add_habit(os.path.join(ctx.project_root, HABITS_FILE), name):
+        ctx.say(ctx.t("habit_added", name=name))
+    else:
+        ctx.say(ctx.t("habit_exists", name=name))
+
+
+# ------------------------------------------------------------- diary
+
+
+@command(["diary", "din ka summary", "day summary", "aaj ka diary"], "Today's diary / day summary")
+def diary_today(ctx, query):
+    diary = build_diary(ctx.project_root)
+    # The diary has no per-part string keys by design: the parts are
+    # plain fragments (mostly numbers and names), joined into the
+    # diary_summary template.
+    parts = []
+    if diary["expense_count"]:
+        total = diary["expenses_today"]
+        total_text = f"{total:g}" if isinstance(total, (int, float)) else str(total)
+        parts.append(f"kharcha ₹{total_text} ({diary['expense_count']})")
+    if diary["pomodoros"]:
+        parts.append(f"{diary['pomodoros']} pomodoro")
+    if diary["habits_done"]:
+        parts.append(f"habit: {', '.join(diary['habits_done'])}")
+    if diary["reminders_fired"]:
+        parts.append(f"{diary['reminders_fired']} reminder")
+    if diary["deadlines_soon"]:
+        items = ", ".join(
+            f"{d.get('subject')} ({d.get('date')})" for d in diary["deadlines_soon"]
+        )
+        parts.append(f"deadline: {items}")
+    if not parts:
+        ctx.say(ctx.t("diary_empty"))
+        return
+    ctx.say(ctx.t("diary_summary", parts=", ".join(parts)))
+
+
+# ------------------------------------------------------------- train
+
+
+@command(["train", "pnr", "meri train", "my train"], "Train running status / PNR status (needs a provider API key)")
+def train_status(ctx, query):
+    # Save first: "my train pnr 1234567890" / "my train 14006" need no key.
+    pnr_match = PNR_RE.search(query)
+    if pnr_match and ("save" in query or "my train" in query or "meri train" in query):
+        try:
+            saved = save_my_train(ctx.project_root, pnr=pnr_match.group(1))
+        except OSError:
+            ctx.say(ctx.t("train_set_how"))
+            return
+        if saved.get("pnr"):
+            ctx.say(ctx.t("train_pnr_saved", pnr=pnr_match.group(1)))
+        else:
+            ctx.say(ctx.t("train_set_how"))
+        return
+    train_match = TRAIN_NO_RE.search(query)
+    if train_match and ("save" in query or "my train" in query or "meri train" in query):
+        try:
+            saved = save_my_train(ctx.project_root, train_no=train_match.group(1))
+        except OSError:
+            ctx.say(ctx.t("train_set_how"))
+            return
+        if saved.get("train_no"):
+            ctx.say(ctx.t("train_no_saved", train_no=train_match.group(1)))
+        else:
+            ctx.say(ctx.t("train_set_how"))
+        return
+    key = load_train_key(ctx.project_root)
+    if not key:
+        ctx.say(ctx.t("train_no_key"))
+        return
+    if pnr_match:
+        status = fetch_pnr_status(pnr_match.group(1), key)
+        if status is None:
+            ctx.say(ctx.t("train_fail"))
+            return
+        lines = pnr_reply_lines(status)
+        ctx.say(
+            ctx.t(
+                "train_status",
+                pnr=pnr_match.group(1),
+                lines=" ".join(lines) if lines else "no details",
+            )
+        )
+        return
+    if train_match:
+        today = datetime.date.today().strftime("%d-%m-%Y")
+        status = fetch_live_status(train_match.group(1), today, key)
+        if status is None:
+            ctx.say(ctx.t("train_fail"))
+            return
+        lines = " ".join(
+            part for part in (
+                status.get("train_name"),
+                status.get("train_no"),
+                status.get("position"),
+                status.get("current_station"),
+            ) if part
+        )
+        ctx.say(ctx.t("train_live", lines=lines or "no details"))
+        return
+    saved = load_my_train(ctx.project_root)
+    if saved.get("pnr"):
+        status = fetch_pnr_status(saved["pnr"], key)
+        if status is None:
+            ctx.say(ctx.t("train_fail"))
+            return
+        lines = pnr_reply_lines(status)
+        ctx.say(
+            ctx.t(
+                "train_status",
+                pnr=saved["pnr"],
+                lines=" ".join(lines) if lines else "no details",
+            )
+        )
+        return
+    if saved.get("train_no"):
+        today = datetime.date.today().strftime("%d-%m-%Y")
+        status = fetch_live_status(saved["train_no"], today, key)
+        if status is None:
+            ctx.say(ctx.t("train_fail"))
+            return
+        lines = " ".join(
+            part for part in (
+                status.get("train_name"),
+                status.get("train_no"),
+                status.get("position"),
+                status.get("current_station"),
+            ) if part
+        )
+        ctx.say(ctx.t("train_live", lines=lines or "no details"))
+        return
+    ctx.say(ctx.t("train_my_train_empty"))
+
+
+# ------------------------------------------------------------- quiz
+
+
+@command(["quiz", "sawal poocho", "mujhse sawal"], "Quiz mode / exam prep from local question banks")
+def quiz_mode(ctx, query):
+    quiz_dir = os.path.join(ctx.project_root, QUIZ_DIR)
+    subjects = list_subjects(quiz_dir)
+    if "banao" in query or "make" in query or "create" in query:
+        words = (
+            query.replace("quiz banao", " ")
+            .replace("banao", " ")
+            .replace("quiz", " ")
+            .replace("make", " ")
+            .replace("create", " ")
+            .split()
+        )
+        subject = words[0] if words else "new"
+        ctx.say(ctx.t("quiz_make_how", subject=subject))
+        return
+    if "kaun se" in query or "which" in query or "subjects" in query:
+        ctx.say(ctx.t("quiz_how", subjects=", ".join(subjects)))
+        return
+    subject = None
+    for name in subjects:
+        if name in query:
+            subject = name
+            break
+    if subject is None:
+        reply = ctx.ask("Which subject should I quiz you on?").strip().lower()
+        if not reply:
+            return
+        subject = reply
+    bank = load_bank(subject, quiz_dir)
+    if not bank:
+        ctx.say(
+            ctx.t(
+                "quiz_no_bank",
+                subject=subject,
+                subjects=", ".join(subjects),
+            )
+        )
+        return
+    session = QuizSession(subject, bank)
+    ctx._quiz = session
+    letters = "abcd"
+    empty_replies = 0
+    while not session.finished:
+        question = session.current()
+        options = " ".join(
+            f"{letters[i]}: {opt}" for i, opt in enumerate(question["options"])
+        )
+        reply = ctx.ask(
+            ctx.t(
+                "quiz_question",
+                number=session.index + 1,
+                total=session.total,
+                question=question["q"],
+                options=options,
+            )
+        )
+        reply = (reply or "").strip().lower()
+        if not reply:
+            # No answer heard (e.g. Telegram mode, where ask() cannot
+            # listen): ask once more, then stop instead of looping.
+            empty_replies += 1
+            if empty_replies >= 2:
+                ctx.say(ctx.t("quiz_stopped", score=session.score_line()))
+                return
+            ctx.say(ctx.t("quiz_no_answer"))
+            continue
+        empty_replies = 0
+        if reply in ("stop", "quit", "ruk", "band", "exit", "bas"):
+            ctx.say(ctx.t("quiz_stopped", score=session.score_line()))
+            return
+        correct, answer_text = session.answer(reply)
+        if correct:
+            ctx.say(ctx.t("quiz_correct"))
+        else:
+            ctx.say(ctx.t("quiz_wrong", answer=answer_text))
+    ctx.say(ctx.t("quiz_done", score=session.score_line()))
+
+
+# ------------------------------------------------------------- OCR
+
+
+def _extract_image_path(query: str) -> str | None:
+    """A file path mentioned in the query, when it exists."""
+    import re
+
+    match = re.search(r"([~\w\-/\\.]+\.(?:jpg|jpeg|png|bmp|webp))", query)
+    if not match:
+        return None
+    path = os.path.expanduser(match.group(1))
+    return path if os.path.isfile(path) else None
+
+
+def _photo_search_folders(ctx) -> list[str]:
+    home = os.path.expanduser("~")
+    return [
+        os.path.join(home, "Pictures"),
+        os.path.join(home, "Downloads"),
+        os.path.join(ctx.project_root, "screenshots"),
+        "/sdcard/DCIM/Camera",
+    ]
+
+
+@command(["read this photo", "is photo me kya", "photo me kya likha", "ocr", "photo padho", "read the photo"], "Read the text in a photo (Tesseract)")
+def ocr_photo(ctx, query):
+    if not tesseract_available():
+        ctx.say(ctx.t("ocr_no_tesseract"))
+        return
+    path = _extract_image_path(query)
+    if path is None:
+        # A file name in the query ("ocr note.jpg")?
+        name = query
+        for word in ("read this photo", "is photo me kya", "photo me kya likha", "photo padho", "read the photo", "ocr", "photo", "me", "kya", "likha", "hai", "padho", "read", "this"):
+            name = name.replace(word, " ")
+        name = " ".join(name.split()).strip()
+        if name:
+            path = find_image_file(
+                name, [ctx.project_root] + _photo_search_folders(ctx)
+            )
+    if path is None:
+        path = latest_photo(_photo_search_folders(ctx))
+    if path is None:
+        ctx.say(ctx.t("ocr_no_photo"))
+        return
+    result = ocr_image(path)
+    if result is None or not result.strip():
+        ctx.say(ctx.t("ocr_empty"))
+        return
+    text = result.strip()
+    ctx._last_ocr_text = text
+    ctx.say(ctx.t("ocr_result", text=text))
+
+
+@command(["translate it", "iska translate", "translate this text"], "Translate the last OCR text")
+def ocr_translate(ctx, query):
+    text = getattr(ctx, "_last_ocr_text", None)
+    if not text:
+        ctx.say(ctx.t("ocr_translate_no_text"))
+        return
+    has_devanagari = any("\u0900" <= ch <= "\u097f" for ch in text)
+    src, dst = ("hi", "en") if has_devanagari else ("en", "hi")
+    try:
+        with urllib.request.urlopen(
+            "https://api.mymemory.translated.net/get?q="
+            f"{quote_plus(text[:500])}&langpair={src}|{dst}",
+            timeout=10,
+        ) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        translated = parse_mymemory_response(data)
+    except Exception:
+        ctx.say(ctx.t("translate_fail"))
+        return
+    if not translated:
+        ctx.say(ctx.t("translate_fail"))
+        return
+    ctx.say(ctx.t("ocr_translated", text=translated))
+
+
+# ------------------------------------------------------------- snooze
+
+
+def _snooze(ctx, query):
+    """Snooze the reminder/alarm that just fired (v3.4.0)."""
+    last = getattr(ctx, "_last_fired", None)
+    if not last:
+        ctx.say(ctx.t("alarm_snooze_none"))
+        return
+    seconds = parse_timer(query) or 5 * 60
+    label = format_duration(seconds, ctx.lang)
+    text = last.get("text") or "reminder"
+
+    def _fire():
+        ctx._last_fired = {"kind": "snooze", "text": text}
+        ctx.say(ctx.t("reminder_fired", task=text))
+
+    timer = threading.Timer(seconds, _fire)
+    timer.daemon = True  # never block exiting the program
+    timer.start()
+    ctx.say(ctx.t("alarm_snoozed", label=label))
+
+
+@command(["snooze"], "Snooze the last reminder/alarm (default 5 minutes)")
+def snooze(ctx, query):
+    _snooze(ctx, query)
+
+
+# ------------------------------------------------------------- nudges
+
+
+def _nudges_toggle(ctx, query):
+    """Switch proactive nudges on/off (v3.4.0)."""
+    if "off" in query or "stop" in query:
+        ctx.nudges_enabled = False
+        ctx.say(ctx.t("nudges_off"))
+    else:
+        ctx.nudges_enabled = True
+        ctx.say(ctx.t("nudges_on"))
+
+
+@command(["nudges on", "nudges off", "nudge on", "nudge off"], "Turn proactive nudges on/off")
+def nudges_toggle(ctx, query):
+    _nudges_toggle(ctx, query)
+
+
+# ------------------------------------------------------------- Telegram
+
+
+@command(["telegram"], "Start/stop Peter on Telegram")
+def telegram_toggle(ctx, query):
+    if "off" in query or "stop" in query:
+        stopper = getattr(ctx, "stop_telegram", None)
+        if callable(stopper):
+            stopper()
+        else:
+            ctx.say(ctx.t("telegram_stopped"))
+        return
+    starter = getattr(ctx, "start_telegram", None)
+    if callable(starter):
+        starter()
+    else:
+        ctx.say(ctx.t("telegram_no_token"))
+
+
+# ------------------------------------------------------------- YouTube stats
+
+
+@command(["subscriber", "channel stats"], "YouTube channel stats (needs a YouTube API key)")
+def youtube_stats(ctx, query):
+    key = load_youtube_api_key(ctx.project_root)
+    if not key:
+        ctx.say(ctx.t("youtube_no_key"))
+        return
+    stats = fetch_channel_stats(CHANNEL_ID, key)
+    if stats is None:
+        ctx.say(ctx.t("youtube_fail"))
+        return
+    subs = stats.get("subscribers")
+    views = stats.get("views")
+    videos = stats.get("videos")
+    fmt = lambda value: f"{value:,}" if isinstance(value, int) else "unknown"
+    title = stats.get("title") or "alex-plays"
+    if subs is None:
+        ctx.say(
+            ctx.t(
+                "youtube_stats_hidden",
+                title=title,
+                views=fmt(views),
+                videos=fmt(videos),
+            )
+        )
+        return
+    ctx.say(
+        ctx.t(
+            "youtube_stats",
+            title=title,
+            subscribers=fmt(subs),
+            views=fmt(views),
+            videos=fmt(videos),
+        )
+    )
+
+
+# ------------------------------------------------------------- Gmail
+
+
+@command(["unread", "kitne email", "mere email", "email aaye", "email dikhao", "inbox"], "Unread Gmail count (needs app-password setup)")
+def gmail_unread(ctx, query):
+    creds = load_gmail_creds(ctx.project_root)
+    if creds is None:
+        ctx.say(ctx.t("gmail_no_creds"))
+        return
+    client = GmailClient(creds["email"], creds["app_password"])
+    try:
+        count = client.unread_count()
+        if count is None:
+            ctx.say(ctx.t("gmail_fail"))
+            return
+        if count == 0:
+            ctx.say(ctx.t("gmail_none"))
+            return
+        if "dikhao" in query or "show" in query or "latest" in query:
+            latest = client.latest_unread(3) or []
+            items = "; ".join(
+                f"{m.get('from')} — {m.get('subject')}" for m in latest
+            )
+            ctx.say(ctx.t("gmail_latest", items=items or "none"))
+        else:
+            ctx.say(ctx.t("gmail_unread", count=count))
+    finally:
+        client.close()
+
+
+# ------------------------------------------------------------- battery saver
+
+
+def _battery_saver_command(ctx, query):
+    """Battery saver on/off/status (v3.4.0). Called from system_status."""
+    setter = getattr(ctx, "set_battery_saver", None)
+    if "off" in query:
+        if callable(setter):
+            setter(False)
+        else:
+            ctx.battery_saver = False
+        ctx.say(ctx.t("battery_saver_off"))
+    elif "on" in query:
+        if callable(setter):
+            setter(True)
+        else:
+            ctx.battery_saver = True
+        ctx.say(ctx.t("battery_saver_on"))
+    else:
+        state = getattr(ctx, "battery_saver", False)
+        ctx.say(ctx.t("battery_saver_status", state="on" if state else "off"))

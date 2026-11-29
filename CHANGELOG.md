@@ -2,10 +2,136 @@
 
 All notable changes to Peter are documented here.
 
+## 3.4.0 — 30 Nov 2026 (laptop + phone)
+
+All 12 improvements Alex ordered on 30 Nov 2026 ("Sab kuch bana do").
+Full suite: 436 passed + 3 skipped (was 314 passed + 3 skipped).
+Laptop: 61 new tests in `tests/test_v34.py`. Phone: 61 new tests in
+`tests/test_android_v34.py`. The phone script grew from 7,017 to
+9,445 lines; the laptop side is 12 new modules in `peter/`.
+
+- **Train status by voice (item 1):** "meri train kahan hai" / PNR
+  status / running status. No free no-key train source works — tested
+  live from this VM on 30 Nov 2026: etrain.info 404 on both URL
+  patterns, confirmtkt public API 404, railwayapi without a key
+  unreachable, ixigo 403. So the provider is key-based RailwayAPI v2
+  (free key from railwayapi.com, stored in local-only `train_key.txt`
+  or `PETER_TRAIN_API_KEY`, never in the repo). "Meri train" reads a
+  saved PNR from local-only `my_train.json` (gitignored; example:
+  `my_train.example.json` with the placeholder PNR 1234567890).
+  Saving the PNR/train number needs no key. New: `peter/train.py`
+  (laptop) + the same logic inline in `peter_android.py`. Live PNR
+  data depends on the provider and may be delayed.
+- **Quiz mode / exam prep (item 2):** "mujhse DBMS ke sawal poocho"
+  — Peter asks questions one by one from a local bank (`quiz/*.json`),
+  checks the spoken/typed answer (letter, number or the answer text),
+  says right/wrong with the correct answer, and keeps a score. Starter
+  banks ship for his BCA subjects: DBMS, Computer Networks, Python —
+  10 standard-syllabus questions each, written for this release.
+  "quiz banao <subject>" explains the bank format so he can extend
+  it. Known quirk, same on both devices: the loose matcher also
+  accepts a single letter that appears inside the correct answer text
+  (e.g. "b" matches "database…") — documented in the tests, not
+  hidden. New: `peter/quiz.py`, `quiz/dbms.json`,
+  `quiz/networks.json`, `quiz/python.json`.
+- **Photo OCR (item 3):** "is photo me kya likha hai" — reads the
+  text from the latest camera photo or a file path he gives, using
+  Tesseract (`pkg install tesseract` on Termux; `tesseract` binary or
+  `pytesseract` on the laptop), speaks the text back, and "translate
+  karo" translates it with the existing translate skill. Tested in
+  this VM with a real generated image (tesseract 5.3.4 installed here)
+  and read back exactly. Phone: needs `pkg install tesseract` on
+  first run — stated plainly, not claimed as verified. New:
+  `peter/ocr.py`.
+- **Emergency SOS (item 4):** "emergency" / "SOS" / "madad" — on the
+  phone, a REAL SMS with his live GPS location
+  (`termux-location` + `termux-sms-send`) to a saved emergency contact
+  ("emergency contact <name> <number>", local-only
+  `emergency_contact.json`, gitignored). One spoken confirmation
+  ("emergency SMS bheju?") by default; "abhi bhejo" skips it. SOS is
+  NOT PIN-gated — that would defeat its purpose — and this tradeoff is
+  documented in the code and both READMEs. SMS text is never logged
+  or spoken. Laptop: not applicable (no SMS/location) — it says so in
+  help. New: `peter/sos.py`.
+- **Snooze + recurring alarms (item 5):** "5 minute baad phir yaad
+  dilana" snoozes the reminder/alarm that just fired; "roz subah 7
+  baje alarm" creates a daily recurring alarm in local-only
+  `alarms.json`; "mere alarm dikhao" lists them, "alarm band karo"
+  cancels. Phone fires via the Termux:API notification path, laptop
+  via its timer path; both fire only while Peter is running. New:
+  `peter/alarms.py`.
+- **Habit tracker + daily diary (item 6):** "habit <name> add karo" /
+  "aaj exercise ho gaya" tracks habits in local-only `habits.json`
+  with streaks ("meri streak dikhao"); "aaj ka diary" / "din ka
+  summary" speaks the day built from expenses + study pomodoros +
+  reminders done + habits done + deadlines soon. New: `peter/habits.py`,
+  `peter/diary.py`. Habits + alarms ride along in laptop-phone sync
+  (merge by content; old sync files still import).
+- **Proactive nudges (item 7):** while Peter runs, a background check
+  every ~30 seconds watches the timetable and deadlines and speaks at
+  the right moment ("kal exam hai, revise kar lo", "30 minute me
+  class hai", "parson assignment due hai"). Voice mode only, never
+  `--text` mode; each nudge fires at most once a day; "nudges band
+  karo" turns them off. The check is cheap date arithmetic over local
+  files. New: `peter/nudges.py`.
+- **Peter on Telegram (item 8):** optional interface (`--telegram`
+  flag / "telegram on") — a stdlib long-polling Bot API client (no
+  heavy framework) that routes incoming text messages to Peter's
+  command handler and replies with Peter's answers. Token from
+  local-only `telegram_token.txt` or env, never in the repo. It must
+  NOT clash with his existing @alex_bot — he needs a SEPARATE bot
+  from BotFather (documented in the code and both READMEs). Text
+  first; voice notes reply "not supported yet". Tested with mocked
+  HTTP. New: `peter/telegram_bot.py`.
+- **YouTube stats by voice (item 9):** "mere kitne subscriber hain" /
+  "channel stats" — YouTube Data API v3, key opt-in from local-only
+  `youtube_key.txt` or env, off by default; without a key Peter
+  explains how to add one. Returns subscribers/views/videos for his
+  alex-plays channel (`UC0000000000000000000000`); hidden subscriber counts
+  are handled. Tested with mocked HTTP. New: `peter/youtube_stats.py`.
+- **Gmail by voice (item 10):** "mere kitne email aaye" / "email
+  dikhao" — unread count plus sender+subject of the latest 3, via
+  IMAP with credentials from local-only `gmail_creds.json` (never in
+  the repo, never logged, headers only, never bodies) — Google app
+  password route (needs 2FA on his account), documented step by step
+  in both READMEs. Off by default. Tested with fake IMAP only — the
+  live login cannot be tested in this VM, so it is marked "needs his
+  setup on first run", not claimed as verified. New: `peter/gmail.py`.
+- **Fast startup + battery saver (item 11):** heavy modules (vosk,
+  piper, onnxruntime, webrtcvad, hotword model) are now lazy-loaded
+  only when first used. Measured in this VM: laptop
+  `main.py --version` ~0.33 s before → ~0.20 s after (3-run average
+  0.194 s); phone `peter_android.py --help` ~0.289 s before →
+  ~0.30 s after (3-run average 0.299 s) — no regression on the phone,
+  where the script was already stdlib-only at import time. Battery
+  saver (`--battery-saver` / "battery saver on", auto-suggested when
+  battery < 20% via `termux-battery-status` on the phone): wake word
+  off, nudges off, short (first-sentence) replies, no background TTS
+  preload.
+- **Multi-turn conversation (item 12):** the last ~6 turns stay in
+  session memory; follow-ups resolve before translation — "aur
+  batao" repeats the last real command, "usko yaad rakhna" remembers
+  the last mentioned topic via the existing remember-this path,
+  "wahan ka mausam" asks the weather for the last city. Exact-phrase
+  matching only, so "remember that my favourite colour is blue" is
+  NOT swallowed as a follow-up. Session-only, never persisted. New:
+  `peter/conversation.py`.
+- **Strings:** all new replies exist in English + Hindi + Bhojpuri
+  (parity verified by `test_strings.py`); the phone has 92 new keys
+  plus a few phone-side extras. A stale `telegram_off` key reference
+  in `peter/skills.py` was fixed to `telegram_stopped` during review.
+- **Local-only files (new, gitignored):** `my_train.json`,
+  `train_key.txt`, `emergency_contact.json`, `habits.json`,
+  `alarms.json`, `telegram_token.txt`, `youtube_key.txt`,
+  `gmail_creds.json`. No phone number, DOB, contact name/number, SMS
+  text, expense note, PNR, token or key appears in any pushed file —
+  only the placeholder PNR 1234567890 and the pre-existing
+  9876543210 example number in WhatsApp strings.
+
 ## 3.3.0 — 30 Nov 2026 (laptop + phone)
 
 All 11 improvements Alex ordered on 29 Nov 2026 ("Sab kuch bana do").
-Full suite: 255 passed + 3 skipped (was 212).
+Full suite: 314 passed + 3 skipped (was 212).
 
 - **Real "Hey Peter" hotword model (item 1):** OpenWakeWord integration
   (`peter/hotword.py`) with a trained model that SHIPS in the repo as

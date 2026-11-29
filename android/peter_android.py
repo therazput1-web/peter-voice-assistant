@@ -40,6 +40,12 @@ Honest limits (also in android/README.md):
 - Fetched content (news headlines, Wikipedia text, web answers, English
   jokes) stays in its source language; only Peter's own replies are
   translated.
+- v3.4.0: train status needs a provider API key (free no-key sources
+  were tested 30 Nov 2026 and all fail); photo OCR needs one install
+  (`pkg install tesseract`); emergency SOS sends a real SMS with live
+  location and is NOT PIN-gated by design; Telegram needs its own bot
+  from BotFather (NOT the existing @alex_bot); YouTube stats and
+  Gmail need their own key / app password (see android/README.md).
 """
 
 from __future__ import annotations
@@ -47,6 +53,10 @@ from __future__ import annotations
 import argparse
 import datetime
 import difflib
+import email
+import email.header
+import email.utils
+import imaplib
 import html
 import http.server
 import json
@@ -67,7 +77,7 @@ import xml.etree.ElementTree as ET
 from logging.handlers import RotatingFileHandler
 from urllib.parse import quote_plus, urlencode
 
-__version__ = "3.3.0"
+__version__ = "3.4.0"
 __author__ = "Alex Sharma"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -450,6 +460,99 @@ STRINGS = {
         'sms_reply_how': 'किसको जवाब दूँ? पहले कोई मैसेज पढ़िए — जैसे कहें, मेरे message padho।',
         'sms_sent': 'मैसेज भेज दिया।',
         'sms_send_failed': 'माफ़ कीजिए, मैं मैसेज भेज नहीं पाया: {error}।',
+        # v3.4.0
+        'train_no_key': 'ट्रेन स्टेटस के लिए API key चाहिए। train_key.txt में key डालिए (railwayapi.com से फ्री key मिलती है) या PETER_TRAIN_API_KEY सेट कीजिए, फिर दोबारा पूछिए।',
+        'train_my_train_empty': 'आपकी ट्रेन अभी सहेजी नहीं है। कहिए: my train PNR और फिर अपना 10 अंकों का PNR, या my train और फिर ट्रेन नंबर।',
+        'train_pnr_saved': 'सहेज लिया। आपकी ट्रेन का PNR {pnr} है।',
+        'train_no_saved': 'सहेज लिया। आपकी ट्रेन का नंबर {train_no} है।',
+        'train_set_how': 'कहिए: my train PNR और फिर अपना 10 अंकों का PNR, या my train और फिर ट्रेन नंबर।',
+        'train_status': 'PNR {pnr} की ट्रेन स्टेटस: {lines}।',
+        'train_live': 'लाइव स्टेटस: {lines}।',
+        'train_fail': 'माफ़ कीजिए, अभी ट्रेन स्टेटस नहीं ला पाया। सर्वर में दिक्कत हो सकती है — थोड़ी देर में फिर पूछिए।',
+        'train_no_pnr': 'PNR अभी सहेजा नहीं है। कहिए: my train PNR और फिर अपना 10 अंकों का PNR।',
+        'train_no_train': 'ट्रेन नंबर अभी सहेजा नहीं है। कहिए: my train और फिर ट्रेन नंबर।',
+        'quiz_no_bank': 'मेरे पास {subject} के सवाल अभी नहीं हैं। मेरे पास ये हैं: {subjects}।',
+        'quiz_how': 'कहिए: quiz me on DBMS — मैं एक-एक करके सवाल पूछूँगा। मेरे पास ये विषय हैं: {subjects}।',
+        'quiz_question': 'सवाल {number} / {total}: {question} {options}।',
+        'quiz_correct': 'सही जवाब!',
+        'quiz_wrong': 'गलत। सही जवाब है: {answer}।',
+        'quiz_done': 'क्विज़ खत्म! आपका स्कोर: {score}।',
+        'quiz_stopped': 'क्विज़ रुक गई। आपका स्कोर था: {score}।',
+        'quiz_make_how': 'नया विषय जोड़ने के लिए quiz/{subject}.json फाइल बनाइए — DBMS वाली फाइल जैसा, हर सवाल में q, चार options और answer नंबर चाहिए। README देखिए।',
+        'quiz_no_answer': 'जवाब सुनाई नहीं दिया — a, b, c या d कहिए, या जवाब ही बोलिए।',
+        'ocr_no_tesseract': 'फोटो पढ़ने के लिए Tesseract चाहिए। फोन पर चलाइए: pkg install tesseract। फिर दोबारा पूछिए।',
+        'ocr_no_photo': 'मुझे कोई फोटो नहीं मिली। कहिए: read this photo, या फाइल का नाम बताइए।',
+        'ocr_result': 'फोटो में लिखा है: {text}। ट्रांसलेट करने के लिए कहिए: translate it।',
+        'ocr_empty': 'इस फोटो में कोई अक्षर पढ़ नहीं पाया। साफ़ रोशनी वाली साफ़ फोटो आज़माइए।',
+        'ocr_translate_no_text': 'अभी कोई फोटो वाला टेक्स्ट नहीं है जिसे ट्रांसलेट करूँ। पहले फोटो पढ़वाइए।',
+        'ocr_translated': 'अनुवाद: {text}।',
+        'sos_no_contact': 'इमरजेंसी कॉन्टैक्ट अभी सहेजा नहीं है। कहिए: emergency contact और फिर नाम और नंबर।',
+        'sos_contact_saved': 'इमरजेंसी कॉन्टैक्ट सहेज लिया: {name}, {number}।',
+        'sos_contact_how': 'कहिए: emergency contact और फिर नाम और 10 अंकों का नंबर — जैसे: emergency contact mom 1111111111।',
+        'sos_confirm': 'क्या {name} को आपकी लोकेशन के साथ इमरजेंसी SMS भेजूँ? भेजने के लिए yes कहिए, रद्द करने के लिए no।',
+        'sos_sent': '{name} को इमरजेंसी SMS भेज दिया।',
+        'sos_cancelled': 'ठीक है, मैंने कुछ नहीं भेजा।',
+        'sos_no_location': 'आपकी लोकेशन नहीं मिली, इसलिए SMS बिना लोकेशन के जाएगा।',
+        'sos_not_on_laptop': 'इमरजेंसी SMS के लिए फोन चाहिए — लैपटॉप में SMS या GPS नहीं है। फोन पर कहिए: emergency।',
+        'sos_no_sms': 'SMS नहीं भेज पाया। जाँचिए कि इस डिवाइस से मैसेज भेजा जा सकता है।',
+        'alarm_daily_set': 'रोज़ का अलार्म {time} पर लग गया। हर दिन {time} पर जगाऊँगा।',
+        'alarm_daily_list': 'आपके रोज़ के अलार्म: {items}।',
+        'alarm_daily_empty': 'आपके कोई रोज़ के अलार्म नहीं लगे हैं।',
+        'alarm_daily_cancelled': '{time} वाला रोज़ का अलार्म बंद कर दिया।',
+        'alarm_daily_none': '{time} पर कोई रोज़ का अलार्म नहीं है।',
+        'alarm_snooze_none': 'अभी स्नूज़ करने के लिए कुछ नहीं है।',
+        'alarm_daily_how': 'कहिए: roz subah 7 baje alarm — मैं हर दिन 7 बजे जगाऊँगा।',
+        'habit_added': 'आदत जोड़ दी: {name}।',
+        'habit_exists': '{name} पहले से आपकी आदतों में है।',
+        'habit_how': 'कहिए: habit exercise add karo, या: aaj exercise ho gaya।',
+        'habit_done': 'हो गया! आज के लिए {name} पूरा हुआ। आपकी स्ट्रीक {streak} दिन की है।',
+        'habit_unknown': 'मेरे पास {name} नाम की कोई आदत नहीं है। आदतें देखने के लिए कहिए: habit list।',
+        'habit_streak': '{name}: लगातार {streak} दिन।',
+        'habit_streaks': 'आपकी स्ट्रीक: {items}।',
+        'habit_streaks_empty': 'अभी कोई आदत नहीं है। कहिए: habit exercise add karo।',
+        'habit_list': 'आपकी आदतें: {items}।',
+        'habit_list_empty': 'अभी कोई आदत नहीं है। कहिए: habit exercise add karo।',
+        'diary_summary': 'आज की डायरी: {parts}।',
+        'diary_empty': 'आज की डायरी में अभी कुछ नहीं है — न खर्चा, न पढ़ाई, न आदत पूरी। दिन अभी बाकी है!',
+        'nudges_on': 'प्रोएक्टिव nudges ऑन हैं। चलते रहते मैं क्लास, डेडलाइन और एग्ज़ाम के बारे में याद दिलाऊँगा।',
+        'nudges_off': 'प्रोएक्टिव nudges बंद हैं।',
+        'nudge_exam_tomorrow': 'कल {subject} का एग्ज़ाम है — आज रिवाइज़ कर लो!',
+        'nudge_exam_today': 'आज {subject} का एग्ज़ाम है — all the best!',
+        'nudge_class_soon': '{subject} की क्लास {minutes} मिनट में है।',
+        'nudge_deadline_today': 'आज {subject} की डेडलाइन है!',
+        'nudge_deadline_soon': '{subject} की डेडलाइन {days} दिन में है।',
+        'telegram_no_token': 'Telegram के लिए पहले bot token चाहिए। telegram_token.txt में डालिए या PETER_TELEGRAM_TOKEN सेट कीजिए — BotFather से नया bot बनाइए, अपना @alex_bot नहीं।',
+        'telegram_started': 'Peter अब Telegram पर भी है। Bot को मैसेज कीजिए, मैं वहाँ जवाब दूँगा।',
+        'telegram_stopped': 'Telegram बंद है।',
+        'youtube_no_key': 'YouTube stats के लिए API key चाहिए। youtube_key.txt में डालिए (Google Cloud Console से फ्री key) या PETER_YOUTUBE_API_KEY सेट कीजिए।',
+        'youtube_stats': '{title}: {subscribers} सब्सक्राइबर, {views} व्यूज़, {videos} वीडियो।',
+        'youtube_stats_hidden': '{title}: {views} व्यूज़, {videos} वीडियो। सब्सक्राइबर संख्या छिपी हुई है।',
+        'youtube_fail': 'माफ़ कीजिए, अभी आपके चैनल के stats नहीं ला पाया।',
+        'gmail_no_creds': 'Gmail के लिए पहले app password चाहिए। gmail_creds.json में अपनी ईमेल और app password डालिए — app password बनाने का तरीका README में है।',
+        'gmail_unread': 'आपके {count} unread ईमेल हैं।',
+        'gmail_none': 'कोई unread ईमेल नहीं है। इनबॉक्स खाली!',
+        'gmail_latest': 'ताज़ा unread: {items}।',
+        'gmail_fail': 'माफ़ कीजिए, अभी Gmail नहीं देख पाया। इंटरनेट और app password जाँचिए।',
+        'battery_saver_on': 'बैटरी सेवर ऑन है: wake word बंद, nudges बंद, और मैं छोटे जवाब दूँगा।',
+        'battery_saver_off': 'बैटरी सेवर बंद है।',
+        'battery_saver_low': 'बैटरी {percent} प्रतिशत है। क्या बैटरी सेवर ऑन कर दूँ?',
+        'battery_saver_status': 'बैटरी सेवर {state} है।',
+        'followup_remembered': 'ठीक है, मैं याद रखूँगा कि {topic}।',
+        'followup_no_topic': 'इस बातचीत में याद रखने के लिए अभी कुछ नहीं है।',
+        'followup_no_last': 'आगे बढ़ने के लिए अभी कुछ नहीं है — पहले मुझसे कुछ पूछिए।',
+        'quiz_which_subject': 'किस विषय पर? DBMS, Networks या Python कहिए।',
+        'quiz_subjects': 'मेरे पास इन विषयों के क्विज़ हैं: {subjects}।',
+        'ocr_failed': 'माफ़ कीजिए, ये फोटो पढ़ नहीं पाया। साफ़ फोटो आज़माइए।',
+        'translate_fail': 'माफ़ कीजिए, अनुवाद नहीं हो पाया। थोड़ी देर में फिर कोशिश कीजिए।',
+        'sos_contact_failed': 'माफ़ कीजिए, ये कॉन्टैक्ट सहेज नहीं पाया। नाम और 10 अंकों का नंबर कहिए।',
+        'snooze_set': 'ठीक है, {label} बाद फिर याद दिलाऊँगा।',
+        'snooze_fired': 'फिर से याद दिला रहा हूँ: {text}।',
+        'snooze_none': 'अभी स्नूज़ करने के लिए कुछ नहीं है।',
+        'diary_expenses': '{count} खर्चों में {total} रुपये खर्च हुए',
+        'diary_study': '{count} फोकस सेशन',
+        'diary_habits': 'आदतें पूरी हुईं: {items}',
+        'diary_reminders': '{count} रिमाइंडर बजे',
+        'diary_deadlines': 'जल्द की डेडलाइन: {items}',
     },
     "en": {
         'greeting': '{part}, {name}. I am Peter, your phone assistant. How can I help you?',
@@ -750,6 +853,99 @@ STRINGS = {
         'sms_reply_how': 'Reply to whom? Read a message first — say, read my messages.',
         'sms_sent': 'Message sent.',
         'sms_send_failed': 'Sorry, I could not send the message: {error}.',
+        # v3.4.0
+        'train_no_key': 'Train status needs an API key. Add it to train_key.txt (a free key from railwayapi.com) or set PETER_TRAIN_API_KEY, then ask again.',
+        'train_my_train_empty': "I don't have your train saved yet. Say: my train PNR followed by your 10 digit PNR, or my train followed by the train number.",
+        'train_pnr_saved': 'Saved. Your train PNR is {pnr}.',
+        'train_no_saved': 'Saved. Your train number is {train_no}.',
+        'train_set_how': 'Say: my train PNR followed by your 10 digit PNR, or my train followed by the train number.',
+        'train_status': 'Train status for PNR {pnr}: {lines}.',
+        'train_live': 'Live status: {lines}.',
+        'train_fail': 'Sorry, I could not get the train status right now. The provider may be down — try again in a bit.',
+        'train_no_pnr': "I don't have a PNR saved. Say: my train PNR followed by your 10 digit PNR.",
+        'train_no_train': "I don't have a train number saved. Say: my train followed by the train number.",
+        'quiz_no_bank': "I don't have questions for {subject} yet. I have: {subjects}.",
+        'quiz_how': 'Say: quiz me on DBMS, and I will ask questions one by one. I have these subjects: {subjects}.',
+        'quiz_question': 'Question {number} of {total}: {question} {options}.',
+        'quiz_correct': 'Correct!',
+        'quiz_wrong': 'Wrong. The correct answer is {answer}.',
+        'quiz_done': 'Quiz over! Your score: {score}.',
+        'quiz_stopped': 'Quiz stopped. Your score was {score}.',
+        'quiz_make_how': 'To add a subject, make a file quiz/{subject}.json with questions like the DBMS bank — each question needs q, four options and the answer number. See the README.',
+        'quiz_no_answer': 'I did not hear an answer — say a, b, c or d, or the answer itself.',
+        'ocr_no_tesseract': 'Photo reading needs Tesseract. On your phone run: pkg install tesseract. Then ask again.',
+        'ocr_no_photo': 'I could not find a photo. Say: read this photo, or give me the file name.',
+        'ocr_result': 'The photo says: {text}. Say: translate it, and I will translate this text.',
+        'ocr_empty': 'I could not read any text in that photo. Try a clearer photo with good light.',
+        'ocr_translate_no_text': 'I have no photo text to translate yet. Read a photo first.',
+        'ocr_translated': 'Translated: {text}.',
+        'sos_no_contact': "I don't have an emergency contact saved. Say: emergency contact followed by a name and number.",
+        'sos_contact_saved': 'Emergency contact saved: {name}, {number}.',
+        'sos_contact_how': 'Say: emergency contact followed by a name and a 10 digit number — for example, emergency contact mom 1111111111.',
+        'sos_confirm': 'Should I send an emergency SMS with your location to {name}? Say yes to send, or no to cancel.',
+        'sos_sent': 'Emergency SMS sent to {name}.',
+        'sos_cancelled': 'Okay, I did not send anything.',
+        'sos_no_location': 'I could not get your location, so the SMS will go without it.',
+        'sos_not_on_laptop': 'Emergency SMS needs a phone — the laptop has no SMS or GPS. On your phone, say: emergency.',
+        'sos_no_sms': 'I could not send the SMS. Check that messages can be sent from this device.',
+        'alarm_daily_set': 'Daily alarm set for {time}. I will wake you every day at {time}.',
+        'alarm_daily_list': 'Your daily alarms: {items}.',
+        'alarm_daily_empty': 'You have no daily alarms set.',
+        'alarm_daily_cancelled': 'Daily alarm at {time} cancelled.',
+        'alarm_daily_none': 'There is no daily alarm at {time}.',
+        'alarm_snooze_none': 'There is nothing to snooze right now.',
+        'alarm_daily_how': 'Say: roz subah 7 baje alarm, and I will wake you every day at 7.',
+        'habit_added': 'Habit added: {name}.',
+        'habit_exists': '{name} is already in your habits.',
+        'habit_how': 'Say: habit exercise add karo, or: aaj exercise ho gaya.',
+        'habit_done': 'Done! {name} is marked for today. Your streak is {streak} days.',
+        'habit_unknown': "I don't have a habit called {name}. Say: habit list, to see your habits.",
+        'habit_streak': '{name}: {streak} days in a row.',
+        'habit_streaks': 'Your streaks: {items}.',
+        'habit_streaks_empty': 'You have no habits yet. Say: habit exercise add karo.',
+        'habit_list': 'Your habits: {items}.',
+        'habit_list_empty': 'You have no habits yet. Say: habit exercise add karo.',
+        'diary_summary': "Today's diary: {parts}.",
+        'diary_empty': "Nothing in today's diary yet — no expenses, no study sessions, no habits done. The day is young!",
+        'nudges_on': 'Proactive nudges are on. I will remind you about classes, deadlines and exams while I run.',
+        'nudges_off': 'Proactive nudges are off.',
+        'nudge_exam_tomorrow': 'Kal {subject} ka exam hai — aaj revise kar lo!',
+        'nudge_exam_today': 'Aaj {subject} ka exam hai — all the best!',
+        'nudge_class_soon': '{subject} ki class {minutes} minute me hai.',
+        'nudge_deadline_today': 'Aaj {subject} ki deadline hai!',
+        'nudge_deadline_soon': '{subject} ki deadline {days} din me hai.',
+        'telegram_no_token': 'Telegram needs a bot token first. Add it to telegram_token.txt or set PETER_TELEGRAM_TOKEN — use a new bot from BotFather, not your @alex_bot.',
+        'telegram_started': 'Peter is now on Telegram too. Message the bot and I will answer there.',
+        'telegram_stopped': 'Telegram is off.',
+        'youtube_no_key': 'YouTube stats need an API key. Add it to youtube_key.txt (a free key from Google Cloud Console) or set PETER_YOUTUBE_API_KEY.',
+        'youtube_stats': '{title}: {subscribers} subscribers, {views} views, {videos} videos.',
+        'youtube_stats_hidden': '{title}: {views} views, {videos} videos. Subscriber count is hidden.',
+        'youtube_fail': 'Sorry, I could not fetch your channel stats right now.',
+        'gmail_no_creds': 'Gmail needs an app password first. Add your email and app password to gmail_creds.json — the README explains how to make an app password.',
+        'gmail_unread': 'You have {count} unread emails.',
+        'gmail_none': 'No unread emails. Inbox zero!',
+        'gmail_latest': 'Latest unread: {items}.',
+        'gmail_fail': 'Sorry, I could not check Gmail right now. Check your internet and the app password.',
+        'battery_saver_on': 'Battery saver is on: wake word off, nudges off, and I will keep replies short.',
+        'battery_saver_off': 'Battery saver is off.',
+        'battery_saver_low': 'Battery is at {percent} percent. Should I turn battery saver on?',
+        'battery_saver_status': 'Battery saver is {state}.',
+        'followup_remembered': 'Okay, I will remember that {topic}.',
+        'followup_no_topic': "I don't have anything to remember from this chat yet.",
+        'followup_no_last': 'There is nothing to continue from — ask me something first.',
+        'quiz_which_subject': 'Which subject? Say DBMS, Networks or Python.',
+        'quiz_subjects': 'I have quizzes for: {subjects}.',
+        'ocr_failed': 'Sorry, I could not read that photo. Try a clearer photo.',
+        'translate_fail': 'Sorry, the translation failed. Try again in a bit.',
+        'sos_contact_failed': 'Sorry, I could not save that contact. Say a name and a 10-digit number.',
+        'snooze_set': 'Okay, I will remind you again in {label}.',
+        'snooze_fired': 'Reminder again: {text}.',
+        'snooze_none': 'There is nothing to snooze right now.',
+        'diary_expenses': 'spent {total} rupees in {count} expenses',
+        'diary_study': '{count} focus sessions',
+        'diary_habits': 'habits done: {items}',
+        'diary_reminders': '{count} reminders fired',
+        'diary_deadlines': 'deadlines soon: {items}',
     },
     "bho": {
         'greeting': '{part}, {name}. Hum Peter hain, tohar phone assistant. Ka madad kari?',
@@ -1050,6 +1246,99 @@ STRINGS = {
         'sms_reply_how': 'Keke jawaab di? Pahile koi message padha — jaise kaha, mere message padho.',
         'sms_sent': 'Message bhej dihal.',
         'sms_send_failed': 'Maaf kara, hum message bhej na paili: {error}.',
+        # v3.4.0
+        'train_no_key': 'Train status khatir API key chahi. train_key.txt me key daala (railwayapi.com se free key milat) ya PETER_TRAIN_API_KEY set kara, phir dobara puchha.',
+        'train_my_train_empty': 'Tohar train abhi sahajal na ba. Kaha: my train PNR aur phir tohar 10 anka ke PNR, ya my train aur phir train number.',
+        'train_pnr_saved': 'Sahaj lihal. Tohar train ke PNR {pnr} ba.',
+        'train_no_saved': 'Sahaj lihal. Tohar train ke number {train_no} ba.',
+        'train_set_how': 'Kaha: my train PNR aur phir tohar 10 anka ke PNR, ya my train aur phir train number.',
+        'train_status': 'PNR {pnr} ke train status: {lines}.',
+        'train_live': 'Live status: {lines}.',
+        'train_fail': 'Maaf kara, abhi train status na la paili. Server me dikkat ho sakat — thora der me phir puchha.',
+        'train_no_pnr': 'PNR abhi sahajal na ba. Kaha: my train PNR aur phir tohar 10 anka ke PNR.',
+        'train_no_train': 'Train number abhi sahajal na ba. Kaha: my train aur phir train number.',
+        'quiz_no_bank': 'Humra paas {subject} ke sawal abhi na ba. Humra paas ih ba: {subjects}.',
+        'quiz_how': 'Kaha: quiz me on DBMS — hum ek ek kaike sawal puchhab. Humra paas ih subject ba: {subjects}.',
+        'quiz_question': 'Sawal {number} / {total}: {question} {options}.',
+        'quiz_correct': 'Sahi jawab!',
+        'quiz_wrong': 'Galat. Sahi jawab ba: {answer}.',
+        'quiz_done': 'Quiz khatm! Tohar score: {score}.',
+        'quiz_stopped': 'Quiz ruk gail. Tohar score rahal: {score}.',
+        'quiz_make_how': 'Naya subject jode khatir quiz/{subject}.json file banaa — DBMS wali file jaisan, har sawal me q, chaar options aur answer number chahi. README dekha.',
+        'quiz_no_answer': 'Jawab sunai na dehal — a, b, c ya d kaha, ya jawab hi bola.',
+        'ocr_no_tesseract': 'Photo padhe khatir Tesseract chahi. Phone par chalaa: pkg install tesseract. Phir dobara puchha.',
+        'ocr_no_photo': 'Humke koi photo na milal. Kaha: read this photo, ya file ke naam batawa.',
+        'ocr_result': 'Photo me likhal ba: {text}. Translate kare khatir kaha: translate it.',
+        'ocr_empty': 'Ih photo me koi akshar padh na paili. Saaf roshni wali saaf photo aazmawa.',
+        'ocr_translate_no_text': 'Abhi koi photo wala text na ba jeke translate kari. Pahile photo padhawa.',
+        'ocr_translated': 'Anuvaad: {text}.',
+        'sos_no_contact': 'Emergency contact abhi sahajal na ba. Kaha: emergency contact aur phir naam aur number.',
+        'sos_contact_saved': 'Emergency contact sahaj lihal: {name}, {number}.',
+        'sos_contact_how': 'Kaha: emergency contact aur phir naam aur 10 anka ke number — jaise: emergency contact mom 1111111111.',
+        'sos_confirm': 'Ka {name} ke tohar location ke saath emergency SMS bheji? Bheje khatir yes kaha, radd kare khatir no.',
+        'sos_sent': '{name} ke emergency SMS bhej dihal.',
+        'sos_cancelled': 'Theek ba, hum kuch na bhejli.',
+        'sos_no_location': 'Tohar location na milal, isliye SMS bina location ke jai.',
+        'sos_not_on_laptop': 'Emergency SMS khatir phone chahi — laptop me SMS ya GPS na ba. Phone par kaha: emergency.',
+        'sos_no_sms': 'SMS bhej na paili. Jaancha ki ih device se message bhej sakat hawa.',
+        'alarm_daily_set': 'Roz ke alarm {time} par lag gail. Har din {time} par jagaib.',
+        'alarm_daily_list': 'Tohar roz ke alarm: {items}.',
+        'alarm_daily_empty': 'Tohar koi roz ke alarm na lagal ba.',
+        'alarm_daily_cancelled': '{time} wala roz ke alarm band kar dihal.',
+        'alarm_daily_none': '{time} par koi roz ke alarm na ba.',
+        'alarm_snooze_none': 'Abhi snooze kare khatir kuch na ba.',
+        'alarm_daily_how': 'Kaha: roz subah 7 baje alarm — hum har din 7 baje jagaib.',
+        'habit_added': 'Aadat jod dihal: {name}.',
+        'habit_exists': '{name} pahile se tohar aadat me ba.',
+        'habit_how': 'Kaha: habit exercise add karo, ya: aaj exercise ho gaya.',
+        'habit_done': 'Ho gail! Aaj khatir {name} poora bhail. Tohar streak {streak} din ke ba.',
+        'habit_unknown': 'Humra paas {name} naam ke koi aadat na ba. Aadat dekhe khatir kaha: habit list.',
+        'habit_streak': '{name}: lagatar {streak} din.',
+        'habit_streaks': 'Tohar streak: {items}.',
+        'habit_streaks_empty': 'Abhi koi aadat na ba. Kaha: habit exercise add karo.',
+        'habit_list': 'Tohar aadat: {items}.',
+        'habit_list_empty': 'Abhi koi aadat na ba. Kaha: habit exercise add karo.',
+        'diary_summary': 'Aaj ke diary: {parts}.',
+        'diary_empty': 'Aaj ke diary me abhi kuch na ba — na kharcha, na padhai, na aadat poora. Din abhi baaki ba!',
+        'nudges_on': 'Proactive nudges on ba. Chalat rahi hum class, deadline aur exam ke baare me yaad debaib.',
+        'nudges_off': 'Proactive nudges band ba.',
+        'nudge_exam_tomorrow': 'Kal {subject} ke exam ba — aaj revise kar la!',
+        'nudge_exam_today': 'Aaj {subject} ke exam ba — all the best!',
+        'nudge_class_soon': '{subject} ke class {minutes} minute me ba.',
+        'nudge_deadline_today': 'Aaj {subject} ke deadline ba!',
+        'nudge_deadline_soon': '{subject} ke deadline {days} din me ba.',
+        'telegram_no_token': 'Telegram khatir pahile bot token chahi. telegram_token.txt me daala ya PETER_TELEGRAM_TOKEN set kara — BotFather se naya bot banaa, tohar @alex_bot na.',
+        'telegram_started': 'Peter ab Telegram par bhi ba. Bot ke message kara, hum uhan jawab deb.',
+        'telegram_stopped': 'Telegram band ba.',
+        'youtube_no_key': 'YouTube stats khatir API key chahi. youtube_key.txt me daala (Google Cloud Console se free key) ya PETER_YOUTUBE_API_KEY set kara.',
+        'youtube_stats': '{title}: {subscribers} subscriber, {views} views, {videos} video.',
+        'youtube_stats_hidden': '{title}: {views} views, {videos} video. Subscriber sankhya chhupal ba.',
+        'youtube_fail': 'Maaf kara, abhi tohar channel ke stats na la paili.',
+        'gmail_no_creds': 'Gmail khatir pahile app password chahi. gmail_creds.json me tohar email aur app password daala — app password banave ke tareeka README me ba.',
+        'gmail_unread': 'Tohar {count} unread email ba.',
+        'gmail_none': 'Koi unread email na ba. Inbox khaali!',
+        'gmail_latest': 'Taza unread: {items}.',
+        'gmail_fail': 'Maaf kara, abhi Gmail na dekh paili. Internet aur app password jaancha.',
+        'battery_saver_on': 'Battery saver on ba: wake word band, nudges band, aur hum chhot jawab deb.',
+        'battery_saver_off': 'Battery saver band ba.',
+        'battery_saver_low': 'Battery {percent} percent ba. Ka battery saver on kar di?',
+        'battery_saver_status': 'Battery saver {state} ba.',
+        'followup_remembered': 'Theek ba, hum yaad rakhab ki {topic}.',
+        'followup_no_topic': 'Ih baat-cheet me yaad rakhe khatir abhi kuch na ba.',
+        'followup_no_last': 'Aage badhe khatir abhi kuch na ba — pahile humse kuch puchha.',
+        'quiz_which_subject': 'Kaun subject? DBMS, Networks ya Python kaha.',
+        'quiz_subjects': 'Humra paas ih subject ke quiz ba: {subjects}.',
+        'ocr_failed': 'Maaf kara, ih photo padh na paili. Saaf photo aazmawa.',
+        'translate_fail': 'Maaf kara, anuvaad na ho pail. Thora der me phir koshish kara.',
+        'sos_contact_failed': 'Maaf kara, ih contact sahaj na pail. Naam aur 10 anka ke number kaha.',
+        'snooze_set': 'Theek ba, {label} baad phir yaad debaib.',
+        'snooze_fired': 'Phir se yaad dewat hain: {text}.',
+        'snooze_none': 'Abhi snooze kare khatir kuch na ba.',
+        'diary_expenses': '{count} kharcha me {total} rupiya kharcha bhail',
+        'diary_study': '{count} focus session',
+        'diary_habits': 'aadat poora bhail: {items}',
+        'diary_reminders': '{count} reminder bajal',
+        'diary_deadlines': 'jald ke deadline: {items}',
     },
 }
 
@@ -2783,8 +3072,14 @@ SYNC_APP = "peter-sync"
 SYNC_VERSION = 1
 
 
-def build_sync_data(memory: dict, schedules: list, reminders: list | None = None) -> dict:
-    """Assemble a sync payload from local data (timestamps = export time)."""
+def build_sync_data(memory: dict, schedules: list, reminders: list | None = None,
+                    habits: dict | None = None, alarms: list | None = None) -> dict:
+    """Assemble a sync payload from local data (timestamps = export time).
+
+    v3.4.0: ``habits`` and ``alarms`` ride along too (merged by
+    content on import, same as the laptop side). Old sync files
+    without those keys still import fine.
+    """
     now = datetime.datetime.now().isoformat(timespec="seconds")
     stamped = {
         key: {"value": value, "updated_at": now}
@@ -2797,6 +3092,8 @@ def build_sync_data(memory: dict, schedules: list, reminders: list | None = None
         "memory": stamped,
         "schedules": list(schedules or []),
         "reminders": list(reminders or []),
+        "habits": dict(habits or {}),
+        "alarms": list(alarms or []),
     }
 
 
@@ -2834,6 +3131,43 @@ def merge_sync_data(local_memory: dict, local_schedules: list, incoming: dict):
     return memory, schedules, reminders, counts
 
 
+def merge_habit_data(local: dict, incoming: dict) -> tuple[dict, int]:
+    """Merge habit dicts: union of done dates per habit. Returns (merged, added)."""
+    merged = dict(local or {})
+    added = 0
+    for name, habit in (incoming or {}).items():
+        if not isinstance(habit, dict):
+            continue
+        existing = merged.get(name)
+        if existing is None:
+            merged[name] = {"done": list(habit.get("done") or [])}
+            added += 1
+            continue
+        done = set(existing.get("done") or [])
+        for day in habit.get("done") or []:
+            if day not in done:
+                done.add(day)
+                added += 1
+        existing["done"] = sorted(done)
+    return merged, added
+
+
+def merge_alarm_lists(local: list, incoming: list) -> tuple[list, int]:
+    """Merge daily alarms, deduping by time. Returns (merged, added)."""
+    merged = list(local or [])
+    seen = {str(e.get("time")) for e in merged if isinstance(e, dict)}
+    added = 0
+    for entry in incoming or []:
+        if not isinstance(entry, dict):
+            continue
+        key = str(entry.get("time"))
+        if key not in seen:
+            seen.add(key)
+            merged.append(entry)
+            added += 1
+    return merged, added
+
+
 def export_sync_file(out_path: str) -> str | None:
     """Write a sync file from the local memory + schedules. Path or None."""
     memory = load_json_file(MEMORY_PATH)
@@ -2849,7 +3183,12 @@ def export_sync_file(out_path: str) -> str | None:
                 reminders = [line.strip() for line in f if line.strip()]
         except OSError:
             reminders = []
-    payload = build_sync_data(memory, schedules, reminders)
+    habits_raw = load_json_file(HABITS_PATH)
+    habits = habits_raw.get("habits", {}) if isinstance(habits_raw, dict) else {}
+    alarms = load_json_file(ALARMS_PATH)
+    if not isinstance(alarms, list):
+        alarms = []
+    payload = build_sync_data(memory, schedules, reminders, habits, alarms)
     if save_json_file(out_path, payload):
         return out_path
     return None
@@ -2873,6 +3212,27 @@ def import_sync_file(in_path: str) -> dict | None:
     )
     if not save_json_file(MEMORY_PATH, memory) or not save_json_file(SCHEDULES_PATH, schedules):
         return None
+    local_raw = load_json_file(HABITS_PATH)
+    local_habits = local_raw.get("habits", {}) if isinstance(local_raw, dict) else {}
+    incoming_habits = incoming.get("habits") or {}
+    if isinstance(incoming_habits, dict) and "habits" in incoming_habits:
+        incoming_habits = incoming_habits.get("habits") or {}
+    merged_habits, added_habits = merge_habit_data(local_habits, incoming_habits)
+    counts["habits"] = added_habits
+    # Only write the file when something merged in or it already
+    # exists — importing an old sync file must not create empty
+    # habits/alarms files on the device.
+    if added_habits or os.path.exists(HABITS_PATH):
+        save_json_file(HABITS_PATH, {"habits": merged_habits})
+    local_alarms = load_json_file(ALARMS_PATH)
+    if not isinstance(local_alarms, list):
+        local_alarms = []
+    merged_alarms, added_alarms = merge_alarm_lists(
+        local_alarms, incoming.get("alarms") or []
+    )
+    counts["alarms"] = added_alarms
+    if added_alarms or os.path.exists(ALARMS_PATH):
+        save_json_file(ALARMS_PATH, merged_alarms)
     if new_reminders:
         try:
             with open(REMINDERS_PATH, "a", encoding="utf-8") as f:
@@ -2882,6 +3242,1246 @@ def import_sync_file(in_path: str) -> dict | None:
             pass
     return counts
 
+
+# ------------------------------------------------------------- v3.4.0
+# Train status, quiz mode, photo OCR, emergency SOS, snooze +
+# recurring alarms, habits + diary, proactive nudges, Telegram,
+# YouTube stats, Gmail, fast startup (lazy heavy imports) and
+# multi-turn conversation. Mirrors the laptop modules in peter/
+# (train.py, quiz.py, ocr.py, sos.py, alarms.py, habits.py,
+# diary.py, nudges.py, telegram_bot.py, youtube_stats.py,
+# gmail.py, conversation.py, sync.py) — same file formats and
+# matching rules — only the phone parts differ (Termux:API,
+# notifications, run_cmd). Everything here is stdlib-only at
+# import time: no new heavy top-level imports (fast startup).
+#
+# Local-only files (phone only, gitignored, never in the repo):
+# habits.json, alarms.json, emergency_contact.json, my_train.json,
+# train_key.txt, telegram_token.txt, youtube_key.txt,
+# gmail_creds.json. Tokens/keys/passwords are never logged.
+
+# v3.4.0 local-only files (phone only, gitignored, never in the repo).
+# Same formats as the laptop side so sync can move them (see peter/sync.py).
+HABITS_PATH = os.path.join(BASE_DIR, "habits.json")
+ALARMS_PATH = os.path.join(BASE_DIR, "alarms.json")
+SOS_PATH = os.path.join(BASE_DIR, "emergency_contact.json")
+MY_TRAIN_PATH = os.path.join(BASE_DIR, "my_train.json")
+TRAIN_KEY_FILE = os.path.join(BASE_DIR, "train_key.txt")
+TELEGRAM_TOKEN_FILE = os.path.join(BASE_DIR, "telegram_token.txt")
+YOUTUBE_KEY_FILE = os.path.join(BASE_DIR, "youtube_key.txt")
+GMAIL_CREDS_FILE = os.path.join(BASE_DIR, "gmail_creds.json")
+# Question banks ship in the repo root (quiz/*.json), one level up.
+QUIZ_DIR = os.path.normpath(os.path.join(BASE_DIR, "..", "quiz"))
+# Alex's public alex-plays channel — a public identifier, not a secret.
+YOUTUBE_CHANNEL_ID = "UC0000000000000000000000"
+
+
+def _shorten_reply(text: str) -> str:
+    """First sentence of ``text`` only (battery saver: short replies).
+
+    A terminator only counts when followed by a space or the end, so
+    "100.5 rupees" is not cut in half.
+    """
+    if not isinstance(text, str):
+        return text
+    match = re.search(r"[.!?।](\s|$)", text)
+    if not match:
+        return text
+    return text[: match.start() + 1].strip()
+
+
+def _note(ctx, topic: str | None = None, city: str | None = None) -> None:
+    """Record the topic/city in the session context (v3.4.0 multi-turn).
+
+    A handler context without a context (e.g. FakeCtx in tests) is
+    fine — a missing context must never break a skill.
+    """
+    context = getattr(ctx, "context", None)
+    if context is None:
+        return
+    if topic:
+        context.note_topic(topic)
+    if city:
+        context.note_city(city)
+
+
+# ------------------------------------------------------------- train
+# RailwayAPI v2 (free tier) endpoints, same as peter/train.py.
+# Honest position: the free no-key sources were tested live on
+# 30 Nov 2026 and all fail (etrain.info 404, confirmtkt 404,
+# railwayapi no-key unreachable, ixigo 403), so a key is required.
+# Live data depends on the provider and may be delayed.
+
+PNR_RE = re.compile(r"\b(\d{10})\b")
+TRAIN_NO_RE = re.compile(r"\b(\d{5})\b")
+TRAIN_PNR_URL = "https://api.railwayapi.com/v2/pnr-status/pnr/{pnr}/apikey/{key}/"
+TRAIN_LIVE_URL = "https://api.railwayapi.com/v2/live/train/{train}/date/{date}/apikey/{key}/"
+
+
+def load_train_key(base_dir: str | None = None) -> str | None:
+    """Train API key from the environment or the local key file.
+
+    The key value is never logged.
+    """
+    base_dir = BASE_DIR if base_dir is None else base_dir
+    key = os.environ.get("PETER_TRAIN_API_KEY", "").strip()
+    if key:
+        return key
+    try:
+        with open(os.path.join(base_dir, "train_key.txt"), encoding="utf-8") as f:
+            key = f.read().strip()
+    except OSError:
+        return None
+    return key or None
+
+
+def load_my_train(path: str | None = None) -> dict:
+    """Saved train ({"pnr": ..., "train_no": ...}) or {} when unset."""
+    path = MY_TRAIN_PATH if path is None else path
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    out = {}
+    pnr = str(data.get("pnr") or "").strip()
+    if PNR_RE.fullmatch(pnr):
+        out["pnr"] = pnr
+    train_no = str(data.get("train_no") or "").strip()
+    if TRAIN_NO_RE.fullmatch(train_no):
+        out["train_no"] = train_no
+    return out
+
+
+def save_my_train(path: str | None = None, pnr: str | None = None,
+                  train_no: str | None = None) -> dict:
+    """Save the PNR / train number. Returns the saved dict."""
+    path = MY_TRAIN_PATH if path is None else path
+    current = load_my_train(path)
+    if pnr and PNR_RE.fullmatch(pnr):
+        current["pnr"] = pnr
+    if train_no and TRAIN_NO_RE.fullmatch(train_no):
+        current["train_no"] = train_no
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(current, f, indent=2)
+    except OSError:
+        return {}
+    return current
+
+
+def parse_pnr_status(data: dict) -> dict | None:
+    """Normalise a RailwayAPI v2 PNR response (same as peter/train.py)."""
+    if not isinstance(data, dict):
+        return None
+    if data.get("response_code") not in (200, "200", None):
+        if data.get("response_code") is not None:
+            return None
+    pnr = str(data.get("pnr") or "")
+    if not PNR_RE.fullmatch(pnr):
+        return None
+    train = data.get("train") or {}
+    from_station = data.get("from_station") or {}
+    to_station = data.get("to_station") or {}
+    passengers = []
+    for entry in data.get("passengers") or []:
+        if not isinstance(entry, dict):
+            continue
+        passengers.append(
+            {
+                "booking": str(entry.get("booking_status") or ""),
+                "current": str(entry.get("current_status") or ""),
+            }
+        )
+    return {
+        "pnr": pnr,
+        "train_name": str(train.get("name") or ""),
+        "train_no": str(train.get("number") or ""),
+        "from": str(from_station.get("name") or from_station.get("code") or ""),
+        "to": str(to_station.get("name") or to_station.get("code") or ""),
+        "doj": str(data.get("doj") or ""),
+        "chart_prepared": bool(data.get("chart_prepared", False)),
+        "passengers": passengers,
+    }
+
+
+def parse_live_status(data: dict) -> dict | None:
+    """Normalise a RailwayAPI v2 live-running-status response."""
+    if not isinstance(data, dict):
+        return None
+    if data.get("response_code") not in (200, "200", None):
+        if data.get("response_code") is not None:
+            return None
+    train = data.get("train") or {}
+    train_no = str(train.get("number") or data.get("train_number") or "")
+    if not train_no:
+        return None
+    position = str(data.get("position") or "")
+    current = data.get("current_station") or {}
+    return {
+        "train_name": str(train.get("name") or ""),
+        "train_no": train_no,
+        "position": position,
+        "current_station": str(current.get("name") or current.get("code") or ""),
+    }
+
+
+def _fetch_train_json(url: str, opener=None) -> dict | None:
+    open_url = opener or urllib.request.urlopen
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Peter/3.4"})
+        with open_url(req, timeout=15) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except Exception:
+        log.warning("Train API request failed.")
+        return None
+
+
+def fetch_pnr_status(pnr: str, api_key: str, opener=None) -> dict | None:
+    """PNR status from the provider. None on any failure."""
+    if not pnr or not api_key:
+        return None
+    url = TRAIN_PNR_URL.format(pnr=pnr, key=api_key)
+    return parse_pnr_status(_fetch_train_json(url, opener) or {})
+
+
+def fetch_live_status(train_no: str, date_str: str, api_key: str,
+                      opener=None) -> dict | None:
+    """Live running status for a train number on a date (DD-MM-YYYY)."""
+    if not train_no or not api_key:
+        return None
+    url = TRAIN_LIVE_URL.format(train=train_no, date=date_str, key=api_key)
+    return parse_live_status(_fetch_train_json(url, opener) or {})
+
+
+def pnr_reply_lines(status: dict) -> list[str]:
+    """Short spoken lines for a parsed PNR status."""
+    lines = []
+    if status.get("train_name") or status.get("train_no"):
+        lines.append(
+            f"{status.get('train_name', '')} {status.get('train_no', '')}".strip()
+        )
+    route = " to ".join(p for p in (status.get("from"), status.get("to")) if p)
+    if route:
+        lines.append(route)
+    if status.get("doj"):
+        lines.append(f"date {status['doj']}")
+    for i, passenger in enumerate(status.get("passengers") or [], start=1):
+        current = passenger.get("current") or passenger.get("booking") or "unknown"
+        lines.append(f"passenger {i}: {current}")
+    if status.get("chart_prepared"):
+        lines.append("chart is prepared")
+    return lines
+
+
+# ------------------------------------------------------------- quiz
+# Same banks and matching rules as peter/quiz.py.
+
+def load_bank(subject: str, quiz_dir: str) -> list[dict]:
+    """Questions for a subject, or [] when the bank is missing/broken."""
+    name = re.sub(r"[^a-z0-9]+", "", (subject or "").lower())
+    if not name:
+        return []
+    try:
+        with open(os.path.join(quiz_dir, f"{name}.json"), encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return []
+    if not isinstance(data, list):
+        return []
+    questions = []
+    for entry in data:
+        if not isinstance(entry, dict):
+            continue
+        options = entry.get("options") or []
+        answer = entry.get("answer")
+        if not entry.get("q") or len(options) < 2:
+            continue
+        try:
+            answer = int(answer)
+        except (TypeError, ValueError):
+            continue
+        if not 0 <= answer < len(options):
+            continue
+        questions.append(
+            {
+                "q": str(entry["q"]),
+                "options": [str(o) for o in options],
+                "answer": answer,
+                "explain": str(entry.get("explain") or ""),
+            }
+        )
+    return questions
+
+
+def list_subjects(quiz_dir: str) -> list[str]:
+    """Subjects with a bank file (sorted, without the .json suffix)."""
+    try:
+        names = os.listdir(quiz_dir)
+    except OSError:
+        return []
+    return sorted(name[:-5] for name in names if name.endswith(".json"))
+
+
+def _quiz_normalise(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).strip()
+
+
+def check_answer(question: dict, given: str) -> bool:
+    """True when ``given`` matches the correct option.
+
+    Accepts the option letter (a/b/c/d), the option number (1-4), or
+    the option text itself (case-insensitive, substring either way).
+    """
+    given_norm = _quiz_normalise(given)
+    if not given_norm:
+        return False
+    options = question["options"]
+    answer = question["answer"]
+    correct = options[answer]
+    correct_norm = _quiz_normalise(correct)
+    letter = given_norm.split()[-1] if given_norm.split() else ""
+    if len(letter) == 1 and letter in "abcd"[: len(options)]:
+        if ord(letter) - ord("a") == answer:
+            return True
+    if given_norm.isdigit() or (
+        given_norm.split()[-1].isdigit()
+        and given_norm.replace("option", "").strip().isdigit()
+    ):
+        num = int(given_norm.split()[-1])
+        if num - 1 == answer:
+            return True
+    if given_norm == correct_norm:
+        return True
+    if given_norm in correct_norm or correct_norm in given_norm:
+        return True
+    return False
+
+
+def format_question(question: dict, number: int, total: int,
+                    lang: str = "en") -> str:
+    """One spoken question with its options."""
+    letters = "abcd"
+    options = " ".join(
+        f"{letters[i]}: {opt}" for i, opt in enumerate(question["options"])
+    )
+    return msg(
+        "quiz_question", lang, number=number, total=total,
+        question=question["q"], options=options,
+    )
+
+
+class QuizSession:
+    """One quiz run: asks questions in order, tracks the score."""
+
+    def __init__(self, subject: str, questions: list[dict]):
+        self.subject = subject
+        self.questions = list(questions)
+        self.index = 0
+        self.score = 0
+        self.answered = 0
+
+    @property
+    def total(self) -> int:
+        return len(self.questions)
+
+    @property
+    def finished(self) -> bool:
+        return self.index >= len(self.questions)
+
+    def current(self) -> dict | None:
+        """The question being asked, or None when finished."""
+        if self.finished:
+            return None
+        return self.questions[self.index]
+
+    def answer(self, given: str) -> tuple[bool, str]:
+        """Check ``given`` for the current question.
+
+        Returns (correct, correct_option_text) and advances.
+        """
+        question = self.current()
+        if question is None:
+            return False, ""
+        correct = check_answer(question, given)
+        self.answered += 1
+        if correct:
+            self.score += 1
+        self.index += 1
+        return correct, question["options"][question["answer"]]
+
+    def score_line(self) -> str:
+        """E.g. "7 out of 10"."""
+        return f"{self.score} out of {self.answered}"
+
+
+# ------------------------------------------------------------- photo OCR
+# Tesseract via run_cmd (same as peter/ocr.py). Needs one install:
+# `pkg install tesseract` on Termux — Peter says so plainly when it
+# is missing instead of pretending to have read the photo.
+
+IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff")
+
+
+def tesseract_available() -> bool:
+    """True when the `tesseract` binary is on this device."""
+    return shutil.which("tesseract") is not None
+
+
+def ocr_image(path: str, lang: str = "eng+hin", runner=None) -> str | None:
+    """Text in an image, or None when it cannot be read.
+
+    ``runner`` is a ``(args, timeout) -> (ok, stdout)`` callable like
+    :func:`run_cmd` (tests pass a fake). Returns None when Tesseract
+    is missing, the file is missing, or nothing readable is found.
+    """
+    if not path or not os.path.isfile(path):
+        return None
+    if runner is None and not tesseract_available():
+        return None
+    run = runner or run_cmd
+    ok, out = run(
+        ["tesseract", path, "stdout", "--psm", "6", "-l", lang], timeout=60
+    )
+    if not ok:
+        return None
+    text = " ".join((out or "").split())
+    return text or None
+
+
+def latest_photo(folders: list[str]) -> str | None:
+    """Newest image file in any of ``folders`` (camera roll first)."""
+    newest: str | None = None
+    newest_mtime = -1.0
+    for folder in folders:
+        try:
+            names = os.listdir(folder)
+        except OSError:
+            continue
+        for name in names:
+            if not name.lower().endswith(IMAGE_EXTS):
+                continue
+            path = os.path.join(folder, name)
+            try:
+                mtime = os.path.getmtime(path)
+            except OSError:
+                continue
+            if mtime > newest_mtime:
+                newest_mtime = mtime
+                newest = path
+    return newest
+
+
+def find_image_file(name: str, search_roots: list[str]) -> str | None:
+    """Find an image by (partial) file name under the search roots."""
+    needle = (name or "").strip().lower()
+    if not needle:
+        return None
+    for root in search_roots:
+        for dirpath, _dirs, files in os.walk(root):
+            for filename in files:
+                if not filename.lower().endswith(IMAGE_EXTS):
+                    continue
+                if needle in filename.lower():
+                    return os.path.join(dirpath, filename)
+    return None
+
+
+# ------------------------------------------------------------- emergency SOS
+# Same shapes as peter/sos.py. SOS is deliberately NOT PIN-gated and
+# NOT voice-checked: asking for a PIN in an emergency would defeat
+# its purpose. That tradeoff is stated plainly in the README.
+# The SMS text is never logged (it is only passed to termux-sms-send).
+
+_SOS_NUMBER_RE = re.compile(r"(\+?\d[\d\s\-]{8,14}\d)")
+
+
+def load_emergency_contact(path: str | None = None) -> dict | None:
+    """Saved {"name", "number"} or None when unset."""
+    path = SOS_PATH if path is None else path
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    name = str(data.get("name") or "").strip()
+    number = re.sub(r"[\s\-]", "", str(data.get("number") or ""))
+    if not name or not number:
+        return None
+    return {"name": name, "number": number}
+
+
+def save_emergency_contact(path: str, name: str, number: str) -> dict | None:
+    """Save the emergency contact. None when the number looks invalid."""
+    number = re.sub(r"[\s\-]", "", (number or "").strip())
+    name = (name or "").strip()
+    if not name or not re.fullmatch(r"\+?\d{10,15}", number):
+        return None
+    contact = {"name": name, "number": number}
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(contact, f, indent=2)
+    except OSError:
+        return None
+    return contact
+
+
+def parse_emergency_contact(text: str) -> tuple[str, str] | None:
+    """Parse "emergency contact mom 1111111111" -> ("mom", "1111111111")."""
+    low = (text or "").strip().lower()
+    match = _SOS_NUMBER_RE.search(low)
+    if not match:
+        return None
+    number = re.sub(r"[\s\-]", "", match.group(1))
+    name = low[: match.start()] + " " + low[match.end():]
+    for word in ("emergency contact", "emergency", "contact", "set", "save"):
+        name = name.replace(word, " ")
+    name = " ".join(name.split()).strip(" .")
+    if not name or not re.fullmatch(r"\+?\d{10,15}", number):
+        return None
+    return name, number
+
+
+def build_sos_message(user_name: str, location_text: str | None) -> str:
+    """The SOS text: who, what, and where (when location is known)."""
+    text = (
+        f"EMERGENCY SOS from {user_name}: I need help. "
+        "Please call me as soon as you can."
+    )
+    if location_text:
+        text += f" My location: {location_text}."
+    return text
+
+
+def get_live_location_text() -> str | None:
+    """Live location as a Google Maps link, or None when GPS fails."""
+    ok, out = run_cmd(["termux-location", "-p", "gps", "-r", "once"], timeout=30)
+    if not ok:
+        return None
+    try:
+        data = json.loads(out)
+        lat, lon = data["latitude"], data["longitude"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    return f"https://maps.google.com/?q={lat},{lon}"
+
+
+# ------------------------------------------------------------- recurring alarms
+# Same {"time", "label", "last_fired"} shape as peter/alarms.py.
+
+def _load_alarms(path: str) -> list:
+    data = load_json_file(path)
+    return data if isinstance(data, list) else []
+
+
+def _save_alarms(path: str, alarms: list) -> bool:
+    return save_json_file(path, alarms)
+
+
+def add_daily_alarm(path: str, hour: int, minute: int, label: str = "") -> dict | None:
+    """Add (or replace) a daily alarm at HH:MM. Returns the entry."""
+    if not 0 <= hour <= 23 or not 0 <= minute <= 59:
+        return None
+    alarms = _load_alarms(path)
+    time_label = f"{hour:02d}:{minute:02d}"
+    alarms = [a for a in alarms if a.get("time") != time_label]
+    entry = {"time": time_label, "label": (label or "").strip(), "last_fired": ""}
+    alarms.append(entry)
+    alarms.sort(key=lambda a: a.get("time", ""))
+    return entry if _save_alarms(path, alarms) else None
+
+
+def cancel_alarm(path: str, hour: int, minute: int) -> bool:
+    """Cancel the daily alarm at HH:MM. False when there was none."""
+    time_label = f"{hour:02d}:{minute:02d}"
+    alarms = _load_alarms(path)
+    kept = [a for a in alarms if a.get("time") != time_label]
+    if len(kept) == len(alarms):
+        return False
+    return _save_alarms(path, kept)
+
+
+def list_alarms(path: str) -> list[dict]:
+    """All daily alarms, sorted by time."""
+    alarms = _load_alarms(path)
+    return sorted(alarms, key=lambda a: a.get("time", ""))
+
+
+def due_alarms(alarms: list, now: datetime.datetime | None = None) -> list[dict]:
+    """Alarms whose HH:MM is now and that have not fired today."""
+    now = now or datetime.datetime.now()
+    today = now.strftime("%Y-%m-%d")
+    current = now.strftime("%H:%M")
+    due = []
+    for alarm in alarms:
+        if not isinstance(alarm, dict):
+            continue
+        if alarm.get("time") != current:
+            continue
+        if alarm.get("last_fired") == today:
+            continue
+        due.append(alarm)
+    return due
+
+
+def mark_fired(alarms: list, alarm: dict, today: str | None = None) -> None:
+    """Record that ``alarm`` fired today (in-place)."""
+    today = today or datetime.date.today().isoformat()
+    alarm["last_fired"] = today
+
+
+def next_alarm_time(hour: int, minute: int,
+                    now: datetime.datetime | None = None) -> datetime.datetime:
+    """Next occurrence of HH:MM (today, or tomorrow when it passed)."""
+    now = now or datetime.datetime.now()
+    target = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if target <= now:
+        target += datetime.timedelta(days=1)
+    return target
+
+
+# ------------------------------------------------------------- habits
+# Same {"habits": {name: {"done": [dates]}}} shape as peter/habits.py.
+
+def _load_habits(path: str) -> dict:
+    data = load_json_file(path)
+    if not isinstance(data, dict):
+        return {"habits": {}}
+    habits = data.get("habits")
+    if not isinstance(habits, dict):
+        data["habits"] = {}
+    return data
+
+
+def list_habits(path: str) -> list[str]:
+    """Habit names, in the order they were added."""
+    return list(_load_habits(path).get("habits", {}).keys())
+
+
+def add_habit(path: str, name: str) -> bool:
+    """Add a habit. False when the name is empty or already exists."""
+    name = (name or "").strip().lower()
+    if not name:
+        return False
+    data = _load_habits(path)
+    if name in data["habits"]:
+        return False
+    data["habits"][name] = {"done": []}
+    return save_json_file(path, data)
+
+
+def mark_done(path: str, name: str, day: datetime.date | None = None) -> int | None:
+    """Mark a habit done for ``day`` (today by default).
+
+    Returns the new streak, or None when the habit does not exist.
+    """
+    day = day or datetime.date.today()
+    data = _load_habits(path)
+    name = (name or "").strip().lower()
+    habit = data["habits"].get(name)
+    if habit is None:
+        return None
+    done = habit.get("done")
+    if not isinstance(done, list):
+        done = []
+        habit["done"] = done
+    key = day.isoformat()
+    if key not in done:
+        done.append(key)
+        done.sort()
+    save_json_file(path, data)
+    return streak(path, name, day)
+
+
+def streak(path: str, name: str, today: datetime.date | None = None) -> int:
+    """Consecutive days ending today (or yesterday when today is missed).
+
+    A habit done yesterday but not yet today still counts its streak.
+    """
+    today = today or datetime.date.today()
+    data = _load_habits(path)
+    habit = data["habits"].get((name or "").strip().lower())
+    if habit is None:
+        return 0
+    done = set(habit.get("done") or [])
+    count = 0
+    day = today
+    if day.isoformat() not in done:
+        day = day - datetime.timedelta(days=1)
+    while day.isoformat() in done:
+        count += 1
+        day = day - datetime.timedelta(days=1)
+    return count
+
+
+def done_on(path: str, day: datetime.date | None = None) -> list[str]:
+    """Habits done on ``day`` (today by default)."""
+    day = day or datetime.date.today()
+    key = day.isoformat()
+    data = _load_habits(path)
+    return [
+        name
+        for name, habit in data["habits"].items()
+        if isinstance(habit, dict) and key in (habit.get("done") or [])
+    ]
+
+
+def streaks_all(path: str, today: datetime.date | None = None) -> dict[str, int]:
+    """Current streak of every habit."""
+    today = today or datetime.date.today()
+    return {name: streak(path, name, today) for name in list_habits(path)}
+
+
+# ------------------------------------------------------------- daily diary
+# Same shape as peter/diary.py: today from local files only.
+
+def build_diary(today: datetime.date | None = None) -> dict:
+    """Today's diary numbers, ready to be spoken.
+
+    Returns {"date", "expenses_today", "expense_count", "pomodoros",
+    "reminders_fired", "habits_done", "habits_total",
+    "deadlines_soon": [{"subject", "date"}]}.
+    """
+    today = today or datetime.date.today()
+    today_expenses = expenses_on(EXPENSES_PATH, today)
+    schedules = load_json_file(SCHEDULES_PATH)
+    fired = 0
+    if isinstance(schedules, list):
+        fired = sum(
+            1
+            for entry in schedules
+            if isinstance(entry, dict)
+            and entry.get("last_fired") == today.isoformat()
+        )
+    habits_path = HABITS_PATH
+    return {
+        "date": today.isoformat(),
+        "expenses_today": total_expenses(today_expenses),
+        "expense_count": len(today_expenses),
+        "pomodoros": pomodoros_today(STUDY_PATH, today),
+        "reminders_fired": fired,
+        "habits_done": done_on(habits_path, today),
+        "habits_total": len(list_habits(habits_path)),
+        "deadlines_soon": upcoming_deadlines(
+            DEADLINES_PATH, days=3, today=today
+        ),
+    }
+
+
+# ------------------------------------------------------------- proactive nudges
+# Same rules as peter/nudges.py: exam tomorrow/today, class within
+# 30 minutes, deadline today / in 2 days. Cheap date arithmetic only.
+
+def due_nudges(now: datetime.datetime, timetable: dict, deadlines: list,
+               exam: dict | None = None) -> list[dict]:
+    """Nudges due at ``now``.
+
+    ``deadlines`` is a list of {"subject", "date"} (ISO strings).
+    ``exam`` is {"subject", "date", "days_left"} or None.
+    """
+    nudges = []
+    today = now.date()
+    if exam and exam.get("days_left") == 1:
+        nudges.append(
+            {
+                "id": f"exam-tomorrow-{exam.get('date')}",
+                "key": "nudge_exam_tomorrow",
+                "subject": exam.get("subject", "exam"),
+            }
+        )
+    if exam and exam.get("days_left") == 0:
+        nudges.append(
+            {
+                "id": f"exam-today-{exam.get('date')}",
+                "key": "nudge_exam_today",
+                "subject": exam.get("subject", "exam"),
+            }
+        )
+    for entry in classes_today(timetable):
+        try:
+            hour, minute = (int(p) for p in str(entry.get("time", "")).split(":"))
+            start = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+        except (ValueError, TypeError):
+            continue
+        delta = (start - now).total_seconds()
+        if 0 < delta <= 30 * 60:
+            nudges.append(
+                {
+                    "id": f"class-{today.isoformat()}-{entry.get('time')}",
+                    "key": "nudge_class_soon",
+                    "subject": entry.get("subject", ""),
+                    "minutes": int(delta // 60) or 1,
+                }
+            )
+            break
+    for item in deadlines:
+        try:
+            due = datetime.date.fromisoformat(str(item.get("date", "")))
+        except ValueError:
+            continue
+        days = (due - today).days
+        subject = str(item.get("subject", ""))
+        if days == 0:
+            nudges.append(
+                {
+                    "id": f"deadline-today-{due.isoformat()}-{subject}",
+                    "key": "nudge_deadline_today",
+                    "subject": subject,
+                }
+            )
+        elif days == 2:
+            nudges.append(
+                {
+                    "id": f"deadline-2d-{due.isoformat()}-{subject}",
+                    "key": "nudge_deadline_soon",
+                    "subject": subject,
+                    "days": 2,
+                }
+            )
+    return nudges
+
+
+# ------------------------------------------------------------- Telegram
+# Same long-polling bridge as peter/telegram_bot.py (stdlib only).
+# The token must NOT be his existing @alex_bot token — that bot
+# is a different assistant (n8n + Gemini); Peter on Telegram needs
+# its own bot from BotFather. Voice notes are not supported yet.
+
+TELEGRAM_API_BASE = "https://api.telegram.org/bot{token}/{method}"
+
+
+def load_telegram_token(base_dir: str | None = None) -> str | None:
+    """Bot token from the environment or the local token file.
+
+    The token value is never logged.
+    """
+    base_dir = BASE_DIR if base_dir is None else base_dir
+    token = os.environ.get("PETER_TELEGRAM_TOKEN", "").strip()
+    if token:
+        return token
+    try:
+        with open(os.path.join(base_dir, "telegram_token.txt"), encoding="utf-8") as f:
+            token = f.read().strip()
+    except OSError:
+        return None
+    return token or None
+
+
+class TelegramBridge:
+    """Long-polling Telegram bot that talks to Peter's command handler.
+
+    ``handler`` is ``text -> reply | None``. ``opener`` is an
+    injectable ``urlopen`` (tests pass a fake). ``send`` is injectable
+    too (tests capture outgoing messages without HTTP).
+    """
+
+    def __init__(self, token: str, handler, api_base: str = TELEGRAM_API_BASE,
+                 opener=None, send=None):
+        self.token = token
+        self.handler = handler
+        self.api_base = api_base
+        self.opener = opener or urllib.request.urlopen
+        self._send = send
+        self.offset = 0
+        self._stop = threading.Event()
+
+    def _url(self, method: str) -> str:
+        return self.api_base.format(token=self.token, method=method)
+
+    def _post_json(self, method: str, payload: dict) -> dict | None:
+        data = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(
+            self._url(method),
+            data=data,
+            headers={"Content-Type": "application/json"},
+        )
+        try:
+            with self.opener(req, timeout=35) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except Exception:
+            log.warning("Telegram request failed: %s", method)
+            return None
+
+    def send_message(self, chat_id: int, text: str) -> bool:
+        """Send one text message. Returns False on failure."""
+        if self._send is not None:
+            return bool(self._send(chat_id, text))
+        result = self._post_json(
+            "sendMessage", {"chat_id": chat_id, "text": text}
+        )
+        return bool(result and result.get("ok"))
+
+    def poll_once(self, timeout: int = 30) -> int:
+        """Fetch updates once and answer them. Returns messages handled."""
+        result = self._post_json(
+            "getUpdates",
+            {"offset": self.offset, "timeout": timeout,
+             "allowed_updates": ["message"]},
+        )
+        if not result or not result.get("ok"):
+            return 0
+        handled = 0
+        for update in result.get("result") or []:
+            self.offset = int(update.get("update_id", 0)) + 1
+            message = update.get("message") or {}
+            chat = message.get("chat") or {}
+            chat_id = chat.get("id")
+            if chat_id is None:
+                continue
+            if "voice" in message or "audio" in message:
+                self.send_message(
+                    chat_id,
+                    "Voice notes abhi supported nahi hain — text likh ke bhejo.",
+                )
+                handled += 1
+                continue
+            text = (message.get("text") or "").strip()
+            if not text:
+                continue
+            try:
+                reply = self.handler(text)
+            except Exception:
+                log.exception("Telegram handler failed.")
+                reply = None
+            if reply:
+                self.send_message(chat_id, reply)
+            handled += 1
+        return handled
+
+    def run(self) -> None:
+        """Poll until :meth:`stop` is called."""
+        while not self._stop.is_set():
+            self.poll_once()
+
+    def stop(self) -> None:
+        """Stop the polling loop."""
+        self._stop.set()
+
+
+# ------------------------------------------------------------- YouTube stats
+# Same as peter/youtube_stats.py. The channel ID is Alex's public
+# alex-plays channel — a public identifier, not a secret.
+
+def load_youtube_key(base_dir: str | None = None) -> str | None:
+    """YouTube Data API key from the environment or the local key file.
+
+    The key value is never logged.
+    """
+    base_dir = BASE_DIR if base_dir is None else base_dir
+    key = os.environ.get("PETER_YOUTUBE_API_KEY", "").strip()
+    if key:
+        return key
+    try:
+        with open(os.path.join(base_dir, "youtube_key.txt"), encoding="utf-8") as f:
+            key = f.read().strip()
+    except OSError:
+        return None
+    return key or None
+
+
+def _parse_yt_int(value) -> int | None:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def parse_channel_stats(data: dict) -> dict | None:
+    """Normalise a YouTube channels.list response.
+
+    Returns {"title", "subscribers", "views", "videos"} (counts are
+    None when YouTube hides them) or None when the payload is unusable.
+    """
+    if not isinstance(data, dict):
+        return None
+    items = data.get("items") or []
+    if not items or not isinstance(items[0], dict):
+        return None
+    item = items[0]
+    statistics = item.get("statistics") or {}
+    snippet = item.get("snippet") or {}
+    return {
+        "title": str(snippet.get("title") or ""),
+        "subscribers": _parse_yt_int(statistics.get("subscriberCount")),
+        "views": _parse_yt_int(statistics.get("viewCount")),
+        "videos": _parse_yt_int(statistics.get("videoCount")),
+    }
+
+
+def fetch_channel_stats(channel_id: str, api_key: str, opener=None) -> dict | None:
+    """Channel statistics from the YouTube Data API. None on failure."""
+    if not channel_id or not api_key:
+        return None
+    url = (
+        "https://www.googleapis.com/youtube/v3/channels"
+        f"?part=snippet,statistics&id={channel_id}&key={api_key}"
+    )
+    open_url = opener or urllib.request.urlopen
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Peter/3.4"})
+        with open_url(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except Exception:
+        log.warning("YouTube API request failed.")
+        return None
+    return parse_channel_stats(data)
+
+
+# ------------------------------------------------------------- Gmail by voice
+# Same as peter/gmail.py: unread count + latest 3 (sender + subject)
+# over IMAP. Only headers are read, never bodies. The app password
+# is sent only to imap.gmail.com over TLS, and never logged.
+
+GMAIL_IMAP_HOST = "imap.gmail.com"
+GMAIL_IMAP_PORT = 993
+
+
+def load_gmail_creds(base_dir: str | None = None) -> dict | None:
+    """{"email", "app_password"} from env or the local creds file.
+
+    The password value is never logged.
+    """
+    base_dir = BASE_DIR if base_dir is None else base_dir
+    address = os.environ.get("PETER_GMAIL_EMAIL", "").strip()
+    password = os.environ.get("PETER_GMAIL_APP_PASSWORD", "").strip()
+    if address and password:
+        return {"email": address, "app_password": password}
+    try:
+        with open(os.path.join(base_dir, "gmail_creds.json"), encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    address = str(data.get("email") or "").strip()
+    password = str(data.get("app_password") or data.get("password") or "").strip()
+    if not address or not password:
+        return None
+    return {"email": address, "app_password": password}
+
+
+def _decode_header(value: str) -> str:
+    """Decode an RFC-2047 encoded header to plain text."""
+    if not value:
+        return ""
+    parts = []
+    for chunk, charset in email.header.decode_header(value):
+        if isinstance(chunk, bytes):
+            try:
+                parts.append(chunk.decode(charset or "utf-8", "replace"))
+            except (LookupError, UnicodeDecodeError):
+                parts.append(chunk.decode("utf-8", "replace"))
+        else:
+            parts.append(chunk)
+    return "".join(parts)
+
+
+def parse_message_headers(raw: bytes) -> dict:
+    """{"from", "subject", "date"} from a raw RFC822 header block."""
+    message = email.message_from_bytes(raw)
+    sender = _decode_header(str(message.get("From", "")))
+    sender = email.utils.parseaddr(sender)[1] or sender
+    return {
+        "from": sender,
+        "subject": _decode_header(str(message.get("Subject", ""))),
+        "date": str(message.get("Date", "")),
+    }
+
+
+class GmailClient:
+    """Unread mail over IMAP. ``imap_factory`` is injectable (tests)."""
+
+    def __init__(self, address: str, app_password: str, imap_factory=None):
+        self.address = address
+        self.app_password = app_password
+        self._factory = imap_factory or imaplib.IMAP4_SSL
+        self._imap = None
+
+    def connect(self) -> bool:
+        """Log in and select INBOX. False on any failure."""
+        try:
+            self._imap = self._factory(GMAIL_IMAP_HOST, GMAIL_IMAP_PORT)
+            self._imap.login(self.address, self.app_password)
+            status, _ = self._imap.select("INBOX")
+            return status == "OK"
+        except Exception:
+            log.warning("Gmail IMAP login failed.")
+            self._imap = None
+            return False
+
+    def _ensure(self) -> bool:
+        if self._imap is None:
+            return self.connect()
+        return True
+
+    def unread_count(self) -> int | None:
+        """Number of unread messages, or None on failure."""
+        if not self._ensure():
+            return None
+        try:
+            status, data = self._imap.search(None, "UNSEEN")
+            if status != "OK":
+                return None
+            ids = (data[0] or b"").split()
+            return len(ids)
+        except Exception:
+            log.warning("Gmail unread search failed.")
+            return None
+
+    def latest_unread(self, count: int = 3) -> list[dict] | None:
+        """Sender + subject of the latest unread messages, or None."""
+        if not self._ensure():
+            return None
+        try:
+            status, data = self._imap.search(None, "UNSEEN")
+            if status != "OK":
+                return None
+            ids = (data[0] or b"").split()
+            if not ids:
+                return []
+            out = []
+            for message_id in reversed(ids[-count:]):
+                status, fetched = self._imap.fetch(
+                    message_id, "(BODY.PEEK[HEADER])"
+                )
+                if status != "OK" or not fetched:
+                    continue
+                raw = fetched[0][1] if isinstance(fetched[0], tuple) else b""
+                if raw:
+                    out.append(parse_message_headers(raw))
+            return out
+        except Exception:
+            log.warning("Gmail fetch failed.")
+            return None
+
+    def close(self) -> None:
+        """Log out (best effort)."""
+        if self._imap is not None:
+            try:
+                self._imap.close()
+            except Exception:
+                pass
+            try:
+                self._imap.logout()
+            except Exception:
+                pass
+            self._imap = None
+
+
+# ------------------------------------------------------------- multi-turn
+# Same exact-phrase rules as peter/conversation.py. Exact match only:
+# "remember that my favourite colour is blue" stays a taught-memory
+# command and is NOT swallowed as a follow-up. Session memory only,
+# never persisted.
+
+MAX_TURNS = 6
+
+_MORE_PHRASES = {
+    "aur batao",
+    "aur kya",
+    "aur",
+    "tell me more",
+    "what else",
+    "more",
+    "uske baad kya",
+    "aage kya",
+    "aage batao",
+    "continue",
+    "phir kya",
+    "repeat",
+    "what happened after that",
+    "dusra wala",
+    "aur wo dusra wala",
+    "dusra",
+}
+
+_REMEMBER_PHRASES = {
+    "usko yaad rakhna",
+    "isko yaad rakhna",
+    "remember it",
+    "remember that",
+    "yaad rakhna",
+    "usey yaad rakhna",
+}
+
+_WEATHER_PRONOUN_RE = re.compile(
+    r"\b(us(ka|ke|ki)|wahan ka|there)\b.*\b(mausam|weather)\b"
+    r"|\b(mausam|weather)\b.*\b(us(ka|ke|ki)|wahan ka|there)\b"
+)
+
+
+class ConversationContext:
+    """Last few turns of this session + the last topic mentioned."""
+
+    def __init__(self, max_turns: int = MAX_TURNS):
+        self.max_turns = max_turns
+        self.turns: list[dict] = []  # {"role": "user"|"peter", "text": ...}
+        self.last_topic: str = ""
+        self.last_city: str = ""
+
+    def add(self, role: str, text: str) -> None:
+        """Record one turn (user or Peter)."""
+        text = (text or "").strip()
+        if not text:
+            return
+        self.turns.append({"role": role, "text": text})
+        self.turns = self.turns[-self.max_turns:]
+
+    def last_user(self) -> str | None:
+        """The last real user command (follow-ups themselves are skipped,
+        so "aur batao" twice still repeats the original question)."""
+        for turn in reversed(self.turns):
+            if turn["role"] != "user":
+                continue
+            text = (turn["text"] or "").strip().lower().rstrip("?!. ")
+            if text in _MORE_PHRASES or text in _REMEMBER_PHRASES:
+                continue
+            return turn["text"]
+        return None
+
+    def last_peter(self) -> str | None:
+        """The last thing Peter said, or None."""
+        for turn in reversed(self.turns):
+            if turn["role"] == "peter":
+                return turn["text"]
+        return None
+
+    def note_topic(self, topic: str) -> None:
+        """Remember the topic of the last question (city, person, thing)."""
+        topic = (topic or "").strip()
+        if topic:
+            self.last_topic = topic
+
+    def note_city(self, city: str) -> None:
+        """Remember the last city Peter gave the weather for."""
+        city = (city or "").strip()
+        if city:
+            self.last_city = city
+
+    def resolve(self, query: str) -> tuple[str, str | None] | None:
+        """Resolve a follow-up into an action.
+
+        Works on the RAW (pre-translation) query: Roman-Hindi
+        follow-ups ("uske baad kya", "usko yaad rakhna") only match
+        before the Hindi->English translation rewrites them.
+
+        Returns ("remember", topic|None), ("repeat", last_query|None)
+        or ("weather", city|None); None when this is not a follow-up.
+        A None value means "matched, but there is nothing to refer
+        to" — the caller answers with the no-last-turn message.
+        """
+        low = (query or "").strip().lower().rstrip("?!. ")
+        if low in _REMEMBER_PHRASES:
+            return ("remember", self.last_topic or None)
+        if low in _MORE_PHRASES:
+            return ("repeat", self.last_user())
+        if _WEATHER_PRONOUN_RE.search(low) and self.last_city:
+            return ("weather", self.last_city)
+        return None
 
 # --- optional Gemini AI fallback (off by default) ---------------------------
 # Key from PETER_GEMINI_API_KEY or gemini_key.txt (gitignored, never in
@@ -4279,6 +5879,8 @@ class AndroidAssistant:
         wake_word: bool = False,
         tts: str = "auto",
         dashboard: bool = False,
+        telegram: bool = False,
+        battery_saver: bool = False,
     ):
         self.text_mode = text_mode
         self.record_seconds = record_seconds
@@ -4302,6 +5904,21 @@ class AndroidAssistant:
         # dashboard. Both default OFF.
         self.tts_choice = tts
         self.dashboard = dashboard
+        # v3.4.0: multi-turn session context (last few turns, never
+        # persisted), proactive nudges, battery saver, Telegram bridge,
+        # and the last fired reminder/alarm (for "snooze").
+        self.context = ConversationContext()
+        self.nudges_enabled = True
+        self.battery_saver = battery_saver
+        self.telegram = telegram
+        self._telegram_bridge: TelegramBridge | None = None
+        self._telegram_thread: threading.Thread | None = None
+        self._telegram_mode = False
+        self._nudges_fired_today: set[str] = set()
+        self._nudges_day = ""
+        self._last_fired: dict | None = None
+        self._last_ocr_text: str | None = None
+        self._quiz: QuizSession | None = None
         self._offline_recognizer: OfflineRecognizer | None = None
         self._offline_warned = False
         self._schedule_thread = None
@@ -4343,8 +5960,14 @@ class AndroidAssistant:
         say() never waits for text-to-speech: the greeting prints instantly
         and the voice plays (or fails) behind the main loop.
         """
+        # v3.4.0: battery saver keeps replies to the first sentence.
+        if getattr(self, "battery_saver", False):
+            text = _shorten_reply(text)
         log.info("%s: %s", ASSISTANT_NAME, text)
         print(f"{ASSISTANT_NAME}: {text}", flush=True)
+        context = getattr(self, "context", None)
+        if context is not None and isinstance(text, str):
+            context.add("peter", text)
         if self.text_mode or self._tts_disabled:
             return
         threading.Thread(
@@ -4486,6 +6109,8 @@ class AndroidAssistant:
 
     def ask(self, question: str) -> str:
         self.say(question)
+        if self._telegram_mode:
+            return ""
         return self.listen()
 
     def check_pin(self) -> bool:
@@ -4928,6 +6553,125 @@ class AndroidAssistant:
         self.say(self._msg("greeting", part=part, name=USER_NAME))
 
     # -- routing ------------------------------------------------------------
+    # -- v3.4.0: battery saver, Telegram, alarms, nudges --------------
+
+    def set_battery_saver(self, on: bool) -> None:
+        """Enable/disable battery saver: wake word off, nudges off."""
+        self.battery_saver = bool(on)
+        if on:
+            self.wake_word = False
+            self.nudges_enabled = False
+
+    def maybe_suggest_battery_saver(self) -> None:
+        """If the battery is under 20%, suggest battery saver (voice only).
+
+        Never blocks the run loop; a missing battery reading just
+        means no suggestion.
+        """
+        if self.text_mode or self.battery_saver:
+            return
+        percent = read_battery_percent()
+        if percent is not None and percent < 20:
+            self.say(self._msg("battery_saver_low", percent=int(percent)))
+
+    # -- Telegram (v3.4.0) ---------------------------------------------
+    def start_telegram(self) -> bool:
+        """Start the Telegram bridge (polling thread). Returns success."""
+        if self._telegram_bridge is not None:
+            return True
+        token = load_telegram_token()
+        if not token:
+            self.say(self._msg("telegram_no_token"))
+            return False
+        bridge = TelegramBridge(token, self.telegram_reply)
+        thread = threading.Thread(target=bridge.run, daemon=True)
+        thread.start()
+        self._telegram_bridge = bridge
+        self._telegram_thread = thread
+        self.say(self._msg("telegram_started"))
+        return True
+
+    def stop_telegram(self) -> None:
+        """Stop the Telegram bridge."""
+        if self._telegram_bridge is None:
+            return
+        self._telegram_bridge.stop()
+        self._telegram_bridge = None
+        self.say(self._msg("telegram_stopped"))
+
+    def telegram_reply(self, text: str) -> str | None:
+        """Handle one Telegram message and return Peter's reply.
+
+        Runs the normal command handler with say() captured, and with
+        ask() short-circuited (no microphone on Telegram — follow-up
+        questions are skipped instead of blocking on the console).
+        """
+        collected: list[str] = []
+        original_say = self.say
+
+        def _collect(msg: str) -> None:
+            collected.append(msg)
+            print(f"{ASSISTANT_NAME}: {msg}")
+
+        self.say = _collect  # type: ignore[method-assign]
+        self._telegram_mode = True
+        try:
+            self.handle(text)
+        except StopAssistant:
+            pass
+        except Exception:
+            log.exception("Telegram message failed: %s", text)
+        finally:
+            self.say = original_say  # type: ignore[method-assign]
+            self._telegram_mode = False
+        if not collected:
+            return None
+        return " ".join(collected)
+
+    def _fire_due_alarms(self) -> None:
+        """Fire daily recurring alarms whose minute has arrived (v3.4.0)."""
+        alarms = list_alarms(ALARMS_PATH)
+        if not alarms:
+            return
+        now = datetime.datetime.now()
+        due = due_alarms(alarms, now)
+        if not due:
+            return
+        for alarm in due:
+            self._last_fired = {"kind": "alarm", "text": alarm.get("label", "")}
+            toast(f"Alarm — {alarm.get('time', '')}")
+            vibrate(500)
+            self.say(self._msg("alarm_fired", time=alarm.get("time", "")))
+            mark_fired(alarms, alarm)
+        save_json_file(ALARMS_PATH, alarms)
+
+    def _fire_nudges(self) -> None:
+        """Speak timetable/deadline nudges at the right moment (v3.4.0).
+
+        Voice mode only, while Peter is running, once a minute at
+        most, cheap date arithmetic over local files. "nudges band
+        karo" turns this off. Each nudge fires once per day.
+        """
+        if self.text_mode or not self.nudges_enabled or self.battery_saver:
+            return
+        now = datetime.datetime.now()
+        today = now.strftime("%Y-%m-%d")
+        if self._nudges_day != today:
+            self._nudges_day = today
+            self._nudges_fired_today = set()
+        timetable = load_timetable()
+        deadlines = upcoming_deadlines(DEADLINES_PATH, days=3)
+        exam = exam_countdown(DEADLINES_PATH)
+        for nudge in due_nudges(now, timetable, deadlines, exam):
+            nid = nudge.get("id")
+            if nid in self._nudges_fired_today:
+                continue
+            self._nudges_fired_today.add(nid)
+            key = nudge.get("key")
+            if key:
+                params = {k: v for k, v in nudge.items() if k not in ("id", "key")}
+                self.say(self._msg(key, **params))
+
     def handle(self, query: str) -> None:
         query = query.strip().lower()
         if not query:
@@ -4950,6 +6694,37 @@ class AndroidAssistant:
             # Never record a password check in the history. Record what the
             # user actually said, before the Hindi translation.
             append_history(HISTORY_PATH, query)
+        # v3.4.0: multi-turn — resolve follow-ups against the turns so
+        # far (before adding this one, so "aur batao" repeats the
+        # previous command, not itself). Works on the raw query:
+        # Roman-Hindi follow-ups only match pre-translation.
+        resolved = self.context.resolve(query)
+        self.context.add("user", query)
+        if resolved is not None:
+            kind, value = resolved
+            if kind == "remember":
+                if value:
+                    memory = load_json_file(MEMORY_PATH)
+                    if not isinstance(memory, dict):
+                        memory = {}
+                    memory[f"my {value}"] = value
+                    save_json_file(MEMORY_PATH, memory)
+                    self.say(self._msg("followup_remembered", topic=value))
+                else:
+                    self.say(self._msg("followup_no_last"))
+                return
+            if kind == "repeat":
+                if value:
+                    query = value
+                else:
+                    self.say(self._msg("followup_no_last"))
+                    return
+            elif kind == "weather":
+                if value:
+                    query = f"weather in {value}"
+                else:
+                    self.say(self._msg("followup_no_last"))
+                    return
         query = translate_hindi(transliterate_devanagari(query))
         if self.lang == "bho":
             # Roman Bhojpuri words ("ka ba" -> "what is") map the same way.
@@ -5117,6 +6892,8 @@ class AndroidAssistant:
             while not self.stop_requested:
                 try:
                     self._fire_due_schedules()
+                    self._fire_due_alarms()
+                    self._fire_nudges()
                 except Exception:
                     log.exception("Scheduler check failed.")
                 for _ in range(60):
@@ -5138,6 +6915,7 @@ class AndroidAssistant:
         today = now.strftime("%Y-%m-%d")
         for entry in due:
             entry["last_fired"] = today
+            self._last_fired = {"kind": "reminder", "text": entry.get("task", "")}
             self.say(f"Reminder: {entry.get('task')}.")
         save_json_file(SCHEDULES_PATH, schedules)
 
@@ -5194,11 +6972,14 @@ class AndroidAssistant:
         if self.dashboard:
             url = self.start_web_dashboard()
             print(f"Dashboard: {url} (read-only, this device only)")
+        if self.telegram:
+            self.start_telegram()
         if self.wake_word and not self.text_mode:
             self.wait_for_wake_word()
             if self.stop_requested:
                 return
         self.greet()
+        self.maybe_suggest_battery_saver()
         while not self.stop_requested:
             try:
                 query = self.listen()
@@ -5275,6 +7056,7 @@ ACTIVE_TIMERS: list[dict] = []
 
 
 def _timer_fired(ctx, label: str) -> None:
+    ctx._last_fired = {"kind": "timer", "text": label}
     ctx.say(ctx._msg("timer_finished", label=label))
 
 
@@ -5296,6 +7078,7 @@ ACTIVE_ALARMS: list[dict] = []
 
 
 def _alarm_fired(ctx, time_label: str) -> None:
+    ctx._last_fired = {"kind": "alarm", "text": time_label}
     toast(f"Alarm — {time_label}")
     vibrate(500)
     ctx.say(ctx._msg("alarm_fired", time=time_label))
@@ -5303,6 +7086,14 @@ def _alarm_fired(ctx, time_label: str) -> None:
 
 @command(["set an alarm", "set alarm", "alarm for", "alarm"], "Set an alarm for a clock time (notification + voice when it fires)")
 def set_alarm(ctx, query):
+    # v3.4.0: recurring / list / cancel all live here, because every
+    # one of those phrases contains "alarm".
+    if any(w in query for w in ("roz", "every day", "daily", "har roz", "pratidin")):
+        return _alarm_add_daily(ctx, query)
+    if any(w in query for w in ("dikhao", "show", "list", "mere alarm", "my alarms")):
+        return _alarm_list(ctx, query)
+    if any(w in query for w in ("stop", "cancel", "band", "hatao", "delete", "remove")):
+        return _alarm_cancel(ctx, query)
     parsed = parse_alarm_time(query)
     if not parsed:
         ctx.say(ctx._msg("alarm_how"))
@@ -5332,6 +7123,7 @@ def news(ctx, query):
     if not titles:
         ctx.say(ctx._msg("news_empty"))
         return
+    _note(ctx, topic="news")
     ctx.say(ctx._msg("news_headlines", titles=" ".join(titles)))
 
 
@@ -5604,6 +7396,7 @@ def _fire_reminder(ctx, delay_seconds: int, text: str) -> None:
     time.sleep(delay_seconds)
     toast(f"Reminder: {text}")
     vibrate(300)
+    ctx._last_fired = {"kind": "reminder", "text": text}
     ctx.say(ctx._msg("reminder_fired", text=text))
 
 
@@ -5693,6 +7486,7 @@ def wiki(ctx, query):
     try:
         import wikipedia
 
+        _note(ctx, topic=topic)
         ctx.say(wikipedia.summary(topic, sentences=2))
     except Exception:
         # Wikipedia is not installed or found nothing — ask the web instead.
@@ -5712,6 +7506,7 @@ def weather(ctx, query):
             f"https://wttr.in/{quote_plus(city)}?format=%C+%t", timeout=10
         )
         if resp.ok and resp.text.strip():
+            _note(ctx, topic=city, city=city)
             ctx.say(msg("weather_is", lang, city=city, condition=resp.text.strip()))
         else:
             ctx.say(msg("weather_fail", lang, city=city))
@@ -5737,6 +7532,11 @@ def joke(ctx, query):
 
 @command(["take a note", "note"], "Save a note with date and time")
 def take_note(ctx, query):
+    # v3.4.0: "5 minute baad phir yaad dilana" becomes "phir note
+    # dilana" after translation, so it lands here — it is a snooze,
+    # not a note.
+    if "snooze" in query or "phir note" in query or "baad phir" in query:
+        return _snooze(ctx, query)
     text = extract_topic(query, "take a note", "note")
     if not text:
         text = ctx.ask(ctx._msg("note_ask"))
@@ -5916,6 +7716,10 @@ def volume(ctx, query):
 
 @command(["battery"], "Battery level and charging status")
 def battery(ctx, query):
+    # v3.4.0: "battery saver ..." lives here — "battery" is this
+    # skill's keyword, so it wins the routing for that phrase.
+    if "saver" in query:
+        return _battery_saver_command(ctx, query)
     ok, out = run_cmd(["termux-battery-status"], timeout=10)
     if not ok:
         ctx.say(ctx._msg("battery_read_fail"))
@@ -6218,6 +8022,14 @@ def directions(ctx, query):
 def translate(ctx, query):
     parsed = parse_translate_command(query)
     if parsed is None:
+        # v3.4.0: "translate it" / "translate karo" hit this handler
+        # first ("translate" is its keyword) — when a photo was just
+        # read, translate that text instead of asking how to translate.
+        if getattr(ctx, "_last_ocr_text", None) and any(
+            word in query
+            for word in ("translate it", "iska translate", "translate karo", "translate this")
+        ):
+            return ocr_translate(ctx, query)
         ctx.say(ctx._msg("translate_how"))
         return
     text, lang_name = parsed
@@ -6912,10 +8724,613 @@ def hello(ctx, query):
     ctx.say(msg("greeting", _lang_of(ctx), part=part, name=USER_NAME))
 
 
+# ------------------------------------------------------------- v3.4.0
+# Train status, quiz mode, photo OCR, emergency SOS, snooze +
+# recurring alarms, habits + diary, proactive nudges, Telegram,
+# YouTube stats, Gmail, battery saver and multi-turn conversation.
+# Mirrors the laptop skills in peter/skills.py (same commands, same
+# file formats) — only the phone parts differ (Termux:API, SMS/GPS,
+# notifications, run_cmd).
+#
+# Keyword-collision notes (checked against the handlers above):
+# - "exam prep" is NOT a quiz keyword: the exam-date skill owns
+#   "exam " and would win. Quiz uses "quiz" / "sawal poocho".
+# - "nudges band karo" -> "nudges stop karo" hits stop(): stop()
+#   delegates to _nudges_toggle. "battery saver" hits battery():
+#   it delegates to _battery_saver_command. "phir yaad dilana" ->
+#   "phir note dilana" hits take_note(): it delegates to _snooze.
+#   "roz ... alarm" / "mere alarm dikhao" / "alarm band karo" hit
+#   set_alarm(): it delegates.
+# - "emergency contact ..." is registered before the bare
+#   "emergency" handler below ("emergency" is a substring of it).
+# - "habit list" is registered before the bare "habit" add handler.
+# - "translate it" / "translate karo" hit the translate handler
+#   first ("translate" is its keyword), so translate() delegates to
+#   ocr_translate() when a photo was just read.
+# - "my email" is an about_user keyword; the Gmail handler uses
+#   "unread" / "kitne email" / "mere email" / "email aaye" /
+#   "email dikhao" / "inbox", none of which collide with it.
+
+
+# ------------------------------------------------------------- SOS
+
+
+@command(["emergency contact"], "Save the emergency contact for SOS")
+def sos_set_contact(ctx, query):
+    parsed = parse_emergency_contact(query)
+    if parsed is None:
+        ctx.say(ctx._msg("sos_contact_how"))
+        return
+    name, number = parsed
+    if save_emergency_contact(SOS_PATH, name, number):
+        ctx.say(ctx._msg("sos_contact_saved", name=name, number=number))
+    else:
+        ctx.say(ctx._msg("sos_contact_failed"))
+
+
+@command(["emergency", "sos", "madad"], "Emergency SOS (sends SMS + live location to your saved contact)")
+def sos_emergency(ctx, query):
+    contact = load_emergency_contact(SOS_PATH)
+    if contact is None:
+        ctx.say(ctx._msg("sos_no_contact"))
+        return
+    # Default: one spoken confirmation, unless he says "abhi bhejo".
+    if "abhi" not in query and "now" not in query:
+        answer = ctx.ask(ctx._msg("sos_confirm", name=contact["name"]))
+        answer = (answer or "").strip().lower()
+        if answer not in ("yes", "haan", "ha", "sure", "bhejo", "bhej do"):
+            ctx.say(ctx._msg("sos_cancelled"))
+            return
+    location_text = get_live_location_text()
+    if location_text is None:
+        ctx.say(ctx._msg("sos_no_location"))
+    # The SMS text is never logged and never spoken back — it goes
+    # only to termux-sms-send. SOS is NOT PIN-gated (see README).
+    text = build_sos_message(USER_NAME, location_text)
+    ok, _error = run_cmd(
+        ["termux-sms-send", "-n", contact["number"], text], timeout=30
+    )
+    if ok:
+        ctx.say(ctx._msg("sos_sent", name=contact["name"]))
+    else:
+        ctx.say(ctx._msg("sos_no_sms"))
+
+
+# ------------------------------------------------------------- habits
+
+
+def _parse_habit_name(query: str) -> str:
+    """Habit name from "habit exercise add karo" -> "exercise"."""
+    text = query
+    for word in ("habit", "aadat", "add karo", "track karo", "shuru karo", "add", "karo", "start"):
+        text = text.replace(word, " ")
+    return " ".join(text.split())
+
+
+def _parse_habit_done_name(query: str) -> str:
+    """Habit name from "aaj exercise ho gaya" -> "exercise"."""
+    text = query
+    for word in ("aaj", "today", "ho gaya", "ho gya", "done", "ho"):
+        text = text.replace(word, " ")
+    return " ".join(text.split())
+
+
+@command(["habit list", "meri habit", "my habits"], "List your habits and streaks")
+def habits_list(ctx, query):
+    names = list_habits(HABITS_PATH)
+    if not names:
+        ctx.say(ctx._msg("habit_list_empty"))
+        return
+    streaks = streaks_all(HABITS_PATH)
+    items = ", ".join(
+        f"{name} ({streaks.get(name, 0)}-day streak)" for name in names
+    )
+    ctx.say(ctx._msg("habit_list", items=items))
+
+
+@command(["streak", "meri streak"], "Show habit streaks")
+def habits_streaks(ctx, query):
+    streaks = streaks_all(HABITS_PATH)
+    if not streaks:
+        ctx.say(ctx._msg("habit_list_empty"))
+        return
+    items = ", ".join(f"{name}: {days}" for name, days in streaks.items())
+    ctx.say(ctx._msg("habit_streaks", items=items))
+
+
+@command(["ho gaya", "ho gya"], "Mark a habit done for today")
+def habit_done(ctx, query):
+    name = _parse_habit_done_name(query)
+    if not name:
+        name = ctx.ask("Which habit is done?").strip().lower()
+    if not name:
+        return
+    result = mark_done(HABITS_PATH, name)
+    if result is None:
+        ctx.say(ctx._msg("habit_unknown", name=name))
+        return
+    ctx.say(ctx._msg("habit_done", name=name, streak=result))
+
+
+@command(["habit", "aadat"], "Add a habit to track")
+def habit_add(ctx, query):
+    name = _parse_habit_name(query)
+    if not name:
+        name = ctx.ask("Which habit should I add?").strip().lower()
+    if not name:
+        return
+    if add_habit(HABITS_PATH, name):
+        ctx.say(ctx._msg("habit_added", name=name))
+    else:
+        ctx.say(ctx._msg("habit_exists", name=name))
+
+
+# ------------------------------------------------------------- diary
+
+
+@command(["diary", "din ka summary", "day summary", "aaj ka diary"], "Today's diary / day summary")
+def diary_today(ctx, query):
+    diary = build_diary()
+    parts = []
+    if diary["expense_count"]:
+        total = diary["expenses_today"]
+        total_text = f"{total:g}" if isinstance(total, (int, float)) else str(total)
+        parts.append(
+            ctx._msg("diary_expenses", total=total_text, count=diary["expense_count"])
+        )
+    if diary["pomodoros"]:
+        parts.append(ctx._msg("diary_study", count=diary["pomodoros"]))
+    if diary["habits_done"]:
+        parts.append(ctx._msg("diary_habits", items=", ".join(diary["habits_done"])))
+    if diary["reminders_fired"]:
+        parts.append(ctx._msg("diary_reminders", count=diary["reminders_fired"]))
+    if diary["deadlines_soon"]:
+        items = ", ".join(
+            f"{d.get('subject')} ({d.get('date')})" for d in diary["deadlines_soon"]
+        )
+        parts.append(ctx._msg("diary_deadlines", items=items))
+    if not parts:
+        ctx.say(ctx._msg("diary_empty"))
+        return
+    ctx.say(ctx._msg("diary_summary", parts=" ".join(parts)))
+
+
+# ------------------------------------------------------------- train
+
+
+@command(["train", "pnr", "meri train", "my train"], "Train running status / PNR status (needs a provider API key)")
+def train_status(ctx, query):
+    # Save first: "my train pnr 1234567890" needs no API key.
+    pnr_match = PNR_RE.search(query)
+    if pnr_match and ("save" in query or "my train" in query or "meri train" in query):
+        saved = save_my_train(MY_TRAIN_PATH, pnr=pnr_match.group(1))
+        if saved.get("pnr"):
+            ctx.say(ctx._msg("train_pnr_saved", pnr=saved["pnr"]))
+        else:
+            ctx.say(ctx._msg("train_fail"))
+        return
+    train_match = TRAIN_NO_RE.search(query)
+    if train_match and ("save" in query or "my train" in query or "meri train" in query):
+        saved = save_my_train(MY_TRAIN_PATH, train_no=train_match.group(1))
+        if saved.get("train_no"):
+            ctx.say(ctx._msg("train_no_saved", train_no=saved["train_no"]))
+        else:
+            ctx.say(ctx._msg("train_fail"))
+        return
+    key = load_train_key()
+    if not key:
+        ctx.say(ctx._msg("train_no_key"))
+        return
+    if pnr_match:
+        status = fetch_pnr_status(pnr_match.group(1), key)
+        if status is None:
+            ctx.say(ctx._msg("train_fail"))
+            return
+        lines = pnr_reply_lines(status)
+        ctx.say(
+            ctx._msg(
+                "train_status",
+                pnr=pnr_match.group(1),
+                lines=" ".join(lines) if lines else "no details",
+            )
+        )
+        return
+    if train_match:
+        today = datetime.date.today().strftime("%d-%m-%Y")
+        status = fetch_live_status(train_match.group(1), today, key)
+        if status is None:
+            ctx.say(ctx._msg("train_fail"))
+            return
+        position = (
+            status.get("position")
+            or status.get("current_station")
+            or "unknown"
+        )
+        ctx.say(ctx._msg("train_live", lines=position))
+        return
+    saved = load_my_train(MY_TRAIN_PATH)
+    if saved.get("pnr"):
+        status = fetch_pnr_status(saved["pnr"], key)
+        if status is None:
+            ctx.say(ctx._msg("train_fail"))
+            return
+        lines = pnr_reply_lines(status)
+        ctx.say(
+            ctx._msg(
+                "train_status",
+                pnr=saved["pnr"],
+                lines=" ".join(lines) if lines else "no details",
+            )
+        )
+        return
+    if saved.get("train_no"):
+        today = datetime.date.today().strftime("%d-%m-%Y")
+        status = fetch_live_status(saved["train_no"], today, key)
+        if status is None:
+            ctx.say(ctx._msg("train_fail"))
+            return
+        position = (
+            status.get("position")
+            or status.get("current_station")
+            or "unknown"
+        )
+        ctx.say(ctx._msg("train_live", lines=position))
+        return
+    ctx.say(ctx._msg("train_no_pnr"))
+
+
+# ------------------------------------------------------------- quiz
+
+
+@command(["quiz", "sawal poocho", "mujhse sawal"], "Quiz mode / exam prep from local question banks")
+def quiz_mode(ctx, query):
+    if "banao" in query or "make" in query or "create" in query:
+        name = query
+        for word in ("quiz banao", "quiz", "banao", "make", "create", "karo"):
+            name = name.replace(word, " ")
+        name = " ".join(name.split()).strip().lower() or "dbms"
+        ctx.say(ctx._msg("quiz_make_how", subject=name))
+        return
+    if "kaun se" in query or "which" in query or "subjects" in query:
+        ctx.say(ctx._msg("quiz_subjects", subjects=", ".join(list_subjects(QUIZ_DIR))))
+        return
+    subject = None
+    for name in list_subjects(QUIZ_DIR):
+        if name in query:
+            subject = name
+            break
+    if subject is None:
+        reply = ctx.ask(ctx._msg("quiz_which_subject")).strip().lower()
+        if not reply:
+            return
+        subject = reply
+    bank = load_bank(subject, QUIZ_DIR)
+    if not bank:
+        ctx.say(
+            ctx._msg(
+                "quiz_no_bank",
+                subject=subject,
+                subjects=", ".join(list_subjects(QUIZ_DIR)),
+            )
+        )
+        return
+    session = QuizSession(subject, bank)
+    ctx._quiz = session
+    while not session.finished:
+        question = session.current()
+        reply = ctx.ask(
+            format_question(question, session.index + 1, session.total, _lang_of(ctx))
+        )
+        reply = (reply or "").strip().lower()
+        if reply in ("stop", "quit", "ruk", "band", "exit", "bas"):
+            ctx.say(ctx._msg("quiz_stopped", score=session.score))
+            return
+        correct, answer_text = session.answer(reply)
+        if correct:
+            ctx.say(ctx._msg("quiz_correct"))
+        else:
+            ctx.say(ctx._msg("quiz_wrong", answer=answer_text))
+    ctx.say(ctx._msg("quiz_done", score=session.score))
+
+
+# ------------------------------------------------------------- OCR
+
+
+def _extract_image_path(query: str) -> str | None:
+    """A file path mentioned in the query, when it exists."""
+    match = re.search(r"([~\w\-/\\.]+\.(?:jpg|jpeg|png|bmp|webp))", query)
+    if not match:
+        return None
+    path = os.path.expanduser(match.group(1))
+    return path if os.path.isfile(path) else None
+
+
+def _photo_search_folders() -> list[str]:
+    home = os.path.expanduser("~")
+    return [
+        "/sdcard/DCIM/Camera",
+        os.path.join(home, "storage", "dcim", "Camera"),
+        os.path.join(home, "Pictures"),
+        os.path.join(home, "Downloads"),
+        os.path.join(BASE_DIR, "screenshots"),
+    ]
+
+
+@command(["read this photo", "is photo me kya", "photo me kya likha", "ocr", "photo padho", "read the photo"], "Read the text in a photo (Tesseract)")
+def ocr_photo(ctx, query):
+    if not tesseract_available():
+        ctx.say(ctx._msg("ocr_no_tesseract"))
+        return
+    path = _extract_image_path(query)
+    if path is None:
+        # A file name in the query ("ocr note.jpg")?
+        name = query
+        for word in ("read this photo", "is photo me kya", "photo me kya likha", "photo padho", "read the photo", "ocr", "photo", "me", "kya", "likha", "hai", "padho", "read", "this"):
+            name = name.replace(word, " ")
+        name = " ".join(name.split()).strip()
+        if name:
+            path = find_image_file(name, [BASE_DIR] + _photo_search_folders())
+    if path is None:
+        path = latest_photo(_photo_search_folders())
+    if path is None:
+        ctx.say(ctx._msg("ocr_no_photo"))
+        return
+    result = ocr_image(path)
+    if result is None:
+        ctx.say(ctx._msg("ocr_failed"))
+        return
+    text = result.strip()
+    if not text:
+        ctx.say(ctx._msg("ocr_empty"))
+        return
+    ctx._last_ocr_text = text
+    ctx.say(ctx._msg("ocr_result", text=text))
+
+
+def ocr_translate(ctx, query):
+    """Translate the last OCR text (MyMemory, no key).
+
+    Called from translate() — "translate it" / "translate karo" hit
+    the translate handler first, so this is a plain function, not a
+    @command. "translate karo" is the phone wording from the task.
+    """
+    text = getattr(ctx, "_last_ocr_text", None)
+    if not text:
+        ctx.say(ctx._msg("ocr_translate_no_text"))
+        return
+    has_devanagari = any("\u0900" <= ch <= "\u097f" for ch in text)
+    src, dst = ("hi", "en") if has_devanagari else ("en", "hi")
+    try:
+        with urllib.request.urlopen(
+            "https://api.mymemory.translated.net/get?q="
+            f"{quote_plus(text[:500])}&langpair={src}|{dst}",
+            timeout=10,
+        ) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        translated = parse_mymemory_response(data)
+    except Exception:
+        ctx.say(ctx._msg("translate_fail"))
+        return
+    if not translated:
+        ctx.say(ctx._msg("translate_fail"))
+        return
+    ctx.say(ctx._msg("ocr_translated", text=translated))
+
+
+# ------------------------------------------------------------- snooze
+
+
+def _snooze(ctx, query):
+    """Snooze the reminder/alarm that just fired (v3.4.0)."""
+    last = getattr(ctx, "_last_fired", None)
+    if not last:
+        ctx.say(ctx._msg("snooze_none"))
+        return
+    seconds = parse_timer(query) or 5 * 60
+    label = format_duration(seconds, _lang_of(ctx))
+    text = last.get("text") or "reminder"
+
+    def _fire():
+        ctx._last_fired = {"kind": "snooze", "text": text}
+        toast(f"Reminder: {text}")
+        vibrate(300)
+        ctx.say(ctx._msg("snooze_fired", text=text))
+
+    timer = threading.Timer(seconds, _fire)
+    timer.daemon = True  # never block exiting the program
+    timer.start()
+    ctx.say(ctx._msg("snooze_set", label=label))
+
+
+@command(["snooze"], "Snooze the last reminder/alarm (default 5 minutes)")
+def snooze(ctx, query):
+    _snooze(ctx, query)
+
+
+# ------------------------------------------------------------- nudges
+
+
+def _nudges_toggle(ctx, query):
+    """Switch proactive nudges on/off (v3.4.0)."""
+    if "off" in query or "stop" in query:
+        ctx.nudges_enabled = False
+        ctx.say(ctx._msg("nudges_off"))
+    else:
+        ctx.nudges_enabled = True
+        ctx.say(ctx._msg("nudges_on"))
+
+
+@command(["nudges on", "nudges off", "nudge on", "nudge off"], "Turn proactive nudges on/off")
+def nudges_toggle(ctx, query):
+    _nudges_toggle(ctx, query)
+
+
+# ------------------------------------------------------------- Telegram
+
+
+@command(["telegram"], "Start/stop Peter on Telegram")
+def telegram_toggle(ctx, query):
+    if "off" in query or "stop" in query:
+        stopper = getattr(ctx, "stop_telegram", None)
+        if callable(stopper):
+            stopper()
+        else:
+            ctx.say(ctx._msg("telegram_stopped"))
+        return
+    starter = getattr(ctx, "start_telegram", None)
+    if callable(starter):
+        starter()
+    else:
+        ctx.say(ctx._msg("telegram_no_token"))
+
+
+# ------------------------------------------------------------- YouTube stats
+
+
+@command(["subscriber", "channel stats"], "YouTube channel stats (needs a YouTube API key)")
+def youtube_stats(ctx, query):
+    key = load_youtube_key()
+    if not key:
+        ctx.say(ctx._msg("youtube_no_key"))
+        return
+    stats = fetch_channel_stats(YOUTUBE_CHANNEL_ID, key)
+    if stats is None:
+        ctx.say(ctx._msg("youtube_fail"))
+        return
+    subs = stats.get("subscribers")
+    views = stats.get("views")
+    videos = stats.get("videos")
+    fmt = lambda value: f"{value:,}" if isinstance(value, int) else "unknown"
+    title = stats.get("title") or "alex-plays"
+    if subs is None:
+        ctx.say(
+            ctx._msg(
+                "youtube_stats_hidden",
+                title=title,
+                views=fmt(views),
+                videos=fmt(videos),
+            )
+        )
+        return
+    ctx.say(
+        ctx._msg(
+            "youtube_stats",
+            title=title,
+            subscribers=fmt(subs),
+            views=fmt(views),
+            videos=fmt(videos),
+        )
+    )
+
+
+# ------------------------------------------------------------- Gmail
+
+
+@command(["unread", "kitne email", "mere email", "email aaye", "email dikhao", "inbox"], "Unread Gmail count (needs app-password setup)")
+def gmail_unread(ctx, query):
+    creds = load_gmail_creds()
+    if creds is None:
+        ctx.say(ctx._msg("gmail_no_creds"))
+        return
+    client = GmailClient(creds["email"], creds["app_password"])
+    try:
+        count = client.unread_count()
+        if count is None:
+            ctx.say(ctx._msg("gmail_fail"))
+            return
+        if count == 0:
+            ctx.say(ctx._msg("gmail_none"))
+            return
+        if "dikhao" in query or "show" in query or "latest" in query:
+            latest = client.latest_unread(3) or []
+            items = "; ".join(
+                f"{m.get('from')} — {m.get('subject')}" for m in latest
+            )
+            ctx.say(ctx._msg("gmail_latest", count=count, items=items or "none"))
+        else:
+            ctx.say(ctx._msg("gmail_unread", count=count))
+    finally:
+        client.close()
+
+
+# ------------------------------------------------------------- battery saver
+
+
+def _battery_saver_command(ctx, query):
+    """Battery saver on/off/status (v3.4.0). Called from battery()."""
+    setter = getattr(ctx, "set_battery_saver", None)
+    if "off" in query:
+        if callable(setter):
+            setter(False)
+        else:
+            ctx.battery_saver = False
+        ctx.say(ctx._msg("battery_saver_off"))
+    elif "on" in query:
+        if callable(setter):
+            setter(True)
+        else:
+            ctx.battery_saver = True
+        ctx.say(ctx._msg("battery_saver_on"))
+    else:
+        state = getattr(ctx, "battery_saver", False)
+        ctx.say(ctx._msg("battery_saver_status", state="on" if state else "off"))
+
+
+# ------------------------------------------------------------- recurring alarms
+
+
+def _alarm_add_daily(ctx, query):
+    """Create a daily recurring alarm (v3.4.0)."""
+    parsed = parse_alarm_time(query)
+    if not parsed:
+        ctx.say(ctx._msg("alarm_how"))
+        return
+    hour, minute = parsed
+    label = query
+    for word in ("roz", "every day", "daily", "har roz", "pratidin", "alarm", "set", "baje", "subah", "sham"):
+        label = label.replace(word, " ")
+    label = " ".join(label.split())
+    entry = add_daily_alarm(ALARMS_PATH, hour, minute, label)
+    if entry is None:
+        ctx.say(ctx._msg("alarm_how"))
+        return
+    ctx.say(ctx._msg("alarm_daily_set", time=entry["time"]))
+
+
+def _alarm_list(ctx, query):
+    """List daily recurring alarms (v3.4.0)."""
+    alarms = list_alarms(ALARMS_PATH)
+    if not alarms:
+        ctx.say(ctx._msg("alarm_daily_empty"))
+        return
+    items = ", ".join(
+        f"{a.get('time')}" + (f" ({a.get('label')})" if a.get("label") else "")
+        for a in alarms
+    )
+    ctx.say(ctx._msg("alarm_daily_list", items=items))
+
+
+def _alarm_cancel(ctx, query):
+    """Cancel a daily recurring alarm by time (v3.4.0)."""
+    parsed = parse_alarm_time(query)
+    if not parsed:
+        ctx.say(ctx._msg("alarm_how"))
+        return
+    hour, minute = parsed
+    time_label = f"{hour:02d}:{minute:02d}"
+    if cancel_alarm(ALARMS_PATH, hour, minute):
+        ctx.say(ctx._msg("alarm_daily_cancelled", time=time_label))
+    else:
+        ctx.say(ctx._msg("alarm_daily_none", time=time_label))
+
 # ------------------------------------------------------------- exit
 
 @command(["stop", "bye", "good night", "goodnight", "exit", "quit"], "Exit Peter")
 def stop(ctx, query):
+    # v3.4.0: "nudges band karo" (translated to "nudges stop") only
+    # switches the nudges off — it must not exit Peter.
+    if "nudge" in query:
+        return _nudges_toggle(ctx, query)
     ctx.say(msg("goodbye", _lang_of(ctx), name=USER_NAME))
     raise StopAssistant()
 
@@ -6989,6 +9404,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="Also start the read-only local web dashboard "
         "(127.0.0.1 only) and print its URL.",
     )
+    parser.add_argument(
+        "--telegram",
+        action="store_true",
+        help="Also start Peter on Telegram (needs its own bot token, "
+        "see README — NOT the @alex_bot token).",
+    )
+    parser.add_argument(
+        "--battery-saver",
+        action="store_true",
+        help="Battery saver: wake word off, nudges off, short replies.",
+    )
     return parser
 
 
@@ -7008,6 +9434,8 @@ def main(argv=None) -> int:
         wake_word=args.wake_word,
         tts=args.tts,
         dashboard=args.dashboard,
+        telegram=args.telegram,
+        battery_saver=args.battery_saver,
     )
     assistant.run()
     return 0

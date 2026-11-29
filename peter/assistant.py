@@ -13,8 +13,10 @@ import urllib.request
 from urllib.parse import quote as url_quote
 
 from . import skills
+from .alarms import ALARMS_FILE, due_alarms, mark_fired
+from .conversation import ConversationContext
 from .dashboard import DASHBOARD_PORT, serve_in_background
-from .deadlines import DEADLINES_FILE, upcoming_deadlines
+from .deadlines import DEADLINES_FILE, exam_countdown, upcoming_deadlines
 from .expenses import EXPENSES_FILE, expenses_month, total as _expenses_total
 from .features import (
     HISTORY_FILE,
@@ -35,13 +37,18 @@ from .features import (
     translate_bhojpuri,
     translate_hindi,
 )
-from .hotword import HotwordDetector
-from .suggest import suggest_command
-from .voiceprint import VOICEPRINT_FILE, Voiceprint, load_voiceprint
 from .gemini import ask_gemini, load_api_key
 from .knowledge import load_knowledge, load_private_info
+from .nudges import due_nudges
 from .offline import OfflineRecognizer
 from .speech import Listener, Speaker
+from .suggest import suggest_command
+from .telegram_bot import TelegramBridge, load_token as load_telegram_token
+
+# NOTE (v3.4.0, fast startup): the heavy modules — hotword (numpy +
+# onnxruntime) and voiceprint (numpy) — are NOT imported here. They
+# are imported inside the methods that use them, so starting Peter
+# stays fast until a voice feature is actually switched on.
 from .strings import daypart, get as tr, lang_code
 from .utils import extract_topic, safe_calculate
 
@@ -63,6 +70,18 @@ class Assistant:
         self.private_info = load_private_info(project_root)
         self.last_command = ""
         self.stop_requested = False
+        # v3.4.0: multi-turn session context (last few turns, never
+        # persisted), proactive nudges, battery saver, Telegram bridge,
+        # and the last fired reminder/alarm (for "snooze").
+        self.context = ConversationContext()
+        self.nudges_enabled = True
+        self.battery_saver = bool(getattr(config, "battery_saver", False))
+        self._telegram_bridge: TelegramBridge | None = None
+        self._telegram_thread: threading.Thread | None = None
+        self._telegram_mode = False
+        self._nudges_fired_today: set[str] = set()
+        self._nudges_day = ""
+        self._last_fired: dict | None = None
         # Reply language: "hi" when config.language is hi-IN, "bho" for
         # bho-IN, else "en".
         self.lang = lang_code(config.language)
@@ -83,11 +102,25 @@ class Assistant:
         self.timetable_path = os.path.join(project_root, TIMETABLE_FILE)
         self._schedule_thread = None
         # v3.3.0: lazy singletons (built on first use, never at startup).
-        self._hotword: HotwordDetector | None = None
-        self._voiceprint: Voiceprint | None = None
+        self._hotword = None
+        self._voiceprint = None
+        self._voiceprint_path_override: str | None = None
         self._dashboard_server = None
         self._dashboard_url = ""
-        self.voiceprint_path = os.path.join(project_root, VOICEPRINT_FILE)
+
+    @property
+    def voiceprint_path(self) -> str:
+        """Path of the enrolled voiceprint (lazy: importing voiceprint
+        pulls in numpy, so the constant is only read when needed)."""
+        if self._voiceprint_path_override is not None:
+            return self._voiceprint_path_override
+        from .voiceprint import VOICEPRINT_FILE
+
+        return os.path.join(self.project_root, VOICEPRINT_FILE)
+
+    @voiceprint_path.setter
+    def voiceprint_path(self, value: str) -> None:
+        self._voiceprint_path_override = value
 
     def t(self, key: str, **kwargs) -> str:
         """A spoken reply in this assistant's language."""
@@ -105,7 +138,16 @@ class Assistant:
 
     # -- input / output ----------------------------------------------
     def say(self, text: str) -> None:
+        text = (text or "").strip()
+        if not text:
+            return
+        if self.battery_saver:
+            # Battery saver: keep only the first sentence.
+            text = text.split(".")[0].strip()
+            if text and not text.endswith(("!", "?", ".")):
+                text += "."
         log.info("%s: %s", self.config.assistant_name, text)
+        self.context.add("peter", text)
         print(f"{self.config.assistant_name}: {text}")
         if self.speaker is not None:
             self.speaker.speak(text)
@@ -130,8 +172,96 @@ class Assistant:
         return self.listener.listen_short(timeout=timeout)
 
     def ask(self, question: str) -> str:
+        """Speak a question and return the user's reply.
+
+        In Telegram mode there is no microphone: follow-up questions
+        are skipped (handlers see an empty reply) instead of blocking
+        on the console.
+        """
         self.say(question)
+        if self._telegram_mode:
+            return ""
         return self.listen()
+
+    def set_battery_saver(self, on: bool) -> None:
+        """Enable/disable battery saver: wake word off, nudges off."""
+        self.battery_saver = bool(on)
+        if on:
+            self.wake_word = False
+            self.nudges_enabled = False
+
+    def maybe_suggest_battery_saver(self) -> None:
+        """If the battery is under 20%, suggest battery saver (voice only).
+
+        Uses psutil when available; a missing psutil just means no
+        suggestion. Never blocks the run loop.
+        """
+        if self.text_mode or self.battery_saver:
+            return
+        try:
+            import psutil
+        except Exception:
+            return
+        try:
+            battery = psutil.sensors_battery()
+        except Exception:
+            return
+        if battery is not None and battery.percent is not None and battery.percent < 20:
+            self.say(self.t("battery_saver_low", percent=int(battery.percent)))
+
+    # -- Telegram (v3.4.0) ---------------------------------------------
+    def start_telegram(self) -> bool:
+        """Start the Telegram bridge (polling thread). Returns success."""
+        if self._telegram_bridge is not None:
+            return True
+        token = load_telegram_token(self.project_root)
+        if not token:
+            self.say(self.t("telegram_no_token"))
+            return False
+        bridge = TelegramBridge(token, self.telegram_reply)
+        thread = threading.Thread(target=bridge.run, daemon=True)
+        thread.start()
+        self._telegram_bridge = bridge
+        self._telegram_thread = thread
+        self.say(self.t("telegram_started"))
+        return True
+
+    def stop_telegram(self) -> None:
+        """Stop the Telegram bridge."""
+        if self._telegram_bridge is None:
+            return
+        self._telegram_bridge.stop()
+        self._telegram_bridge = None
+        self.say(self.t("telegram_stopped"))
+
+    def telegram_reply(self, text: str) -> str | None:
+        """Handle one Telegram message and return Peter's reply.
+
+        Runs the normal command handler with say() captured, and with
+        ask() short-circuited (no microphone on Telegram — follow-up
+        questions are skipped instead of blocking on the console).
+        """
+        collected: list[str] = []
+        original_say = self.say
+
+        def _collect(msg: str) -> None:
+            collected.append(msg)
+            print(f"{self.config.assistant_name}: {msg}")
+
+        self.say = _collect  # type: ignore[method-assign]
+        self._telegram_mode = True
+        try:
+            self.handle(text)
+        except skills.StopAssistant:
+            pass
+        except Exception:
+            log.exception("Telegram message failed: %s", text)
+        finally:
+            self.say = original_say  # type: ignore[method-assign]
+            self._telegram_mode = False
+        if not collected:
+            return None
+        return " ".join(collected)
 
     # -- greeting ------------------------------------------------------
     def greet(self) -> None:
@@ -146,9 +276,14 @@ class Assistant:
         )
 
     # -- wake word (v3.3.0: real OpenWakeWord model, spotter fallback) ----
-    def hotword_detector(self) -> HotwordDetector | None:
+    def hotword_detector(self):
         """Lazily built OpenWakeWord detector (None when no model)."""
         if self._hotword is None:
+            # Lazy import (v3.4.0 fast startup): hotword pulls in numpy
+            # + onnxruntime, so it is only loaded when the wake word
+            # is actually used.
+            from .hotword import HotwordDetector
+
             # project_root matters: the shipped model lives in
             # models/hey-peter.onnx next to the code.
             self._hotword = HotwordDetector(project_root=self.project_root)
@@ -188,9 +323,12 @@ class Assistant:
                 return
 
     # -- speaker verification (v3.3.0) ------------------------------------
-    def voiceprint(self) -> Voiceprint | None:
+    def voiceprint(self):
         """Lazily built speaker-verification model (None when missing)."""
         if self._voiceprint is None:
+            # Lazy import (v3.4.0 fast startup): voiceprint pulls in numpy.
+            from .voiceprint import Voiceprint
+
             self._voiceprint = Voiceprint(project_root=self.project_root)
         return self._voiceprint if self._voiceprint.available() else None
 
@@ -201,6 +339,9 @@ class Assistant:
         missing, or the voice cannot be recorded (text mode), the
         sensitive action is refused — never auto-allowed.
         """
+        # Lazy import (v3.4.0 fast startup): voiceprint pulls in numpy.
+        from .voiceprint import load_voiceprint
+
         stored = load_voiceprint(self.voiceprint_path)
         if not stored:
             return True
@@ -286,6 +427,8 @@ class Assistant:
             while not self.stop_requested:
                 try:
                     self._fire_due_schedules()
+                    self._fire_due_alarms()
+                    self._fire_nudges()
                 except Exception:
                     log.exception("Scheduler check failed.")
                 for _ in range(60):
@@ -307,8 +450,57 @@ class Assistant:
         today = now.strftime("%Y-%m-%d")
         for entry in due:
             entry["last_fired"] = today
+            self._last_fired = {"kind": "reminder", "text": entry.get("task", "")}
             self.say(self.t("reminder_fired", task=entry.get("task")))
         save_json_file(self.schedules_path, schedules)
+
+    def _fire_due_alarms(self) -> None:
+        """Fire daily recurring alarms whose minute has arrived (v3.4.0)."""
+        alarms_path = os.path.join(self.project_root, ALARMS_FILE)
+        alarms = load_json_file(alarms_path)
+        if not isinstance(alarms, list) or not alarms:
+            return
+        now = datetime.datetime.now()
+        due = due_alarms(alarms, now)
+        if not due:
+            return
+        for alarm in due:
+            self._last_fired = {"kind": "alarm", "text": alarm.get("label", "")}
+            self.say(self.t("alarm_fired", time=alarm.get("time", "")))
+            mark_fired(alarms, alarm)
+        save_json_file(alarms_path, alarms)
+
+    def _fire_nudges(self) -> None:
+        """Speak timetable/deadline nudges at the right moment (v3.4.0).
+
+        Voice mode only, only while Peter is running, once a minute at
+        most (the scheduler loop ticks every ~30s). Battery saver and
+        "nudges band karo" turn this off. Each nudge fires once per day.
+        """
+        if self.text_mode or not self.nudges_enabled or self.battery_saver:
+            return
+        now = datetime.datetime.now()
+        today = now.strftime("%Y-%m-%d")
+        if self._nudges_day != today:
+            self._nudges_day = today
+            self._nudges_fired_today = set()
+        timetable = load_json_file(self.timetable_path) if self.timetable_path else {}
+        if not isinstance(timetable, dict):
+            timetable = {}
+        deadlines = load_json_file(os.path.join(self.project_root, DEADLINES_FILE))
+        if not isinstance(deadlines, list):
+            deadlines = []
+        exam = exam_countdown(
+            os.path.join(self.project_root, DEADLINES_FILE), today=now.date()
+        )
+        for nudge in due_nudges(now, timetable, deadlines, exam):
+            nid = nudge.get("id")
+            if nid in self._nudges_fired_today:
+                continue
+            self._nudges_fired_today.add(nid)
+            key = nudge.get("key")
+            if key:
+                self.say(self.t(key, **{k: v for k, v in nudge.items() if k not in ("id", "key")}))
 
     # -- routing --------------------------------------------------------
     def handle(self, query: str) -> None:
@@ -321,6 +513,37 @@ class Assistant:
             # Never record a password check in the history. Record what the
             # user actually said, before the Hindi translation.
             append_history(self.history_path, query)
+        # v3.4.0: multi-turn — resolve follow-ups against the turns so
+        # far (before adding this one, so "aur batao" repeats the
+        # previous command, not itself). Works on the raw query:
+        # Roman-Hindi follow-ups only match pre-translation.
+        resolved = self.context.resolve(query)
+        self.context.add("user", query)
+        if resolved is not None:
+            kind, value = resolved
+            if kind == "remember":
+                if value:
+                    memory = load_json_file(self.memory_path)
+                    if not isinstance(memory, dict):
+                        memory = {}
+                    memory[f"my {value}"] = value
+                    save_json_file(self.memory_path, memory)
+                    self.say(self.t("followup_remembered", topic=value))
+                else:
+                    self.say(self.t("followup_no_topic"))
+                return
+            if kind == "repeat":
+                if value:
+                    query = value
+                else:
+                    self.say(self.t("followup_no_last"))
+                    return
+            elif kind == "weather":
+                if value:
+                    query = f"weather in {value}"
+                else:
+                    self.say(self.t("followup_no_last"))
+                    return
         # Roman-Hindi words ("samay", "mausam", "kholo") map to the English
         # words the skills understand; same for Roman Bhojpuri when that
         # language is active ("ka ba" -> "what is", "kharcha" -> "expense").
@@ -420,6 +643,7 @@ class Assistant:
             if self.stop_requested:
                 return
         self.greet()
+        self.maybe_suggest_battery_saver()
         while not self.stop_requested:
             try:
                 query = self.listen()

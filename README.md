@@ -40,10 +40,11 @@ and **never** pushed to the repo.
 - **Text mode** — `python main.py --text` types commands instead of speaking; no microphone needed
 - **Wake word** — `python main.py --wake-word` waits for "Hey Peter" before listening; a real OpenWakeWord model ships in the repo (`models/hey-peter.onnx.b64` — decode it once, see below) and is used when installed, with the simple spotter as fallback. `--conversation` keeps listening ~8s for a follow-up without the wake word
 - **Hindi and Bhojpuri everywhere** — `--lang hi` makes every skill reply Hindi, `--lang bho` Bhojpuri (Roman script, read by the Hindi voice — there is no native Bhojpuri TTS engine). `--lang en` switches back to English (laptop default is English; the phone defaults to Hindi)
-- **53 skills** — time, date, websites, apps, search, YouTube, Wikipedia, weather, jokes, calculator, notes, screenshots, volume, lock, system status, IP address, shutdown/restart, plus timer, alarm, news, currency, dictionary, unit converter, quotes, Hindi commands, file opener, memory, history, daily reminders, speed test, brightness, window management, directions, translate, cricket scores, Wi-Fi status, voice change, notes search, HUD dashboard, good-morning routine, morning briefing, and web Q&A fallback (DuckDuckGo, no key)
+- **88 commands** — time, date, websites, apps, search, YouTube, Wikipedia, weather, jokes, calculator, notes, screenshots, volume, lock, system status, IP address, shutdown/restart, plus timer, alarm, news, currency, dictionary, unit converter, quotes, Hindi commands, file opener, memory, history, daily reminders, speed test, brightness, window management, directions, translate, cricket scores, Wi-Fi status, voice change, notes search, HUD dashboard, good-morning routine, morning briefing, and web Q&A fallback (DuckDuckGo, no key)
 - **Offline mode** — `python main.py --offline` recognises speech on-device with Vosk (needs a one-time model download, see below); Google stays the default
 - **Optional Gemini AI** — `python main.py --gemini` (or "gemini on") asks Gemini when Peter cannot answer; your key stays on this device only, off by default
-- **Laptop-phone sync** — `python main.py sync export` / `sync import` moves taught memory + reminders + expenses + deadlines between devices by a file you move yourself; nothing is ever uploaded
+- **Laptop-phone sync** — `python main.py sync export` / `sync import` moves taught memory + reminders + expenses + deadlines + habits + daily alarms between devices by a file you move yourself; nothing is ever uploaded
+- **Train status, quiz, OCR, SOS, habits, diary, nudges, Telegram, YouTube stats, Gmail** — see "What's new in 3.4.0" below; all opt-in, all local files, nothing uploaded
 - **Safe by design** — shutdown and restart always ask for a voice "yes" first; the calculator only accepts digits and operators, never code
 - **Easy to extend** — every skill is one small function in `peter/skills.py`; add one and it just works
 - **Did you mean?** — an unrecognised command gets the closest known command suggested instead of a flat "I didn't understand"
@@ -52,7 +53,23 @@ and **never** pushed to the repo.
 - **Local web dashboard** — `python main.py --dashboard` serves a read-only status page on 127.0.0.1 (version, language, reminders, expenses, deadlines, battery, recent commands)
 - **Optional Piper voice** — `python main.py --tts piper` speaks with a natural Hindi voice (one-time ~63 MB voice download, see below); falls back to the normal voice when missing
 - **Optional speaker check (EXPERIMENTAL)** — "meri awaaz seekho" enrolls your voice; UPI, calls, SMS send and expense deletes then require the speaker to be you (WeSpeaker model, one-time ~26 MB download). Fails closed — model missing means the PIN gate instead, never auto-allow. The PIN remains the real protection
-- **Tested** — 255 tests (`pytest`); every run is logged to `peter.log`
+- **Tested** — 436 tests pass, 3 skipped (`pytest`); every run is logged to `peter.log`
+
+## What's new in 3.4.0
+
+- **Train status by voice** — "meri train kahan hai" / "pnr status". One-time setup: get a free key from [railwayapi.com](https://railwayapi.com) (free tier) and put it in `train_key.txt` next to `main.py`, or set `PETER_TRAIN_API_KEY`. Save your train with "my train pnr 1234567890" (or "my train 14006") — it goes in the local-only `my_train.json` (see `my_train.example.json` for the shape; your real PNR never goes in the repo). Honest note: the free no-key sources were tested from this machine on 30 Nov 2026 and none works reliably (etrain.info 404, confirmtkt public API 404, railwayapi without a key unreachable, ixigo 403), so a key is required — without one Peter says so plainly and never invents a status. Live data depends on the provider and may be delayed.
+- **Quiz mode / exam prep** — "mujhse DBMS ke sawal poocho". Peter asks questions one by one from `quiz/*.json` (DBMS, Computer Networks and Python banks ship with 10 questions each), checks your answer (letter, number or the answer itself), says right/wrong with the correct answer, and keeps score. Add your own bank with "quiz banao \<subject\>" — one JSON file per subject, each question with `q`, four `options` and the `answer` number (0-3), same shape as `quiz/dbms.json`.
+- **Photo OCR** — "is photo me kya likha hai". Reads the text in the newest photo (or a file you name) with Tesseract and speaks it back; "translate karo" translates it. Install Tesseract once: Windows — the UB Mannheim build; Linux — `sudo apt install tesseract-ocr`; Termux — `pkg install tesseract`. Without it Peter says so plainly instead of pretending.
+- **Emergency SOS (phone)** — "emergency" / "SOS" / "madad" sends an SMS with your live location to a saved emergency contact (set it with "emergency contact mom 9876543210" — local-only `emergency_contact.json`). Peter asks once ("emergency SMS bheju?") unless you say "abhi bhejo". SOS is deliberately NOT PIN-gated — asking for a PIN in an emergency would defeat its purpose. On the laptop there is no SMS or GPS, so Peter says so.
+- **Snooze + recurring alarms** — "5 minute baad phir yaad dilana" snoozes the reminder/alarm that just fired; "roz subah 7 baje alarm" creates a daily alarm (stored in local-only `alarms.json`); "mere alarm dikhao" lists them, "alarm band karo 7 baje" cancels. Alarms fire while Peter is running.
+- **Habit tracker + daily diary** — "habit exercise add karo" / "aaj exercise ho gaya" tracks streaks in local-only `habits.json` ("meri streak dikhao"); "aaj ka diary" speaks the day's summary from expenses + Pomodoros + reminders + habits + deadlines.
+- **Proactive nudges** — while Peter runs (voice mode only, never `--text`), a background check every ~30 seconds watches your timetable and deadlines and speaks at the right moment ("kal exam hai, revise kar lo", "30 minute me class hai"). "nudges band karo" turns them off. Cheap date arithmetic only; battery impact is small because the check is cheap and speaks only when something is due.
+- **Peter on Telegram** — `python main.py --telegram` (or "telegram on") answers you on Telegram from anywhere. Put the token in `telegram_token.txt` or set `PETER_TELEGRAM_TOKEN`. **Use a new bot from BotFather — NOT your existing @alex_bot** (that is a different n8n + Gemini assistant; sharing its token would break it). Text messages only for now; voice notes get a "not supported yet" reply.
+- **YouTube stats by voice** — "mere kitne subscriber hain". Needs a free YouTube Data API v3 key: Google Cloud Console → enable YouTube Data API v3 → create an API key → put it in `youtube_key.txt` or set `PETER_YOUTUBE_API_KEY`. Without a key Peter explains how to add one and never guesses the numbers.
+- **Gmail by voice** — "mere kitne email aaye" (unread count; "email dikhao" also reads sender + subject of the latest 3). Needs a Google app password: turn on 2-Step Verification on the Google account, then Google Account → Security → App passwords → create one for "Mail" → put your email + the 16-letter password (spaces removed) in local-only `gmail_creds.json` (or set `PETER_GMAIL_EMAIL` / `PETER_GMAIL_APP_PASSWORD`). Only message headers are read, never bodies; the password is never logged or pushed.
+- **Fast startup + battery saver** — heavy modules (Vosk, Piper, onnxruntime, webrtcvad, hotword model) now load only when first used. Measured on this machine: `import peter.assistant` 0.51s → ~0.12s; `python main.py --version` ~0.33s → ~0.20s. `python main.py --battery-saver` (or "battery saver on") turns the wake word and nudges off and keeps replies to one sentence; Peter suggests it automatically when the battery drops below 20% (phone: Termux battery reading).
+- **Multi-turn conversation** — Peter keeps the last ~6 turns in session memory (never saved to disk): "aur batao" repeats the last question, "usko yaad rakhna" saves the last mentioned thing, "wahan ka mausam kaisa hai" re-asks the weather for the last city.
+- See [CHANGELOG.md](CHANGELOG.md) for the full list.
 
 ## What's new in 3.3.0
 
@@ -153,6 +170,26 @@ python main.py --text
 | "Piper voice" / "Normal voice" | Switch to the natural Hindi voice / back |
 | "Web dashboard" | Starts the read-only local dashboard (127.0.0.1) |
 | "Meri awaaz seekho" | Enrolls your voice for speaker checks (EXPERIMENTAL) |
+| "Meri train kahan hai" / "PNR status" | Train running / PNR status (needs a free RailwayAPI key, see above) |
+| "My train PNR 1234567890" | Saves your PNR in local-only `my_train.json` |
+| "Mujhse DBMS ke sawal poocho" | Quiz mode: questions one by one, score kept |
+| "Quiz banao Python" | How to add your own question bank |
+| "Is photo me kya likha hai" | Reads the text in a photo (needs Tesseract, see above) |
+| "Translate karo" | Translates the last photo text |
+| "Emergency" / "SOS" | Phone: SMS + live location to your emergency contact (laptop: explains it needs a phone) |
+| "Emergency contact Mom 9876543210" | Saves the emergency contact (local only) |
+| "Roz subah 7 baje alarm" | Daily recurring alarm (local-only `alarms.json`) |
+| "Mere alarm dikhao" / "Alarm band karo 7 baje" | List / cancel daily alarms |
+| "5 minute baad phir yaad dilana" | Snoozes the reminder/alarm that just fired |
+| "Habit exercise add karo" / "Aaj exercise ho gaya" | Habit tracker with streaks (local-only `habits.json`) |
+| "Meri streak dikhao" | Current streak of every habit |
+| "Aaj ka diary" | Today's diary: expenses + study + reminders + habits + deadlines |
+| "Nudges band karo" / "Nudges on" | Proactive timetable/deadline nudges off/on |
+| "Telegram on" / "Telegram off" | Peter on Telegram (needs a separate BotFather bot, see above) |
+| "Mere kitne subscriber hain" | YouTube channel stats (needs a free YouTube API key, see above) |
+| "Mere kitne email aaye" / "Email dikhao" | Unread Gmail count / latest 3 (needs an app password, see above) |
+| "Battery saver on" / "Battery saver off" | Wake word + nudges off, short replies |
+| "Aur batao" / "Usko yaad rakhna" / "Wahan ka mausam" | Follow-ups: repeat the last question / remember the last topic / weather for the last city |
 | "Find in my notes milk" | Searches notes.txt |
 | "Show dashboard" | Opens the HUD dashboard window |
 | "What is the capital of France?" | Answered from the web (DuckDuckGo) when no skill matches |
@@ -292,6 +329,18 @@ peter-voice-assistant/
 │   ├── piper_tts.py        # Piper natural Hindi voice (v3.3.0)
 │   ├── dashboard.py        # Read-only local web dashboard (v3.3.0)
 │   ├── voiceprint.py       # Speaker verification, EXPERIMENTAL (v3.3.0)
+│   ├── train.py            # Train / PNR status, key-based provider (v3.4.0)
+│   ├── quiz.py             # Quiz mode question banks + scoring (v3.4.0)
+│   ├── ocr.py              # Photo OCR via Tesseract (v3.4.0)
+│   ├── sos.py              # Emergency contact + SOS message (v3.4.0)
+│   ├── alarms.py           # Daily recurring alarms + snooze (v3.4.0)
+│   ├── habits.py           # Habit tracker + streaks (v3.4.0)
+│   ├── diary.py            # Daily diary from local data (v3.4.0)
+│   ├── nudges.py           # Proactive timetable/deadline nudges (v3.4.0)
+│   ├── telegram_bot.py     # Peter on Telegram, long-polling (v3.4.0)
+│   ├── youtube_stats.py    # YouTube Data API v3 channel stats (v3.4.0)
+│   ├── gmail.py            # Gmail unread via IMAP, app password (v3.4.0)
+│   ├── conversation.py     # Multi-turn session context (v3.4.0)
 │   ├── knowledge.py        # knowledge.json loader + Alex Q&A
 │   ├── hud.py              # Tkinter HUD dashboard
 │   └── utils.py            # Pure helpers (calculator, topic parsing)
@@ -305,6 +354,8 @@ peter-voice-assistant/
 │   ├── scripts/            # Phone helper scripts (v3.3.0)
 │   └── shortcuts/          # Termux:Widget one-tap launchers
 ├── knowledge.json          # Alex's safe profile facts
+├── quiz/                   # Quiz question banks: dbms, networks, python (v3.4.0)
+├── my_train.example.json   # Copy to my_train.json, fill your real PNR (v3.4.0)
 ├── timetable.example.json  # Copy to timetable.json, fill your real classes
 ├── contacts.example.json   # Copy to contacts.json, fill your real contacts (v3.3.0)
 ├── tests/
@@ -318,7 +369,10 @@ peter-voice-assistant/
 │   ├── test_offline.py     # Offline recognition (fake Vosk module)
 │   ├── test_timetable.py   # Alarm parsing + timetable + Hindi dates
 │   ├── test_v32.py         # v3.2.0 integration tests
-│   └── test_v33.py         # v3.3.0 integration tests
+│   ├── test_v33.py         # v3.3.0 integration tests
+│   └── test_v34.py         # v3.4.0 integration tests (train, quiz, OCR, SOS,
+│                           #   alarms, habits, diary, nudges, Telegram,
+│                           #   YouTube, Gmail, battery saver, multi-turn)
 ├── config.json             # Your settings
 ├── config.example.json     # Template settings
 ├── requirements.txt        # Runtime dependencies
