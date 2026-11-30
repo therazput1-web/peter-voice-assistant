@@ -1,6 +1,6 @@
 """Emergency SOS (v3.4.0).
 
-"emergency" / "SOS" / "madad" — sends an SMS with Alex's live
+"emergency" / "SOS" / "madad" — sends an SMS with the user's live
 location to a saved emergency contact he sets himself with
 "emergency contact mom 9876543210" (local-only
 ``emergency_contact.json``, gitignored, never pushed).
@@ -16,7 +16,6 @@ says so in help.
 from __future__ import annotations
 
 import json
-import os
 import re
 
 SOS_FILE = "emergency_contact.json"

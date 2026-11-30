@@ -88,10 +88,10 @@ def load_private_info(project_root: str) -> dict:
 
 
 def short_bio(knowledge: dict) -> str:
-    """One line about Alex, built only from loaded facts ('' if unknown)."""
+    """One line about the user, built only from loaded facts ('' if unknown)."""
     if not knowledge.get("name") or not knowledge.get("college"):
         return ""
-    name = knowledge.get("name", "Alex")
+    name = knowledge.get("name", "")
     course = knowledge.get("course", "")
     semester = knowledge.get("semester", "")
     college = knowledge.get("college", "")
@@ -112,16 +112,16 @@ def _full_bio(knowledge: dict) -> str:
 
 
 def answer_about_user(query: str, knowledge: dict, private: dict | None = None) -> str | None:
-    """Answer a question about Alex from loaded facts, or None if unknown.
+    """Answer a question about the user from loaded facts, or None if unknown.
 
     Returns None when the question matches no known topic — the caller must
     say it does not know, never invent an answer.
     """
     q = query.lower()
     private = private or {}
-    name = knowledge.get("name", "Alex")
+    name = knowledge.get("name", "")
 
-    if any(k in q for k in ("who is alex", "tell me about alex", "alex kaun", "about alex")):
+    if any(k in q for k in ("who am i", "tell me about me", "about me", "about myself")):
         bio = _full_bio(knowledge)
         return bio if bio else None
 
@@ -148,19 +148,19 @@ def answer_about_user(query: str, knowledge: dict, private: dict | None = None) 
         return f"Your goal is to {goal_text}."
 
     if any(k in q for k in ("mere bots", "my bots", "telegram bot", "mera telegram")):
-        return (
-            f"Your Telegram AI bot is {knowledge.get('telegram_bot', '')}. "
-            "You also built a WhatsApp Business bot and me, Peter."
-        )
+        bot = knowledge.get("telegram_bot", "")
+        if not bot:
+            return None
+        return f"Your Telegram AI bot is {bot}."
 
-    if any(k in q for k in ("kahan se", "hometown", "example town", "bihar")):
+    if any(k in q for k in ("kahan se", "hometown")):
         return f"You are from {knowledge.get('hometown', '')}."
 
     if any(k in q for k in ("mera interest", "my interests", "kis cheez me interest")):
         interests = knowledge.get("interests", [])
         return f"You are interested in {', '.join(interests)}."
 
-    if any(k in q for k in ("training", "training program")):
+    if any(k in q for k in ("training",)):
         training = knowledge.get("training", {})
         return (
             f"You are registered for {training.get('name', '')}, "

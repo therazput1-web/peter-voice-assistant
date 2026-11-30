@@ -3,7 +3,7 @@
 "mujhse DBMS ke sawal poocho" — Peter asks questions one by one from
 a local question bank (``quiz/*.json`` next to the project root),
 checks the spoken/typed answer, says right or wrong with the correct
-answer, and keeps a score. Banks ship for Alex's BCA subjects (DBMS,
+answer, and keeps a score. Banks ship for the user's BCA subjects (DBMS,
 Computer Networks, Python) — standard syllabus questions written for
 this project, with correct answers. "quiz banao <subject>" tells him
 how to extend a bank himself (same JSON shape, one file per subject).

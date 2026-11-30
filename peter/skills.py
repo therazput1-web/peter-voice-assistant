@@ -101,7 +101,7 @@ from .ocr import find_image_file, latest_photo, ocr_image, tesseract_available
 from .quiz import QUIZ_DIR, QuizSession, list_subjects, load_bank
 from .sos import SOS_FILE, parse_emergency_contact, save_emergency_contact
 from .strings import daypart
-from .study import STUDY_FILE, Pomodoro, pomodoros_today, record_pomodoro
+from .study import STUDY_FILE, Pomodoro, pomodoros_today
 from .sync import DEFAULT_SYNC_FILE, export_sync_file, import_sync_file
 from .train import (
     PNR_RE,
@@ -113,7 +113,7 @@ from .train import (
     pnr_reply_lines,
     save_my_train,
 )
-from .utils import extract_topic, safe_calculate
+from .utils import extract_topic
 from .youtube_stats import CHANNEL_ID, fetch_channel_stats
 from .youtube_stats import load_api_key as load_youtube_api_key
 
@@ -171,11 +171,11 @@ class StopAssistant(Exception):
 
 # ------------------------------------------------------------- small talk
 
-@command(["your name", "who are you", "about yourself"], "Introduce Peter")
+@command(["your name", "who are you", "about yourself", "kaun ho", "apna naam"], "Introduce Peter")
 def introduce(ctx, query):
     bio = short_bio(ctx.knowledge)
     text = ctx.t(
-        "introduce", assistant=ctx.config.assistant_name, name=ctx.config.user_name
+        "introduce", assistant=ctx.config.assistant_name, name=ctx.config.display_name
     )
     if bio:
         text += f" {bio}"
@@ -187,10 +187,10 @@ def thanks(ctx, query):
     ctx.say(ctx.t("thanks"))
 
 
-# ------------------------------------------------------------- about Alex
+# ------------------------------------------------------------- about the user
 
 @command(
-    ["mera naam", "my name", "who is alex", "tell me about alex", "alex kaun",
+    ["mera naam", "my name", "who am i", "tell me about me", "about me",
      "mera college", "my college", "kahan padhta",
      "mera youtube", "my youtube", "mera channel", "my channel",
      "mera goal", "my goal", "mere bots", "my bots", "mera telegram",
@@ -199,14 +199,14 @@ def thanks(ctx, query):
      "phone number", "mera number", "my number", "mobile number",
      "date of birth", "dob", "mera birthday", "my birthday",
      "mera email", "my email", "meri email", "email id", "mail id"],
-    "Answer questions about Alex from his profile",
+    "Answer questions about the user from their profile",
 )
 def about_user(ctx, query):
     answer = answer_about_user(query, ctx.knowledge, ctx.private_info)
     if answer:
         ctx.say(answer)
         return
-    # Fall back to things Alex taught Peter ("remember that ...").
+    # Fall back to things the user taught Peter ("remember that ...").
     memory = load_json_file(os.path.join(ctx.project_root, MEMORY_FILE))
     if isinstance(memory, dict):
         taught = answer_from_memory(query, memory, ctx.lang)
@@ -972,7 +972,7 @@ def tell_time(ctx, query):
         ctx.say(ctx.t("time_is", time=now.strftime("%I:%M %p")))
 
 
-@command(["date", "day is it"], "Tell today's date")
+@command(["date", "day is it", "din"], "Tell today's date")
 def tell_date(ctx, query):
     now = datetime.datetime.now()
     if ctx.lang == "hi":
@@ -1086,7 +1086,7 @@ def _wiki_summary(topic: str, sentences: int = 2, timeout: float = 15) -> str | 
     return text or None
 
 
-@command(["wikipedia", "who is", "what is"], "Look something up on Wikipedia")
+@command(["wikipedia", "who is", "what is", "who wrote", "who was"], "Look something up on Wikipedia")
 def wiki(ctx, query):
     topic = extract_topic(query, "wikipedia", "who is", "what is")
     if not topic:
@@ -1113,6 +1113,9 @@ def wiki(ctx, query):
 @command(["weather"], "Current weather for a city (no API key needed)")
 def weather(ctx, query):
     city = extract_topic(query, "weather in", "weather", "of") or ctx.config.default_city
+    if not city:
+        ctx.say(ctx.t("weather_which_city"))
+        return
     _note(ctx, topic=city, city=city)
     try:
         import requests
@@ -1206,7 +1209,12 @@ def volume(ctx, query):
 
 @command(["lock"], "Lock the screen")
 def lock(ctx, query):
-    os.system("rundll32.exe user32.dll,LockWorkStation")
+    # Windows only; subprocess with an explicit argv (no shell).
+    import subprocess
+
+    subprocess.run(
+        ["rundll32.exe", "user32.dll,LockWorkStation"], check=False
+    )
     ctx.say(ctx.t("locking"))
 
 
@@ -1264,11 +1272,16 @@ def _power(ctx, restart: bool):
         ctx.t("power_confirm", action=action)
     ).lower().strip()
     if answer in ("yes", "confirm", "sure", "yes sure"):
-        ctx.say(ctx.t("power_doing", action=action, name=ctx.config.user_name))
+        ctx.say(ctx.t("power_doing", action=action, name=ctx.config.display_name))
+        import subprocess
         import time
 
         time.sleep(1)
-        os.system("shutdown /r /t 5" if restart else "shutdown /s /t 5")
+        # Windows only; subprocess with an explicit argv (no shell).
+        subprocess.run(
+            ["shutdown", "/r", "/t", "5"] if restart else ["shutdown", "/s", "/t", "5"],
+            check=False,
+        )
         raise StopAssistant()
     ctx.say(ctx.t("power_cancelled"))
 
@@ -1277,10 +1290,10 @@ def _power(ctx, restart: bool):
 # Registered last on purpose: "hello" appears inside other commands
 # ("play hello", "open file hello.txt"), so specific skills must win.
 
-@command(["hello", "hi peter"], "Greet Peter")
+@command(["hello", "hi peter", "hey peter"], "Greet Peter")
 def hello(ctx, query):
     part = daypart(datetime.datetime.now().hour, ctx.lang)
-    ctx.say(ctx.t("hello", part=part, name=ctx.config.user_name))
+    ctx.say(ctx.t("hello", part=part, name=ctx.config.display_name))
 
 
 # ------------------------------------------------------------- exit
@@ -1295,7 +1308,7 @@ def stop(ctx, query):
     # switches the nudges off — it must not exit Peter.
     if "nudge" in query:
         return _nudges_toggle(ctx, query)
-    ctx.say(ctx.t("goodbye", name=ctx.config.user_name))
+    ctx.say(ctx.t("goodbye", name=ctx.config.display_name))
     raise StopAssistant()
 
 
@@ -1345,11 +1358,11 @@ def _briefing_parts(ctx) -> dict:
         time_str = now.strftime("%I:%M %p")
         date_str = now.strftime("%A, %d %B %Y")
     city = ctx.config.default_city
-    weather = _fetch_weather_text(city)
+    weather = _fetch_weather_text(city) if city else None
     weather_part = (
         ctx.t("briefing_weather", city=city, condition=weather)
         if weather
-        else ctx.t("briefing_weather_fail")
+        else (ctx.t("briefing_weather_fail") if city else "")
     )
     titles = _fetch_news_titles(limit=3)
     news_part = (
@@ -1403,13 +1416,13 @@ def _briefing_parts(ctx) -> dict:
 @command(["good morning", "suprabhat", "shubh prabhat"], "Good-morning routine: time, weather, news, reminders, classes")
 def good_morning(ctx, query):
     parts = _briefing_parts(ctx)
-    ctx.say(ctx.t("good_morning", name=ctx.config.user_name, **parts))
+    ctx.say(ctx.t("good_morning", name=ctx.config.display_name, **parts))
 
 
 @command(["morning briefing", "briefing", "my briefing", "aaj ka plan"], "Morning briefing: time, weather, news, reminders, classes")
 def morning_briefing(ctx, query):
     parts = _briefing_parts(ctx)
-    ctx.say(ctx.t("briefing", name=ctx.config.user_name, **parts))
+    ctx.say(ctx.t("briefing", name=ctx.config.display_name, **parts))
 
 
 @command(["gemini on", "turn gemini on", "enable gemini"], "Turn the optional Gemini AI fallback on (key stays on this device)")
@@ -2390,7 +2403,8 @@ def youtube_stats(ctx, query):
     subs = stats.get("subscribers")
     views = stats.get("views")
     videos = stats.get("videos")
-    fmt = lambda value: f"{value:,}" if isinstance(value, int) else "unknown"
+    def fmt(value):
+        return f"{value:,}" if isinstance(value, int) else "unknown"
     title = stats.get("title") or "alex-plays"
     if subs is None:
         ctx.say(

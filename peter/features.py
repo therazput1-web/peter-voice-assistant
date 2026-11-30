@@ -8,6 +8,7 @@ calls these parsers on the fetched data.
 
 from __future__ import annotations
 
+import datetime
 import os
 import random
 import re

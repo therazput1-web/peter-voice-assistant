@@ -10,7 +10,6 @@ Placeholders only: no real phone numbers, PNRs, tokens or keys.
 """
 
 import json
-import math
 import os
 import stat
 

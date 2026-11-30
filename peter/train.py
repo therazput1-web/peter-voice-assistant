@@ -1,7 +1,7 @@
 """Train / PNR status by voice (v3.4.0).
 
 "meri train kahan hai" / "pnr status" / "train 14006 kahan hai" reads
-the live status of Alex's train.
+the live status of the user's train.
 
 Honest position on the data source: I tested the free no-key sources
 from this machine on 30 Nov 2026 — etrain.info (404 on both URL
@@ -11,11 +11,11 @@ So Peter uses a key-based provider by default (RailwayAPI v2 shape,
 the common free-tier provider): the key lives in a local-only
 ``train_key.txt`` (or the ``PETER_TRAIN_API_KEY`` environment
 variable), never in the repo, never logged. Without a key Peter says
-so plainly and tells Alex how to add one — it never invents a status.
+so plainly and tells the user how to add one — it never invents a status.
 
 "meri train" reads a saved PNR / train number from a local-only
 ``my_train.json`` (gitignored); ``my_train.example.json`` ships with
-an obvious placeholder PNR (1234567890) — never Alex's real PNR.
+an obvious placeholder PNR (1234567890) — never the user's real PNR.
 """
 
 from __future__ import annotations

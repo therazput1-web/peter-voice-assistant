@@ -545,5 +545,5 @@ def test_weather_network_failure_says_unreachable(tmp_path, monkeypatch):
 
     monkeypatch.setattr(requests, "get", _boom)
     ctx = _Ctx(project_root=str(tmp_path))
-    skills.weather(ctx, "weather in example town")
+    skills.weather(ctx, "weather in delhi")
     assert ctx.said == [tr("weather_unreachable", "en")]

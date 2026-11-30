@@ -1,13 +1,13 @@
 """YouTube channel stats by voice (v3.4.0).
 
 "mere kitne subscriber hain" / "channel stats" — subscriber, view
-and video counts for Alex's alex-plays channel via the YouTube Data API v3.
+and video counts for the user's alex-plays channel via the YouTube Data API v3.
 The API key is opt-in from the ``PETER_YOUTUBE_API_KEY`` environment
 variable or a local-only ``youtube_key.txt`` (gitignored, never in
 the repo, never logged). Without a key Peter explains how to add one
 — it never guesses the numbers.
 
-The channel ID is Alex's public alex-plays channel (UC0000000000000000000000)
+The channel ID is the user's public alex-plays channel (UC0000000000000000000000)
 — a public identifier, not a secret.
 """
 

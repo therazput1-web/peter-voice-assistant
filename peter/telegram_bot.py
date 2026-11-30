@@ -1,7 +1,7 @@
 """Peter on Telegram (v3.4.0).
 
 An optional Telegram interface (``--telegram`` flag / "telegram on")
-so Alex can talk to Peter from anywhere, not just in Termux. It is a
+so the user can talk to Peter from anywhere, not just in Termux. It is a
 small long-polling Bot API client — raw HTTPS with the standard
 library, no heavy framework. Incoming text messages are routed to
 Peter's command handler and Peter's answers are sent back as replies.
@@ -9,7 +9,7 @@ Peter's command handler and Peter's answers are sent back as replies.
 The bot token comes from the ``PETER_TELEGRAM_TOKEN`` environment
 variable or a local-only ``telegram_token.txt`` (gitignored, never in
 the repo, never logged). It must NOT be the token of his existing
-@alex_bot — that bot is a different assistant (n8n + Gemini);
+another assistant's bot token — that bot is a different assistant;
 Peter on Telegram needs its own bot from BotFather. The README says
 so plainly.
 

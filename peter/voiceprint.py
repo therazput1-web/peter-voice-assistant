@@ -2,7 +2,7 @@
 
 UPI payments, calls, SMS sending and expense deletion are sensitive:
 today they are guarded by the optional PIN lock only. This module adds
-a voice check — "is the person speaking actually Alex?" — using a
+a voice check — "is the person speaking actually the user?" — using a
 real on-device speaker-embedding model (WeSpeaker ResNet34 trained on
 VoxCeleb, ONNX, free, no key, no cloud):
 
@@ -19,7 +19,7 @@ VoxCeleb, ONNX, free, no key, no cloud):
   is missing, or no voiceprint is enrolled, the caller falls back to
   the existing PIN gate — it never pretends a voice check passed.
 * Honest limits: this was validated on synthetic voices in this VM
-  only — real accuracy on Alex's voice needs his enrollment on his
+  only — real accuracy on the user's voice needs his enrollment on his
   own phone. Noisy rooms and colds lower accuracy; the PIN gate stays
   as the backup. The embedding backend is injectable for tests.
 """

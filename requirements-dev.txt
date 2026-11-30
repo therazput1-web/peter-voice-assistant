@@ -1,3 +1,11 @@
 -r requirements.txt
 pytest==8.3.4
 ruff==0.6.9
+# The suite needs these beyond pytest (T-10): numpy for the hotword
+# tests, pypdf for the second-brain PDF tests, psutil + requests
+# for the system/network tests. A bare checkout could not run the
+# suite green without them.
+numpy
+pypdf
+psutil==7.2.2
+requests==2.34.2

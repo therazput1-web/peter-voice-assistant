@@ -3,7 +3,7 @@
 Spoken answers must stay short: a voice assistant that reads out a
 wall of markdown is unusable. :func:`shorten_for_voice` turns a model
 or web answer into something fit to speak — markdown stripped, URLs
-never read out, capped at ~3 sentences — and asks whether Alex wants
+never read out, capped at ~3 sentences — and asks whether the user wants
 more, instead of truncating silently.
 """
 

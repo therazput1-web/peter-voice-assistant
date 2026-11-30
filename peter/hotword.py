@@ -21,7 +21,7 @@ using OpenWakeWord (free, on-device, no key, no cloud):
   and fits a small MLP, then writes an ONNX model with the exact input
   shape OpenWakeWord's ``Model`` expects — ``(1, 16, 96)`` float32 —
   and a single sigmoid score output. A model trained on synthetic TTS
-  voices is NOT the same as one trained on Alex's voice; the training
+  voices is NOT the same as one trained on the user's voice; the training
   script validates on held-out clips and prints the true-positive /
   false-positive rates instead of hiding them.
 

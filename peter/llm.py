@@ -68,10 +68,10 @@ CHAT_TEMPLATE = (
 STOP_TOKENS = ["<|im_end|>", "<|endoftext|>"]
 
 DEFAULT_SYSTEM_PROMPT = (
-    "You are Peter, a helpful personal voice assistant for Alex, a BCA "
-    "student in India. Answer briefly, in 2-3 short sentences. Reply in "
-    "the same language as the question (Roman Hindi or English). Never "
-    "invent facts about Alex or his life."
+    "You are Peter, a helpful personal voice assistant. Answer briefly, "
+    "in 2-3 short sentences. Reply in the same language as the question "
+    "(Roman Hindi or English). Never invent facts about the user or "
+    "their life."
 )
 
 
@@ -80,7 +80,7 @@ def build_prompt_for_bench(
 ) -> str:
     """ChatML prompt for a question (module-level, for bench scripts).
 
-    v3.7.0: ``grounding`` (known facts about Alex + his notes) is
+    v3.7.0: ``grounding`` (known facts about the user + their notes) is
     prepended as the facts block, and a personal question gets the
     strict grounded system prompt unless the caller passes its own.
     """
@@ -88,14 +88,14 @@ def build_prompt_for_bench(
     if system is None and is_personal_question(user):
         system = GROUNDED_SYSTEM_PROMPT
     if grounding and is_personal_question(user):
-        # The facts block is ONLY for questions about Alex. For a
+        # The facts block is ONLY for questions about the user. For a
         # general question it backfires: the model reads "the ONLY
         # facts you know" and refuses things it actually knows
         # (v3.7.0 eval: "What is the capital of France?" -> "I do
         # not know"). General questions get no facts block at all.
         user = (
-            "Facts about Alex — the ONLY facts you may use to answer "
-            "questions about Alex. If the answer is not here, say you "
+            "Facts about the user — the ONLY facts you may use to answer "
+            "questions about the user. If the answer is not here, say you "
             f"do not know:\n{grounding}\n\n{user}"
         )
     return CHAT_TEMPLATE.format(
@@ -109,7 +109,7 @@ def find_model(model_dir: str | None = None) -> str | None:
 
     Checks the explicit directory first, then ``~/.peter/models/``.
     The recommended file wins; any other ``*.gguf`` in the folder is
-    accepted so Alex can drop in a different small instruct model.
+    accepted so the user can drop in a different small instruct model.
     """
     candidates: list[str] = []
     if model_dir:
@@ -251,7 +251,7 @@ class LocalLLM:
         ``grounding`` is retrieved second-brain text (the user's own
         notes) and ``history`` is the last few conversation turns —
         both are prepended to the user message so the model answers
-        from Alex's notes and in context, instead of from nothing
+        from the user's notes and in context, instead of from nothing
         (v3.6.0 A3). Either may be empty/None.
         """
         user = (user_text or "").strip()
@@ -259,23 +259,30 @@ class LocalLLM:
         parts = []
         if grounding:
             if personal:
-                # Grounding-first (v3.7.0): for questions about Alex
+                # Grounding-first (v3.7.0): for questions about the user
                 # the grounding IS the facts — labelled as the only
                 # source, not as "notes that may be relevant".
                 parts.append(
-                    "Facts about Alex — the ONLY facts you may use to "
-                    "answer questions about Alex. If the answer is not "
+                    "Facts about the user — the ONLY facts you may use to "
+                    "answer questions about the user. If the answer is not "
                     f"here, say you do not know:\n{grounding}"
                 )
             else:
+                # Second-brain notes may contain pasted web/document
+                # text: untrusted content is wrapped, never bare
+                # instructions (S5.7). The model answers from the
+                # notes only when they are relevant.
+                from .injection import wrap_untrusted
+
                 parts.append(
-                    "Notes from Alex's own files (answer using these when "
-                    f"they are relevant):\n{grounding}"
+                    "Notes from the user's own files (answer using these when "
+                    "they are relevant):\n"
+                    + wrap_untrusted("second-brain notes", grounding)
                 )
         if history:
             lines = []
             for turn in history[-6:]:
-                role = "Alex" if turn.get("role") == "user" else "Peter"
+                role = "User" if turn.get("role") == "user" else "Peter"
                 lines.append(f"{role}: {turn.get('text', '')}")
             if lines:
                 parts.append("Recent conversation:\n" + "\n".join(lines))
@@ -338,7 +345,7 @@ class LocalLLM:
         if not text:
             return None
         # Hard personal-fact guard (v3.7.0): for a question about
-        # Alex, any specific claim the grounding does not support is
+        # the user, any specific claim the grounding does not support is
         # replaced with an honest "I don't know" — the model is never
         # trusted on personal facts, whatever it generated. Skipped
         # for tool calls (guard_personal=False): see the docstring.
@@ -463,7 +470,7 @@ class LocalLLM:
         WARNING (v3.7.0): this path is NOT guarded by the
         personal-fact check — a sentence already spoken cannot be
         un-spoken. Callers must use :meth:`ask` (guarded) for any
-        question about Alex; see ``Assistant._ask_llm``.
+        question about the user; see ``Assistant._ask_llm``.
         """
         if not (prompt or "").strip():
             return

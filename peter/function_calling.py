@@ -178,7 +178,7 @@ TOOL_PROMPTS: dict[str, str] = {
     "weather": (
         "You are Peter, a voice assistant. You have one tool: "
         "weather(city). Reply with ONLY a JSON object, no other "
-        "text, like {\"action\": \"weather\", \"city\": \"Example City\"}."
+        "text, like {\"action\": \"weather\", \"city\": \"Delhi\"}."
     ),
     "search_notes": (
         "You are Peter, a voice assistant. You have one tool: "

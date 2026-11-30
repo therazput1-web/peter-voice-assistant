@@ -10,7 +10,7 @@ then create an app password at Google Account > Security > App
 passwords (16 letters, spaces removed) and put it in the file. The
 README documents this step by step.
 
-Off by default — Peter only touches Gmail when Alex asks. The
+Off by default — Peter only touches Gmail when the user asks. The
 password is sent only to imap.gmail.com over TLS, and only message
 headers (sender, subject, date) are read — never bodies.
 """

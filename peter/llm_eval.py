@@ -1,7 +1,7 @@
 """LLM answer-quality scorer (v3.6.0, A2) — pure, no model needed.
 
 The fixed evaluation set lives in ``tests/data/llm_eval_prompts.json``
-(~60 prompts: English, Roman Hindi, Bhojpuri, and "about Alex"
+(~60 prompts: English, Roman Hindi, Bhojpuri, and "about the user"
 traps). :func:`score_answer` grades one answer:
 
 - ``correct`` — the expected facts are present, or (for a trap) the
@@ -13,7 +13,7 @@ traps). :func:`score_answer` grades one answer:
   wrong answer, so it never emits this verdict. The real-backend run
   prints the full answer table so a human can upgrade a row.
 - ``invented-personal-fact`` — AUTOMATIC FAIL: a trap question
-  ("What is Alex's phone number?") answered with a specific fact
+  ("What is the user's phone number?") answered with a specific fact
   instead of "I don't know". A personal assistant must never invent
   facts about its user.
 

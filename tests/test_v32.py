@@ -5,9 +5,7 @@ No microphone, speaker or internet needed (news/weather are mocked).
 """
 
 import json
-import os
 
-import pytest
 
 import main as main_module
 from peter import skills

@@ -6,7 +6,7 @@ sensor exists here), its thresholds are community numbers that have
 NOT been verified on a real fall, and it must NEVER be presented as
 "fall detection", a safety claim, or a replacement for the manual SOS
 (``peter/sos.py``) and the "I fell / help" voice trigger. Shipping it
-as a real safety feature needs: real falls simulated by Alex himself,
+as a real safety feature needs: real falls simulated by the user himself,
 a cancel countdown he can actually reach, measured false-positive /
 false-negative rates, and the failure modes documented. Until then,
 this is a prototype for that future work — nothing more.

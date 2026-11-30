@@ -14,7 +14,6 @@ never real numbers, PNRs, tokens or keys.
 import datetime
 import json
 import os
-import threading
 import time
 
 import pytest
@@ -209,7 +208,7 @@ def test_parse_pnr_status():
         "pnr": "1234567890",
         "train": {"name": "Lichchivi Exp", "number": "14006"},
         "from_station": {"name": "Anand Vihar"},
-        "to_station": {"name": "Example Town"},
+        "to_station": {"name": "Delhi"},
         "doj": "18-12-2026",
         "chart_prepared": False,
         "passengers": [
@@ -974,7 +973,7 @@ def test_assistant_followups(tmp_path, capsys):
     assistant.handle("aur batao")
     assert "nothing to continue" in capsys.readouterr().out
     assistant.handle("what is the time")
-    first = capsys.readouterr().out
+    capsys.readouterr()  # clear the buffer (the repeat below re-runs it)
     assistant.handle("aur batao")
     second = capsys.readouterr().out
     assert "Peter:" in second  # the time question ran again

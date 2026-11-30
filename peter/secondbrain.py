@@ -1,4 +1,4 @@
-"""Second brain (v3.5.0): a local index over Alex's own files.
+"""Second brain (v3.5.0): a local index over the user's own files.
 
 "mere notes me DBMS kya hai" — Peter searches his own notes, quiz
 banks and files and answers from them, instead of the web. Everything
@@ -6,7 +6,7 @@ is local-only:
 
 - The index is a SQLite FTS5 database (BM25 ranking, stdlib only) at
   ``~/.peter/secondbrain.db`` — never in the repo, never uploaded.
-- The files live in a folder Alex chooses (default ``~/peter-files/``,
+- The files live in a folder the user chooses (default ``~/peter-files/``,
   on the laptop AND on the phone) plus the files Peter already ships
   with: ``notes.txt`` (project root), taught memory (``memory.json``)
   and the quiz banks (``quiz/*.json``).
@@ -171,7 +171,7 @@ def _query_terms(query: str) -> list[str]:
 
 
 class SecondBrain:
-    """Local BM25 (SQLite FTS5) index over Alex's own files."""
+    """Local BM25 (SQLite FTS5) index over the user's own files."""
 
     def __init__(
         self,
@@ -327,7 +327,7 @@ class SecondBrain:
         return stats
 
     def rebuild(self) -> dict:
-        """Rebuild after Alex adds files. Same as :meth:`build`."""
+        """Rebuild after the user adds files. Same as :meth:`build`."""
         return self.build()
 
     def is_indexed(self) -> bool:

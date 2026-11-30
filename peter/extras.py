@@ -25,7 +25,7 @@ real, offline (no network, no key) and tested in ``tests/test_v38d.py``:
 17. percentage — ``20 percent of 500`` / ``50 is what percent of 200`` /
     ``percent increase from 100 to 120``
 18. age — ``how old am I born 15 August 2010`` (only from the date in
-    the query — never from Alex's real date of birth)
+    the query — never from the user's real date of birth)
 19. temperature — ``30 celsius to fahrenheit`` (also Fahrenheit/Kelvin;
     ``convert ...`` still works through the convert skill)
 20. ASCII / character code — ``ascii of A`` / ``character 65``
@@ -1103,7 +1103,7 @@ def percentage_cmd(ctx, query):
 
 
 # ---------------------------------------------------------------------------
-# 18. Age (from a date in the query only — never Alex's real DOB)
+# 18. Age (from a date in the query only — never the user's real DOB)
 # ---------------------------------------------------------------------------
 
 def age_on(born: datetime.date, today: datetime.date) -> tuple[int, int, int]:

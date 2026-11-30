@@ -3,11 +3,11 @@
 "is photo me kya likha hai" — read the text in a photo with
 Tesseract (``pkg install tesseract`` on Termux; ``apt install
 tesseract-ocr`` on a laptop) and speak it back. When Tesseract is not
-installed Peter says so plainly and tells Alex the one install
+installed Peter says so plainly and tells the user the one install
 command — it never pretends to have read the photo.
 
 The photo is either the newest one in the camera folder (phone:
-``/sdcard/DCIM/Camera``) or a file path Alex gives ("ocr
+``/sdcard/DCIM/Camera``) or a file path the user gives ("ocr
 /sdcard/Download/note.jpg"). ``runner`` is injectable so tests can
 fake the Tesseract binary.
 """

@@ -2,10 +2,10 @@
 
 No machine learning, no model: routine learning here is *counting*.
 Peter already logs every command to ``history.json``; this module
-counts which commands Alex runs, per hour-of-day and day-of-week,
+counts which commands the user runs, per hour-of-day and day-of-week,
 and returns the top patterns ("You usually ask for the weather at
 7 am on weekdays"). The patterns live in a local-only file
-(``routine_patterns.json``) and only exist when Alex opts in —
+(``routine_patterns.json``) and only exist when the user opts in —
 learning is OFF until he says "learn my routine".
 
 Privacy rules (enforced here, not just documented):
@@ -52,7 +52,7 @@ DATA_INVENTORY = [
 
 #: Data files the wipe deletes. Code, config examples and the repo
 #: itself are never touched. ``notes.txt`` and ``timetable.json``
-#: are deliberately NOT here: they are documents Alex wrote himself
+#: are deliberately NOT here: they are documents the user wrote himself
 #: (notes he dictated, classes he typed in) — the wipe deletes what
 #: Peter *learned or recorded about him*, not his own documents.
 WIPE_FILES = [
@@ -150,7 +150,7 @@ def save_patterns(path: str, patterns: list[dict]) -> bool:
 
 
 def learning_opted_in(path: str) -> bool:
-    """True when Alex has said "learn my routine"."""
+    """True when the user has said "learn my routine"."""
     try:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
@@ -186,7 +186,7 @@ def wipe_data(project_root: str) -> list[str]:
     Returns the names that were actually deleted. Never deletes code
     (only the listed data files, only inside ``project_root``).
     ``notes.txt`` and ``timetable.json`` survive: they are documents
-    Alex wrote himself, not things Peter learned about him.
+    the user wrote himself, not things Peter learned about him.
     """
     deleted = []
     for name in WIPE_FILES:
