@@ -2,6 +2,138 @@
 
 All notable changes to Peter are documented here.
 
+## 3.7.0 — 30 Nov 2026 (laptop + phone)
+
+The v3.6.0 study's two headline gaps, closed where they can be closed in
+this VM. Full suite: **656 passed + 3 skipped** (was 595 passed + 3
+skipped). The 3 skips are the same as v3.6.0 (tesseract missing, and the
+two v3.5.0 tests that only run where llama_cpp / a PDF reader are
+absent).
+
+- **P1: the LLM no longer invents personal facts** — the single most
+  important quality gap from v3.6.0, fixed in two layers and measured
+  on the real model. (a) Grounding-first prompting: personal questions
+  get a strict system prompt ("the facts below are the ONLY things you
+  know about Alex") plus the safe `knowledge.json` facts (never private
+  data). (b) A deterministic post-check in code
+  (`peter/grounding.py:guard_answer`) — an attribute gate plus a
+  content-word grounding check, fail-closed with no grounding, refusing
+  with "I don't know" / "Mujhe nahi pata" / "Humke naikhe pata" in the
+  question's language. Same 60-prompt harness, same seed and settings
+  as v3.6.0, real Qwen2.5-1.5B: **43/60 correct (was 33/60), 0
+  invented-personal-fact (was 7), all 13 traps refused**; non-trap
+  correct unchanged at 30/47 — zero general-knowledge regression. The
+  guard caught the 2 traps the model itself did not refuse (one invented
+  a village out of the hometown fact — the attribute gate exists exactly
+  for this). A "lying fake" returning all 7 v3.6.0 inventions scores 0
+  invented verdicts after the guard. Personal questions skip the
+  streaming path (a spoken sentence can't be un-spoken) and the guard is
+  wired into `LocalLLM.ask()`. Two bugs found by measuring: the facts
+  block was first prepended to *all* questions and made the model refuse
+  general knowledge ("capital of France?" → "I do not know") — facts are
+  now personal-questions-only; and `bench_llm.run_one` returned
+  banner+echo blobs for long prompts (llama-cli truncates the prompt
+  echo, so the assistant marker never appears) — it now cuts after
+  `(truncated)`. Note: the first eval run
+  (`llm-eval-v37-1.5b-grounded.json`, 28 correct) was contaminated and
+  is superseded by the clean re-run
+  (`llm-eval-v37-1.5b-grounded2.json`) — do not quote the first.
+  Reports live in `~/workspace/peter-v36-scratch/` (scratch, not repo).
+- **P2: function calling — SHIPPED (minimal, allowlisted, guarded).**
+  Bar stated in advance in `scripts/probe_json.py`: ship only if ≥90%
+  value-exact. Primary probe (single-tool prompts, temp 0.0,
+  enum-constrained category): **45/48 value-exact (94%) — bar cleared**
+  (16 cases × 3 seeds, incl. 2 Roman Hindi). A comparison re-run at
+  v3.6.0 settings (temp 0.7, free category) reproduced v3.6.0 exactly
+  (8/10 — chai→"tea" both seeds). Only failure mode: "books" as a
+  category (3/3 seeds) — handled by the validator's explicit synonym
+  map ("books"→"shopping", "tea"/"chai"→"food"). The multi-tool probe
+  (all 8 tools listed at once) scored 3/27 (11%) and was NOT shipped —
+  the model echoes the add_expense example for nearly every request — so
+  the shipped path uses keyword-routed single-tool prompts, the exact
+  configuration the 94% was measured on. Shipped path
+  (`peter/function_calling.py`, `LocalLLM.ask_tool_call`): 8 allowlisted
+  tools; validation of types, ranges, HH:MM and the category enum;
+  **confirmation before any consequential action** (proposal spoken,
+  runs only on "yes" next turn; "no" cancels; anything else drops the
+  proposal); read-only tools (weather, notes search, today's expenses)
+  run at once; invalid calls fall back to chat; the model never chooses
+  the tool (keyword routing) and `ask_tool_call` rejects an action
+  different from the routed one. Execution reuses existing skill code.
+  One interaction bug found by testing: the P1 guard would have
+  corrupted tool JSON for personal wordings ("remember my favourite
+  colour") — `ask()` now takes `guard_personal=False` for tool calls,
+  with a regression test.
+- **P3: APK v2 foundations** — foreground service with a persistent
+  "Peter is listening" notification (microphone type, one-hour session
+  cap so a forgotten toggle can't drain the phone overnight);
+  `AlarmManager.setExactAndAllowWhileIdle` exact alarms
+  (`SCHEDULE_EXACT_ALARM`, revocation handled gracefully with an
+  inexact fallback reported honestly, never silently) + `BOOT_COMPLETED`
+  receiver to re-register alarms (one-shot alarms whose time passed
+  while off are dropped, not fired late); notification channels for
+  reminders, nudges and low-battery alerts (battery-low stops
+  listening); **ONNX Runtime wake word, real not stubbed**
+  (`OnnxWakeWordDetector.kt` runs the three shipped openWakeWord models
+  with ONNX Runtime Android 1.20.0; `WakeWordFramer.kt` mirrors
+  openWakeWord's streaming pipeline) — opt-in toggle defaults OFF,
+  visible mic indicator, auto-off on battery saver; bank-SMS review
+  screen feeding the A10 parser (pure-Kotlin mirror of
+  `peter/sms_expenses.py`) — pending-approval only, OTPs and personal
+  senders rejected before storage, full body never logged or stored,
+  Approve sends `kharcha …` to Peter via the authenticated dashboard and
+  keeps the item pending if Peter isn't running. **Wake-word
+  verification:** the streaming pipeline was re-implemented in Python
+  and scored against openWakeWord's own `Model.predict` on a "Hey
+  Peter" clip — **0.9435 vs 0.9435, difference 0.0000**; the three models
+  bundled in the APK are byte-identical to the verified originals and
+  load in ONNX Runtime with correct I/O shapes. Honest limit unchanged:
+  the shipped model is TTS-trained — "peter pan" scores ~0.97 and
+  **will** wake Peter; real-voice retrain (study B3) is still the fix.
+  The APK was rebuilt with the manual pipeline (Gradle still does not
+  run in this VM): **9,521,111 bytes (~9.1 MB), arm64-v8a only** (ONNX
+  Runtime's native libs bundle only arm64 in the manual build — fine for
+  the A15 5G; Gradle builds all ABIs), signed v2, zipalign-verified,
+  SHA-256
+  `b9d3c717463bc24310c56c0f5da05ef57da5dbd2a5fdd2e9ab8ddda596781385`.
+  The v3.6.0 APK is kept as `peter-v1-debug.apk.v360-backup`. This APK
+  supersedes the v3.6.0 one — the v3.6.0 APK still works with the v3.6.0
+  dashboard, but v3.7.0's APK is the one to install. **Not verified on a
+  real phone** — no install, no launch, no runtime test on the Galaxy
+  A15.
+- **P4: ML Kit vision groundwork — PARTIAL, honestly labelled.**
+  Camera/gallery UI (`VisionActivity.kt`), spoken-back result, and a
+  second-brain feed ("Add to my notes" sends the OCR text to Peter via
+  POST /command) are done; `MlKitOcr.kt` (Latin + Devanagari,
+  keep-the-fuller-result) is wired through reflection and the ML Kit
+  16.0.1 dependencies are in `app/build.gradle.kts` for the Gradle
+  build. **The manual-pipeline APK does NOT do on-device OCR:** ML Kit
+  needs Play Services transitives whose manifests the plain-tools
+  pipeline cannot merge — the app detects the absence and says so
+  plainly (`OcrResult.Unavailable`) instead of faking it, and the smoke
+  suite asserts ML Kit's absence in this APK. Real OCR needs the Gradle
+  build + the real phone.
+- **Test/environment fix:** `scripts/run_kotlin_tests.sh` now falls
+  back to `~/Android/jdk17` when `JAVA_HOME` is unset (same pattern as
+  `android-app/tools/build-manual.sh`) — the suite previously failed its
+  one Kotlin-JVM test with "MISSING: java (JDK 17)" when java wasn't on
+  PATH. The VM had no JDK until the v3.7 APK work downloaded Temurin 17
+  there.
+- **Tests:** 656 passed + 3 skipped. New `tests/test_v37a.py` (23:
+  grounding guard, function calling, probe/config), new
+  `tests/test_v37_apk.py` (38: manifest/permissions/components,
+  opt-in-OFF default, exact-alarm fallback, OTP/personal rejection, ML
+  Kit reflection + Gradle wiring, build-script and .gitignore checks,
+  JVM runner). Kotlin JVM tests (`scripts/run_kotlin_tests.sh`): 182
+  checks pass (`SmsExpenseParserTest` 163/163 — same fixtures as the
+  Python suite, case-for-case; `WakeWordFramerTest` 19/19). Extended
+  `scripts/apk_smoke.py`: all 19 checks pass (v2 permission set of 9,
+  v2 components, microphone foreground type, ONNX classes + arm64 libs +
+  3 models in assets, ML Kit absent, size < 40 MB). One real catch
+  during the work: the smoke check first string-matched "microphone" in
+  xmltree, but aapt2 renders the flag as hex `0x00000080` — the check
+  was fixed, not the APK.
+
 ## 3.6.0 — 30 Nov 2026 (laptop + phone)
 
 Bucket A of the v3.6.0 study (`docs/v36-study.md`): everything that

@@ -1,7 +1,7 @@
 # Peter — Voice Assistant for Windows
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
-![Version](https://img.shields.io/badge/version-3.5.0-green)
+![Version](https://img.shields.io/badge/version-3.7.0-green)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 ![Platform](https://img.shields.io/badge/platform-Windows-lightblue)
 
@@ -43,7 +43,7 @@ and **never** pushed to the repo.
 - **88 commands** — time, date, websites, apps, search, YouTube, Wikipedia, weather, jokes, calculator, notes, screenshots, volume, lock, system status, IP address, shutdown/restart, plus timer, alarm, news, currency, dictionary, unit converter, quotes, Hindi commands, file opener, memory, history, daily reminders, speed test, brightness, window management, directions, translate, cricket scores, Wi-Fi status, voice change, notes search, HUD dashboard, good-morning routine, morning briefing, and web Q&A fallback (DuckDuckGo, no key)
 - **Offline mode** — `python main.py --offline` recognises speech on-device with Vosk (needs a one-time model download, see below); Google stays the default
 - **Optional Gemini AI** — `python main.py --gemini` (or "gemini on") asks Gemini when Peter cannot answer; your key stays on this device only, off by default
-- **AI brain (on-device LLM + second brain)** — free-form questions Peter cannot answer another way go to a small model running on this device with llama.cpp (needs a one-time ~1 GB model download, see below; the laptop runs it best); "mere notes me X kya hai" answers from your own notes, quiz banks and files in `~/peter-files/` — all local, nothing uploaded
+- **AI brain (on-device LLM + second brain)** — free-form questions Peter cannot answer another way go to a small model running on this device with llama.cpp (needs a one-time ~1 GB model download, see below; the laptop runs it best); "mere notes me X kya hai" answers from your own notes, quiz banks and files in `~/peter-files/` — all local, nothing uploaded. Since v3.7.0 the LLM never invents personal facts (a grounding check in code refuses unknown personal questions with an honest "I don't know"), and Peter can do simple voice actions via 8 allowlisted tools, confirmed before anything consequential happens
 - **Laptop-phone sync** — `python main.py sync export` / `sync import` moves taught memory + reminders + expenses + deadlines + habits + daily alarms between devices by a file you move yourself; nothing is ever uploaded
 - **Train status, quiz, OCR, SOS, habits, diary, nudges, Telegram, YouTube stats, Gmail** — see "What's new in 3.4.0" below; all opt-in, all local files, nothing uploaded
 - **Safe by design** — shutdown and restart always ask for a voice "yes" first; the calculator only accepts digits and operators, never code
@@ -52,10 +52,17 @@ and **never** pushed to the repo.
 - **Expenses, study mode, deadlines** — "kharcha 100 chai" records an expense; "study mode" starts a 25-minute Pomodoro; "assignment dbms 10 december yaad rakhna" stores a deadline and the morning briefing lists it; "exam countdown" speaks the days left. All stored locally, never pushed
 - **Call contacts by name** — "call mom" looks the name up in a local `contacts.json` (see `contacts.example.json`) and shows the number (dialling is phone-only)
 - **Local web dashboard** — `python main.py --dashboard` serves a status page on 127.0.0.1 (version, language, reminders, expenses, deadlines, battery, recent commands) plus a `POST /command` endpoint the Android app uses to talk to Peter. Since v3.6.0, `POST /command` needs the per-install token in `~/.peter/dashboard_token` (printed once on first dashboard start; paste it into the APK's token field — see `android-app/README.md`)
-- **Real Android app (APK v1)** — native Kotlin app in `android-app/`: mic tap-to-talk, conversation list, Android TTS replies, language setting, connection status. Talks to Peter over the local dashboard server — start Peter with `--dashboard` first. Delivered as a file for sideloading; see `android-app/README.md`
+- **Real Android app (APK v2)** — native Kotlin app in `android-app/`: mic tap-to-talk, conversation list, Android TTS replies, language setting, connection status, plus a foreground service with a persistent notification, exact alarms that survive reboot, notifications, an opt-in on-device "Hey Peter" wake word (ONNX Runtime, off by default), a bank-SMS review screen (pending approval only), and camera OCR groundwork. Talks to Peter over the local dashboard server — start Peter with `--dashboard` first. Delivered as a file for sideloading; see `android-app/README.md`
 - **Optional Piper voice** — `python main.py --tts piper` speaks with a natural Hindi voice (one-time ~63 MB voice download, see below); falls back to the normal voice when missing
 - **Optional speaker check (EXPERIMENTAL)** — "meri awaaz seekho" enrolls your voice; UPI, calls, SMS send and expense deletes then require the speaker to be you (WeSpeaker model, one-time ~26 MB download). Fails closed — model missing means the PIN gate instead, never auto-allow. The PIN remains the real protection
-- **Tested** — 595 tests pass, 3 skipped (`pytest`); every run is logged to `peter.log`
+- **Tested** — 656 tests pass, 3 skipped (`pytest`); every run is logged to `peter.log`
+
+## What's new in 3.7.0
+
+- **The LLM stopped inventing personal facts** — grounding-first prompting plus a deterministic check in code: 43/60 correct on the same 60-prompt harness (was 33/60), **0 invented personal facts (was 7)**, all 13 "about Alex" traps refused honestly. No general-knowledge regression.
+- **Function calling shipped (minimal, guarded)** — 45/48 value-exact (94%) on single-tool prompts; 8 allowlisted tools, values validated, confirmation spoken before anything consequential happens. Multi-tool prompts scored 3/27 and were NOT shipped.
+- **APK v2** — foreground service + persistent notification, exact alarms that survive reboot, notifications, opt-in on-device "Hey Peter" wake word (off by default), bank-SMS review screen (pending approval only). Camera OCR groundwork is in; on-device OCR itself needs the Gradle build + real phone.
+- See [CHANGELOG.md](CHANGELOG.md) for the full list.
 
 ## What's new in 3.6.0
 

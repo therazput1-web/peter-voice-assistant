@@ -1,4 +1,4 @@
-# Peter APK — the native Android face for Peter (v1)
+# Peter APK — the native Android face for Peter (v2)
 
 Peter himself keeps running in Termux (or on the laptop); this app is
 only his face. It talks to Peter's local dashboard server over
@@ -44,13 +44,14 @@ only his face. It talks to Peter's local dashboard server over
   It is stored in the app's own preferences, never sent anywhere
   except to Peter's server on this device.
 - **Status dot:** green = connected to Peter, red = not connected.
+- **Wake word (v2, opt-in, OFF by default):** turn "Hey Peter" on in the app and it listens on-device with ONNX Runtime; a mic indicator shows while it listens, it stops on battery saver, and it stops by itself after an hour. The shipped model is TTS-trained — "peter pan" will wake it (see limits below); retrain on your real voice for best results.
+- **Reminders (v2):** set one from the app; it fires even if the app is killed, and survives a reboot. Needs the exact-alarm permission — if you revoke it, the app says so and falls back to an inexact alarm instead of silently failing.
+- **Bank SMS review (v2):** bank/UPI expense SMS appear on a review screen for approval — nothing is auto-saved, OTPs and personal messages never appear. Approve sends the expense to Peter (he must be running with `--dashboard`).
+- **Photo OCR (v2 groundwork):** take a photo or pick one from the gallery; the text is spoken back and can be added to your notes. **On-device OCR needs the Gradle build** (see below) — the manual-pipeline APK says OCR is unavailable instead of faking it.
 
-## v1 limits — read this before expecting more
+## v2 limits — read this before expecting more
 
-- **Tap-to-talk only. There is NO wake word in the app yet** —
-  "Hey Peter" hands-free listening lives in Termux Peter
-  (`--wake-word`), not in this app. v1 never listens in the
-  background.
+- **Wake word is opt-in and TTS-trained.** It works on-device, but "peter pan" scores ~0.97 and will wake Peter. Real-voice retrain is still needed (`docs/hotword-retrain-checklist.md`).
 - **Speech recognition needs internet** on most phones: Android's
   SpeechRecognizer sends audio to Google unless an on-device
   recognition pack is installed. **No offline speech-to-text yet.**
@@ -58,7 +59,9 @@ only his face. It talks to Peter's local dashboard server over
   reach him. If Peter stops, the app shows "Not connected".
 - **Same device only:** the server is `127.0.0.1` by design. The
   app cannot talk to Peter on another device over the network.
-- **No background listening, no notifications** in v1.
+- **On-device OCR needs the Gradle build.** The manual-pipeline APK (see below) cannot bundle ML Kit, so it reports OCR as unavailable. Build with Gradle for the full vision feature.
+- **The manual-pipeline APK is arm64-only** (ONNX Runtime's native libraries). That covers the Galaxy A15 5G; the Gradle build produces all ABIs.
+- **Not yet run on a real phone.** v2 was verified in the VM only (badging, signature, smoke suite, JVM unit tests) — install and launch on the A15 is still to be done; see `docs/phone-test-v1.md`.
 
 ## Build it yourself
 
@@ -107,7 +110,14 @@ It runs aapt2 (resources) + kotlinc + d8 (dex) + zipalign +
 apksigner, and verifies the result with `apksigner verify` and
 `aapt2 dump badging`. Needs `ANDROID_SDK_ROOT` (default
 `~/Android/sdk`) and `KOTLINC_HOME` (default
-`~/Android/kotlin/kotlinc`).
+`~/Android/kotlin/kotlinc`). The script uses `$JAVA_HOME` when set
+and otherwise falls back to `~/Android/jdk17` (Temurin 17). It also
+downloads the ONNX Runtime Android 1.20.0 AAR on first use and bundles
+its arm64 native libraries — that is why the manual APK is arm64-only.
+ML Kit (on-device OCR) is NOT bundled by the manual pipeline: its AAR
+chain needs manifest merging, so the manual APK reports OCR as
+unavailable. For the full vision feature, build with Gradle
+(`./gradlew assembleDebug`), which also produces all ABIs.
 
 ## How it works
 

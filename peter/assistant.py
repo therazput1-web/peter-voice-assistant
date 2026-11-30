@@ -38,6 +38,7 @@ from .features import (
     translate_hindi,
 )
 from .gemini import ask_gemini, load_api_key
+from .grounding import facts_text, is_personal_question
 from .knowledge import load_knowledge, load_private_info
 from .nudges import due_nudges
 from .offline import OfflineRecognizer
@@ -56,6 +57,17 @@ from .utils import extract_topic, safe_calculate
 log = logging.getLogger(__name__)
 
 _ARITHMETIC = re.compile(r"^[\d\s\+\-\*\/\(\)\.\%]+$")
+
+#: Yes/no answers to a proposed tool call (v3.7.0). Matched against
+#: the lowercased, stripped query.
+_TOOL_YES = frozenset(
+    {"yes", "haan", "han", "ha", "haa", "ok", "okay", "kar do", "kardo",
+     "theek hai", "thik hai", "yes please", "do it", "confirm", "bilkul"}
+)
+_TOOL_NO = frozenset(
+    {"no", "nahi", "nahin", "na", "nope", "mat karo", "cancel",
+     "rehne do", "nahi chahiye"}
+)
 
 
 class Assistant:
@@ -110,6 +122,10 @@ class Assistant:
         # me", cleared by any other command; the wipe needs a second
         # "yes, delete everything" while armed.
         self._pending_wipe = False
+        # v3.7.0: a validated tool call waiting for the user's "yes"
+        # (action, args) or None. Consequential tools never run
+        # without this confirmation; anything else clears it.
+        self._pending_tool_call: tuple[str, dict] | None = None
         # Set by CLI flags: --wake-word, --conversation.
         self.wake_word = False
         self.conversation_mode = False
@@ -628,6 +644,18 @@ class Assistant:
         # that is not part of the delete-everything confirmation.
         if "delete everything" not in query:
             self._pending_wipe = False
+        # v3.7.0: a proposed tool call waits for a yes/no on this
+        # turn. "yes" runs it, "no" cancels it, anything else drops
+        # the proposal and is handled normally.
+        if self._pending_tool_call is not None:
+            action, args = self._pending_tool_call
+            self._pending_tool_call = None
+            if query in _TOOL_YES:
+                self._execute_tool_call(action, args)
+                return
+            if query in _TOOL_NO:
+                self.say(self.t("tool_cancelled"))
+                return
         self._last_route_ms = 0.0
         log.info("Heard: %s", scrub_log_text(query))
         self.last_command = query
@@ -767,7 +795,12 @@ class Assistant:
         complete sentence is spoken while generation continues;
         voice answers are capped at ~150 tokens. v3.6.0 (A7): spoken
         LLM answers are stripped of markdown, never read out a URL,
-        and capped at ~3 sentences.
+        and capped at ~3 sentences. v3.7.0: the known facts about
+        Alex (safe ``knowledge.json`` facts only, never private data)
+        are prepended to the grounding, and a question about Alex
+        NEVER uses the streaming path — the guarded whole-answer
+        path is used instead, because a streamed sentence cannot be
+        un-spoken if the personal-fact guard blocks it.
         """
         if not self.llm_enabled:
             return False
@@ -776,21 +809,77 @@ class Assistant:
             return False
         from .voice_text import shorten_for_voice
 
+        # Grounding-first (v3.7.0): known facts about Alex first,
+        # then his own notes. Private data (phone, DOB, emails) is
+        # never in here — facts_text() only renders knowledge.json.
+        # The facts are grounding ONLY for questions about Alex: for
+        # a general question they backfire (the model reads "the
+        # ONLY facts you know" and refuses things it actually
+        # knows). General questions get the notes only.
         grounding = None
+        facts = facts_text(getattr(self, "knowledge", None) or {})
         try:
             brain = self.second_brain()
             hits = brain.search(query, limit=3) if brain is not None else []
             if hits:
-                grounding = "\n---\n".join(
+                notes = "\n---\n".join(
                     f"[{hit['source']}] {hit['text']}" for hit in hits
                 )
+            else:
+                notes = None
         except Exception:
-            grounding = None
+            notes = None
+        if is_personal_question(query):
+            if facts and notes:
+                grounding = f"{facts}\n---\n{notes}"
+            elif facts:
+                grounding = facts
+            elif notes:
+                grounding = notes
+        elif notes:
+            grounding = notes
         history = list(self.context.turns[-6:]) if self.context else None
         started = time.monotonic()
+        # Function calling (v3.7.0): for an action-like request, ask
+        # the model for ONE validated tool call first (temp 0.0). A
+        # read-only call runs at once; a consequential call is only
+        # proposed and waits for the user's "yes" on the next turn.
+        # No valid call -> fall through to the normal chat path; a
+        # failed parse is never an action.
+        if hasattr(llm, "ask_tool_call"):
+            from .function_calling import (
+                describe_proposal,
+                is_consequential,
+                is_tool_intent,
+            )
+
+            if is_tool_intent(query):
+                tool = llm.ask_tool_call(
+                    query, grounding=grounding, history=history
+                )
+                if tool is not None:
+                    action, args = tool
+                    if is_consequential(action):
+                        self._pending_tool_call = (action, args)
+                        self.say(
+                            describe_proposal(action, args, self.lang)
+                            + " "
+                            + self.t("tool_confirm")
+                        )
+                        self._last_llm_ms = (
+                            time.monotonic() - started
+                        ) * 1000.0
+                        return True
+                    self._execute_tool_call(action, args)
+                    self._last_llm_ms = (
+                        time.monotonic() - started
+                    ) * 1000.0
+                    return True
         # Streaming path: speak each complete sentence as it arrives.
         # The first sentence is labelled; the rest are plain.
-        if hasattr(llm, "stream_sentences"):
+        # NOT used for personal questions (v3.7.0 guard): a streamed
+        # sentence cannot be taken back if the guard blocks it.
+        if not is_personal_question(query) and hasattr(llm, "stream_sentences"):
             spoken_any = False
             first = True
             try:
@@ -830,6 +919,77 @@ class Assistant:
         self.context.note_topic(query)
         self.say(self.t("from_llm", answer=shorten_for_voice(answer)))
         return True
+
+    def _execute_tool_call(self, action: str, args: dict) -> None:
+        """Run a VALIDATED tool call through the existing skill code.
+
+        Only ever called with ``(action, args)`` that passed
+        :func:`peter.function_calling.validate_tool_call` (allowlist
+        + types + ranges + category enum) — and, for consequential
+        tools, only after the user's "yes" (see :meth:`_handle_inner`).
+        Read-only tools come here straight from :meth:`_ask_llm`.
+        Each branch reuses the skill that already does the job, so
+        there is no second implementation of timers, alarms or
+        expenses to drift.
+        """
+        from . import skills
+        from .expenses import EXPENSES_FILE, add_expense
+        from .features import SCHEDULES_FILE, load_json_file, save_json_file
+
+        if action == "set_timer":
+            skills.set_timer(self, f"set a timer for {args['minutes']} minutes")
+        elif action == "set_alarm":
+            skills.set_alarm(self, f"set an alarm for {args['time']}")
+        elif action == "add_expense":
+            path = os.path.join(self.project_root, EXPENSES_FILE)
+            # The note is the validated category: the probe's tool
+            # call carries amount + category only, and grouping
+            # expenses by category is what the summary already does.
+            if add_expense(path, args["amount"], args["category"]) is not None:
+                self.say(
+                    self.t(
+                        "expense_saved",
+                        amount=args["amount"],
+                        note=args["category"],
+                    )
+                )
+            else:
+                self.say(self.t("expense_how"))
+        elif action == "remember":
+            skills.remember(
+                self,
+                f"remember that my {args['key']} is {args['value']}",
+            )
+        elif action == "weather":
+            skills.weather(self, f"weather in {args['city']}")
+        elif action == "search_notes":
+            skills.search_my_notes(
+                self, f"search my notes for {args['query']}"
+            )
+        elif action == "add_reminder":
+            # The skill's parser only understands "remind me every
+            # day at ...", so the validated call is written directly
+            # in the same shape the skill writes (schedules.json).
+            path = os.path.join(self.project_root, SCHEDULES_FILE)
+            schedules = load_json_file(path)
+            if not isinstance(schedules, list):
+                schedules = []
+            schedules.append(
+                {"time": args["time"], "task": args["text"], "last_fired": ""}
+            )
+            if save_json_file(path, schedules):
+                self.say(
+                    self.t(
+                        "reminder_saved", when=args["time"], task=args["text"]
+                    )
+                )
+            else:
+                self.say(self.t("reminder_save_failed"))
+        elif action == "get_expenses_today":
+            skills.expenses_handler(self, "aaj ka kharcha")
+        else:  # pragma: no cover - validate_tool_call blocks this
+            log.warning("Refused to execute unknown tool action: %r", action)
+            self.say(self.t("went_wrong"))
 
     @staticmethod
     def _is_arithmetic(query: str) -> bool:

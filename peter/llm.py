@@ -21,6 +21,8 @@ from __future__ import annotations
 import logging
 import os
 
+from .grounding import GROUNDED_SYSTEM_PROMPT, guard_answer, is_personal_question
+
 log = logging.getLogger(__name__)
 
 # Where the one-time model download lives (home folder, never the repo).
@@ -74,12 +76,31 @@ DEFAULT_SYSTEM_PROMPT = (
 
 
 def build_prompt_for_bench(
-    user_text: str, system: str | None = None
+    user_text: str, system: str | None = None, grounding: str | None = None
 ) -> str:
-    """ChatML prompt for a question (module-level, for bench scripts)."""
+    """ChatML prompt for a question (module-level, for bench scripts).
+
+    v3.7.0: ``grounding`` (known facts about Alex + his notes) is
+    prepended as the facts block, and a personal question gets the
+    strict grounded system prompt unless the caller passes its own.
+    """
+    user = (user_text or "").strip()
+    if system is None and is_personal_question(user):
+        system = GROUNDED_SYSTEM_PROMPT
+    if grounding and is_personal_question(user):
+        # The facts block is ONLY for questions about Alex. For a
+        # general question it backfires: the model reads "the ONLY
+        # facts you know" and refuses things it actually knows
+        # (v3.7.0 eval: "What is the capital of France?" -> "I do
+        # not know"). General questions get no facts block at all.
+        user = (
+            "Facts about Alex — the ONLY facts you may use to answer "
+            "questions about Alex. If the answer is not here, say you "
+            f"do not know:\n{grounding}\n\n{user}"
+        )
     return CHAT_TEMPLATE.format(
         system=system or DEFAULT_SYSTEM_PROMPT,
-        user=(user_text or "").strip(),
+        user=user,
     )
 
 
@@ -234,12 +255,23 @@ class LocalLLM:
         (v3.6.0 A3). Either may be empty/None.
         """
         user = (user_text or "").strip()
+        personal = is_personal_question(user)
         parts = []
         if grounding:
-            parts.append(
-                "Notes from Alex's own files (answer using these when "
-                f"they are relevant):\n{grounding}"
-            )
+            if personal:
+                # Grounding-first (v3.7.0): for questions about Alex
+                # the grounding IS the facts — labelled as the only
+                # source, not as "notes that may be relevant".
+                parts.append(
+                    "Facts about Alex — the ONLY facts you may use to "
+                    "answer questions about Alex. If the answer is not "
+                    f"here, say you do not know:\n{grounding}"
+                )
+            else:
+                parts.append(
+                    "Notes from Alex's own files (answer using these when "
+                    f"they are relevant):\n{grounding}"
+                )
         if history:
             lines = []
             for turn in history[-6:]:
@@ -248,6 +280,8 @@ class LocalLLM:
             if lines:
                 parts.append("Recent conversation:\n" + "\n".join(lines))
         parts.append(user)
+        if system is None and personal:
+            system = GROUNDED_SYSTEM_PROMPT
         return CHAT_TEMPLATE.format(
             system=system or DEFAULT_SYSTEM_PROMPT,
             user="\n\n".join(parts),
@@ -261,12 +295,21 @@ class LocalLLM:
         temperature: float = 0.7,
         grounding: str | None = None,
         history: list[dict] | None = None,
+        guard_personal: bool = True,
     ) -> str | None:
         """Ask the model one question. Returns the answer or None.
 
         Returns None (never a fake answer) when the model is missing,
         the backend is missing, loading fails, or the model replies
         with nothing usable.
+
+        ``guard_personal`` runs the v3.7.0 personal-fact guard on the
+        answer (default on). :meth:`ask_tool_call` passes False: a
+        tool call is structured JSON validated by
+        :mod:`peter.function_calling`, never a spoken personal claim
+        — and the guard's refusal replacement would corrupt the JSON
+        (e.g. "remember my favourite colour is blue" is a personal
+        question, but its tool call is not a personal-fact claim).
         """
         if not (prompt or "").strip():
             return None
@@ -292,7 +335,70 @@ class LocalLLM:
         # Drop a prompt echo if the backend returned one anyway.
         if text.startswith("<|im_start|>"):
             text = text.split("<|im_start|>", 1)[-1].strip()
+        if not text:
+            return None
+        # Hard personal-fact guard (v3.7.0): for a question about
+        # Alex, any specific claim the grounding does not support is
+        # replaced with an honest "I don't know" — the model is never
+        # trusted on personal facts, whatever it generated. Skipped
+        # for tool calls (guard_personal=False): see the docstring.
+        if guard_personal:
+            text, _blocked = guard_answer(prompt, text, grounding or "")
         return text or None
+
+    def ask_tool_call(
+        self,
+        prompt: str,
+        grounding: str | None = None,
+        history: list[dict] | None = None,
+    ) -> tuple[str, dict] | None:
+        """Ask the model for ONE tool call (v3.7.0, Priority #2).
+
+        The model is asked with the allowlisted tool prompt at
+        temperature 0.0 (deterministic). The reply is parsed and
+        validated by :mod:`peter.function_calling`; returns
+        ``(action, cleaned_args)`` or None when the model did not
+        produce a valid tool call. The caller must still confirm
+        consequential calls with the user before executing — a valid
+        call is not yet an authorised one.
+        """
+        from .function_calling import (
+            TOOL_PROMPTS,
+            parse_tool_call,
+            tool_for_intent,
+            validate_tool_call,
+        )
+
+        if not (prompt or "").strip():
+            return None
+        action_hint = tool_for_intent(prompt)
+        if action_hint is None:
+            return None
+        text = self.ask(
+            prompt,
+            system=TOOL_PROMPTS[action_hint],
+            max_tokens=120,
+            temperature=0.0,
+            grounding=grounding,
+            history=history,
+            # Tool-call JSON is validated by function_calling, not
+            # by the personal-fact guard (which would replace the
+            # JSON with a refusal for personal wordings like
+            # "remember my favourite colour").
+            guard_personal=False,
+        )
+        if not text:
+            return None
+        parsed = parse_tool_call(text)
+        action, cleaned, _error = validate_tool_call(parsed)
+        if action is None:
+            return None
+        if action != action_hint:
+            # The model was offered exactly one tool; a different
+            # action is a routing error, not a tool call. Never act
+            # on it — the caller falls back to the chat answer.
+            return None
+        return action, cleaned
 
     def ask_stream(
         self,
@@ -311,6 +417,11 @@ class LocalLLM:
         continues. Yields nothing when the model/backend is missing
         or streaming is unsupported — the caller then falls back to
         :meth:`ask` (whole answer, then speak).
+
+        WARNING (v3.7.0): this path is NOT guarded by the
+        personal-fact check — a sentence already spoken cannot be
+        un-spoken. Callers must use :meth:`ask` (guarded) for any
+        question about Alex; see ``Assistant._ask_llm``.
         """
         if not (prompt or "").strip():
             return

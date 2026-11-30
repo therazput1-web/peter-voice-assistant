@@ -1,4 +1,5 @@
-"""APK smoke suite (v3.6.0, A14) — pre-phone checks for the Peter APK.
+"""APK smoke suite (v3.6.0, A14; extended for v3.7.0 APK v2) — pre-phone
+checks for the Peter APK.
 
 Runs against a built APK (default: ~/workspace/peter-apk/
 peter-v1-debug.apk) and asserts what the phone test (B1) starts
@@ -6,12 +7,23 @@ from:
 
 - ``aapt2 dump badging``: package is com.peter.voiceassistant, the
   launcher activity is MainActivity, and the permissions are exactly
-  the intended set (INTERNET + RECORD_AUDIO — no surprise
-  permissions, no SMS/location/camera).
+  the intended v2 set (INTERNET, RECORD_AUDIO, FOREGROUND_SERVICE,
+  FOREGROUND_SERVICE_MICROPHONE, SCHEDULE_EXACT_ALARM,
+  RECEIVE_BOOT_COMPLETED, POST_NOTIFICATIONS, RECEIVE_SMS, CAMERA —
+  no surprise permissions).
+- Manifest declares the v2 components: PeterListeningService
+  (microphone foreground type), Alarm/Boot/Battery/Sms receivers,
+  SmsReview + Vision activities.
 - ``apksigner verify`` passes (signed, v2 signature present).
 - ``zipalign -c`` passes (aligned for install).
-- ``classes.dex`` exists and contains the Peter classes.
-- The APK is a reasonable size (< 20 MB for a v1 face app).
+- ``classes.dex`` exists and contains the Peter classes (v1 + v2).
+- ONNX Runtime is bundled for real: arm64 native libs +
+  ai.onnxruntime classes in the dex + the three wake-word models in
+  assets. ML Kit is NOT in the manual-pipeline APK by design
+  (Gradle-only) — the smoke asserts its absence so nobody mistakes
+  this APK for one that does on-device OCR.
+- The APK is a reasonable size (< 40 MB: the ONNX native libs alone
+  are ~18 MB).
 
 Exit 0 when every assertion passes; exit 1 otherwise. The JSON
 report goes to the scratch dir (or --out). Run it as part of the
@@ -41,14 +53,59 @@ SDK = os.environ.get("ANDROID_SDK_ROOT", os.path.join(os.path.expanduser("~"), "
 BUILD_TOOLS = os.path.join(SDK, "build-tools", "34.0.0")
 
 EXPECTED_PACKAGE = "com.peter.voiceassistant"
-EXPECTED_PERMISSIONS = {"android.permission.INTERNET", "android.permission.RECORD_AUDIO"}
+EXPECTED_PERMISSIONS = {
+    "android.permission.INTERNET",
+    "android.permission.RECORD_AUDIO",
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+    "android.permission.SCHEDULE_EXACT_ALARM",
+    "android.permission.RECEIVE_BOOT_COMPLETED",
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.RECEIVE_SMS",
+    "android.permission.CAMERA",
+}
 EXPECTED_ACTIVITY = "com.peter.voiceassistant.MainActivity"
 EXPECTED_CLASSES = (
     "com/peter/voiceassistant/MainActivity",
     "com/peter/voiceassistant/PeterClient",
     "com/peter/voiceassistant/ChatAdapter",
+    # v3.7.0 APK v2
+    "com/peter/voiceassistant/PeterNotifications",
+    "com/peter/voiceassistant/AlarmStore",
+    "com/peter/voiceassistant/AlarmScheduler",
+    "com/peter/voiceassistant/AlarmReceiver",
+    "com/peter/voiceassistant/BootReceiver",
+    "com/peter/voiceassistant/BatteryReceiver",
+    "com/peter/voiceassistant/WakeWordFramer",
+    "com/peter/voiceassistant/OnnxWakeWordDetector",
+    "com/peter/voiceassistant/WakeWordSettings",
+    "com/peter/voiceassistant/PeterListeningService",
+    "com/peter/voiceassistant/SmsExpenseParser",
+    "com/peter/voiceassistant/PendingExpenseStore",
+    "com/peter/voiceassistant/SmsReceiver",
+    "com/peter/voiceassistant/SmsReviewActivity",
+    "com/peter/voiceassistant/MlKitOcr",
+    "com/peter/voiceassistant/VisionActivity",
 )
-MAX_APK_BYTES = 20 * 1024 * 1024
+EXPECTED_MANIFEST_COMPONENTS = (
+    "PeterListeningService",
+    "AlarmReceiver",
+    "BootReceiver",
+    "BatteryReceiver",
+    "SmsReceiver",
+    "SmsReviewActivity",
+    "VisionActivity",
+)
+EXPECTED_ASSETS = (
+    "assets/melspectrogram.onnx",
+    "assets/embedding_model.onnx",
+    "assets/hey-peter.onnx",
+)
+EXPECTED_NATIVE_LIBS = (
+    "lib/arm64-v8a/libonnxruntime.so",
+    "lib/arm64-v8a/libonnxruntime4j_jni.so",
+)
+MAX_APK_BYTES = 40 * 1024 * 1024
 
 
 def _run(cmd: list[str]) -> tuple[int, str]:
@@ -102,7 +159,7 @@ def main(argv=None) -> int:
         print("ERROR: no APK to check.")
         return 1
     size = os.path.getsize(apk)
-    check("apk size < 20 MB", size < MAX_APK_BYTES, f"({size} bytes)")
+    check("apk size < 40 MB", size < MAX_APK_BYTES, f"({size} bytes)")
 
     aapt2 = os.path.join(BUILD_TOOLS, "aapt2")
     apksigner = os.path.join(BUILD_TOOLS, "apksigner")
@@ -115,7 +172,7 @@ def main(argv=None) -> int:
           bool(package) and package.group(1) == EXPECTED_PACKAGE,
           f"({package.group(1) if package else '?'})")
     permissions = set(re.findall(r"uses-permission: name='([^']+)'", badging))
-    check("permissions are exactly INTERNET + RECORD_AUDIO",
+    check("permissions are exactly the v2 set",
           permissions == EXPECTED_PERMISSIONS,
           f"({sorted(permissions)})")
     activity = re.search(r"launchable-activity: name='([^']+)'", badging)
@@ -129,6 +186,14 @@ def main(argv=None) -> int:
           rc == 0 and "usesCleartextTraffic" in xmltree
           and "=true" in xmltree,
           "(plain HTTP only for the localhost dashboard)")
+    missing_components = [c for c in EXPECTED_MANIFEST_COMPONENTS if c not in xmltree]
+    check("manifest declares the v2 components",
+          rc == 0 and not missing_components,
+          f"(missing: {missing_components})" if missing_components else "")
+    check("listening service is microphone foreground type",
+          # aapt2 renders the enum as a hex flag, not the word:
+          # FOREGROUND_SERVICE_TYPE_MICROPHONE = 0x80.
+          "foregroundServiceType" in xmltree and "0x00000080" in xmltree)
 
     rc, verify = _run([apksigner, "verify", "--verbose", apk])
     check("apksigner verify passes", rc == 0, verify.strip().splitlines()[-1][:80] if verify.strip() else "")
@@ -150,8 +215,22 @@ def main(argv=None) -> int:
         missing = [c for c in EXPECTED_CLASSES if c not in classes]
         check("dex contains the Peter classes", not missing,
               f"(missing: {missing})" if missing else f"({len(classes)} classes)")
+        check("dex contains ONNX Runtime (wake word is real)",
+              any(c.startswith("ai/onnxruntime/") for c in classes))
+        check("dex does NOT contain ML Kit (manual APK, Gradle-only)",
+              not any(c.startswith("com/google/mlkit/") for c in classes),
+              "(ML Kit OCR needs the Gradle build — see MlKitOcr.kt)")
     else:
         check("dex contains the Peter classes", False, "(dexdump unavailable)")
+        check("dex contains ONNX Runtime (wake word is real)", False, "(dexdump unavailable)")
+        check("dex does NOT contain ML Kit (manual APK, Gradle-only)", False, "(dexdump unavailable)")
+
+    missing_assets = [a for a in EXPECTED_ASSETS if a not in names]
+    check("wake-word ONNX models are in assets", not missing_assets,
+          f"(missing: {missing_assets})" if missing_assets else "")
+    missing_libs = [lib for lib in EXPECTED_NATIVE_LIBS if lib not in names]
+    check("ONNX Runtime arm64 native libs are bundled", not missing_libs,
+          f"(missing: {missing_libs})" if missing_libs else "")
 
     passed = all(c["passed"] for c in checks)
     stamp = time.strftime("%Y%m%d-%H%M%S")

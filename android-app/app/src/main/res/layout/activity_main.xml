@@ -104,6 +104,81 @@
             android:layout_marginStart="8dp" />
     </LinearLayout>
 
+    <!-- Visible mic indicator: shown while "Hey Peter" is listening. -->
+    <TextView
+        android:id="@+id/micIndicator"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text=""
+        android:textSize="13sp"
+        android:textColor="#2E7D32" />
+
+    <!-- Wake word toggle (v2, opt-in, OFF by default) -->
+    <Button
+        android:id="@+id/wakeWordButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="“Hey Peter” OFF — tap to turn on" />
+
+    <!-- Quick reminder (v2, exact alarm, survives reboot) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_marginTop="8dp">
+
+        <EditText
+            android:id="@+id/reminderText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:hint="Reminder… (e.g. paani peena)"
+            android:inputType="text"
+            android:textSize="13sp" />
+
+        <EditText
+            android:id="@+id/reminderTime"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:hint="HH:MM"
+            android:inputType="time"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/setReminderButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="Set" />
+    </LinearLayout>
+
+    <!-- Bank-SMS review + photo OCR (v2) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="8dp">
+
+        <Button
+            android:id="@+id/smsReviewButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Bank expenses" />
+
+        <Button
+            android:id="@+id/visionButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:text="Photo OCR" />
+    </LinearLayout>
+
     <!-- Server address (default: this device's Peter on 127.0.0.1:8765) -->
     <LinearLayout
         android:layout_width="match_parent"

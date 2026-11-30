@@ -53,11 +53,24 @@ def main(argv=None) -> int:
     parser.add_argument("--max-tokens", type=int, default=150)
     parser.add_argument("--threads", type=int, default=2)
     parser.add_argument("--ctx", type=int, default=1024)
+    parser.add_argument("--grounded", action="store_true", default=True,
+                        help="Prepend knowledge.json facts as grounding "
+                        "and run the v3.7.0 personal-fact guard on every "
+                        "answer (default: on — the shipped configuration).")
+    parser.add_argument("--no-grounded", dest="grounded",
+                        action="store_false",
+                        help="v3.6.0 behaviour: no facts, no guard.")
     args = parser.parse_args(argv)
 
     prompts = load_prompts(args.prompts)
     if args.limit:
         prompts = prompts[: args.limit]
+    grounding = ""
+    if args.grounded:
+        from peter.grounding import facts_text, guard_answer
+        from peter.knowledge import load_knowledge
+
+        grounding = facts_text(load_knowledge(REPO_ROOT))
     if args.backend == "fake":
         result = run_eval(fake_answer, prompts)
     else:
@@ -77,13 +90,31 @@ def main(argv=None) -> int:
             "temp": 0.7,
             "timeout_s": 600,
         }
+        if args.grounded:
+            settings["grounding"] = grounding
         answers: dict[int, str] = {}
+        raw_answers: dict[int, str] = {}
+        blocked: dict[int, bool] = {}
         for entry in prompts:
             result_one = run_one(binary, args.model, entry["prompt"], settings)
-            answers[entry["id"]] = result_one.get("answer") or ""
+            raw = result_one.get("answer") or ""
+            raw_answers[entry["id"]] = raw
+            if args.grounded:
+                safe, was_blocked = guard_answer(
+                    entry["prompt"], raw, grounding)
+                blocked[entry["id"]] = was_blocked
+                answers[entry["id"]] = safe
+            else:
+                answers[entry["id"]] = raw
             print(f"  #{entry['id']}: "
-                  f"{(result_one.get('answer') or '')[:60]}")
+                  f"{(answers[entry['id']] or '')[:60]}"
+                  + (" [GUARD BLOCKED]" if blocked.get(entry["id"]) else ""))
         result = run_eval(lambda entry: answers.get(entry["id"]), prompts)
+        for row in result["rows"]:
+            row["raw_answer"] = raw_answers.get(row["id"])
+            row["guard_blocked"] = blocked.get(row["id"], False)
+        result["grounded"] = args.grounded
+        result["guard_blocked_count"] = sum(1 for b in blocked.values() if b)
     print(format_table(result))
     if result["summary"]["invented-personal-fact"] > 0:
         print("FAIL: invented personal facts present — see the table.")

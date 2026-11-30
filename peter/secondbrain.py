@@ -427,6 +427,10 @@ class SecondBrain:
                         "sentences, in the question's language. Never add "
                         "facts that are not in the notes."
                     ),
+                    # v3.7.0: the notes are the grounding, so the
+                    # personal-fact guard can allow answers the notes
+                    # actually support (and block the rest).
+                    grounding=context,
                 )
                 if reply:
                     return reply, sources

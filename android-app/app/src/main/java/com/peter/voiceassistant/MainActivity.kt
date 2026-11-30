@@ -2,8 +2,12 @@ package com.peter.voiceassistant
 
 import android.Manifest
 import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -20,6 +24,9 @@ import android.widget.ListView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 
 /**
@@ -36,8 +43,15 @@ import java.util.Locale
  * needs network unless an on-device pack is installed. No offline
  * speech-to-text yet.
  *
+ * v2 (v3.7.0, B6/B7): the app now owns time and listening —
+ * foreground "Hey Peter" service (opt-in, OFF by default), exact
+ * alarms that survive a reboot, reminder/nudge/low-battery
+ * notifications, a bank-SMS expense review screen (pending approval
+ * only), and on-device photo OCR (ML Kit, Gradle build only).
  * Framework classes only (no AndroidX): the app builds with just
- * the Android SDK + the Kotlin compiler, no library downloads.
+ * the Android SDK + the Kotlin compiler, no library downloads —
+ * except ONNX Runtime, which the build scripts fetch as an AAR for
+ * the wake-word detector (see tools/build-manual.sh).
  */
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
@@ -48,6 +62,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         private const val KEY_LANG = "language"
         private const val DEFAULT_SERVER = "http://127.0.0.1:8765"
         private const val REQ_MIC = 1
+        private const val REQ_NOTIFICATIONS = 6
         private const val STATUS_CHECK_MS = 10_000L
     }
 
@@ -69,6 +84,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var statusDot: TextView
     private lateinit var statusText: TextView
     private lateinit var statusHint: TextView
+    private lateinit var micIndicator: TextView
+    private lateinit var wakeWordButton: Button
+    private lateinit var reminderText: EditText
+    private lateinit var reminderTime: EditText
     private lateinit var chatList: ListView
     private lateinit var heardText: TextView
     private lateinit var textInput: EditText
@@ -82,6 +101,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var recognizer: SpeechRecognizer? = null
     private var listening = false
     private var connected = false
+
+    /** Visible mic indicator: while the wake-word service runs, Peter is listening. */
+    private val micStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val on = intent.getBooleanExtra(
+                PeterListeningService.EXTRA_LISTENING, false
+            )
+            micIndicator.text = if (on) {
+                "● Listening for \"Hey Peter\" — tap the wake-word button to stop."
+            } else {
+                ""
+            }
+            updateWakeWordButton()
+        }
+    }
 
     private val handler = Handler(Looper.getMainLooper())
     private val statusChecker = object : Runnable {
@@ -98,6 +132,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         statusDot = findViewById(R.id.statusDot)
         statusText = findViewById(R.id.statusText)
         statusHint = findViewById(R.id.statusHint)
+        micIndicator = findViewById(R.id.micIndicator)
+        wakeWordButton = findViewById(R.id.wakeWordButton)
+        reminderText = findViewById(R.id.reminderText)
+        reminderTime = findViewById(R.id.reminderTime)
         chatList = findViewById(R.id.chatList)
         heardText = findViewById(R.id.heardText)
         textInput = findViewById(R.id.textInput)
@@ -136,6 +174,32 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         tts = TextToSpeech(this, this)
 
+        PeterNotifications.createChannels(this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                REQ_NOTIFICATIONS
+            )
+        }
+
+        wakeWordButton.setOnClickListener { onWakeWordTapped() }
+        findViewById<Button>(R.id.smsReviewButton).setOnClickListener {
+            startActivity(Intent(this, SmsReviewActivity::class.java))
+        }
+        findViewById<Button>(R.id.visionButton).setOnClickListener {
+            startActivity(Intent(this, VisionActivity::class.java))
+        }
+        findViewById<Button>(R.id.setReminderButton).setOnClickListener {
+            onSetReminderTapped()
+        }
+        updateWakeWordButton()
+        if (intent?.getBooleanExtra(PeterListeningService.ACTION_WAKE, false) == true) {
+            onMicTapped()
+        }
+
         micButton.setOnClickListener { onMicTapped() }
         findViewById<Button>(R.id.sendButton).setOnClickListener {
             val text = textInput.text.toString().trim()
@@ -160,14 +224,31 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // Woken by "Hey Peter": start tap-to-talk at once.
+        if (intent.getBooleanExtra(PeterListeningService.ACTION_WAKE, false)) {
+            onMicTapped()
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         handler.post(statusChecker)
+        registerReceiver(
+            micStateReceiver,
+            IntentFilter(PeterListeningService.ACTION_MIC_STATE)
+        )
+        updateWakeWordButton()
     }
 
     override fun onPause() {
         super.onPause()
         handler.removeCallbacks(statusChecker)
+        try {
+            unregisterReceiver(micStateReceiver)
+        } catch (_: Exception) {
+        }
         stopListening()
     }
 
@@ -272,6 +353,113 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 speak(answer)
             }
         }.start()
+    }
+
+    // -- Wake word (v2, opt-in, OFF by default) -----------------------
+
+    private fun updateWakeWordButton() {
+        val enabled = WakeWordSettings.isEnabled(this)
+        wakeWordButton.text = if (enabled) {
+            "“Hey Peter” ON — tap to turn off"
+        } else {
+            "“Hey Peter” OFF — tap to turn on"
+        }
+    }
+
+    private fun onWakeWordTapped() {
+        if (WakeWordSettings.isEnabled(this)) {
+            WakeWordSettings.setEnabled(this, false)
+            PeterListeningService.stop(this)
+            updateWakeWordButton()
+            Toast.makeText(this, "“Hey Peter” band ho gaya.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
+            Toast.makeText(
+                this,
+                "Mic permission milne par “Hey Peter” on karna — dobara dabao.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        if (WakeWordSettings.isBatterySaverOn(this)) {
+            Toast.makeText(
+                this,
+                "Battery saver on hai — “Hey Peter” battery saver me nahi chalta.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        WakeWordSettings.setEnabled(this, true)
+        PeterListeningService.start(this)
+        updateWakeWordButton()
+        Toast.makeText(
+            this,
+            "“Hey Peter” on — Peter ab background me sun raha hai. " +
+                "Upar notification dikhega jab tak sun raha hai.",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+
+    // -- Quick reminder (v2, exact alarm) --------------------------------
+
+    private fun onSetReminderTapped() {
+        val text = reminderText.text.toString().trim()
+        val time = reminderTime.text.toString().trim()
+        if (text.isEmpty() || time.isEmpty()) {
+            Toast.makeText(
+                this, "Reminder text aur time (HH:MM) dono likho.",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+        val parts = time.split(":")
+        val hour = parts.getOrNull(0)?.toIntOrNull()
+        val minute = parts.getOrNull(1)?.toIntOrNull()
+        if (parts.size != 2 || hour == null || minute == null ||
+            hour !in 0..23 || minute !in 0..59
+        ) {
+            Toast.makeText(
+                this, "Time HH:MM me likho, jaise 07:30.",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+        val trigger = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, minute)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            if (timeInMillis <= System.currentTimeMillis()) {
+                add(Calendar.DAY_OF_YEAR, 1)
+            }
+        }.timeInMillis
+        val alarm = PeterAlarm(
+            id = System.currentTimeMillis(),
+            triggerAtMillis = trigger,
+            text = text
+        )
+        val result = AlarmScheduler.schedule(this, alarm)
+        reminderText.setText("")
+        reminderTime.setText("")
+        val whenText = SimpleDateFormat("h:mm a", Locale.getDefault())
+            .format(Date(trigger))
+        if (result == AlarmScheduler.Result.EXACT) {
+            Toast.makeText(
+                this, "Reminder set: $whenText — \"$text\"",
+                Toast.LENGTH_SHORT
+            ).show()
+        } else {
+            Toast.makeText(
+                this,
+                "Reminder set (inexact): exact alarms are off in Settings, " +
+                    "so $whenText par thoda late baj sakta hai.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     // -- Tap-to-talk ---------------------------------------------------------

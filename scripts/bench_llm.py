@@ -89,8 +89,17 @@ def find_llama_cli(explicit: str | None = None) -> str | None:
 
 
 def run_one(binary: str, model: str, prompt_text: str, settings: dict) -> dict:
-    """Run one prompt through llama-cli. Returns timings + answer."""
-    prompt = build_prompt_for_bench(prompt_text)
+    """Run one prompt through llama-cli. Returns timings + answer.
+
+    v3.7.0: ``settings`` may carry ``system`` (override) and
+    ``grounding`` (known facts / notes) — both are passed to
+    :func:`peter.llm.build_prompt_for_bench`.
+    """
+    prompt = build_prompt_for_bench(
+        prompt_text,
+        system=settings.get("system"),
+        grounding=settings.get("grounding"),
+    )
     cmd = [
         binary,
         "-m", model,
@@ -170,6 +179,15 @@ def run_one(binary: str, model: str, prompt_text: str, settings: dict) -> dict:
     # the completion starts after the assistant turn marker.
     if "<|im_start|>assistant" in raw:
         raw = raw.split("<|im_start|>assistant", 1)[-1]
+    elif "(truncated)" in raw:
+        # v3.7.0: llama-cli TRUNCATES the echoed prompt when it is
+        # long (grounded prompts are), so the assistant marker never
+        # appears — the echo ends with "... (truncated)" and the
+        # completion follows it. Without this cut the answer is the
+        # banner + echo, and the scorer grades the echo (which
+        # contains the refusal phrases from the system prompt) instead
+        # of the model's words.
+        raw = raw.split("(truncated)", 1)[-1]
     # llama-cli appends its perf summary and "Exiting..." to stdout:
     # parse the tok/s from it, then cut it off the answer. It also
     # prints a "Loading model..." spinner (backspaces + |/-\ chars)
@@ -259,6 +277,9 @@ def main(argv=None) -> int:
     parser.add_argument("--threads", type=int, default=2)
     parser.add_argument("--ctx", type=int, default=1024)
     parser.add_argument("--temp", type=float, default=0.7)
+    parser.add_argument("--grounded", action="store_true",
+                        help="Prepend knowledge.json facts as grounding "
+                        "(v3.7.0: the shipped configuration).")
     args = parser.parse_args(argv)
 
     binary = find_llama_cli(args.binary)
@@ -276,6 +297,11 @@ def main(argv=None) -> int:
         "temp": args.temp,
         "timeout_s": 600,
     }
+    if args.grounded:
+        from peter.grounding import facts_text
+        from peter.knowledge import load_knowledge
+
+        settings["grounding"] = facts_text(load_knowledge(REPO_ROOT))
     stamp = time.strftime("%Y%m%d-%H%M%S")
     out_path = args.out or os.path.join(
         DEFAULT_OUT_DIR, f"llm-bench-{stamp}.json"
