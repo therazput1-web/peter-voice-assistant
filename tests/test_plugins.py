@@ -480,7 +480,7 @@ def test_version_range_accepts_current_peter(tmp_path):
             "test-plugin", manifest, _tool_code("return {'ok': True}")
         )
         assert harness.run_tool(plugin, "do_it") == {"ok": True}
-    assert PETER_VERSION == "3.8.1"  # The range above brackets the real version.
+    assert PETER_VERSION == "4.0.0"  # The range above brackets the real version.
 
 
 # ---------------------------------------------------------------------------
