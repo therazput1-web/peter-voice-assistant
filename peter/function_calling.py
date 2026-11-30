@@ -223,6 +223,18 @@ MULTI_TOOL_SCHEMAS: dict[str, str] = {
     "weather": '{"action": "weather", "city": "<city name>"}',
     "search_notes": '{"action": "search_notes", "query": "<text>"}',
     "get_expenses_today": '{"action": "get_expenses_today"}',
+    # Phase 2 (A2.2): probe-only schemas for the read-only tools the
+    # 12/14-tool configs list. No-arg tools are the easiest case for
+    # the model (pick the action, fill in nothing); ``wiki_search``
+    # is the free-text case. None of these is in the shipped set
+    # (``MULTI_TOOL_TOOLS``) until a config containing them clears
+    # the >= 90% value-exact bar on the real model.
+    "get_time": '{"action": "get_time"}',
+    "get_date": '{"action": "get_date"}',
+    "tell_joke": '{"action": "tell_joke"}',
+    "get_news": '{"action": "get_news"}',
+    "get_quote": '{"action": "get_quote"}',
+    "wiki_search": '{"action": "wiki_search", "query": "<text>"}',
 }
 
 #: The tools the shipped multi-tool prompt lists, in probed order.
@@ -242,7 +254,9 @@ def build_multi_tool_prompt(tool_names=None) -> str:
     :func:`validate_tool_call`. ``remember`` / ``add_reminder`` are
     refused here: they are not in the shipped set and the model
     gets their free-text args wrong, so listing them would ship a
-    known-bad configuration.
+    known-bad configuration. Probes of wider configs build their
+    own prompt from their own schema table (see
+    ``scripts/probe_tools_v40.py``) instead of weakening this guard.
     """
     names = tuple(tool_names) if tool_names is not None else MULTI_TOOL_TOOLS
     for name in names:
@@ -302,6 +316,18 @@ TOOLS: dict[str, dict] = {    "set_timer": {
     "get_expenses_today": {
         "consequential": False,
         "args": {},
+    },
+    # Phase 2 (A2.2): read-only tools for the larger probe configs.
+    # No arguments to get wrong — the probe measures whether the
+    # model still picks the right ACTION as the list grows.
+    "get_time": {"consequential": False, "args": {}},
+    "get_date": {"consequential": False, "args": {}},
+    "tell_joke": {"consequential": False, "args": {}},
+    "get_news": {"consequential": False, "args": {}},
+    "get_quote": {"consequential": False, "args": {}},
+    "wiki_search": {
+        "consequential": False,
+        "args": {"query": ("text", 200)},
     },
 }
 
@@ -403,11 +429,30 @@ def _extract_json(text: str) -> dict | None:
 
 
 def parse_tool_call(text: str) -> dict | None:
-    """Extract the model's tool call, or None when there is none."""
+    """Extract the model's tool call, or None when there is none.
+
+    Two shapes are accepted. The flat form (``{"action": "set_timer",
+    "minutes": 5}``) is what the system prompt asks for. The nested
+    single-key form (``{"set_timer": {"minutes": 5}}``) is what the
+    on-device model emits for set_timer through the production
+    llama-cpp-python backend — the v3.8.0 llama-cli probe never
+    produced it, so the shipped parser rejected every timer call the
+    production backend made (Phase 2 probe: all three set_timer
+    prompts, plus the v3.8.0 replay prompt). The nested form is
+    normalised to the flat form here, so arg validation is identical
+    for both shapes; anything else (unknown tool, non-dict args, a
+    bare value) still returns None.
+    """
     parsed = _extract_json(text)
-    if not parsed or not isinstance(parsed.get("action"), str):
+    if not parsed:
         return None
-    return parsed
+    if isinstance(parsed.get("action"), str):
+        return parsed
+    if len(parsed) == 1:
+        name, args = next(iter(parsed.items()))
+        if isinstance(name, str) and isinstance(args, dict):
+            return {"action": name, **args}
+    return None
 
 
 def _clean_number(value, lo: float, hi: float):

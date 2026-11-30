@@ -27,6 +27,21 @@ MIN_RATIO = 0.6
 MIN_WORD_RATIO = 0.75
 MAX_WORD_LEN_DIFF = 1
 
+#: Function words the word-level matcher must not "correct" on. A
+#: lone generic word exactly matches a token in half the command
+#: phrases — "tell" in "tell me about me", "how" in "how many
+#: words" — so an unrouted query ("today ki date tell",
+#: "5 plus 3 how much") gets a confident wrong suggestion instead
+#: of falling through honestly (b24/b26, 30 Nov 2026). Typo
+#: correction ("tine" -> "time", "wether" -> "weather") only needs
+#: content words, so these are skipped at the word level; the
+#: whole-phrase match above is untouched.
+_WORD_STOPWORDS = frozenset({
+    "tell", "how", "what", "is", "are", "was", "were", "me", "my",
+    "the", "a", "an", "do", "you", "your", "to", "in", "on", "for",
+    "please", "it", "its", "this", "that",
+})
+
 
 def _normalise(text: str) -> str:
     return " ".join(text.strip().lower().split())
@@ -66,6 +81,8 @@ def suggest_command(query: str, commands) -> str | None:
     best: tuple[float, str] | None = None
     for word in query.split():
         if len(word) < 3:
+            continue
+        if word in _WORD_STOPWORDS:
             continue
         for phrase in phrases:
             for token in phrase.split():

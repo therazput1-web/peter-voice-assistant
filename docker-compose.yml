@@ -1,0 +1,34 @@
+# Peter — server mode (Tier 4, 2F.32). See docs/docker.md.
+#
+#   docker compose up -d
+#
+# `stdin_open` + `tty` are required: Peter runs in text mode and reads
+# commands from stdin; without an open stdin the process sees EOF and
+# exits immediately.
+#
+# Port mapping note: the dashboard currently binds 127.0.0.1 only
+# (peter/dashboard.py), so the 8765 mapping below does NOT yet make the
+# dashboard reachable from the host — it documents the port the Phase 8
+# dashboard bind-host option will publish. The container healthcheck
+# already proves the dashboard is up inside the container.
+
+services:
+  peter:
+    build: .
+    image: peter-voice-assistant:latest
+    container_name: peter
+    stdin_open: true
+    tty: true
+    ports:
+      - "8765:8765"
+    volumes:
+      # Persisted profile: peter.db, config, dashboard token, and the
+      # one-time ~1 GB on-device LLM download (~/.peter/models).
+      - peter-data:/home/peter/.peter
+    restart: unless-stopped
+    # No secrets here. If Peter needs an API key, pass it at run time,
+    # e.g. `docker compose run -e GEMINI_API_KEY=... peter ...`, and
+    # never commit a key into this file or the image.
+
+volumes:
+  peter-data:

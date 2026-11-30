@@ -113,6 +113,8 @@ class ProviderRouter:
         self.retry = retry or RetryPolicy()
         self.breaker = breaker or CircuitBreaker()
         self._sleep = sleep
+        #: Name of the provider that answered the last call (Phase 2).
+        self.last_provider: str | None = None
 
     def _ask_once(self, provider: Provider, prompt: str) -> str:
         last_error: Exception | None = None
@@ -127,16 +129,24 @@ class ProviderRouter:
         raise last_error  # type: ignore[misc]
 
     def ask(self, prompt: str) -> str:
-        """Ask the primary; on failure, fall back to the secondary."""
+        """Ask the primary; on failure, fall back to the secondary.
+
+        Phase 2: :attr:`last_provider` records which provider
+        actually answered (the brain reports it so the user can see
+        where an answer came from).
+        """
         if not self.breaker.is_open:
             try:
                 answer = self._ask_once(self.primary, prompt)
                 self.breaker.record_success()
+                self.last_provider = getattr(self.primary, "name", "primary")
                 return answer
             except Exception:
                 self.breaker.record_failure()
         if self.secondary is not None:
-            return self._ask_once(self.secondary, prompt)
+            answer = self._ask_once(self.secondary, prompt)
+            self.last_provider = getattr(self.secondary, "name", "secondary")
+            return answer
         raise RuntimeError(f"provider {self.primary.name} failed and no secondary")
 
     def health_status(self) -> dict:

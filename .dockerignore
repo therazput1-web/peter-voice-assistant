@@ -1,0 +1,21 @@
+# Keep the build context small and keep private data out of the image.
+.git
+.gitignore
+__pycache__
+*.pyc
+*.pyo
+.venv
+peter-test-venv
+.pytest_cache
+.ruff_cache
+# Private user data — never baked into an image.
+my_info_private.json
+history.json
+peter.log
+*.db
+*.db-journal
+# Local profile + downloaded models live in a volume at run time.
+.peter
+# Android build outputs are not part of the server image.
+android-app/app/build
+android-app/.gradle

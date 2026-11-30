@@ -1,0 +1,282 @@
+[
+ {
+  "expected_tool": "time",
+  "id": 301,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "time batao"
+ },
+ {
+  "expected_tool": "time",
+  "id": 302,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "samay kya hai"
+ },
+ {
+  "expected_tool": "time",
+  "id": 303,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "time ka ba"
+ },
+ {
+  "expected_tool": "weather",
+  "id": 304,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "mausam kaisa hai"
+ },
+ {
+  "expected_tool": "weather",
+  "id": 305,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "weather kaisa hai Delhi ka"
+ },
+ {
+  "expected_tool": "weather",
+  "id": 306,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "aaj mausam kaisa hai"
+ },
+ {
+  "expected_tool": "joke",
+  "id": 307,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "joke sunao"
+ },
+ {
+  "expected_tool": "joke",
+  "id": 308,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "ek joke sunao"
+ },
+ {
+  "expected_tool": "about_user",
+  "id": 309,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "mera naam kya hai"
+ },
+ {
+  "expected_tool": "introduce",
+  "id": 310,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "tum kaun ho"
+ },
+ {
+  "expected_tool": "introduce",
+  "id": 311,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "apna naam batao"
+ },
+ {
+  "expected_tool": "alarm",
+  "id": 312,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "alarm lagao 7 baje"
+ },
+ {
+  "expected_tool": "timer",
+  "id": 313,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "timer lagao paanch minute"
+ },
+ {
+  "expected_tool": "timer",
+  "id": 314,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "set a timer for 5 minutes"
+ },
+ {
+  "expected_tool": "expenses",
+  "id": 315,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "mera kharcha kitna hua"
+ },
+ {
+  "expected_tool": "expenses",
+  "id": 316,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "aaj ka kharcha"
+ },
+ {
+  "expected_tool": "expenses",
+  "id": 317,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "100 rupay kharcha chai"
+ },
+ {
+  "expected_tool": "expenses",
+  "id": 318,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "kharcha summary"
+ },
+ {
+  "expected_tool": "call",
+  "id": 319,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "usko call karo"
+ },
+ {
+  "expected_tool": "call",
+  "id": 320,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "mom ko call karo"
+ },
+ {
+  "expected_tool": "remember",
+  "id": 321,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "yaad rakhna meri favourite colour blue hai"
+ },
+ {
+  "expected_tool": "recall",
+  "id": 322,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "what do you remember"
+ },
+ {
+  "expected_tool": "habits_list",
+  "id": 323,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "meri habit list dikhao"
+ },
+ {
+  "expected_tool": "diary",
+  "id": 324,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "aaj ka diary"
+ },
+ {
+  "expected_tool": "morning_briefing",
+  "id": 325,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "morning briefing"
+ },
+ {
+  "expected_tool": "cricket",
+  "id": 326,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "cricket score batao"
+ },
+ {
+  "expected_tool": "news",
+  "id": 327,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "news sunao"
+ },
+ {
+  "expected_tool": "dictionary",
+  "id": 328,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "meaning of serendipity batao"
+ },
+ {
+  "expected_tool": "translate",
+  "id": 329,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "translate bonjour to Hindi"
+ },
+ {
+  "expected_tool": "directions",
+  "id": 330,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "directions to Delhi batao"
+ },
+ {
+  "expected_tool": "deadlines_list",
+  "id": 331,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "meri deadlines dikhao"
+ },
+ {
+  "expected_tool": "quiz",
+  "id": 332,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "quiz khelo"
+ },
+ {
+  "expected_tool": "system_status",
+  "id": 333,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "system status batao"
+ },
+ {
+  "expected_tool": "coding",
+  "id": 334,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "create html page shopping list"
+ },
+ {
+  "expected_tool": "help",
+  "id": 335,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "what can you do"
+ },
+ {
+  "expected_tool": "help",
+  "id": 336,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "help karo"
+ },
+ {
+  "expected_tool": null,
+  "id": 337,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "kuch batao"
+ },
+ {
+  "expected_tool": null,
+  "id": 338,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "ka ho"
+ },
+ {
+  "expected_tool": null,
+  "id": 339,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "arey"
+ },
+ {
+  "expected_tool": null,
+  "id": 340,
+  "kind": "routing",
+  "lang": "mixed",
+  "prompt": "hmm"
+ }
+]

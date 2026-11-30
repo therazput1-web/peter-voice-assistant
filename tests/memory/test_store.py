@@ -7,7 +7,8 @@ from peter.store import PeterStore, migrate_from_json
 
 def test_store_creates_schema_and_wal(tmp_path):
     store = PeterStore(str(tmp_path / "peter.db"))
-    assert store.meta_get("schema_version") == "1"
+    # Schema v2 (Phase 2, A2.11): added the deadlines.kind column.
+    assert store.meta_get("schema_version") == "2"
     tables = {r[0] for r in store.conn.execute(
         "SELECT name FROM sqlite_master WHERE type='table'")}
     for expected in ("memories", "expenses", "deadlines", "habits",

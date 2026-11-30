@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Redesigned dashboard (PETER 4.0, Phase 7/8 prep — tracker 3H.64).
+     Style follows activity_main.xml: framework widgets only, no
+     AndroidX, LinearLayout sections inside a ScrollView. All text
+     is set from DashboardActivity; the ids below are the binding
+     contract — do not rename them without updating the Activity. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <!-- 1. Assistant status -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Assistant status"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/dashboardStatusText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Checking connection…"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/dashboardWakeWordText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="“Hey Peter” listening is OFF."
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/dashboardTokenText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="Dashboard token: not checked yet."
+            android:textSize="13sp" />
+
+        <!-- 2. Recent activity (read-only display of the action log) -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Recent activity"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/dashboardActivityText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="No activity recorded yet."
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/dashboardClearLogButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Clear action log…" />
+
+        <!-- 3. Memory counts (counts only) -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Memory"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/dashboardMemoryText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Memory: not available yet."
+            android:textSize="13sp" />
+
+        <!-- 4. Quick actions (open existing screens, no new permission) -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Quick actions"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/dashboardTalkButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Talk to Peter" />
+
+        <Button
+            android:id="@+id/dashboardExpensesButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Bank expenses" />
+
+        <Button
+            android:id="@+id/dashboardOcrButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Photo OCR" />
+
+        <Button
+            android:id="@+id/dashboardRefreshButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Refresh" />
+
+        <!-- 5. Privacy summary (what is stored, what can be deleted) -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Privacy — what Peter keeps"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/dashboardPrivacyText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Nothing stored yet — or not checked yet."
+            android:textSize="13sp" />
+
+        <!-- Honest footnote: what is live vs not wired yet -->
+        <TextView
+            android:id="@+id/dashboardNoteText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text=""
+            android:textSize="12sp" />
+
+    </LinearLayout>
+</ScrollView>

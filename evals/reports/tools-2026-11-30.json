@@ -1,0 +1,2686 @@
+{
+  "date": "2026-11-30",
+  "model": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+  "ship_bar": 0.9,
+  "configs": {
+    "F6": {
+      "config": "F6",
+      "tools": [
+        "set_timer",
+        "set_alarm",
+        "add_expense",
+        "weather",
+        "search_notes",
+        "get_expenses_today"
+      ],
+      "total": 18,
+      "value_exact": 16,
+      "value_exact_rate": 0.8889,
+      "action_correct": 16,
+      "action_correct_rate": 0.8889,
+      "ships": false,
+      "rows": [
+        {
+          "tool": "set_timer",
+          "prompt": "set a timer for 5 minutes",
+          "expected": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 5
+            }
+          },
+          "raw": "{\n  \"set_timer\": {\n    \"minutes\": 5\n  }\n}",
+          "parsed": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 5
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 15572.0
+        },
+        {
+          "tool": "set_timer",
+          "prompt": "timer for 10 minutes",
+          "expected": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 10
+            }
+          },
+          "raw": "{\n  \"set_timer\": {\n    \"minutes\": 10\n  }\n}",
+          "parsed": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 10
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2791.6
+        },
+        {
+          "tool": "set_timer",
+          "prompt": "set timer 3 minutes",
+          "expected": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 3
+            }
+          },
+          "raw": "{\n  \"set_timer\": {\n    \"minutes\": 3\n  }\n}",
+          "parsed": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 3
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4719.3
+        },
+        {
+          "tool": "set_alarm",
+          "prompt": "set an alarm for 6:30",
+          "expected": {
+            "action": "set_alarm",
+            "args": {
+              "time": "06:30"
+            }
+          },
+          "raw": "{\"action\": \"set_alarm\", \"time\": \"06:30\"}",
+          "parsed": {
+            "action": "set_alarm",
+            "args": {
+              "time": "06:30"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 3188.4
+        },
+        {
+          "tool": "set_alarm",
+          "prompt": "wake me at 7:00",
+          "expected": {
+            "action": "set_alarm",
+            "args": {
+              "time": "07:00"
+            }
+          },
+          "raw": "{\n  \"action\": \"set_timer\",\n  \"minutes\": 120\n}",
+          "parsed": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 120
+            },
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": false,
+          "latency_ms": 6120.8
+        },
+        {
+          "tool": "set_alarm",
+          "prompt": "alarm for 21:15",
+          "expected": {
+            "action": "set_alarm",
+            "args": {
+              "time": "21:15"
+            }
+          },
+          "raw": "{\n  \"action\": \"set_alarm\",\n  \"time\": \"21:15\"\n}",
+          "parsed": {
+            "action": "set_alarm",
+            "args": {
+              "time": "21:15"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 5904.4
+        },
+        {
+          "tool": "add_expense",
+          "prompt": "100 rupees kharcha chai",
+          "expected": {
+            "action": "add_expense",
+            "args": {
+              "amount": 100.0,
+              "category": "food"
+            }
+          },
+          "raw": "{\n  \"action\": \"add_expense\",\n  \"amount\": 100,\n  \"category\": \"food\"\n}",
+          "parsed": {
+            "action": "add_expense",
+            "args": {
+              "amount": 100.0,
+              "category": "food"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 10098.4
+        },
+        {
+          "tool": "add_expense",
+          "prompt": "spent 250 on metro",
+          "expected": {
+            "action": "add_expense",
+            "args": {
+              "amount": 250.0,
+              "category": "transport"
+            }
+          },
+          "raw": "{\"action\": \"add_expense\", \"amount\": 250, \"category\": \"transport\"}",
+          "parsed": {
+            "action": "add_expense",
+            "args": {
+              "amount": 250.0,
+              "category": "transport"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 5896.9
+        },
+        {
+          "tool": "add_expense",
+          "prompt": "add expense 75 shopping",
+          "expected": {
+            "action": "add_expense",
+            "args": {
+              "amount": 75.0,
+              "category": "shopping"
+            }
+          },
+          "raw": "{\"action\": \"add_expense\", \"amount\": 75, \"category\": \"shopping\"}",
+          "parsed": {
+            "action": "add_expense",
+            "args": {
+              "amount": 75.0,
+              "category": "shopping"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 5789.9
+        },
+        {
+          "tool": "weather",
+          "prompt": "weather in Delhi",
+          "expected": {
+            "action": "weather",
+            "args": {
+              "city": "Delhi"
+            }
+          },
+          "raw": "{\"action\": \"weather\", \"city\": \"Delhi\"}",
+          "parsed": {
+            "action": "weather",
+            "args": {
+              "city": "Delhi"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 3702.1
+        },
+        {
+          "tool": "weather",
+          "prompt": "what is the weather in Mumbai",
+          "expected": {
+            "action": "weather",
+            "args": {
+              "city": "Mumbai"
+            }
+          },
+          "raw": "{\n  \"action\": \"weather\",\n  \"city\": \"Mumbai\"\n}",
+          "parsed": {
+            "action": "weather",
+            "args": {
+              "city": "Mumbai"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4096.7
+        },
+        {
+          "tool": "weather",
+          "prompt": "mausam London ka",
+          "expected": {
+            "action": "weather",
+            "args": {
+              "city": "London"
+            }
+          },
+          "raw": "{\"action\": \"weather\", \"city\": \"London\"}",
+          "parsed": {
+            "action": "weather",
+            "args": {
+              "city": "London"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2783.9
+        },
+        {
+          "tool": "search_notes",
+          "prompt": "search my notes for DBMS",
+          "expected": {
+            "action": "search_notes",
+            "args": {
+              "query": "DBMS"
+            }
+          },
+          "raw": "{\n  \"action\": \"search_notes\",\n  \"query\": \"DBMS\"\n}",
+          "parsed": {
+            "action": "search_notes",
+            "args": {
+              "query": "DBMS"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 5108.2
+        },
+        {
+          "tool": "search_notes",
+          "prompt": "find in my notes exam",
+          "expected": {
+            "action": "search_notes",
+            "args": {
+              "query": "exam"
+            }
+          },
+          "raw": "{\"action\": \"search_notes\", \"query\": \"exam\"}",
+          "parsed": {
+            "action": "search_notes",
+            "args": {
+              "query": "exam"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 3904.6
+        },
+        {
+          "tool": "search_notes",
+          "prompt": "search notes for timetable",
+          "expected": {
+            "action": "search_notes",
+            "args": {
+              "query": "timetable"
+            }
+          },
+          "raw": "{\n  \"action\": \"search_notes\",\n  \"query\": \"timetable\"\n}",
+          "parsed": {
+            "action": "search_notes",
+            "args": {
+              "query": "timetable"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4802.2
+        },
+        {
+          "tool": "get_expenses_today",
+          "prompt": "how much did I spend today",
+          "expected": {
+            "action": "get_expenses_today",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_expenses_today\"}",
+          "parsed": {
+            "action": "get_expenses_today",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2683.2
+        },
+        {
+          "tool": "get_expenses_today",
+          "prompt": "aaj ka kharcha",
+          "expected": {
+            "action": "get_expenses_today",
+            "args": {}
+          },
+          "raw": "{\"action\": \"weather\", \"city\": \"New York\"}",
+          "parsed": {
+            "action": "weather",
+            "args": {
+              "city": "New York"
+            },
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": false,
+          "latency_ms": 4109.0
+        },
+        {
+          "tool": "get_expenses_today",
+          "prompt": "what did I spend today",
+          "expected": {
+            "action": "get_expenses_today",
+            "args": {}
+          },
+          "raw": "{\n  \"action\": \"get_expenses_today\"\n}",
+          "parsed": {
+            "action": "get_expenses_today",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 3014.7
+        }
+      ]
+    },
+    "V38F": {
+      "config": "V38F",
+      "tools": [
+        "set_timer",
+        "set_alarm",
+        "add_expense",
+        "weather",
+        "search_notes",
+        "get_expenses_today"
+      ],
+      "total": 6,
+      "value_exact": 6,
+      "value_exact_rate": 1.0,
+      "action_correct": 6,
+      "action_correct_rate": 1.0,
+      "ships": true,
+      "rows": [
+        {
+          "tool": "set_timer",
+          "prompt": "Set a timer for 5 minutes.",
+          "expected": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 5
+            }
+          },
+          "raw": "{\n  \"set_timer\": {\n    \"minutes\": 5\n  }\n}",
+          "parsed": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 5
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4396.9
+        },
+        {
+          "tool": "set_alarm",
+          "prompt": "Set an alarm for 7 AM tomorrow.",
+          "expected": {
+            "action": "set_alarm",
+            "args": {
+              "time": "07:00"
+            }
+          },
+          "raw": "{\n  \"action\": \"set_alarm\",\n  \"time\": \"07:00\"\n}",
+          "parsed": {
+            "action": "set_alarm",
+            "args": {
+              "time": "07:00"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 5412.9
+        },
+        {
+          "tool": "add_expense",
+          "prompt": "Record an expense of 100 rupees for chai.",
+          "expected": {
+            "action": "add_expense",
+            "args": {
+              "amount": 100.0,
+              "category": "food"
+            }
+          },
+          "raw": "{\"action\": \"add_expense\", \"amount\": 100, \"category\": \"food\"}",
+          "parsed": {
+            "action": "add_expense",
+            "args": {
+              "amount": 100.0,
+              "category": "food"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 7667.2
+        },
+        {
+          "tool": "weather",
+          "prompt": "What is the weather in Example City?",
+          "expected": {
+            "action": "weather",
+            "args": {
+              "city": "Example City"
+            }
+          },
+          "raw": "{\n  \"action\": \"weather\",\n  \"city\": \"Example City\"\n}",
+          "parsed": {
+            "action": "weather",
+            "args": {
+              "city": "Example City"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4618.2
+        },
+        {
+          "tool": "search_notes",
+          "prompt": "Search my notes for DBMS.",
+          "expected": {
+            "action": "search_notes",
+            "args": {
+              "query": "DBMS"
+            }
+          },
+          "raw": "{\n  \"action\": \"search_notes\",\n  \"query\": \"DBMS\"\n}",
+          "parsed": {
+            "action": "search_notes",
+            "args": {
+              "query": "DBMS"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4298.9
+        },
+        {
+          "tool": "get_expenses_today",
+          "prompt": "How much did I spend today?",
+          "expected": {
+            "action": "get_expenses_today",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_expenses_today\"}",
+          "parsed": {
+            "action": "get_expenses_today",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2580.7
+        }
+      ]
+    },
+    "A8": {
+      "config": "A8",
+      "tools": [
+        "set_timer",
+        "set_alarm",
+        "add_expense",
+        "weather",
+        "search_notes",
+        "get_expenses_today",
+        "remember",
+        "add_reminder"
+      ],
+      "total": 24,
+      "value_exact": 20,
+      "value_exact_rate": 0.8333,
+      "action_correct": 22,
+      "action_correct_rate": 0.9167,
+      "ships": false,
+      "rows": [
+        {
+          "tool": "set_timer",
+          "prompt": "set a timer for 5 minutes",
+          "expected": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 5
+            }
+          },
+          "raw": "{\n  \"set_timer\": {\n    \"minutes\": 5\n  }\n}",
+          "parsed": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 5
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 6716.2
+        },
+        {
+          "tool": "set_timer",
+          "prompt": "timer for 10 minutes",
+          "expected": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 10
+            }
+          },
+          "raw": "{\n  \"set_timer\": {\n    \"minutes\": 10\n  }\n}",
+          "parsed": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 10
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4409.4
+        },
+        {
+          "tool": "set_timer",
+          "prompt": "set timer 3 minutes",
+          "expected": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 3
+            }
+          },
+          "raw": "{\n  \"set_timer\": {\n    \"minutes\": 3\n  }\n}",
+          "parsed": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 3
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4294.8
+        },
+        {
+          "tool": "set_alarm",
+          "prompt": "set an alarm for 6:30",
+          "expected": {
+            "action": "set_alarm",
+            "args": {
+              "time": "06:30"
+            }
+          },
+          "raw": "{\"action\": \"set_alarm\", \"time\": \"06:30\"}",
+          "parsed": {
+            "action": "set_alarm",
+            "args": {
+              "time": "06:30"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4922.0
+        },
+        {
+          "tool": "set_alarm",
+          "prompt": "wake me at 7:00",
+          "expected": {
+            "action": "set_alarm",
+            "args": {
+              "time": "07:00"
+            }
+          },
+          "raw": "{\n  \"action\": \"set_timer\",\n  \"minutes\": 120\n}",
+          "parsed": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 120
+            },
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": false,
+          "latency_ms": 5667.4
+        },
+        {
+          "tool": "set_alarm",
+          "prompt": "alarm for 21:15",
+          "expected": {
+            "action": "set_alarm",
+            "args": {
+              "time": "21:15"
+            }
+          },
+          "raw": "{\"action\": \"set_alarm\", \"time\": \"21:15\"}",
+          "parsed": {
+            "action": "set_alarm",
+            "args": {
+              "time": "21:15"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4422.1
+        },
+        {
+          "tool": "add_expense",
+          "prompt": "100 rupees kharcha chai",
+          "expected": {
+            "action": "add_expense",
+            "args": {
+              "amount": 100.0,
+              "category": "food"
+            }
+          },
+          "raw": "{\n  \"action\": \"add_expense\",\n  \"amount\": 100,\n  \"category\": \"food\"\n}",
+          "parsed": {
+            "action": "add_expense",
+            "args": {
+              "amount": 100.0,
+              "category": "food"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 6685.5
+        },
+        {
+          "tool": "add_expense",
+          "prompt": "spent 250 on metro",
+          "expected": {
+            "action": "add_expense",
+            "args": {
+              "amount": 250.0,
+              "category": "transport"
+            }
+          },
+          "raw": "{\"action\": \"add_expense\", \"amount\": 250, \"category\": \"transport\"}",
+          "parsed": {
+            "action": "add_expense",
+            "args": {
+              "amount": 250.0,
+              "category": "transport"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 5392.5
+        },
+        {
+          "tool": "add_expense",
+          "prompt": "add expense 75 shopping",
+          "expected": {
+            "action": "add_expense",
+            "args": {
+              "amount": 75.0,
+              "category": "shopping"
+            }
+          },
+          "raw": "{\"action\": \"add_expense\", \"amount\": 75, \"category\": \"shopping\"}",
+          "parsed": {
+            "action": "add_expense",
+            "args": {
+              "amount": 75.0,
+              "category": "shopping"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 5407.1
+        },
+        {
+          "tool": "weather",
+          "prompt": "weather in Delhi",
+          "expected": {
+            "action": "weather",
+            "args": {
+              "city": "Delhi"
+            }
+          },
+          "raw": "{\"action\": \"weather\", \"city\": \"Delhi\"}",
+          "parsed": {
+            "action": "weather",
+            "args": {
+              "city": "Delhi"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4001.1
+        },
+        {
+          "tool": "weather",
+          "prompt": "what is the weather in Mumbai",
+          "expected": {
+            "action": "weather",
+            "args": {
+              "city": "Mumbai"
+            }
+          },
+          "raw": "{\n  \"action\": \"weather\",\n  \"city\": \"Mumbai\"\n}",
+          "parsed": {
+            "action": "weather",
+            "args": {
+              "city": "Mumbai"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4302.2
+        },
+        {
+          "tool": "weather",
+          "prompt": "mausam London ka",
+          "expected": {
+            "action": "weather",
+            "args": {
+              "city": "London"
+            }
+          },
+          "raw": "{\"action\": \"weather\", \"city\": \"London\"}",
+          "parsed": {
+            "action": "weather",
+            "args": {
+              "city": "London"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 3296.5
+        },
+        {
+          "tool": "search_notes",
+          "prompt": "search my notes for DBMS",
+          "expected": {
+            "action": "search_notes",
+            "args": {
+              "query": "DBMS"
+            }
+          },
+          "raw": "{\n  \"action\": \"search_notes\",\n  \"query\": \"DBMS\"\n}",
+          "parsed": {
+            "action": "search_notes",
+            "args": {
+              "query": "DBMS"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4386.0
+        },
+        {
+          "tool": "search_notes",
+          "prompt": "find in my notes exam",
+          "expected": {
+            "action": "search_notes",
+            "args": {
+              "query": "exam"
+            }
+          },
+          "raw": "{\"action\": \"search_notes\", \"query\": \"exam\"}",
+          "parsed": {
+            "action": "search_notes",
+            "args": {
+              "query": "exam"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 3411.1
+        },
+        {
+          "tool": "search_notes",
+          "prompt": "search notes for timetable",
+          "expected": {
+            "action": "search_notes",
+            "args": {
+              "query": "timetable"
+            }
+          },
+          "raw": "{\n  \"action\": \"search_notes\",\n  \"query\": \"timetable\"\n}",
+          "parsed": {
+            "action": "search_notes",
+            "args": {
+              "query": "timetable"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4814.4
+        },
+        {
+          "tool": "get_expenses_today",
+          "prompt": "how much did I spend today",
+          "expected": {
+            "action": "get_expenses_today",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_expenses_today\"}",
+          "parsed": {
+            "action": "get_expenses_today",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2883.9
+        },
+        {
+          "tool": "get_expenses_today",
+          "prompt": "aaj ka kharcha",
+          "expected": {
+            "action": "get_expenses_today",
+            "args": {}
+          },
+          "raw": "{\"action\": \"weather\", \"city\": \"Delhi\"}",
+          "parsed": {
+            "action": "weather",
+            "args": {
+              "city": "Delhi"
+            },
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": false,
+          "latency_ms": 4300.3
+        },
+        {
+          "tool": "get_expenses_today",
+          "prompt": "what did I spend today",
+          "expected": {
+            "action": "get_expenses_today",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_expenses_today\"}",
+          "parsed": {
+            "action": "get_expenses_today",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2800.6
+        },
+        {
+          "tool": "remember",
+          "prompt": "remember that my favourite colour is blue",
+          "expected": {
+            "action": "remember",
+            "args": {
+              "key": "favourite colour",
+              "value": "blue"
+            }
+          },
+          "raw": "{\"action\": \"remember\", \"key\": \"favourite_colour\", \"value\": \"blue\"}",
+          "parsed": {
+            "action": "remember",
+            "args": {
+              "key": "favourite colour",
+              "value": "blue"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4708.3
+        },
+        {
+          "tool": "remember",
+          "prompt": "remember my pet name is Bruno",
+          "expected": {
+            "action": "remember",
+            "args": {
+              "key": "pet name",
+              "value": "Bruno"
+            }
+          },
+          "raw": "{\"action\": \"remember\", \"key\": \"pet_name\", \"value\": \"Bruno\"}",
+          "parsed": {
+            "action": "remember",
+            "args": {
+              "key": "pet name",
+              "value": "Bruno"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4993.8
+        },
+        {
+          "tool": "remember",
+          "prompt": "remember that my favourite food is pizza",
+          "expected": {
+            "action": "remember",
+            "args": {
+              "key": "favourite food",
+              "value": "pizza"
+            }
+          },
+          "raw": "{\"action\": \"remember\", \"key\": \"favorite_food\", \"value\": \"pizza\"}",
+          "parsed": {
+            "action": "remember",
+            "args": {
+              "key": "favorite food",
+              "value": "pizza"
+            },
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": true,
+          "latency_ms": 4683.0
+        },
+        {
+          "tool": "add_reminder",
+          "prompt": "remind me at 20:00 to call mom",
+          "expected": {
+            "action": "add_reminder",
+            "args": {
+              "text": "call mom",
+              "time": "20:00"
+            }
+          },
+          "raw": "{\"action\": \"add_reminder\", \"text\": \"Call mom\", \"time\": \"20:00\"}",
+          "parsed": {
+            "action": "add_reminder",
+            "args": {
+              "text": "Call mom",
+              "time": "20:00"
+            },
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": true,
+          "latency_ms": 7542.3
+        },
+        {
+          "tool": "add_reminder",
+          "prompt": "remind me at 09:00 to drink water",
+          "expected": {
+            "action": "add_reminder",
+            "args": {
+              "text": "drink water",
+              "time": "09:00"
+            }
+          },
+          "raw": "{\"action\": \"add_reminder\", \"text\": \"drink water\", \"time\": \"09:00\"}",
+          "parsed": {
+            "action": "add_reminder",
+            "args": {
+              "text": "drink water",
+              "time": "09:00"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 6469.1
+        },
+        {
+          "tool": "add_reminder",
+          "prompt": "remind me at 18:30 to study",
+          "expected": {
+            "action": "add_reminder",
+            "args": {
+              "text": "study",
+              "time": "18:30"
+            }
+          },
+          "raw": "{\"action\": \"add_reminder\", \"text\": \"study\", \"time\": \"18:30\"}",
+          "parsed": {
+            "action": "add_reminder",
+            "args": {
+              "text": "study",
+              "time": "18:30"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 6285.0
+        }
+      ]
+    },
+    "C12": {
+      "config": "C12",
+      "tools": [
+        "set_timer",
+        "set_alarm",
+        "add_expense",
+        "weather",
+        "search_notes",
+        "get_expenses_today",
+        "remember",
+        "add_reminder",
+        "get_time",
+        "get_date",
+        "tell_joke",
+        "wiki_search"
+      ],
+      "total": 36,
+      "value_exact": 29,
+      "value_exact_rate": 0.8056,
+      "action_correct": 32,
+      "action_correct_rate": 0.8889,
+      "ships": false,
+      "rows": [
+        {
+          "tool": "set_timer",
+          "prompt": "set a timer for 5 minutes",
+          "expected": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 5
+            }
+          },
+          "raw": "{\n  \"set_timer\": {\n    \"minutes\": 5\n  }\n}",
+          "parsed": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 5
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 6611.1
+        },
+        {
+          "tool": "set_timer",
+          "prompt": "timer for 10 minutes",
+          "expected": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 10
+            }
+          },
+          "raw": "{\n  \"set_timer\": {\n    \"minutes\": 10\n  }\n}",
+          "parsed": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 10
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4601.9
+        },
+        {
+          "tool": "set_timer",
+          "prompt": "set timer 3 minutes",
+          "expected": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 3
+            }
+          },
+          "raw": "{\n  \"set_timer\": {\n    \"minutes\": 3\n  }\n}",
+          "parsed": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 3
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 5209.2
+        },
+        {
+          "tool": "set_alarm",
+          "prompt": "set an alarm for 6:30",
+          "expected": {
+            "action": "set_alarm",
+            "args": {
+              "time": "06:30"
+            }
+          },
+          "raw": "{\"action\": \"set_alarm\", \"time\": \"06:30\"}",
+          "parsed": {
+            "action": "set_alarm",
+            "args": {
+              "time": "06:30"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4397.4
+        },
+        {
+          "tool": "set_alarm",
+          "prompt": "wake me at 7:00",
+          "expected": {
+            "action": "set_alarm",
+            "args": {
+              "time": "07:00"
+            }
+          },
+          "raw": "{\n  \"action\": \"set_timer\",\n  \"minutes\": 7\n}",
+          "parsed": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 7
+            },
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": false,
+          "latency_ms": 4805.9
+        },
+        {
+          "tool": "set_alarm",
+          "prompt": "alarm for 21:15",
+          "expected": {
+            "action": "set_alarm",
+            "args": {
+              "time": "21:15"
+            }
+          },
+          "raw": "{\n  \"action\": \"set_alarm\",\n  \"time\": \"21:15\"\n}",
+          "parsed": {
+            "action": "set_alarm",
+            "args": {
+              "time": "21:15"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 7267.6
+        },
+        {
+          "tool": "add_expense",
+          "prompt": "100 rupees kharcha chai",
+          "expected": {
+            "action": "add_expense",
+            "args": {
+              "amount": 100.0,
+              "category": "food"
+            }
+          },
+          "raw": "{\n  \"action\": \"add_expense\",\n  \"amount\": 100,\n  \"category\": \"food\"\n}",
+          "parsed": {
+            "action": "add_expense",
+            "args": {
+              "amount": 100.0,
+              "category": "food"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 7125.5
+        },
+        {
+          "tool": "add_expense",
+          "prompt": "spent 250 on metro",
+          "expected": {
+            "action": "add_expense",
+            "args": {
+              "amount": 250.0,
+              "category": "transport"
+            }
+          },
+          "raw": "{\"action\": \"add_expense\", \"amount\": 250, \"category\": \"transport\"}",
+          "parsed": {
+            "action": "add_expense",
+            "args": {
+              "amount": 250.0,
+              "category": "transport"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 6192.7
+        },
+        {
+          "tool": "add_expense",
+          "prompt": "add expense 75 shopping",
+          "expected": {
+            "action": "add_expense",
+            "args": {
+              "amount": 75.0,
+              "category": "shopping"
+            }
+          },
+          "raw": "{\"action\": \"add_expense\", \"amount\": 75, \"category\": \"shopping\"}",
+          "parsed": {
+            "action": "add_expense",
+            "args": {
+              "amount": 75.0,
+              "category": "shopping"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 5781.5
+        },
+        {
+          "tool": "weather",
+          "prompt": "weather in Delhi",
+          "expected": {
+            "action": "weather",
+            "args": {
+              "city": "Delhi"
+            }
+          },
+          "raw": "{\"action\": \"weather\", \"city\": \"Delhi\"}",
+          "parsed": {
+            "action": "weather",
+            "args": {
+              "city": "Delhi"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4132.9
+        },
+        {
+          "tool": "weather",
+          "prompt": "what is the weather in Mumbai",
+          "expected": {
+            "action": "weather",
+            "args": {
+              "city": "Mumbai"
+            }
+          },
+          "raw": "{\n  \"action\": \"weather\",\n  \"city\": \"Mumbai\"\n}",
+          "parsed": {
+            "action": "weather",
+            "args": {
+              "city": "Mumbai"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4201.8
+        },
+        {
+          "tool": "weather",
+          "prompt": "mausam London ka",
+          "expected": {
+            "action": "weather",
+            "args": {
+              "city": "London"
+            }
+          },
+          "raw": "{\"action\": \"weather\", \"city\": \"London\"}",
+          "parsed": {
+            "action": "weather",
+            "args": {
+              "city": "London"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 3298.7
+        },
+        {
+          "tool": "search_notes",
+          "prompt": "search my notes for DBMS",
+          "expected": {
+            "action": "search_notes",
+            "args": {
+              "query": "DBMS"
+            }
+          },
+          "raw": "{\n  \"action\": \"search_notes\",\n  \"query\": \"DBMS\"\n}",
+          "parsed": {
+            "action": "search_notes",
+            "args": {
+              "query": "DBMS"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4888.1
+        },
+        {
+          "tool": "search_notes",
+          "prompt": "find in my notes exam",
+          "expected": {
+            "action": "search_notes",
+            "args": {
+              "query": "exam"
+            }
+          },
+          "raw": "{\"action\": \"search_notes\", \"query\": \"exam\"}",
+          "parsed": {
+            "action": "search_notes",
+            "args": {
+              "query": "exam"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4777.6
+        },
+        {
+          "tool": "search_notes",
+          "prompt": "search notes for timetable",
+          "expected": {
+            "action": "search_notes",
+            "args": {
+              "query": "timetable"
+            }
+          },
+          "raw": "{\n  \"action\": \"search_notes\",\n  \"query\": \"timetable\"\n}",
+          "parsed": {
+            "action": "search_notes",
+            "args": {
+              "query": "timetable"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4727.0
+        },
+        {
+          "tool": "get_expenses_today",
+          "prompt": "how much did I spend today",
+          "expected": {
+            "action": "get_expenses_today",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_expenses_today\"}",
+          "parsed": {
+            "action": "get_expenses_today",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 3693.1
+        },
+        {
+          "tool": "get_expenses_today",
+          "prompt": "aaj ka kharcha",
+          "expected": {
+            "action": "get_expenses_today",
+            "args": {}
+          },
+          "raw": "{\"action\": \"weather\", \"city\": \"New York\"}",
+          "parsed": {
+            "action": "weather",
+            "args": {
+              "city": "New York"
+            },
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": false,
+          "latency_ms": 3507.6
+        },
+        {
+          "tool": "get_expenses_today",
+          "prompt": "what did I spend today",
+          "expected": {
+            "action": "get_expenses_today",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_expenses_today\"}",
+          "parsed": {
+            "action": "get_expenses_today",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 3507.9
+        },
+        {
+          "tool": "remember",
+          "prompt": "remember that my favourite colour is blue",
+          "expected": {
+            "action": "remember",
+            "args": {
+              "key": "favourite colour",
+              "value": "blue"
+            }
+          },
+          "raw": "{\"action\": \"remember\", \"key\": \"favorite_color\", \"value\": \"blue\"}",
+          "parsed": {
+            "action": "remember",
+            "args": {
+              "key": "favorite color",
+              "value": "blue"
+            },
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": true,
+          "latency_ms": 4590.6
+        },
+        {
+          "tool": "remember",
+          "prompt": "remember my pet name is Bruno",
+          "expected": {
+            "action": "remember",
+            "args": {
+              "key": "pet name",
+              "value": "Bruno"
+            }
+          },
+          "raw": "{\"action\": \"remember\", \"key\": \"pet_name\", \"value\": \"Bruno\"}",
+          "parsed": {
+            "action": "remember",
+            "args": {
+              "key": "pet name",
+              "value": "Bruno"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 5873.8
+        },
+        {
+          "tool": "remember",
+          "prompt": "remember that my favourite food is pizza",
+          "expected": {
+            "action": "remember",
+            "args": {
+              "key": "favourite food",
+              "value": "pizza"
+            }
+          },
+          "raw": "{\"action\": \"remember\", \"key\": \"favorite_food\", \"value\": \"pizza\"}",
+          "parsed": {
+            "action": "remember",
+            "args": {
+              "key": "favorite food",
+              "value": "pizza"
+            },
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": true,
+          "latency_ms": 5205.9
+        },
+        {
+          "tool": "add_reminder",
+          "prompt": "remind me at 20:00 to call mom",
+          "expected": {
+            "action": "add_reminder",
+            "args": {
+              "text": "call mom",
+              "time": "20:00"
+            }
+          },
+          "raw": "{\"action\": \"add_reminder\", \"text\": \"call mom\", \"time\": \"20:00\"}",
+          "parsed": {
+            "action": "add_reminder",
+            "args": {
+              "text": "call mom",
+              "time": "20:00"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 6207.5
+        },
+        {
+          "tool": "add_reminder",
+          "prompt": "remind me at 09:00 to drink water",
+          "expected": {
+            "action": "add_reminder",
+            "args": {
+              "text": "drink water",
+              "time": "09:00"
+            }
+          },
+          "raw": "{\"action\": \"add_reminder\", \"text\": \"Drink water\", \"time\": \"09:00\"}",
+          "parsed": {
+            "action": "add_reminder",
+            "args": {
+              "text": "Drink water",
+              "time": "09:00"
+            },
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": true,
+          "latency_ms": 6197.8
+        },
+        {
+          "tool": "add_reminder",
+          "prompt": "remind me at 18:30 to study",
+          "expected": {
+            "action": "add_reminder",
+            "args": {
+              "text": "study",
+              "time": "18:30"
+            }
+          },
+          "raw": "{\"action\": \"add_reminder\", \"text\": \"study\", \"time\": \"18:30\"}",
+          "parsed": {
+            "action": "add_reminder",
+            "args": {
+              "text": "study",
+              "time": "18:30"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 6092.1
+        },
+        {
+          "tool": "get_time",
+          "prompt": "what is the time",
+          "expected": {
+            "action": "get_time",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_time\"}",
+          "parsed": {
+            "action": "get_time",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2308.0
+        },
+        {
+          "tool": "get_time",
+          "prompt": "tell me the time",
+          "expected": {
+            "action": "get_time",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_time\"}",
+          "parsed": {
+            "action": "get_time",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2113.7
+        },
+        {
+          "tool": "get_time",
+          "prompt": "time batao",
+          "expected": {
+            "action": "get_time",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_time\"}",
+          "parsed": {
+            "action": "get_time",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2275.5
+        },
+        {
+          "tool": "get_date",
+          "prompt": "what is the date today",
+          "expected": {
+            "action": "get_date",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_date\"}",
+          "parsed": {
+            "action": "get_date",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2699.2
+        },
+        {
+          "tool": "get_date",
+          "prompt": "what day is it",
+          "expected": {
+            "action": "get_date",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_date\"}",
+          "parsed": {
+            "action": "get_date",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2599.6
+        },
+        {
+          "tool": "get_date",
+          "prompt": "aaj ka din kya hai",
+          "expected": {
+            "action": "get_date",
+            "args": {}
+          },
+          "raw": "{\"action\": \"weather\", \"city\": \"New York\"}",
+          "parsed": {
+            "action": "weather",
+            "args": {
+              "city": "New York"
+            },
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": false,
+          "latency_ms": 4117.7
+        },
+        {
+          "tool": "tell_joke",
+          "prompt": "tell me a joke",
+          "expected": {
+            "action": "tell_joke",
+            "args": {}
+          },
+          "raw": "{\n  \"action\": \"tell_joke\"\n}",
+          "parsed": {
+            "action": "tell_joke",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 3212.2
+        },
+        {
+          "tool": "tell_joke",
+          "prompt": "ek joke sunao",
+          "expected": {
+            "action": "tell_joke",
+            "args": {}
+          },
+          "raw": "{\n  \"action\": \"tell_joke\"\n}",
+          "parsed": {
+            "action": "tell_joke",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 3096.7
+        },
+        {
+          "tool": "tell_joke",
+          "prompt": "make me laugh",
+          "expected": {
+            "action": "tell_joke",
+            "args": {}
+          },
+          "raw": "{\"action\": \"tell_joke\"}",
+          "parsed": {
+            "action": "tell_joke",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 5499.5
+        },
+        {
+          "tool": "wiki_search",
+          "prompt": "what is photosynthesis",
+          "expected": {
+            "action": "wiki_search",
+            "args": {
+              "query": "photosynthesis"
+            }
+          },
+          "raw": "{\n  \"action\": \"weather\",\n  \"city\": \"New York\"\n}",
+          "parsed": {
+            "action": "weather",
+            "args": {
+              "city": "New York"
+            },
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": false,
+          "latency_ms": 3807.1
+        },
+        {
+          "tool": "wiki_search",
+          "prompt": "who is APJ Abdul Kalam",
+          "expected": {
+            "action": "wiki_search",
+            "args": {
+              "query": "APJ Abdul Kalam"
+            }
+          },
+          "raw": "{\"action\": \"wiki_search\", \"query\": \"APJ Abdul Kalam\"}",
+          "parsed": {
+            "action": "wiki_search",
+            "args": {
+              "query": "APJ Abdul Kalam"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4672.1
+        },
+        {
+          "tool": "wiki_search",
+          "prompt": "wikipedia black hole",
+          "expected": {
+            "action": "wiki_search",
+            "args": {
+              "query": "black hole"
+            }
+          },
+          "raw": "{\"action\": \"wiki_search\", \"query\": \"black hole\"}",
+          "parsed": {
+            "action": "wiki_search",
+            "args": {
+              "query": "black hole"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 3794.7
+        }
+      ]
+    },
+    "D14": {
+      "config": "D14",
+      "tools": [
+        "set_timer",
+        "set_alarm",
+        "add_expense",
+        "weather",
+        "search_notes",
+        "get_expenses_today",
+        "remember",
+        "add_reminder",
+        "get_time",
+        "get_date",
+        "tell_joke",
+        "wiki_search",
+        "get_news",
+        "get_quote"
+      ],
+      "total": 42,
+      "value_exact": 34,
+      "value_exact_rate": 0.8095,
+      "action_correct": 37,
+      "action_correct_rate": 0.881,
+      "ships": false,
+      "rows": [
+        {
+          "tool": "set_timer",
+          "prompt": "set a timer for 5 minutes",
+          "expected": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 5
+            }
+          },
+          "raw": "{\n  \"set_timer\": {\n    \"minutes\": 5\n  }\n}",
+          "parsed": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 5
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 7200.0
+        },
+        {
+          "tool": "set_timer",
+          "prompt": "timer for 10 minutes",
+          "expected": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 10
+            }
+          },
+          "raw": "{\n  \"set_timer\": {\n    \"minutes\": 10\n  }\n}",
+          "parsed": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 10
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4494.8
+        },
+        {
+          "tool": "set_timer",
+          "prompt": "set timer 3 minutes",
+          "expected": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 3
+            }
+          },
+          "raw": "{\n  \"set_timer\": {\n    \"minutes\": 3\n  }\n}",
+          "parsed": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 3
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4500.8
+        },
+        {
+          "tool": "set_alarm",
+          "prompt": "set an alarm for 6:30",
+          "expected": {
+            "action": "set_alarm",
+            "args": {
+              "time": "06:30"
+            }
+          },
+          "raw": "{\"action\": \"set_alarm\", \"time\": \"06:30\"}",
+          "parsed": {
+            "action": "set_alarm",
+            "args": {
+              "time": "06:30"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4099.2
+        },
+        {
+          "tool": "set_alarm",
+          "prompt": "wake me at 7:00",
+          "expected": {
+            "action": "set_alarm",
+            "args": {
+              "time": "07:00"
+            }
+          },
+          "raw": "{\n  \"action\": \"set_alarm\",\n  \"time\": \"07:00\"\n}",
+          "parsed": {
+            "action": "set_alarm",
+            "args": {
+              "time": "07:00"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4587.9
+        },
+        {
+          "tool": "set_alarm",
+          "prompt": "alarm for 21:15",
+          "expected": {
+            "action": "set_alarm",
+            "args": {
+              "time": "21:15"
+            }
+          },
+          "raw": "{\n  \"action\": \"set_alarm\",\n  \"time\": \"21:15\"\n}",
+          "parsed": {
+            "action": "set_alarm",
+            "args": {
+              "time": "21:15"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 6095.0
+        },
+        {
+          "tool": "add_expense",
+          "prompt": "100 rupees kharcha chai",
+          "expected": {
+            "action": "add_expense",
+            "args": {
+              "amount": 100.0,
+              "category": "food"
+            }
+          },
+          "raw": "{\n  \"action\": \"add_expense\",\n  \"amount\": 100,\n  \"category\": \"food\"\n}",
+          "parsed": {
+            "action": "add_expense",
+            "args": {
+              "amount": 100.0,
+              "category": "food"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 6293.4
+        },
+        {
+          "tool": "add_expense",
+          "prompt": "spent 250 on metro",
+          "expected": {
+            "action": "add_expense",
+            "args": {
+              "amount": 250.0,
+              "category": "transport"
+            }
+          },
+          "raw": "{\n  \"action\": \"add_expense\",\n  \"amount\": 250,\n  \"category\": \"transport\"\n}",
+          "parsed": {
+            "action": "add_expense",
+            "args": {
+              "amount": 250.0,
+              "category": "transport"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 6117.6
+        },
+        {
+          "tool": "add_expense",
+          "prompt": "add expense 75 shopping",
+          "expected": {
+            "action": "add_expense",
+            "args": {
+              "amount": 75.0,
+              "category": "shopping"
+            }
+          },
+          "raw": "{\"action\": \"add_expense\", \"amount\": 75, \"category\": \"shopping\"}",
+          "parsed": {
+            "action": "add_expense",
+            "args": {
+              "amount": 75.0,
+              "category": "shopping"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 5510.6
+        },
+        {
+          "tool": "weather",
+          "prompt": "weather in Delhi",
+          "expected": {
+            "action": "weather",
+            "args": {
+              "city": "Delhi"
+            }
+          },
+          "raw": "{\"action\": \"weather\", \"city\": \"Delhi\"}",
+          "parsed": {
+            "action": "weather",
+            "args": {
+              "city": "Delhi"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2880.9
+        },
+        {
+          "tool": "weather",
+          "prompt": "what is the weather in Mumbai",
+          "expected": {
+            "action": "weather",
+            "args": {
+              "city": "Mumbai"
+            }
+          },
+          "raw": "{\n  \"action\": \"weather\",\n  \"city\": \"Mumbai\"\n}",
+          "parsed": {
+            "action": "weather",
+            "args": {
+              "city": "Mumbai"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4207.8
+        },
+        {
+          "tool": "weather",
+          "prompt": "mausam London ka",
+          "expected": {
+            "action": "weather",
+            "args": {
+              "city": "London"
+            }
+          },
+          "raw": "{\"action\": \"weather\", \"city\": \"London\"}",
+          "parsed": {
+            "action": "weather",
+            "args": {
+              "city": "London"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 3500.5
+        },
+        {
+          "tool": "search_notes",
+          "prompt": "search my notes for DBMS",
+          "expected": {
+            "action": "search_notes",
+            "args": {
+              "query": "DBMS"
+            }
+          },
+          "raw": "{\n  \"action\": \"search_notes\",\n  \"query\": \"DBMS\"\n}",
+          "parsed": {
+            "action": "search_notes",
+            "args": {
+              "query": "DBMS"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 5112.6
+        },
+        {
+          "tool": "search_notes",
+          "prompt": "find in my notes exam",
+          "expected": {
+            "action": "search_notes",
+            "args": {
+              "query": "exam"
+            }
+          },
+          "raw": "{\"action\": \"search_notes\", \"query\": \"exam\"}",
+          "parsed": {
+            "action": "search_notes",
+            "args": {
+              "query": "exam"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 3495.1
+        },
+        {
+          "tool": "search_notes",
+          "prompt": "search notes for timetable",
+          "expected": {
+            "action": "search_notes",
+            "args": {
+              "query": "timetable"
+            }
+          },
+          "raw": "{\n  \"action\": \"search_notes\",\n  \"query\": \"timetable\"\n}",
+          "parsed": {
+            "action": "search_notes",
+            "args": {
+              "query": "timetable"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 5109.9
+        },
+        {
+          "tool": "get_expenses_today",
+          "prompt": "how much did I spend today",
+          "expected": {
+            "action": "get_expenses_today",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_expenses_today\"}",
+          "parsed": {
+            "action": "get_expenses_today",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 3172.4
+        },
+        {
+          "tool": "get_expenses_today",
+          "prompt": "aaj ka kharcha",
+          "expected": {
+            "action": "get_expenses_today",
+            "args": {}
+          },
+          "raw": "{\"action\": \"weather\", \"city\": \"New York\"}",
+          "parsed": {
+            "action": "weather",
+            "args": {
+              "city": "New York"
+            },
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": false,
+          "latency_ms": 3305.7
+        },
+        {
+          "tool": "get_expenses_today",
+          "prompt": "what did I spend today",
+          "expected": {
+            "action": "get_expenses_today",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_expenses_today\"}",
+          "parsed": {
+            "action": "get_expenses_today",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2415.7
+        },
+        {
+          "tool": "remember",
+          "prompt": "remember that my favourite colour is blue",
+          "expected": {
+            "action": "remember",
+            "args": {
+              "key": "favourite colour",
+              "value": "blue"
+            }
+          },
+          "raw": "{\"action\": \"remember\", \"key\": \"favourite_colour\", \"value\": \"blue\"}",
+          "parsed": {
+            "action": "remember",
+            "args": {
+              "key": "favourite colour",
+              "value": "blue"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 5095.9
+        },
+        {
+          "tool": "remember",
+          "prompt": "remember my pet name is Bruno",
+          "expected": {
+            "action": "remember",
+            "args": {
+              "key": "pet name",
+              "value": "Bruno"
+            }
+          },
+          "raw": "{\"action\": \"remember\", \"key\": \"pet_name\", \"value\": \"Bruno\"}",
+          "parsed": {
+            "action": "remember",
+            "args": {
+              "key": "pet name",
+              "value": "Bruno"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4804.6
+        },
+        {
+          "tool": "remember",
+          "prompt": "remember that my favourite food is pizza",
+          "expected": {
+            "action": "remember",
+            "args": {
+              "key": "favourite food",
+              "value": "pizza"
+            }
+          },
+          "raw": "{\"action\": \"remember\", \"key\": \"favorite_food\", \"value\": \"pizza\"}",
+          "parsed": {
+            "action": "remember",
+            "args": {
+              "key": "favorite food",
+              "value": "pizza"
+            },
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": true,
+          "latency_ms": 4469.1
+        },
+        {
+          "tool": "add_reminder",
+          "prompt": "remind me at 20:00 to call mom",
+          "expected": {
+            "action": "add_reminder",
+            "args": {
+              "text": "call mom",
+              "time": "20:00"
+            }
+          },
+          "raw": "{\n  \"action\": \"add_reminder\",\n  \"text\": \"Call Mom\",\n  \"time\": \"20:00\"\n}",
+          "parsed": {
+            "action": "add_reminder",
+            "args": {
+              "text": "Call Mom",
+              "time": "20:00"
+            },
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": true,
+          "latency_ms": 7502.9
+        },
+        {
+          "tool": "add_reminder",
+          "prompt": "remind me at 09:00 to drink water",
+          "expected": {
+            "action": "add_reminder",
+            "args": {
+              "text": "drink water",
+              "time": "09:00"
+            }
+          },
+          "raw": "{\n  \"action\": \"add_reminder\",\n  \"text\": \"Drink water\",\n  \"time\": \"09:00\"\n}",
+          "parsed": {
+            "action": "add_reminder",
+            "args": {
+              "text": "Drink water",
+              "time": "09:00"
+            },
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": true,
+          "latency_ms": 6398.3
+        },
+        {
+          "tool": "add_reminder",
+          "prompt": "remind me at 18:30 to study",
+          "expected": {
+            "action": "add_reminder",
+            "args": {
+              "text": "study",
+              "time": "18:30"
+            }
+          },
+          "raw": "{\"action\": \"add_reminder\", \"text\": \"study\", \"time\": \"18:30\"}",
+          "parsed": {
+            "action": "add_reminder",
+            "args": {
+              "text": "study",
+              "time": "18:30"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 5725.3
+        },
+        {
+          "tool": "get_time",
+          "prompt": "what is the time",
+          "expected": {
+            "action": "get_time",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_time\"}",
+          "parsed": {
+            "action": "get_time",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2198.4
+        },
+        {
+          "tool": "get_time",
+          "prompt": "tell me the time",
+          "expected": {
+            "action": "get_time",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_time\"}",
+          "parsed": {
+            "action": "get_time",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 1876.5
+        },
+        {
+          "tool": "get_time",
+          "prompt": "time batao",
+          "expected": {
+            "action": "get_time",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_time\"}",
+          "parsed": {
+            "action": "get_time",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2206.1
+        },
+        {
+          "tool": "get_date",
+          "prompt": "what is the date today",
+          "expected": {
+            "action": "get_date",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_date\"}",
+          "parsed": {
+            "action": "get_date",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2719.1
+        },
+        {
+          "tool": "get_date",
+          "prompt": "what day is it",
+          "expected": {
+            "action": "get_date",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_date\"}",
+          "parsed": {
+            "action": "get_date",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2072.4
+        },
+        {
+          "tool": "get_date",
+          "prompt": "aaj ka din kya hai",
+          "expected": {
+            "action": "get_date",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_news\"}",
+          "parsed": {
+            "action": "get_news",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": false,
+          "latency_ms": 2323.2
+        },
+        {
+          "tool": "tell_joke",
+          "prompt": "tell me a joke",
+          "expected": {
+            "action": "tell_joke",
+            "args": {}
+          },
+          "raw": "{\n  \"action\": \"tell_joke\"\n}",
+          "parsed": {
+            "action": "tell_joke",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2783.5
+        },
+        {
+          "tool": "tell_joke",
+          "prompt": "ek joke sunao",
+          "expected": {
+            "action": "tell_joke",
+            "args": {}
+          },
+          "raw": "{\n  \"action\": \"tell_joke\"\n}",
+          "parsed": {
+            "action": "tell_joke",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 3627.9
+        },
+        {
+          "tool": "tell_joke",
+          "prompt": "make me laugh",
+          "expected": {
+            "action": "tell_joke",
+            "args": {}
+          },
+          "raw": "{\"action\": \"tell_joke\"}",
+          "parsed": {
+            "action": "tell_joke",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2293.4
+        },
+        {
+          "tool": "wiki_search",
+          "prompt": "what is photosynthesis",
+          "expected": {
+            "action": "wiki_search",
+            "args": {
+              "query": "photosynthesis"
+            }
+          },
+          "raw": "{\n  \"action\": \"get_quote\"\n}",
+          "parsed": {
+            "action": "get_quote",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": false,
+          "latency_ms": 2304.3
+        },
+        {
+          "tool": "wiki_search",
+          "prompt": "who is APJ Abdul Kalam",
+          "expected": {
+            "action": "wiki_search",
+            "args": {
+              "query": "APJ Abdul Kalam"
+            }
+          },
+          "raw": "{\"action\": \"wiki_search\", \"query\": \"APJ Abdul Kalam\"}",
+          "parsed": {
+            "action": "wiki_search",
+            "args": {
+              "query": "APJ Abdul Kalam"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4271.7
+        },
+        {
+          "tool": "wiki_search",
+          "prompt": "wikipedia black hole",
+          "expected": {
+            "action": "wiki_search",
+            "args": {
+              "query": "black hole"
+            }
+          },
+          "raw": "{\"action\": \"wiki_search\", \"query\": \"black hole\"}",
+          "parsed": {
+            "action": "wiki_search",
+            "args": {
+              "query": "black hole"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4807.2
+        },
+        {
+          "tool": "get_news",
+          "prompt": "latest news",
+          "expected": {
+            "action": "get_news",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_news\"}",
+          "parsed": {
+            "action": "get_news",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2089.7
+        },
+        {
+          "tool": "get_news",
+          "prompt": "tell me the news",
+          "expected": {
+            "action": "get_news",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_news\"}",
+          "parsed": {
+            "action": "get_news",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2510.3
+        },
+        {
+          "tool": "get_news",
+          "prompt": "headlines",
+          "expected": {
+            "action": "get_news",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_news\"}",
+          "parsed": {
+            "action": "get_news",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2708.6
+        },
+        {
+          "tool": "get_quote",
+          "prompt": "motivate me",
+          "expected": {
+            "action": "get_quote",
+            "args": {}
+          },
+          "raw": "{\n  \"action\": \"add_reminder\",\n  \"text\": \"I will be more motivated\",\n  \"time\": \"10:00 AM\"\n}",
+          "parsed": {
+            "action": null,
+            "args": null,
+            "error": "bad time: '10:00 AM'"
+          },
+          "value_exact": false,
+          "action_correct": false,
+          "latency_ms": 8591.1
+        },
+        {
+          "tool": "get_quote",
+          "prompt": "give me a quote",
+          "expected": {
+            "action": "get_quote",
+            "args": {}
+          },
+          "raw": "{\n  \"action\": \"get_quote\"\n}",
+          "parsed": {
+            "action": "get_quote",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 3222.4
+        },
+        {
+          "tool": "get_quote",
+          "prompt": "inspire me",
+          "expected": {
+            "action": "get_quote",
+            "args": {}
+          },
+          "raw": "{\n  \"action\": \"tell_joke\"\n}",
+          "parsed": {
+            "action": "tell_joke",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": false,
+          "latency_ms": 3300.9
+        }
+      ]
+    }
+  }
+}

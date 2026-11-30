@@ -1,7 +1,7 @@
 # Peter — Voice Assistant for Windows and Android
 
 ![Python](https://img.shields.io/badge/python-3.11%E2%80%933.12-blue)
-![Version](https://img.shields.io/badge/version-3.8.1-green)
+![Version](https://img.shields.io/badge/version-4.0.0-green)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Android-lightblue)
 
@@ -13,11 +13,30 @@ Everything is local-first: your profile, memories, expenses and notes live
 on your device, never uploaded. Full command list: [`docs/commands.md`](docs/commands.md).
 Version history: [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
 
+## What's new in 4.0.0
+
+- **Agent loop** — Peter plans, acts, observes and verifies over up to 5
+  steps (`main.py agent "query"`); write actions are only proposed until
+  you confirm them.
+- **43 tools** (was 9) — timers, alarms, news, converters, dictionary,
+  quotes, reminders, directions, cricket, expenses, deadlines, habits,
+  diary, quiz, calls and more, all over one tool layer.
+- **Real AI brain** — a real embedding model for long-term memory (with an
+  honest offline fallback), Hinglish understanding, reference resolution
+  ("usko call karo"), 10 specialised agents, and a coding agent (HTML/CSS,
+  PDF, system monitoring, clipboard, VS Code, terminal).
+- **Cloud model is opt-in only** — the on-device model is the default;
+  Gemini/Claude need your explicit opt-in and your own key
+  (`main.py brain status` shows the gate).
+- **Function calling stays at 6 shipped tools** — the six that clear the
+  ≥90% bar on the real on-device model (re-probed 6/6); wider sets are
+  measured honestly and do not ship yet.
+
 ## Quick start (Windows laptop)
 
 **Option A — one-click installer** (recommended): build it once on Windows —
 `python installer\windows\build_installer.py` — and run the produced
-`Peter-Setup-3.8.1.exe`. It bundles the PyAudio wheel and installs the rest
+`Peter-Setup-4.0.0.exe`. It bundles the PyAudio wheel and installs the rest
 with pip. See [`installer/windows/README.md`](installer/windows/README.md).
 
 **Option B — manual:**
@@ -75,8 +94,9 @@ Private details (phone number, date of birth, emails) live only in a local
   (llama.cpp, one-time ~1 GB download); your notes in `~/peter-files/` are
   searchable ("mere notes me DBMS kya hai"). The LLM never invents personal
   facts: a grounding check in code refuses unknown personal questions.
-- **Function calling** — 8 allowlisted tools; a consequential action (timer,
-  expense, ...) is only proposed and runs on your spoken
+- **Function calling** — 6 shipped tools (the ones that clear the ≥90%
+  value-exact bar on the real on-device model); a consequential action
+  (timer, expense, ...) is only proposed and runs on your spoken
   `yes <4-digit code>` on the next turn. A bare "yes" never confirms.
 - **Laptop–phone sync** — `python main.py sync export` / `sync import` moves
   memory + reminders by a file you move yourself; nothing is uploaded

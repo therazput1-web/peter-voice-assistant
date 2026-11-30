@@ -36,7 +36,6 @@ from .features import (
     read_history,
     save_json_file,
     translate_bhojpuri,
-    translate_hindi,
 )
 from .gemini import ask_gemini, load_api_key
 from .grounding import facts_text, is_personal_question
@@ -58,6 +57,16 @@ from .utils import extract_topic, safe_calculate
 log = logging.getLogger(__name__)
 
 _ARITHMETIC = re.compile(r"^[\d\s\+\-\*\/\(\)\.\%]+$")
+
+#: Trailing question tails the arithmetic gate tolerates. The Hinglish
+#: normalizer turns "kitna hai" into "how much", so a spoken sum
+#: arrives as "5 plus 3 how much" — digits plus a question tail, not
+#: a pure expression. _is_arithmetic already tolerates leading
+#: "calculate"/"what is"; without this the sum never reaches the
+#: calculator and instead gets a "did you mean" suggestion (b26).
+#: Only a TRAILING tail is stripped, so "how much have i spent"
+#: (expense) and "how many words" are untouched.
+_ARITHMETIC_TAIL = re.compile(r"(?:\s+(?:how much|how many|is|equals))+\s*$")
 
 #: Yes/no answers to a proposed tool call (v3.7.0). Matched against
 #: the lowercased, stripped query.
@@ -213,10 +222,18 @@ class Assistant:
     def llm(self):
         """Lazily built on-device LLM (None when no model/backend).
 
+        Also None when the LLM is off (``llm_enabled`` False): callers
+        such as the second-brain answer path ask for the LLM object
+        directly, so the flag has to live here — checking it only in
+        ``_ask_llm`` left notes questions running a ~30 s model
+        inference with the LLM "off" once a model file existed.
+
         Lazy import (v3.5.0 fast startup): importing llama_cpp pulls
         in the compiled llama.cpp runtime, so it is only loaded when a
         question actually reaches the LLM step.
         """
+        if not self.llm_enabled:
+            return None
         if self._llm is None:
             # Lazy import: llm pulls in llama_cpp, so it is only
             # loaded when the on-device model is actually used.
@@ -509,14 +526,17 @@ class Assistant:
                 ]
             return []
         if key == "expenses":
-            return expenses_month(os.path.join(self.project_root, EXPENSES_FILE))
+            return expenses_month(os.path.join(self.project_root, EXPENSES_FILE),
+                                  store=self.store)
         if key == "month_total":
             return _expenses_total(
-                expenses_month(os.path.join(self.project_root, EXPENSES_FILE))
+                expenses_month(os.path.join(self.project_root, EXPENSES_FILE),
+                                 store=self.store)
             )
         if key == "deadlines":
             return upcoming_deadlines(
-                os.path.join(self.project_root, DEADLINES_FILE)
+                os.path.join(self.project_root, DEADLINES_FILE),
+                store=self.store,
             )
         if key == "privacy":
             from .privacy_dashboard import privacy_summary
@@ -671,7 +691,8 @@ class Assistant:
         if not isinstance(deadlines, list):
             deadlines = []
         exam = exam_countdown(
-            os.path.join(self.project_root, DEADLINES_FILE), today=now.date()
+            os.path.join(self.project_root, DEADLINES_FILE), today=now.date(),
+            store=self.store,
         )
         for nudge in due_nudges(now, timetable, deadlines, exam):
             nid = nudge.get("id")
@@ -848,7 +869,12 @@ class Assistant:
         # Roman-Hindi words ("samay", "mausam", "kholo") map to the English
         # words the skills understand; same for Roman Bhojpuri when that
         # language is active ("ka ba" -> "what is", "kharcha" -> "expense").
-        query = translate_hindi(query)
+        # Phase 2 (A2.10): the Hinglish normalizer handles mixed
+        # sentences ("time batao", "mera kharcha kitna hua") that
+        # word-swap alone misses; it runs translate_hindi itself.
+        from .hinglish import normalize as _normalize_hinglish
+
+        query = _normalize_hinglish(query)
         if self.lang == "bho":
             query = translate_bhojpuri(query)
         _route_start = time.monotonic()
@@ -1164,7 +1190,8 @@ class Assistant:
             # The note is the validated category: the probe's tool
             # call carries amount + category only, and grouping
             # expenses by category is what the summary already does.
-            if add_expense(path, args["amount"], args["category"]) is not None:
+            if add_expense(path, args["amount"], args["category"],
+                            store=self.store) is not None:
                 self.say(
                     self.t(
                         "expense_saved",
@@ -1215,6 +1242,7 @@ class Assistant:
         from .core import normalize_arithmetic
 
         expr = query.replace("calculate", "").replace("what is", "").strip()
+        expr = _ARITHMETIC_TAIL.sub("", expr).strip()
         expr = normalize_arithmetic(expr)
         return bool(expr) and bool(_ARITHMETIC.fullmatch(expr))
 
@@ -1222,6 +1250,7 @@ class Assistant:
         expr = extract_topic(query, "calculate", "what is")
         if not expr:
             expr = self.ask(self.t("calculate_what"))
+        expr = _ARITHMETIC_TAIL.sub("", expr or "").strip()
         try:
             self.say(self.t("answer_is", answer=safe_calculate(expr)))
         except (ValueError, ZeroDivisionError, OverflowError):
@@ -1233,6 +1262,13 @@ class Assistant:
     # -- main loop --------------------------------------------------------
     def run(self) -> None:
         print(f"{self.config.assistant_name} starting... (say 'stop' to exit)")
+        # Phase 2 (A2.11): import the legacy JSON state into peter.db
+        # (idempotent, lossless) so the migrated readers use the
+        # store. Best-effort — a store failure must never stop startup.
+        try:
+            self.ensure_store_migrated()
+        except Exception:
+            log.exception("store migration at startup failed")
         if self.offline:
             recognizer = self.offline_recognizer()
             if recognizer is None or not recognizer.available():

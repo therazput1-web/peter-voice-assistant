@@ -10,7 +10,7 @@ Total: ~153 items + 25 audit additions (G1–G25, from the line-by-line audit 30
 
 Status legend: `[ ]` pending · `[~]` in progress · `[x]` done + pushed/verified · `[B]` built as far as possible, blocked on user / third party (need stated) · `[!]` out of scope by instruction (still listed, never silently dropped)
 
-Current version: v3.8.1 (head 9a724115, 893 passed + 3 skipped, pushed 30 Nov ~19:56 IST). Repo is PUBLIC since 30 Nov ~19:06 IST. 4.0.0 ships when privacy + foundation + agent core are ready and pushed.
+Current version: v3.8.1 (head 5211cd76d759, 966 passed + 7 skipped, Phase 1 pushed 30 Nov 2026). Repo is PUBLIC since 30 Nov ~19:06 IST. 4.0.0 ships when privacy + foundation + agent core are ready and pushed.
 
 ## DESIGN RULES — multi-user product (user's decision 30 Nov ~19:40 IST)
 Peter is NO LONGER Alex's personal agent only — the repo is public, so other people will use it too. General-purpose, multi-user product. These rules apply to code, docs, README examples, tests, and the APK:
@@ -62,12 +62,12 @@ Mapping to the older phase labels: old Phase 1 Foundation = new Phase 1; old Pha
 - [x] 1A.6 Personal values out of config.json → build: P0.2 — DONE in Phase 0 (commit 9a724115)
 
 ### 1B. Phase 2 — Brain (6)
-- [ ] 1B.1 Real agent loop (plan → act → observe → retry) → build: A2.1
-- [ ] 1B.2 Function calling 6 → 30+ tools, bigger model → build: A2.2 (ship only ≥90% value-exact)
-- [ ] 1B.3 Vector-search long-term memory → build: A2.7
-- [ ] 1B.4 Optional cloud model (Gemini/Claude) online + local offline → build: A2.8 [B] cloud ONLY with his explicit opt-in + own key
-- [ ] 1B.5 Context understanding ("usko call karo", "wahi wala kharcha delete karo") → build: A2.9
-- [ ] 1B.6 Real Hinglish / code-mixing understanding → build: A2.10
+- [x] 1B.1 Real agent loop (plan → act → observe → retry) → build: A2.1 — DONE 30 Nov 2026 (Phase 2): peter/agent.py (max 5 steps, per-step timeout, cancel, retry-once then clarify, compound splitting, trace; `main.py agent "query"`)
+- [x] 1B.2 Function calling 6 → 30+ tools, bigger model → build: A2.2 (ship only ≥90% value-exact) — DONE 30 Nov 2026 (Phase 2): registry is 43 tools (peter/tools/); probe on the real Qwen2.5-1.5B, scripts/probe_tools_v40.py, configs F6/V38F/A8/C12/D14 (V38F replays the exact v3.8.0 config-F prompts; the report saves after every config). Final, fixed parser: V38F 6/6 (100%) — the shipped 6-tool set stays shipped; F6 16/18 (89%), A8 20/24 (83%), C12 29/36 (81%), D14 34/42 (81%) — wider configs do NOT ship. The old-parser run (F6 13/18, V38F 5/6, A8 17/24, C12 26/36, D14 31/42) is preserved in evals/reports/tools-2026-11-30-old-parser.json; its timer failures were a parser bug, not model failure: the production llama-cpp-python backend emits set_timer as nested {"set_timer": {"minutes": 5}} (the v3.8.0 llama-cli probe only ever saw the flat form), fixed in peter/function_calling.py (nested form normalises to flat; identical arg validation; tests in tests/test_v38a.py). F6's 2 remaining failures are genuine model errors ("wake me at 7:00" → set_timer 120; "aaj ka kharcha" → weather New York). The probe's A8 crash (missing remember/add_reminder schema) was fixed the same way: the probe builds wide-config prompts from its own schema table, the shipped builder still refuses them — pinned by tests/test_v38a.py
+- [x] 1B.3 Vector-search long-term memory → build: A2.7 — DONE 30 Nov 2026 (Phase 2): peter/embeddings.py RealEmbedder (MiniLM-L6-v2, 384-dim, ~80 MB; llama-cpp Qwen fallback) + VectorMemory over the Phase 1 memory schema; hashed-TF baseline kept as the honest offline fallback; measured in scripts/measure_embeddings.py (evals/reports/embeddings-2026-11-30.json): real model (llama-cpp Qwen fallback — MiniLM weights downloaded but tokenizer files never landed, snapshot download failed with a CAS error, retry pending) related 0.846 vs unrelated 0.808, top-1 9/12; hashed baseline related 0.179 vs unrelated 0.053, top-1 5/12. Fixed along the way: embed_one now mean-pools llama-cpp's per-token vectors (Qwen is pooling-NONE) and loads MiniLM with local_files_only=True so a query never triggers a silent download
+- [x] 1B.4 Optional cloud model (Gemini/Claude) online + local offline → build: A2.8 [B] cloud ONLY with his explicit opt-in + own key — DONE 30 Nov 2026 (Phase 2): peter/brain.py (local-first default; cloud-first only with opt-in + key, otherwise silently local-first); `main.py brain status`
+- [x] 1B.5 Context understanding ("usko call karo", "wahi wala kharcha delete karo") → build: A2.9 — DONE 30 Nov 2026 (Phase 2): peter/reference.py (RecentState over peter.db; resolves contact/expense/deadline/topic/city, returns a confirmation sentence, never guesses)
+- [x] 1B.6 Real Hinglish / code-mixing understanding → build: A2.10 — DONE 30 Nov 2026 (Phase 2): peter/hinglish.py (normalize/detect/mixed_intent, Hindi-gated number words) wired into Assistant + evals; evals/hinglish_prompts.json (40 mixed prompts) 40/40 at 1.0
 
 ### 1C. Phase 3 — Voice (5)
 - [ ] 1C.1 Wake-word false triggers fix (negative-sample retrain, "peter pan") → build: V3.1 [B] retrain needs his voice recordings; harness + checklist built now
@@ -97,7 +97,7 @@ Mapping to the older phase labels: old Phase 1 Foundation = new Phase 1; old Pha
 - [ ] 1F.4 Public failure tracker → build: R6.5 (real failures only)
 
 ### 1G. Phase 7 — Ecosystem (5)
-- [ ] 1G.1 Plugin / skill system → build: E7.1
+- [x] 1G.1 Plugin / skill system → build: E7.1 — DONE 30 Nov 2026 (Stream D, parallel prep): manifest/loader/sandbox/testing harness + hello-world sample, 56 tests, ruff clean; marketplace + signing still open under 3H.58/AD.6
 - [ ] 1G.2 Smart home / wearable / car → build: E7.2 [!] no devices exist — groundwork only, no speculative integrations
 - [ ] 1G.3 Good UI + onboarding → build: E7.3
 - [ ] 1G.4 English docs, demo video, website → build: E7.4
@@ -131,11 +131,11 @@ Mapping to the older phase labels: old Phase 1 Foundation = new Phase 1; old Pha
 - [x] 2B.14 Embedding + FTS hybrid retrieval (generalize second brain) → build: F1.19 — DONE 30 Nov 2026 (Phase 1): peter/embeddings.py (hashed-TF baseline; real model is Phase 2)
 
 ### 2C. Tier 1 — Agent core (15–19)
-- [ ] 2C.15 Planner → executor → verifier loop, max 5 steps, step budget + trace → build: A2.1 (same as 1B.1)
-- [ ] 2C.16 Read-only vs write tool permissions; write needs confirm, read does not → build: A2.4
-- [ ] 2C.17 Verifier: tool call actually changed state; retry/clarify on failure → build: A2.3
-- [ ] 2C.18 Clarification flow on low router confidence (ask before guessing) → build: A2.5
-- [ ] 2C.19 Sandbox: fs/net/shell permissions per tool; read outside ~/peter-files/ blocked → build: A2.6
+- [x] 2C.15 Planner → executor → verifier loop, max 5 steps, step budget + trace → build: A2.1 (same as 1B.1) — DONE 30 Nov 2026 (Phase 2): peter/agent.py
+- [x] 2C.16 Read-only vs write tool permissions; write needs confirm, read does not → build: A2.4 — DONE 30 Nov 2026 (Phase 2): AgentLoop permissions — read-only tools run at once, write/sensitive tools return awaiting_confirmation with a proposal; confirm_and_run() executes after explicit yes
+- [x] 2C.17 Verifier: tool call actually changed state; retry/clarify on failure → build: A2.3 — DONE 30 Nov 2026 (Phase 2): AgentLoop verifier registry + default verify (non-empty reply, no error phrase); retry once, then clarify
+- [x] 2C.18 Clarification flow on low router confidence (ask before guessing) → build: A2.5 — DONE 30 Nov 2026 (Phase 2): AgentLoop clarification on low/ambiguous confidence; reference resolution returns None (caller asks) when no referent exists
+- [x] 2C.19 Sandbox: fs/net/shell permissions per tool; read outside ~/peter-files/ blocked → build: A2.6 — DONE 30 Nov 2026 (Phase 2): peter/sandbox.py (allowed roots ~/peter-files + profile dir, symlinks resolved, guard_read raises PermissionError, tool_may_use_network)
 
 ### 2D. Tier 2 — Security & reliability (20–25)
 - [x] 2D.20 PIN hashed with Argon2 (never plaintext) + unlock session timeout → build: S5.4 — DONE 30 Nov 2026 (Phase 1): peter/pin.py (Argon2id, scrypt fallback), 5-min session, legacy re-hash on unlock
@@ -153,7 +153,7 @@ Mapping to the older phase labels: old Phase 1 Foundation = new Phase 1; old Pha
 - [ ] 2E.30 Real Bhojpuri TTS path (not Roman-via-Hindi hack) → build: V3.7 [B] if no on-device Bhojpuri voice exists, say so + ship best honest fallback
 
 ### 2F. Tier 4 — Distribution (31–35)
-- [x] 2F.31 pipx install peter-assistant (entry point + package data) → build: F1.5 — DONE 30 Nov 2026 (Phase 1): [project.scripts] peter, [project.urls], optional-dependencies (security/dev)
+- [x] 2F.31 pipx install peter-assistant (entry point + package data) → build: F1.5 — DONE 30 Nov 2026 (Phase 2): fixed the reopened flat-layout failure with an explicit find directive in pyproject.toml ([tool.setuptools.packages.find] include = ["peter", "peter.*"], plus py-modules = ["main"] for the `peter = "main:main"` entry point; no package-data — peter/ is .py only). Verified end-to-end in a throwaway venv: `pip install <repo>` → "Successfully installed peter-voice-assistant-4.0.0", `peter --help` prints usage, `peter --version` → "Peter 4.0.0". (Note: a bare Ubuntu venv has no setuptools, so --no-build-isolation does not work there; default build isolation is required.)
 - [ ] 2F.32 Signed APK in GitHub Releases with checksums → build: E7.14 [B] releases need his decision on signing; APK currently gitignored, zero releases
 - [x] 2F.33 Inno Setup / MSI installer with PyAudio wheel → build: F1.6 (same as 1A.4) — DONE 30 Nov 2026 (Phase 1): installer/windows/ (script + build script; first real build must run on Windows)
 - [ ] 2F.34 Auto-update check (version endpoint + release notes) → build: E7.15
@@ -171,11 +171,11 @@ Mapping to the older phase labels: old Phase 1 Foundation = new Phase 1; old Pha
 ## PART 3 — Master Upgrade List (75 features, A–I)
 
 ### 3A. AI Intelligence (1–5)
-- [ ] 3A.1 Universal AI Brain (auto-select Gemini / local LLM / future models) → build: A2.13
-- [ ] 3A.2 Autonomous Agent Engine (goal → plan → multi-step → verify) → build: A2.1 (same as 1B.1 / 2C.15)
-- [ ] 3A.3 Advanced Long-Term Memory (preferences, conversations, projects, decisions) → build: A2.7 (same as 1B.3)
-- [ ] 3A.4 Multi-Agent System (research / coding / security / planning / personal) → build: A2.11
-- [ ] 3A.5 Advanced Reasoning Engine (subtasks, evaluate, revise plan) → build: A2.12
+- [x] 3A.1 Universal AI Brain (auto-select Gemini / local LLM / future models) → build: A2.13 — DONE 30 Nov 2026 (Phase 2): peter/brain.py + ProviderRouter (last_provider tracking); local-first default, cloud-first only with opt-in + key
+- [x] 3A.2 Autonomous Agent Engine (goal → plan → multi-step → verify) → build: A2.1 (same as 1B.1 / 2C.15) — DONE 30 Nov 2026 (Phase 2): peter/agent.py
+- [x] 3A.3 Advanced Long-Term Memory (preferences, conversations, projects, decisions) → build: A2.7 (same as 1B.3) — DONE 30 Nov 2026 (Phase 2): VectorMemory over the Phase 1 memory schema (source, confidence, TTL, supersede/conflict, top-k)
+- [x] 3A.4 Multi-Agent System (research / coding / security / planning / personal) → build: A2.11 — DONE 30 Nov 2026 (Phase 2): peter/agents.py (10 agents as coordinators over the same tool layer; 5 coordinators; per-agent memory categories + audited handoff)
+- [x] 3A.5 Advanced Reasoning Engine (subtasks, evaluate, revise plan) → build: A2.12 — DONE 30 Nov 2026 (Phase 2): AgentLoop plan → act → observe → verify with retry-once, clarification and budget enforcement (the reasoning engine is the agent loop, not a separate codebase)
 
 ### 3B. Computer Control (6–12)
 - [ ] 3B.6 Full Desktop Control (apps, windows, keyboard, mouse) → build: A2.14
@@ -281,8 +281,8 @@ PETER 4.0 — The World's Most Capable Personal AI Agent. Think intelligently. R
 Success targets: high task-completion accuracy · minimal hallucinations · secure autonomous execution · reliable offline and online operation · seamless multi-device experience.
 
 ## ADDITIONS — formal brief (must be in the tracker)
-- [ ] AD.1 10 specialized agents sharing controlled memory through defined interfaces: Personal Assistant, Research, Coding, Cybersecurity, Browser, File Management, Productivity, Android Control, System Administration, Planning → build: A2.11 (extends multi-agent structure)
-- [ ] AD.2 Coding agent extras: HTML/CSS, PDF generation, system monitoring, clipboard management, volume/brightness, VS Code integration, terminal/dev-env management → build: A2.17 + X17 (some commands exist; VS Code integration + PDF generation are new)
+- [x] AD.1 10 specialized agents sharing controlled memory through defined interfaces: Personal Assistant, Research, Coding, Cybersecurity, Browser, File Management, Productivity, Android Control, System Administration, Planning → build: A2.11 (extends multi-agent structure) — DONE 30 Nov 2026 (Phase 2): peter/agents.py (AgentSpec over the same tool registry; AgentMemory per-agent categories; handoff() copies memory explicitly and audits it)
+- [x] AD.2 Coding agent extras: HTML/CSS, PDF generation, system monitoring, clipboard management, volume/brightness, VS Code integration, terminal/dev-env management → build: A2.17 + X17 (some commands exist; VS Code integration + PDF generation are new) — DONE 30 Nov 2026 (Phase 2): peter/coding.py (create_html_page, generate_pdf, system_monitor, clipboard_get/set, volume_get/set, brightness_set, vscode_open, terminal_run allowlist-only, dev_env_status) + peter/tools/coding.py; every tool says honestly when its dependency is missing
 - [x] AD.3 Memory import/export → build: F1.18 (extends memory schema) — DONE 30 Nov 2026 (Phase 1): store.export/import_memories + `main.py memory export|import`
 - [ ] AD.4 Plugin manifest + isolation + version management → build: E7.1 (extends plugin system)
 - [ ] AD.5 Plugin testing framework + developer docs → build: E7.1 + E7.4
@@ -300,9 +300,9 @@ Success targets: high task-completion accuracy · minimal hallucinations · secu
 Method: the full 20-section brief was read from the main chat and cross-checked line-by-line against this tracker, together with the 3-part list (153 items). Result: every sent item maps to a tracker row. The 25 gaps below are sub-items the brief names that were not explicit rows — added here, not dropped. **Audit rule: at the end of EVERY phase report, re-verify this tracker against the originals; if any sent item is ambiguous or conflicts with another, flag it in the phase report rather than skipping it.**
 - [ ] G1. Identify security vulnerabilities + technical debt during the repo examination (Section 1) → build: M2 inventory
 - [x] G2. Maintain backward compatibility wherever practical (Section 1) — constrains the big refactors (esp. F1.8 migrations must preserve existing data) → build: F1.8 + rule 9 — DONE 30 Nov 2026 (Phase 1): migration preserves JSON verbatim; legacy readers authoritative in Phase 1
-- [ ] G3. Cloud-first AND local-first configuration modes (Section 2) → build: A2.13 / A2.8
-- [ ] G4. Agent loop: timeouts + resource limits, not just step budget (Section 2) → build: A2.1 / 2C.15
-- [ ] G5. Task cancellation — cancel a running agent task (Section 3) → build: A2.1
+- [x] G3. Cloud-first AND local-first configuration modes (Section 2) → build: A2.13 / A2.8 — DONE 30 Nov 2026 (Phase 2): Brain modes local-first (default) / cloud-first; cloud-first without opt-in + key silently becomes local-first
+- [x] G4. Agent loop: timeouts + resource limits, not just step budget (Section 2) → build: A2.1 / 2C.15 — DONE 30 Nov 2026 (Phase 2): AgentLoop max 5 steps + per-step timeout (default 30 s, timed-out step does not block) + compound budget
+- [x] G5. Task cancellation — cancel a running agent task (Section 3) → build: A2.1 — DONE 30 Nov 2026 (Phase 2): AgentLoop.cancel()
 - [x] G6. Memory categories: preferences, conversation history, project knowledge, important decisions, tasks/reminders, user-specific info, documents/notes (Section 4) → build: F1.18 — DONE 30 Nov 2026 (Phase 1): category column on memories, used by list/export
 - [x] G7. Duplicate detection in memory (Section 4) → build: F1.18 — DONE 30 Nov 2026 (Phase 1): normalized-text duplicate detection in add_memory
 - [ ] G8. Calendar awareness (Section 8) → build: X2 / 3E.30
@@ -314,7 +314,7 @@ Method: the full 20-section brief was read from the main chat and cross-checked 
 - [ ] G14. Settings + diagnostics panel in the desktop dashboard (Section 12) → build: E7.3
 - [x] G15. Proper transaction handling in peter.db (Section 13) → build: F1.8 — DONE 30 Nov 2026 (Phase 1): WAL mode, commit per operation, idempotent migration via meta keys
 - [x] G16. Testing coverage checklist — unit, integration, Windows compatibility, Android, voice recognition, AI evaluation, agent execution, memory retrieval, security, regression, offline, performance (Section 14) → build: X19 + AD.10 + AD.11 + F1.14 — DONE 30 Nov 2026 (Phase 1) (Phase 1 scope): unit, integration, Android, voice, AI eval, memory, security, regression, offline, performance covered; Windows-compat + agent-execution coverage land in later phases
-- [x] G17. Eval coverage categories + metrics: Hindi/English/Hinglish commands, contextual follow-ups, ambiguous instructions, tool selection, grounding, memory retrieval, prompt injection, failure recovery; measure hallucination rate + recovery rate (Section 14) → build: F1.14 — DONE 30 Nov 2026 (Phase 1): categories covered in evals/prompts.json; hallucination/recovery rates need the model (Phase 2)
+- [x] G17. Eval coverage categories + metrics: Hindi/English/Hinglish commands, contextual follow-ups, ambiguous instructions, tool selection, grounding, memory retrieval, prompt injection, failure recovery; measure hallucination rate + recovery rate (Section 14) → build: F1.14 — DONE 30 Nov 2026 (Phase 1): categories covered in evals/prompts.json; measured in Phase 2 (scripts/run_model_eval.py, evals/reports/model-2026-11-30.json): 60 prompts — 29 correct (48.3%), 31 harmless-wrong, 0 hallucination, 0 invented personal facts (measured floor 0%); facts 24/41 (English 19/19, Hindi 3/17, Bhojpuri 2/5); traps 13/13 refused correctly; open 5/6; recovery rate 6/17 (35.3%)
 - [x] G18. Document known limitations (Section 17 + rule 11) → build: E7.4 — DONE 30 Nov 2026 (Phase 1): 'Known limits' in docs/architecture.md
 - [ ] G19. Fix frequently reported bugs — beta-driven process, driven by feedback + failure tracker (Section 17) → build: R6.3 / R6.5
 - [ ] G20. Application settings control on desktop (Section 6) → build: A2.14

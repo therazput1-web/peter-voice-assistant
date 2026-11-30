@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- First strings file for the app (PETER 4.0, Phase 5 prep).
+     Android requires the accessibility-service description to be a
+     string resource; previously the app had no res/values/ at all. -->
+<resources>
+    <string name="accessibility_service_description">Peter reads the screen and taps, scrolls, and types only where you allow it, so it can carry out tasks in other apps for you. It never acts on password fields or payment screens, and you can switch it off at any time in Settings → Accessibility.</string>
+</resources>

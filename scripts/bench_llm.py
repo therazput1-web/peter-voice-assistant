@@ -244,7 +244,7 @@ def run_one(binary: str, model: str, prompt_text: str, settings: dict) -> dict:
 
 
 def machine_info() -> dict:
-    """CPU/RAM facts for the report (this VM, not Alex's phone)."""
+    """CPU/RAM facts for the report (this VM, not the user's phone)."""
     info = {
         "system": platform.system(),
         "machine": platform.machine(),

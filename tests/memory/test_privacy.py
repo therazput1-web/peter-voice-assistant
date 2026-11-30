@@ -77,6 +77,11 @@ SKIP_FILES = {
     "CHANGELOG.md",  # contains release notes, not secrets
     # This file itself contains scanner examples by design.
     "test_privacy.py",
+    # Scanner fixtures by design: the "secrets" in this file are
+    # obviously fake (AWS's official example key AKIAIOSFODNN7EXAMPLE,
+    # "hunter2-secret", "do-not-read-this") and the file's own tests
+    # verify the devsec scanner detects them.
+    "test_devsec_secure.py",
 }
 
 

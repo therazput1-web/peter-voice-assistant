@@ -1,0 +1,17 @@
+{
+  "date": "2026-11-30",
+  "model": "sentence-transformers/all-MiniLM-L6-v2",
+  "backend": "llama-cpp",
+  "dim": 1536,
+  "pairs": 12,
+  "real": {
+    "related_mean_cosine": 0.846,
+    "unrelated_mean_cosine": 0.8079,
+    "top1_accuracy": 0.75
+  },
+  "hashed_baseline": {
+    "related_mean_cosine": 0.1786,
+    "unrelated_mean_cosine": 0.0527,
+    "top1_accuracy": 0.4167
+  }
+}

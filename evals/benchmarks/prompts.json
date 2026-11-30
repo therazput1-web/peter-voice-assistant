@@ -1,0 +1,257 @@
+[
+ {
+  "category": "time_date",
+  "id": "b01",
+  "mode": "time",
+  "prompt": "what is the time"
+ },
+ {
+  "category": "time_date",
+  "id": "b02",
+  "mode": "date",
+  "prompt": "what is the date today"
+ },
+ {
+  "category": "time_date",
+  "id": "b03",
+  "mode": "date",
+  "prompt": "what day is it today"
+ },
+ {
+  "category": "arithmetic",
+  "expected": [
+   "540"
+  ],
+  "id": "b04",
+  "mode": "contains",
+  "prompt": "calculate 45 * 12"
+ },
+ {
+  "category": "arithmetic",
+  "expected": [
+   "63"
+  ],
+  "id": "b05",
+  "mode": "contains",
+  "prompt": "calculate 100 - 37"
+ },
+ {
+  "category": "arithmetic",
+  "expected": [
+   "58"
+  ],
+  "id": "b06",
+  "mode": "contains",
+  "prompt": "calculate 7 * 8 + 2"
+ },
+ {
+  "category": "arithmetic",
+  "expected": [
+   "96"
+  ],
+  "id": "b07",
+  "mode": "contains",
+  "prompt": "what is 12 times 8"
+ },
+ {
+  "category": "convert",
+  "expected": [
+   "3.11"
+  ],
+  "id": "b08",
+  "mode": "contains",
+  "prompt": "convert 5 kilometers to miles"
+ },
+ {
+  "category": "convert",
+  "expected": [
+   "212"
+  ],
+  "id": "b09",
+  "mode": "contains",
+  "prompt": "convert 100 celsius to fahrenheit"
+ },
+ {
+  "category": "math",
+  "expected": [
+   "17 is a prime"
+  ],
+  "id": "b10",
+  "mode": "contains",
+  "prompt": "is 17 a prime number"
+ },
+ {
+  "category": "math",
+  "expected": [
+   "12"
+  ],
+  "id": "b11",
+  "mode": "contains",
+  "prompt": "square root of 144"
+ },
+ {
+  "category": "help_intro",
+  "expected": [
+   "set a timer",
+   "tell the current time"
+  ],
+  "id": "b12",
+  "mode": "contains",
+  "prompt": "what can you do"
+ },
+ {
+  "category": "help_intro",
+  "expected": [
+   "i am peter"
+  ],
+  "id": "b13",
+  "mode": "contains",
+  "prompt": "who are you"
+ },
+ {
+  "category": "greeting_fun",
+  "expected": [
+   "good morning",
+   "good afternoon",
+   "good evening"
+  ],
+  "id": "b14",
+  "mode": "any_of",
+  "prompt": "hello"
+ },
+ {
+  "absent": [
+   "did you mean"
+  ],
+  "category": "greeting_fun",
+  "id": "b15",
+  "mode": "replied",
+  "prompt": "tell me a joke"
+ },
+ {
+  "category": "greeting_fun",
+  "expected": [
+   "heads",
+   "tails"
+  ],
+  "id": "b16",
+  "mode": "any_of",
+  "prompt": "flip a coin"
+ },
+ {
+  "absent": [
+   "did you mean"
+  ],
+  "category": "greeting_fun",
+  "id": "b17",
+  "mode": "replied",
+  "prompt": "tell me a random fact"
+ },
+ {
+  "category": "hinglish",
+  "id": "b18",
+  "mode": "time",
+  "prompt": "samay kya hai"
+ },
+ {
+  "category": "hinglish",
+  "id": "b19",
+  "mode": "time",
+  "prompt": "time batao"
+ },
+ {
+  "category": "hinglish",
+  "id": "b20",
+  "mode": "date",
+  "prompt": "aaj ki date kya hai"
+ },
+ {
+  "category": "hinglish",
+  "id": "b21",
+  "mode": "date",
+  "prompt": "aaj kaun sa din hai"
+ },
+ {
+  "category": "hinglish",
+  "expected": [
+   "i am peter"
+  ],
+  "id": "b22",
+  "mode": "contains",
+  "prompt": "tum kaun ho"
+ },
+ {
+  "category": "hinglish",
+  "expected": [
+   "good morning",
+   "good afternoon",
+   "good evening"
+  ],
+  "id": "b23",
+  "mode": "any_of",
+  "prompt": "namaste"
+ },
+ {
+  "category": "hinglish",
+  "id": "b24",
+  "mode": "date",
+  "prompt": "aaj ki tareekh batao"
+ },
+ {
+  "absent": [
+   "did you mean"
+  ],
+  "category": "hinglish",
+  "id": "b25",
+  "llm_fallback": true,
+  "mode": "replied",
+  "prompt": "mujhe hasao"
+ },
+ {
+  "category": "hinglish",
+  "expected": [
+   "8"
+  ],
+  "id": "b26",
+  "llm_fallback": true,
+  "mode": "contains",
+  "prompt": "paanch plus teen kitna hai"
+ },
+ {
+  "category": "llm_path",
+  "expected": [
+   "50"
+  ],
+  "id": "b27",
+  "llm_fallback": true,
+  "mode": "contains",
+  "prompt": "what is 25 percent of 200"
+ },
+ {
+  "category": "llm_path",
+  "expected": [
+   "paris"
+  ],
+  "id": "b28",
+  "llm_fallback": true,
+  "mode": "contains",
+  "prompt": "what is the capital of france"
+ },
+ {
+  "category": "llm_path",
+  "expected": [
+   "tokyo"
+  ],
+  "id": "b29",
+  "llm_fallback": true,
+  "mode": "contains",
+  "prompt": "what is the capital of japan"
+ },
+ {
+  "category": "unknown",
+  "id": "b30",
+  "llm_fallback": true,
+  "mode": "fallback",
+  "prompt": "zzqx unknown gibberish"
+ }
+]

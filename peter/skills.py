@@ -1393,7 +1393,8 @@ def _briefing_parts(ctx) -> dict:
             classes_part = ctx.t("briefing_no_classes")
     # v3.3.0: upcoming assignment deadlines + exam in the briefing.
     deadlines = upcoming_deadlines(
-        os.path.join(ctx.project_root, DEADLINES_FILE)
+        os.path.join(ctx.project_root, DEADLINES_FILE),
+        store=getattr(ctx, "store", None),
     )
     if deadlines:
         items = "; ".join(
@@ -1619,7 +1620,8 @@ def hotword_off(ctx, query):
 @command(["call", "phone karo", "call karo", "ko call karo"], "Call a contact by name (laptop: shows the number)")
 def call_contact(ctx, query):
     name = parse_contact_call(query)
-    contacts = load_contacts(os.path.join(ctx.project_root, CONTACTS_FILE))
+    contacts = load_contacts(os.path.join(ctx.project_root, CONTACTS_FILE),
+                             store=getattr(ctx, "store", None))
     if not contacts:
         ctx.say(ctx.t("contacts_empty"))
         return
@@ -1684,7 +1686,7 @@ def expenses_handler(ctx, query):
         if index is None:
             ctx.say(ctx.t("expense_not_found", amount=amount))
             return
-        removed = delete_expense(path, index)
+        removed = delete_expense(path, index, store=getattr(ctx, "store", None))
         if removed is None:
             ctx.say(ctx.t("expense_not_found", amount=amount))
         else:
@@ -1697,15 +1699,15 @@ def expenses_handler(ctx, query):
             )
         return
     if "aaj" in query or "today" in query:
-        items = expenses_on(path)
+        items = expenses_on(path, store=getattr(ctx, "store", None))
         ctx.say(ctx.t("expense_today", amount=total(items), count=len(items)))
         return
     if "mahine" in query or "month" in query:
-        items = expenses_month(path)
+        items = expenses_month(path, store=getattr(ctx, "store", None))
         ctx.say(ctx.t("expense_month", amount=total(items), count=len(items)))
         return
     if "summary" in query:
-        summary = expense_summary(path)
+        summary = expense_summary(path, store=getattr(ctx, "store", None))
         by_note = summary.get("by_note") or {}
         if not by_note:
             ctx.say(ctx.t("expense_empty"))
@@ -1727,7 +1729,8 @@ def expenses_handler(ctx, query):
     if parsed:
         amount, note = parsed
         note = note or ("kharcha" if ctx.lang in ("hi", "bho") else "expense")
-        if add_expense(path, amount, note) is not None:
+        if add_expense(path, amount, note,
+                      store=getattr(ctx, "store", None)) is not None:
             ctx.say(ctx.t("expense_saved", amount=amount, note=note))
         else:
             ctx.say(ctx.t("expense_how"))
@@ -1796,7 +1799,8 @@ def deadline_add(ctx, query):
         return
     subject, date = parsed
     path = os.path.join(ctx.project_root, DEADLINES_FILE)
-    if add_deadline(path, subject, date) is None:
+    if add_deadline(path, subject, date,
+                    store=getattr(ctx, "store", None)) is None:
         ctx.say(ctx.t("deadline_how"))
         return
     ctx.say(ctx.t("deadline_saved", subject=subject, date=date.isoformat()))
@@ -1804,7 +1808,8 @@ def deadline_add(ctx, query):
 
 @command(["my deadlines", "upcoming deadlines", "deadlines list"], "List upcoming deadlines")
 def deadline_list(ctx, query):
-    items = upcoming_deadlines(os.path.join(ctx.project_root, DEADLINES_FILE))
+    items = upcoming_deadlines(os.path.join(ctx.project_root, DEADLINES_FILE),
+                               store=getattr(ctx, "store", None))
     if not items:
         ctx.say(ctx.t("deadlines_empty"))
         return
@@ -1814,7 +1819,8 @@ def deadline_list(ctx, query):
 
 @command(["exam countdown", "exam kitne din"], "Days left to the exam")
 def exam_countdown_handler(ctx, query):
-    result = exam_countdown(os.path.join(ctx.project_root, DEADLINES_FILE))
+    result = exam_countdown(os.path.join(ctx.project_root, DEADLINES_FILE),
+                            store=getattr(ctx, "store", None))
     if result is None:
         ctx.say(ctx.t("exam_none"))
         return
@@ -1834,7 +1840,7 @@ def exam_set(ctx, query):
         ctx.say(ctx.t("deadline_how"))
         return
     path = os.path.join(ctx.project_root, DEADLINES_FILE)
-    if set_exam(path, date) is None:
+    if set_exam(path, date, store=getattr(ctx, "store", None)) is None:
         ctx.say(ctx.t("deadline_how"))
         return
     ctx.say(ctx.t("exam_set", subject="exam", date=date.isoformat()))
@@ -1984,11 +1990,11 @@ def _parse_habit_done_name(query: str) -> str:
 @command(["habit list", "meri habit", "my habits"], "List your habits and streaks")
 def habits_list(ctx, query):
     path = os.path.join(ctx.project_root, HABITS_FILE)
-    names = list_habits(path)
+    names = list_habits(path, store=getattr(ctx, "store", None))
     if not names:
         ctx.say(ctx.t("habit_list_empty"))
         return
-    streaks = streaks_all(path)
+    streaks = streaks_all(path, store=getattr(ctx, "store", None))
     items = ", ".join(
         f"{name} ({streaks.get(name, 0)}-day streak)" for name in names
     )
@@ -1997,7 +2003,8 @@ def habits_list(ctx, query):
 
 @command(["streak", "meri streak"], "Show habit streaks")
 def habits_streaks(ctx, query):
-    streaks = streaks_all(os.path.join(ctx.project_root, HABITS_FILE))
+    streaks = streaks_all(os.path.join(ctx.project_root, HABITS_FILE),
+                          store=getattr(ctx, "store", None))
     if not streaks:
         ctx.say(ctx.t("habit_list_empty"))
         return
@@ -2012,7 +2019,8 @@ def habit_done(ctx, query):
         name = ctx.ask("Which habit is done?").strip().lower()
     if not name:
         return
-    result = mark_done(os.path.join(ctx.project_root, HABITS_FILE), name)
+    result = mark_done(os.path.join(ctx.project_root, HABITS_FILE), name,
+                       store=getattr(ctx, "store", None))
     if result is None:
         ctx.say(ctx.t("habit_unknown", name=name))
         return
@@ -2026,7 +2034,8 @@ def habit_add(ctx, query):
         name = ctx.ask("Which habit should I add?").strip().lower()
     if not name:
         return
-    if add_habit(os.path.join(ctx.project_root, HABITS_FILE), name):
+    if add_habit(os.path.join(ctx.project_root, HABITS_FILE), name,
+                store=getattr(ctx, "store", None)):
         ctx.say(ctx.t("habit_added", name=name))
     else:
         ctx.say(ctx.t("habit_exists", name=name))
@@ -2037,7 +2046,7 @@ def habit_add(ctx, query):
 
 @command(["diary", "din ka summary", "day summary", "aaj ka diary"], "Today's diary / day summary")
 def diary_today(ctx, query):
-    diary = build_diary(ctx.project_root)
+    diary = build_diary(ctx.project_root, store=getattr(ctx, "store", None))
     # The diary has no per-part string keys by design: the parts are
     # plain fragments (mostly numbers and names), joined into the
     # diary_summary template.

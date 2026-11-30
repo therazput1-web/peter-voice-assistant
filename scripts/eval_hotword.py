@@ -6,7 +6,7 @@ can you…", other speech, TV-style audio, silence — and reports
 TPR (true-positive rate) and FAR (false-accept rate). The point is
 not to pass: the shipped model is TTS-trained and "peter pan" is
 *expected* to still false-trigger. The point is a measured baseline
-the retrain (B3, on Alex's real voice) can be judged against.
+the retrain (B3, on the user's real voice) can be judged against.
 
 Usage:
     python scripts/eval_hotword.py --generate   # build the sets with gTTS

@@ -364,6 +364,10 @@ def test_benchmark_runs_offline(tmp_path):
     """A6: the offline harness runs all six commands, each answered,
     none over the local-skill budget on a fast VM."""
     assistant, _said = _assistant(tmp_path)
+    # Local-skill budgets: the on-device model answers gibberish in
+    # ~seconds, so it stays off here (the model is real and would
+    # otherwise blow the budget on the unknown command).
+    assistant.llm_enabled = False
     rows = latency.run_benchmark(assistant)
     assert len(rows) == len(BENCHMARK_COMMANDS)
     assert all(row["replied"] for row in rows)
@@ -404,8 +408,11 @@ def test_voice_brevity_strips_markdown_and_caps_sentences():
 
 def test_three_step_recovery_escalates(tmp_path):
     assistant, said = _assistant(tmp_path)
-    # No LLM on this box: unmatched input always fails, so the reply
-    # escalates unknown -> examples -> alternative.
+    # LLM off: unmatched input always fails, so the reply escalates
+    # unknown -> examples -> alternative. (With the model on, the LLM
+    # would answer the gibberish instead of escalating — correct
+    # product behaviour, but not what this test measures.)
+    assistant.llm_enabled = False
     assistant.handle("zzqx unknown gibberish")
     assert said[0] == get("unknown", "en")
     assistant.handle("zzqx unknown gibberish")
@@ -421,6 +428,7 @@ def test_three_step_recovery_escalates(tmp_path):
 
 def test_three_step_recovery_in_hindi(tmp_path):
     assistant, said = _assistant(tmp_path, lang="hi")
+    assistant.llm_enabled = False  # See test_three_step_recovery_escalates.
     assistant.handle("zzqx unknown gibberish")
     assert said[0] == get("unknown", "hi")
     assistant.handle("zzqx unknown gibberish")
@@ -431,6 +439,7 @@ def test_suggestion_counts_as_first_recovery_step(tmp_path):
     """A close-but-wrong command gets 'did you mean?' (step 1), and
     the next failure escalates to examples."""
     assistant, said = _assistant(tmp_path)
+    assistant.llm_enabled = False  # See test_three_step_recovery_escalates.
     assistant.handle("set a timr")  # close to "set a timer", not a question
     assert "did you mean" in said[0].lower()
     assert "set a timer" in said[0].lower()

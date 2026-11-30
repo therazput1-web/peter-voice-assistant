@@ -63,6 +63,25 @@
             android:exported="false"
             android:foregroundServiceType="microphone" />
 
+        <!-- Accessibility Service for app control (PETER 4.0, Phase 5 prep,
+             tracker 1D.1). Groundwork only: the service does nothing until
+             the user enables it in Settings -> Accessibility -> Peter AND
+             opts in to each action type in the app. It never acts on
+             password fields or payment screens. See
+             docs/android/accessibility-design.md. -->
+        <service
+            android:name=".accessibility.PeterAccessibilityService"
+            android:exported="false"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:label="Peter">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
         <!-- Alarm firing (exact alarms). -->
         <receiver
             android:name=".AlarmReceiver"

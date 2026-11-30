@@ -16,7 +16,7 @@ That stages the repo into `installer/windows/staging/`, downloads
 the PyAudio wheel for Python 3.12 / 64-bit into `staging/vendor/`,
 writes the launcher `.bat` files, and runs `ISCC.exe peter.iss`
 when Inno Setup 6 is installed. The installer lands next to the
-repo as `Peter-Setup-3.8.1.exe`.
+repo as `Peter-Setup-4.0.0.exe`.
 
 ## Why PyAudio is bundled, and why webrtcvad is skipped
 

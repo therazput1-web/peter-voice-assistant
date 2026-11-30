@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "peter-voice-assistant"
-version = "3.8.1"
+version = "4.0.0"
 description = "Peter — a voice-controlled personal assistant for Windows and Android"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -41,6 +41,20 @@ dev = [
 
 [project.scripts]
 peter = "main:main"
+
+# 2F.31 (fixed 30 Nov 2026, Phase 2): setuptools flat-layout
+# auto-discovery used to find every top-level directory with an
+# __init__.py (quiz, peter, evals, models, android, installer) and
+# refuse to build ("Multiple top-level packages discovered"). The
+# explicit find directive below ships ONLY the peter package tree,
+# and py-modules ships the top-level main.py the entry point needs.
+# No package-data: peter/ contains .py only (runtime data lives in
+# ~/.peter/profile/, never in the package).
+[tool.setuptools]
+py-modules = ["main"]
+
+[tool.setuptools.packages.find]
+include = ["peter", "peter.*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -14,11 +14,31 @@ already passed).
 from __future__ import annotations
 
 import datetime
+import os
 import re
 
 from .features import load_json_file, save_json_file
 
 DEADLINES_FILE = "deadlines.json"
+
+
+def _use_store(store, path: str) -> bool:
+    """True when the store holds this domain (Phase 2, A2.11)."""
+    if store is None:
+        return False
+    from .store import table_has_rows
+
+    return table_has_rows(store, "deadlines") or not os.path.exists(path)
+
+
+def _store_rows(store) -> list[dict]:
+    rows = store.conn.execute(
+        "SELECT id, title, due, kind FROM deadlines ORDER BY due, id"
+    ).fetchall()
+    return [
+        {"subject": r["title"], "date": r["due"], "kind": r["kind"]}
+        for r in rows
+    ]
 
 _MONTHS = {
     "january": 1, "jan": 1, "february": 2, "feb": 2, "march": 3, "mar": 3,
@@ -124,39 +144,76 @@ def _load(path: str) -> list:
 
 
 def add_deadline(
-    path: str, subject: str, date: datetime.date, kind: str = "assignment"
+    path: str, subject: str, date: datetime.date, kind: str = "assignment",
+    store=None,
 ) -> dict | None:
-    """Store one deadline. Returns the saved entry or None on failure."""
+    """Store one deadline. Returns the saved entry or None on failure.
+
+    Phase 2 (A2.11): with ``store`` the row goes to ``peter.db``
+    (schema v2 carries ``kind``); otherwise the JSON file is written.
+    Either way the JSON file is kept as a live mirror: it is the file
+    the user reads and the file sync exports, so a store write that
+    skipped it would silently stop sync from seeing new deadlines.
+    """
     entry = {
         "subject": (subject or "").strip(),
         "date": date.isoformat(),
         "kind": kind,
     }
+    if _use_store(store, path):
+        store.conn.execute(
+            "INSERT INTO deadlines(title, due, created_at, kind) "
+            "VALUES (?, ?, ?, ?)",
+            (entry["subject"], entry["date"],
+             datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"), kind),
+        )
+        store.conn.commit()
+        deadlines = _load(path)
+        deadlines.append(entry)
+        save_json_file(path, deadlines)  # mirror; the store is authoritative
+        return entry
     deadlines = _load(path)
     deadlines.append(entry)
     return entry if save_json_file(path, deadlines) else None
 
 
-def set_exam(path: str, date: datetime.date, subject: str = "exam") -> dict | None:
+def set_exam(path: str, date: datetime.date, subject: str = "exam",
+             store=None) -> dict | None:
     """Store (or replace) the exam date. Only one exam is tracked."""
-    deadlines = [e for e in _load(path) if e.get("kind") != "exam"]
     entry = {"subject": (subject or "exam").strip(), "date": date.isoformat(), "kind": "exam"}
+    if _use_store(store, path):
+        store.conn.execute("DELETE FROM deadlines WHERE kind = 'exam'")
+        store.conn.execute(
+            "INSERT INTO deadlines(title, due, created_at, kind) "
+            "VALUES (?, ?, ?, 'exam')",
+            (entry["subject"], entry["date"],
+             datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+        )
+        store.conn.commit()
+        deadlines = [e for e in _load(path) if e.get("kind") != "exam"]
+        deadlines.append(entry)
+        save_json_file(path, deadlines)  # mirror; the store is authoritative
+        return entry
+    deadlines = [e for e in _load(path) if e.get("kind") != "exam"]
     deadlines.append(entry)
     return entry if save_json_file(path, deadlines) else None
 
 
-def list_deadlines(path: str) -> list[dict]:
+def list_deadlines(path: str, store=None) -> list[dict]:
     """All stored deadlines, soonest first."""
+    if _use_store(store, path):
+        return _store_rows(store)
     entries = [e for e in _load(path) if e.get("date") and e.get("subject")]
     return sorted(entries, key=lambda e: str(e.get("date")))
 
 
-def upcoming_deadlines(path: str, days: int = 14, today: datetime.date | None = None) -> list[dict]:
+def upcoming_deadlines(path: str, days: int = 14, today: datetime.date | None = None,
+                       store=None) -> list[dict]:
     """Deadlines due within ``days`` (including overdue ones)."""
     today = today or datetime.date.today()
     limit = today + datetime.timedelta(days=days)
     result = []
-    for entry in list_deadlines(path):
+    for entry in list_deadlines(path, store=store):
         try:
             due = datetime.date.fromisoformat(str(entry["date"]))
         except ValueError:
@@ -172,10 +229,11 @@ def days_until(date: datetime.date, today: datetime.date | None = None) -> int:
     return (date - today).days
 
 
-def exam_countdown(path: str, today: datetime.date | None = None) -> dict | None:
+def exam_countdown(path: str, today: datetime.date | None = None,
+                   store=None) -> dict | None:
     """The stored exam entry with days left, or None when no exam is set."""
     today = today or datetime.date.today()
-    exams = [e for e in list_deadlines(path) if e.get("kind") == "exam"]
+    exams = [e for e in list_deadlines(path, store=store) if e.get("kind") == "exam"]
     if not exams:
         return None
     entry = exams[-1]

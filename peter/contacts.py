@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import difflib
 import json
+import os
 import re
 
 CONTACTS_FILE = "contacts.json"
@@ -23,12 +24,26 @@ CONTACTS_EXAMPLE_FILE = "contacts.example.json"
 MIN_RATIO = 0.55
 
 
-def load_contacts(path: str) -> list[dict]:
+def load_contacts(path: str, store=None) -> list[dict]:
     """Contacts from a JSON file: [{"name": ..., "number": ...}].
 
     Returns [] when the file is missing or broken. Entries without a
     name or a number are dropped.
+
+    Phase 2 (A2.11): with ``store`` the contacts come from
+    ``peter.db`` once it holds them (or the JSON file is gone);
+    otherwise the JSON file is read, exactly as before.
     """
+    if store is not None:
+        from .store import table_has_rows
+
+        if table_has_rows(store, "contacts") or not os.path.exists(path):
+            rows = store.conn.execute(
+                "SELECT name, phone FROM contacts ORDER BY name"
+            ).fetchall()
+            return [
+                {"name": r["name"], "number": r["phone"]} for r in rows
+            ]
     try:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
@@ -95,6 +110,24 @@ def find_contacts(name: str, contacts: list[dict]) -> list[dict]:
         reverse=True,
     )
     return [entry for entry, score in scored if score >= MIN_RATIO]
+
+
+def add_contact(store, name: str, number: str) -> bool:
+    """Store one contact in ``peter.db`` (Phase 2, A2.11).
+
+    Contacts were previously hand-edited JSON only; the store is the
+    place new contacts go once the domain is migrated. False when
+    the name/number is empty.
+    """
+    name = (name or "").strip()
+    number = (number or "").strip()
+    if not name or not number:
+        return False
+    store.conn.execute(
+        "INSERT INTO contacts(name, phone) VALUES (?, ?)", (name, number)
+    )
+    store.conn.commit()
+    return True
 
 
 def parse_contact_call(query: str) -> str | None:

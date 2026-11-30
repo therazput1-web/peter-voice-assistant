@@ -133,14 +133,13 @@ def build_parser() -> argparse.ArgumentParser:
         "command",
         nargs="?",
         choices=["sync", "setup", "db", "emergency-stop", "emergency-resume",
-                 "memory", "gbnf", "trace"],
+                 "memory", "gbnf", "trace", "agent", "brain"],
     )
-    parser.add_argument(
-        "sync_action",
-        nargs="?",
-        choices=["export", "import", "migrate", "status",
-                 "list", "delete", "replay"],
-    )
+    # Free text on purpose: the same slot carries the sub-action for
+    # sync/db/memory (validated by each handler, which prints its own
+    # usage) and the query for `agent` ("what is the time"), which is
+    # not one of those actions.
+    parser.add_argument("sync_action", nargs="?", default=None)
     parser.add_argument("sync_file", nargs="?", default=None)
     parser.add_argument("sync_extra", nargs="?", default=None)
     parser.add_argument(
@@ -332,6 +331,54 @@ def main(argv=None) -> int:
         from peter.wizard import run_setup_wizard
 
         run_setup_wizard(profile_name=args.profile)
+        return 0
+    if args.command == "agent":
+        # Phase 2 (A2.1): run one query through the agent loop in text
+        # mode and print the plan, the steps and the replies. Write and
+        # sensitive tools are only PROPOSED, never executed — the loop
+        # returns awaiting_confirmation and the proposal is printed for
+        # the user to confirm in an interactive run.
+        from peter.agent import AgentLoop
+
+        if not args.sync_action:
+            print('Usage: python main.py agent "what is the time and '
+                  'how much did I spend today"')
+            return 2
+        setup_logging(PROJECT_ROOT)
+        config = Config.load(args.config, project_root=PROJECT_ROOT)
+        assistant = Assistant(config, PROJECT_ROOT, text_mode=True)
+        loop = AgentLoop(ctx=assistant, store=getattr(assistant, "store", None))
+        run = loop.run(args.sync_action)
+        print(f"status: {run.status}  ({run.latency_ms} ms)")
+        for step in run.steps:
+            print(f"  [{step.tool}] {step.status} "
+                  f"(confidence {step.confidence}, verified={step.verified})")
+            if step.reply:
+                print(f"    -> {step.reply}")
+            if step.detail:
+                print(f"    detail: {step.detail}")
+        if run.clarification:
+            print(f"clarification: {run.clarification}")
+        if run.proposal:
+            print(f"proposal (not executed): {run.proposal}")
+        return 0
+    if args.command == "brain":
+        # Phase 2 (A2.8): show which brain is active and why.
+        from peter.brain import Brain
+
+        if args.sync_action != "status":
+            print("Usage: python main.py brain status")
+            return 2
+        config = Config.load(args.config, project_root=PROJECT_ROOT)
+        brain = Brain(config=config, project_root=PROJECT_ROOT)
+        status = brain.status()
+        print(f"mode: {status['mode']}")
+        print(f"cloud allowed (opt-in + key): {status['cloud_allowed']}")
+        if status["cloud_block_reason"]:
+            print(f"cloud blocked: {status['cloud_block_reason']}")
+        print(f"last provider: {status['last_provider']}")
+        for name, health in status["providers"].items():
+            print(f"  provider {name}: {health}")
         return 0
     if args.profile:
         # Named profile for this run: point the profile loader at it.

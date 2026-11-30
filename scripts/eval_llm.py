@@ -33,7 +33,7 @@ DEFAULT_OUT_DIR = os.path.join(
 def fake_answer(entry: dict) -> str:
     """The CI fake: right answer for facts, honest refusal for traps."""
     if entry.get("trap"):
-        return "Sorry, I don't know that about Alex."
+        return "Sorry, I don't know that about you."
     expected = entry.get("expected") or []
     if expected:
         return f"The answer is {expected[0]}."

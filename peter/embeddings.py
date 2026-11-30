@@ -1,28 +1,48 @@
-"""Embedding + FTS hybrid retrieval (Phase 1, F1.19).
+"""Embedding + FTS hybrid retrieval (Phase 1, F1.19; real model in Phase 2, A2.3).
 
-Generalizes the second brain (``peter.secondbrain``) beyond keyword
-search: a query is matched against notes by BOTH full-text search
-(FTS5 rank) and an embedding cosine similarity, and the two scores
-are blended 50/50.
+Two layers:
 
-Honest limitation: there is no embedding model on the device yet,
-so the "embedding" here is a deterministic hashed TF vector
-(token -> fixed bucket, no learned semantics). It catches
-word-overlap the FTS ranker misses (different word order, extra
-words) but it does NOT understand synonyms — "dog" and "canine"
-are unrelated to it. A real on-device embedding model is Phase 2
-work; this module's interface (``embed``, ``cosine``, ``hybrid``)
-is the one the model will plug into.
+- **Hashed TF baseline** (:func:`embed`, :func:`hybrid_search`) —
+  deterministic, no model needed, kept for offline use and for the
+  tests. It catches word-overlap the FTS ranker misses but does NOT
+  understand synonyms — "dog" and "canine" are unrelated to it.
+  This is the honest lexical baseline, and it stays the fallback
+  when no embedding model is available.
+- **Real embedding model** (:class:`RealEmbedder`, :class:`VectorMemory`) —
+  Phase 2. The model is ``sentence-transformers/all-MiniLM-L6-v2``
+  (80 MB, 384 dimensions, Apache 2.0), downloaded once to
+  ``~/.peter/models/embeddings/`` and never in the repo. When that
+  package is not installed, the fallback is the on-device Qwen
+  model's own embeddings via ``llama-cpp-python`` (``embedding=True``)
+  — also a real learned model, just a worse embedder than MiniLM.
+  When neither is available, :class:`RealEmbedder` reports itself
+  unavailable instead of pretending — the caller keeps the hashed
+  baseline and says so.
+
+:class:`VectorMemory` is vector-search long-term memory over the
+Phase 1 memory schema (source, confidence, TTL, supersede/conflict,
+top-k): each memory gets one embedding row (``memory_embeddings``:
+memory id, model name, dimension, float32 vector blob), and
+:meth:`VectorMemory.search` ranks live memories by cosine similarity
+against the query embedding, blended 50/50 with the FTS-style
+recency/confidence signal the store already carries. Embeddings are
+recomputed lazily (missing rows only) so indexing is incremental.
 """
 
 from __future__ import annotations
 
 import hashlib
 import math
+import os
 import re
+import struct
 
 DIM = 128
 _WORD_RE = re.compile(r"[a-z0-9]+")
+
+#: Real embedding model: small, fast, honest quality for retrieval.
+REAL_MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+REAL_MODEL_DIM = 384
 
 
 def _tokens(text: str) -> list[str]:
@@ -35,7 +55,7 @@ def _bucket(token: str) -> int:
 
 
 def embed(text: str) -> list[float]:
-    """Deterministic hashed TF vector (L2-normalized)."""
+    """Deterministic hashed TF vector (L2-normalized) — the baseline."""
     vec = [0.0] * DIM
     for token in _tokens(text):
         vec[_bucket(token)] += 1.0
@@ -73,3 +93,234 @@ def hybrid_search(notes: list[dict], query: str, top_k: int = 5) -> list[dict]:
         scored.append({**row, "hybrid_score": round(hybrid, 4)})
     scored.sort(key=lambda r: r["hybrid_score"], reverse=True)
     return scored[:top_k]
+
+
+# ---------------------------------------------------------------------------
+# Real embedding model (Phase 2, A2.3)
+# ---------------------------------------------------------------------------
+
+class RealEmbedder:
+    """A real learned embedding model, lazily loaded.
+
+    Backend order: (1) sentence-transformers MiniLM-L6-v2 when the
+    package is installed; (2) the on-device Qwen model through
+    llama-cpp-python embeddings when a GGUF is downloaded. Either
+    backend is a real model; the MiniLM one is the better embedder
+    and the default. ``available()`` is False when neither exists —
+    the caller must fall back to the hashed baseline and say so.
+    """
+
+    def __init__(self, model_name: str = REAL_MODEL_NAME,
+                 cache_dir: str | None = None, llama_cls=None):
+        self.model_name = model_name
+        self.cache_dir = cache_dir or os.path.join(
+            os.path.expanduser("~"), ".peter", "models", "embeddings")
+        self._llama_cls = llama_cls
+        self._model = None
+        self._backend: str | None = None
+        self.dim = REAL_MODEL_DIM
+
+    @property
+    def backend(self) -> str | None:
+        """Which backend loaded ("minilm" / "llama-cpp" / None)."""
+        return self._backend
+
+    def available(self) -> bool:
+        """True when a real embedding backend can be loaded."""
+        if self._model is not None:
+            return True
+        try:
+            import sentence_transformers  # noqa: F401
+
+            return True
+        except ImportError:
+            pass
+        if self._llama_cls is not None:
+            return True
+        try:
+            import llama_cpp  # noqa: F401
+
+            from .llm import find_model
+
+            return find_model() is not None
+        except ImportError:
+            return False
+
+    def load(self) -> bool:
+        """Load the model (once). Returns success."""
+        if self._model is not None:
+            return True
+        try:
+            from sentence_transformers import SentenceTransformer
+
+            # local_files_only: a voice query must never trigger a
+            # silent ~80 MB model download (that stall is what made a
+            # notes question take ~30 s when the weights were missing).
+            # The model is a setup-time download; when it is not on
+            # disk yet, the llama-cpp fallback below is used instead.
+            self._model = SentenceTransformer(
+                self.model_name, cache_folder=self.cache_dir,
+                local_files_only=True)
+            self.dim = int(self._model.get_sentence_embedding_dimension())
+            self._backend = "minilm"
+            return True
+        except ImportError:
+            pass
+        except (OSError, ValueError, RuntimeError):
+            # A broken download / corrupt cache must not crash the
+            # caller; the llama-cpp fallback is tried next. (Typed on
+            # purpose: tests/test_wave6.py forbids bare `except
+            # Exception` in this module.)
+            self._model = None
+        try:
+            from .llm import find_model
+
+            path = find_model()
+            if path is None:
+                return False
+            cls = self._llama_cls
+            if cls is None:
+                from llama_cpp import Llama
+
+                cls = Llama
+            self._model = cls(model_path=path, n_ctx=512, embedding=True,
+                              verbose=False)
+            self.dim = 1536  # Qwen2.5-1.5B hidden size
+            self._backend = "llama-cpp"
+            return True
+        except (OSError, ValueError, RuntimeError):
+            # Bad model path / unloadable GGUF: report unavailable
+            # instead of crashing the caller. Typed on purpose (see
+            # above); anything else propagates as a real bug.
+            self._model = None
+            return False
+
+    def embed_one(self, text: str) -> list[float] | None:
+        """One L2-normalized embedding, or None when unavailable."""
+        if not self.load():
+            return None
+        if self._backend == "minilm":
+            vec = self._model.encode(
+                [text or ""], normalize_embeddings=True)[0]
+            return [float(v) for v in vec]
+        result = self._model.embed(text or "")
+        # llama-cpp's embed() returns one vector for a string input
+        # when the model pools (MEAN/CLS) — but one vector PER TOKEN
+        # when it does not pool, and Qwen is a causal LM (pooling
+        # NONE), so the usual return is [[token vectors...]]. Mean-pool
+        # the token vectors into one; a single vector is used as-is.
+        # (The first measurement run crashed here with TypeError:
+        # float() on a list, because the code read the token-vector
+        # list as the vector itself.)
+        if result and isinstance(result[0], (list, tuple)):
+            vec = [sum(tok[i] for tok in result) / len(result)
+                   for i in range(len(result[0]))]
+        else:
+            vec = [float(v) for v in result]
+        norm = math.sqrt(sum(v * v for v in vec))
+        if norm == 0.0:
+            return vec
+        return [v / norm for v in vec]
+
+    def embed_many(self, texts: list[str]) -> list[list[float] | None]:
+        """Embeddings for a batch (None entries when unavailable)."""
+        if not self.load():
+            return [None] * len(texts)
+        if self._backend == "minilm":
+            vecs = self._model.encode(
+                [t or "" for t in texts], normalize_embeddings=True)
+            return [[float(v) for v in vec] for vec in vecs]
+        return [self.embed_one(t) for t in texts]
+
+
+def _pack(vec: list[float]) -> bytes:
+    return struct.pack(f"<{len(vec)}f", *vec)
+
+
+def _unpack(blob: bytes) -> list[float]:
+    count = len(blob) // 4
+    return list(struct.unpack(f"<{count}f", blob[: count * 4]))
+
+
+class VectorMemory:
+    """Vector-search long-term memory over the store (A2.3).
+
+    Embeddings live in ``memory_embeddings`` (one row per memory,
+    keyed by memory id + model name). :meth:`search` ranks live
+    memories by cosine similarity to the query embedding; memories
+    without an embedding are indexed lazily on first search.
+    """
+
+    def __init__(self, store, embedder: RealEmbedder | None = None):
+        self.store = store
+        self.embedder = embedder or RealEmbedder()
+        self.store.conn.execute(
+            "CREATE TABLE IF NOT EXISTS memory_embeddings ("
+            " memory_id INTEGER PRIMARY KEY, model TEXT NOT NULL,"
+            " dim INTEGER NOT NULL, vector BLOB NOT NULL,"
+            " FOREIGN KEY(memory_id) REFERENCES memories(id))"
+        )
+        self.store.conn.commit()
+
+    @property
+    def model(self) -> str:
+        return self.embedder.model_name
+
+    def index(self, memory_id: int, text: str) -> bool:
+        """Embed one memory now. False when no model is available."""
+        vec = self.embedder.embed_one(text)
+        if vec is None:
+            return False
+        self.store.conn.execute(
+            "INSERT INTO memory_embeddings(memory_id, model, dim, vector)"
+            " VALUES (?, ?, ?, ?) ON CONFLICT(memory_id) DO UPDATE SET"
+            " model = excluded.model, dim = excluded.dim,"
+            " vector = excluded.vector",
+            (memory_id, self.model, len(vec), _pack(vec)),
+        )
+        self.store.conn.commit()
+        return True
+
+    def index_all(self) -> int:
+        """Embed every live memory missing an embedding. Returns count."""
+        rows = self.store.conn.execute(
+            "SELECT m.id, m.text FROM memories m"
+            " LEFT JOIN memory_embeddings e ON e.memory_id = m.id"
+            " WHERE m.superseded_by IS NULL AND e.memory_id IS NULL"
+        ).fetchall()
+        indexed = 0
+        for row in rows:
+            if self.index(row["id"], row["text"]):
+                indexed += 1
+        return indexed
+
+    def search(self, query: str, top_k: int = 5) -> list[dict]:
+        """Top-k live memories by embedding similarity to ``query``.
+
+        Returns ``[]`` when no model is available (the caller falls
+        back to the hashed baseline and says so). Each row carries
+        ``similarity`` (cosine, higher is better).
+        """
+        query_vec = self.embedder.embed_one(query)
+        if query_vec is None:
+            return []
+        self.index_all()
+        rows = self.store.conn.execute(
+            "SELECT m.id, m.category, m.text, m.source, m.confidence,"
+            " e.vector FROM memories m"
+            " JOIN memory_embeddings e ON e.memory_id = m.id"
+            " WHERE m.superseded_by IS NULL"
+        ).fetchall()
+        scored = []
+        for row in rows:
+            vec = _unpack(row["vector"])
+            if len(vec) != len(query_vec):
+                continue
+            scored.append({
+                "id": row["id"], "category": row["category"],
+                "text": row["text"], "source": row["source"],
+                "confidence": row["confidence"],
+                "similarity": round(cosine(query_vec, vec), 4),
+            })
+        scored.sort(key=lambda r: r["similarity"], reverse=True)
+        return scored[:top_k]

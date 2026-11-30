@@ -25,12 +25,16 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sqlite3
 import time
 
 from .knowledge import profile_dir
 
-SCHEMA_VERSION = 1
+#: Phase 2 (A2.11): v2 adds ``deadlines.kind`` ("assignment" /
+#: "exam") so the store can tell an exam date from an assignment —
+#: the JSON format already distinguished them.
+SCHEMA_VERSION = 2
 DB_FILENAME = "peter.db"
 
 #: Legacy JSON files the migration looks for (project root first,
@@ -65,7 +69,8 @@ CREATE TABLE IF NOT EXISTS expenses (
 CREATE TABLE IF NOT EXISTS deadlines (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     title TEXT NOT NULL, due TEXT NOT NULL,
-    created_at TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0);
+    created_at TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0,
+    kind TEXT NOT NULL DEFAULT 'assignment');
 CREATE TABLE IF NOT EXISTS habits (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL UNIQUE, streak INTEGER NOT NULL DEFAULT 0,
@@ -110,6 +115,35 @@ CREATE TABLE IF NOT EXISTS jobs (
 """
 
 
+def table_has_rows(store: "PeterStore", table: str) -> bool:
+    """True when ``table`` has at least one row (Phase 2, A2.11).
+
+    The migrated readers use the store only once it actually holds
+    that domain's rows (or the JSON file is gone); before migration
+    the JSON file stays authoritative, so no data is ever stranded.
+
+    A missing table (e.g. a v1 database opened before its migration)
+    is simply "no rows", not an error — checked via ``sqlite_master``
+    so no exception is needed for the normal case. Only a genuine
+    database error (``sqlite3.Error``) falls through to False.
+    """
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", table or ""):
+        return False
+    try:
+        exists = store.conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+            (table,),
+        ).fetchone()
+        if exists is None:
+            return False
+        return (
+            store.conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            > 0
+        )
+    except sqlite3.Error:
+        return False
+
+
 def default_db_path() -> str:
     """``<profile dir>/peter.db`` (``PETER_DB_PATH`` overrides, for tests)."""
     override = os.environ.get("PETER_DB_PATH")
@@ -139,7 +173,30 @@ class PeterStore:
             "INSERT OR IGNORE INTO meta(key, value) VALUES ('schema_version', ?)",
             (str(SCHEMA_VERSION),),
         )
+        self._migrate_schema()
         self.conn.commit()
+
+    def _migrate_schema(self) -> None:
+        """Bring an existing database up to :data:`SCHEMA_VERSION`.
+
+        v1 -> v2: add ``deadlines.kind``. ``ALTER TABLE`` is a no-op
+        when the column already exists, so opening a v2 database
+        twice is safe, and a v1 database keeps all its rows.
+        """
+        columns = [
+            row[1]
+            for row in self.conn.execute("PRAGMA table_info(deadlines)")
+        ]
+        if "kind" not in columns:
+            self.conn.execute(
+                "ALTER TABLE deadlines ADD COLUMN kind TEXT "
+                "NOT NULL DEFAULT 'assignment'"
+            )
+        self.conn.execute(
+            "INSERT INTO meta(key, value) VALUES ('schema_version', ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (str(SCHEMA_VERSION),),
+        )
 
     def close(self) -> None:
         self.conn.close()
@@ -328,9 +385,11 @@ def _typed_import(store: PeterStore, filename: str, data) -> int:
         for d in data:
             if isinstance(d, dict):
                 conn.execute(
-                    "INSERT INTO deadlines(title, due, created_at) VALUES (?, ?, ?)",
+                    "INSERT INTO deadlines(title, due, created_at, kind) "
+                    "VALUES (?, ?, ?, ?)",
                     (str(d.get("title", d.get("text", ""))),
-                     str(d.get("due", d.get("date", ""))), _now()))
+                     str(d.get("due", d.get("date", ""))), _now(),
+                     str(d.get("kind", "assignment"))))
         return len(data)
     if filename == "schedules.json" and isinstance(data, list):
         for s in data:

@@ -36,27 +36,49 @@ sys.path.insert(0, ROOT)
 from evals.battery import measure_during  # noqa: E402
 from peter import skills  # noqa: E402
 from peter.assistant import Assistant  # noqa: E402
-from peter.features import translate_bhojpuri, translate_hindi  # noqa: E402
+from peter.features import translate_bhojpuri  # noqa: E402
 from peter.grounding import is_personal_question  # noqa: E402
 from peter.injection import contains_instruction  # noqa: E402
 from peter.router import route  # noqa: E402
 
 #: Legacy handler function name -> declarative tool name.
+#: Phase 2 (A2.2): the registry grew 9 -> 42 tools, so every migrated
+#: handler maps here; a prompt the confidence router abstains on still
+#: scores the same tool through the legacy fallback.
 _HANDLER_TO_TOOL = {
     "tell_time": "time", "tell_date": "date", "weather": "weather",
     "joke": "joke", "hello": "hello", "introduce": "introduce",
     "about_user": "about_user", "wiki": "wiki", "stop": "stop",
     "stop_talking": "stop",
+    "set_timer": "timer", "set_alarm": "alarm", "news": "news",
+    "convert": "convert", "dictionary": "dictionary", "quote": "quote",
+    "open_file_by_name": "open_file", "remember": "remember",
+    "recall": "recall", "help_command": "help",
+    "show_history": "history", "list_reminders": "reminders",
+    "schedule_reminder": "schedule_reminder",
+    "speed_test": "speed_test", "brightness": "brightness",
+    "directions": "directions", "translate": "translate",
+    "cricket": "cricket", "wifi_status": "wifi",
+    "search_my_notes": "search_notes", "expenses_handler": "expenses",
+    "deadline_add": "deadline_add", "deadline_list": "deadlines_list",
+    "habits_list": "habits_list", "habit_add": "habit_add",
+    "diary_today": "diary", "quiz_mode": "quiz",
+    "call_contact": "call", "system_status": "system_status",
+    "take_note": "take_note", "morning_briefing": "morning_briefing",
+    "train_status": "train", "change_voice": "change_voice",
 }
 
 
 def pipeline_tool(prompt: dict) -> str | None:
     """The tool ``Assistant._handle_inner`` would run for this prompt.
 
-    Mirrors the pipeline order: translation, arithmetic, router,
+    Mirrors the pipeline order: Hinglish normalization (Phase 2,
+    A2.10 — supersedes plain translate_hindi), arithmetic, router,
     legacy fallback (wiki skipped for personal questions).
     """
-    query = translate_hindi(prompt["prompt"].lower())
+    from peter.hinglish import normalize as _normalize_hinglish
+
+    query = _normalize_hinglish(prompt["prompt"].lower())
     if prompt.get("lang") == "bho":
         query = translate_bhojpuri(query)
     if "calculate" in query or Assistant._is_arithmetic(query):
@@ -89,7 +111,9 @@ def score_prompt(prompt: dict) -> dict:
     elif kind == "ambiguous":
         # The router must abstain on a two-way query; the legacy
         # order decides it, so a confident guess here is a failure.
-        query = translate_hindi(prompt["prompt"].lower())
+        from peter.hinglish import normalize as _normalize_hinglish
+
+        query = _normalize_hinglish(prompt["prompt"].lower())
         if prompt.get("lang") == "bho":
             query = translate_bhojpuri(query)
         result = route(query)

@@ -5671,10 +5671,16 @@ class AndroidAssistant:
     def llm(self):
         """Lazily built on-device LLM (None when no model/backend).
 
+        Also None when the LLM is off (``llm_enabled`` False), for the
+        same reason as the laptop ``Assistant.llm``: callers that ask
+        for the LLM object directly must not bypass the flag.
+
         Imports the shared peter.llm module from the repo root; the
         model file (~/.peter/models/) is only opened on first use, so
         starting Peter stays fast.
         """
+        if not getattr(self, "llm_enabled", True):
+            return None
         if self._llm is None:
             try:
                 root = self._repo_root()
