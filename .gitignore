@@ -58,6 +58,13 @@ android-app/**/*.apk
 # (models/hey-peter.onnx.b64); the decoded binary models/hey-peter.onnx
 # is a local-only build artifact, never pushed.
 models/hey-peter.onnx
+# v3.6.0 local-only files (dashboard token, routine learning).
+# dashboard_token is the per-install secret for POST /command;
+# routine_patterns.json / routine_learning.json hold what Peter
+# learned about Alex's routine — never commit or push these.
+dashboard_token
+routine_patterns.json
+routine_learning.json
 # Decoded launcher icon PNGs (android-app): the shipped form is the
 # base64 text in app/src/main/res-icons/; the PNGs are rebuilt by
 # tools/decode-icons.sh (or the Gradle decodeIcons task).

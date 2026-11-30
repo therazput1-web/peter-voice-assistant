@@ -46,9 +46,14 @@ def _load(path: str, default):
 
 
 def _save(path: str, data) -> bool:
+    """Write the sync file (local-only: mode 0600, v3.6.0 A13)."""
     try:
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2, ensure_ascii=False)
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
         return True
     except OSError:
         return False

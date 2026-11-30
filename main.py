@@ -93,6 +93,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Battery saver: wake word off, nudges off, short replies.",
     )
     parser.add_argument(
+        "--benchmark",
+        action="store_true",
+        help="Run the offline latency benchmark (fixed command list, "
+        "no microphone/network) and print the timing table.",
+    )
+    parser.add_argument(
         "--version", action="store_true", help="Print the version and exit."
     )
     parser.add_argument(
@@ -169,6 +175,17 @@ def main(argv=None) -> int:
             print("Usage: python main.py sync export [file] | sync import [file]")
             return 2
         return run_sync(args.sync_action, args.sync_file)
+    if args.benchmark:
+        # Offline latency harness (v3.6.0 A6): text mode, fixed
+        # command list, no microphone, no network, no model.
+        from peter.latency import format_benchmark, run_benchmark
+
+        setup_logging(PROJECT_ROOT)
+        config = Config.load(args.config)
+        assistant = Assistant(config, PROJECT_ROOT, text_mode=True)
+        rows = run_benchmark(assistant)
+        print(format_benchmark(rows))
+        return 0
     setup_logging(PROJECT_ROOT)
     config = Config.load(args.config)
     if args.lang:

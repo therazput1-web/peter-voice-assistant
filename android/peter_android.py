@@ -56,6 +56,8 @@ import difflib
 import email
 import email.header
 import email.utils
+import hashlib
+import hmac
 import imaplib
 import html
 import http.server
@@ -65,6 +67,7 @@ import math
 import os
 import random
 import re
+import secrets
 import shutil
 import socketserver
 import struct
@@ -77,7 +80,7 @@ import xml.etree.ElementTree as ET
 from logging.handlers import RotatingFileHandler
 from urllib.parse import quote_plus, urlencode
 
-__version__ = "3.5.0"
+__version__ = "3.6.0"
 __author__ = "Alex Sharma"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -166,6 +169,17 @@ STRINGS = {
         'goodbye': 'अलविदा, {name}। आपका दिन शुभ हो।',
         'goodbye_short': 'अलविदा, {name}।',
         'unknown': "माफ़ कीजिए, मैं समझ नहीं पाया। समय पूछकर देखें, या कहें 'YouTube खोलो'।",
+        'unknown_examples': "अभी भी समझ नहीं आया। इनमें से एक करके देखें: 'समय क्या है', 'मुज़फ़्फ़रपुर का मौसम', 'खर्चा 100 चाय', या 'what can you do'।",
+        'unknown_alternative': "आवाज़ से समझ नहीं आ रहा। आप टाइप करके भी कह सकते हैं, 'what can you do' कहकर सुन सकते हैं मैं क्या-क्या कर सकता हूँ, या डैशबोर्ड खोल सकते हैं।",
+        'routine_learned': 'ठीक है, मैं आपकी रूटीन सीखूँगा। अभी तक: {patterns}।',
+        'routine_no_history': 'सीखने के लिए अभी कोई हिस्ट्री नहीं है। कुछ देर Peter को इस्तेमाल करें, फिर दोबारा पूछें।',
+        'routine_patterns': 'आपकी रूटीन के बारे में मैंने यह सीखा है: {patterns}।',
+        'routine_none': "मैंने आपकी रूटीन के बारे में अभी कुछ नहीं सीखा। चालू करने के लिए कहें 'learn my routine'।",
+        'routine_forgotten': 'हो गया — मैंने आपकी रूटीन भुला दी।',
+        'data_kept': 'आपके बारे में मैं यह सब रखता हूँ, सब इसी डिवाइस पर: {items}।',
+        'wipe_confirm': "इससे मैं आपके बारे में सब कुछ डिलीट कर दूँगा — जो सिखाया, हिस्ट्री, खर्चा, हैबिट्स और रिमाइंडर। आपके नोट्स और टाइमटेबल रहेंगे। कन्फर्म करने के लिए कहें 'yes, delete everything', या कैंसिल के लिए कुछ और कहें।",
+        'wipe_done': 'हो गया। मैंने डिलीट किया: {deleted}।',
+        'wipe_nothing': 'डिलीट करने को कुछ नहीं था — मैं इनमें से कुछ रख ही नहीं रहा था।',
         'could_not_understand': 'माफ़ कीजिए, मैं रिकॉर्डिंग समझ नहीं पाया। कृपया दोबारा कोशिश करें।',
         'could_not_record': 'माफ़ कीजिए, मैं रिकॉर्ड नहीं कर पाया। माइक्रोफ़ोन की अनुमति जाँचें।',
         'no_internet': 'माफ़ कीजिए, इंटरनेट नहीं मिल रहा। आवाज़ पहचानने के लिए इंटरनेट चाहिए।',
@@ -195,6 +209,7 @@ STRINGS = {
         'brain_empty': 'मुझे आपके नोट्स में {topic} के बारे में कुछ नहीं मिला।',
         'brain_how': 'बताइए नोट्स में क्या देखूँ — जैसे: मेरे नोट्स में DBMS क्या है।',
         'brain_indexed': 'आपके नोट्स इंडेक्स हो गए: {files} फाइलों से {chunks} टुकड़े।',
+        'brain_scanned_pdf': "ध्यान दें: {files} स्कैन की हुई तस्वीर जैसी लगीं, जिनमें कोई टेक्स्ट नहीं था, इसलिए मैं उन्हें पढ़ नहीं पाया।",
         'brain_no_files': 'खोजने के लिए अभी मेरे पास कोई नोट्स नहीं हैं। {folder} में .txt, .md या .pdf फाइलें डालिए और कहिए: rebuild my notes।',
         'introduce': 'मैं पीटर हूँ, इस फोन पर आपका पर्सनल वॉइस असिस्टेंट। मुझे {name} के लिए बनाया गया है।',
         'thanks': 'आपका स्वागत है।',
@@ -570,6 +585,17 @@ STRINGS = {
         'goodbye': 'Goodbye, {name}. Have a great day.',
         'goodbye_short': 'Goodbye, {name}.',
         'unknown': 'Sorry, I did not understand that. Try asking for the time, or say open YouTube.',
+        'unknown_examples': "I still did not get that. Try one of these: 'what is the time', 'weather in Example Town', 'kharcha 100 chai', or 'what can you do'.",
+        'unknown_alternative': "I am not getting this by voice. You can type it instead, say 'what can you do' to hear what I can do, or open the dashboard.",
+        'routine_learned': 'Okay, I will learn your routine. So far: {patterns}.',
+        'routine_no_history': 'There is no history to learn from yet. Use Peter for a while, then ask again.',
+        'routine_patterns': "Here is what I have learned about your routine: {patterns}.",
+        'routine_none': "I have not learned anything about your routine yet. Say 'learn my routine' to turn it on.",
+        'routine_forgotten': 'Done — I forgot your routine patterns.',
+        'data_kept': 'Here is what I keep about you, all on this device: {items}.',
+        'wipe_confirm': "This will delete everything I know about you — what you taught me, your history, expenses, habits and reminders. Your notes and timetable stay. Say 'yes, delete everything' to confirm, or anything else to cancel.",
+        'wipe_done': 'Done. I deleted: {deleted}.',
+        'wipe_nothing': 'Nothing to delete — I was not keeping any of that.',
         'could_not_understand': 'Sorry, I could not understand the recording. Please try again.',
         'could_not_record': 'Sorry, I could not record. Check the microphone permission.',
         'no_internet': 'Sorry, I could not reach the internet. Voice recognition needs internet.',
@@ -599,6 +625,7 @@ STRINGS = {
         'brain_empty': 'I did not find anything about {topic} in your notes.',
         'brain_how': 'Tell me what to look up in your notes — for example: mere notes me DBMS kya hai.',
         'brain_indexed': 'Your notes are indexed: {chunks} pieces from {files} files.',
+        'brain_scanned_pdf': "Note: {files} looked like scanned images with no text, so I could not read them.",
         'brain_no_files': 'I have no notes to search yet. Put .txt, .md or .pdf files in {folder} and say: rebuild my notes.',
         'introduce': 'I am Peter, your personal voice assistant on this phone. I was built for {name}.',
         'thanks': 'You are welcome, sir.',
@@ -974,6 +1001,17 @@ STRINGS = {
         'goodbye': 'Alvida, {name}. Tohar din shubh rahe.',
         'goodbye_short': 'Alvida, {name}.',
         'unknown': "Maaf kara, hum samajh na paili. Samay puchh ke dekha, ya kaha 'YouTube khola'.",
+        'unknown_examples': "Abhi le samajh na aail. E me se ek try kara: 'samay ka ba', 'Example Town ke mausam ka haal', 'kharcha 100 chai', ya 'what can you do'.",
+        'unknown_alternative': "Bol ke samajh na aawat ba. Tani type karke bol da, ya 'what can you do' kaha ke suna hum ka ka kar sakila, ya dashboard khol la.",
+        'routine_learned': 'Thik ba, hum tohar routine seekhab. Abhi le: {patterns}.',
+        'routine_no_history': 'Seekhe khatir abhi koi history naikhe. Kuch der Peter ke use kara, phir dobara puchha.',
+        'routine_patterns': 'Tohar routine ke baare me hum ee seekhle bani: {patterns}.',
+        'routine_none': "Hum tohar routine ke baare me abhi kuch na seekhle bani. Chalu kare khatir kaha 'learn my routine'.",
+        'routine_forgotten': 'Ho gail — hum tohar routine bhula daili.',
+        'data_kept': 'Tohare baare me hum ee sab rakhila, sab ee device par: {items}.',
+        'wipe_confirm': "Ee sab kuch delete kar dihi jo hum tohare baare me janila — jo sikhawla, history, kharcha, habits aur reminders. Tohar notes aur timetable rahi. Confirm kare khatir kaha 'yes, delete everything', ya cancel kare khatir kuch aur kaha.",
+        'wipe_done': 'Ho gail. Hum delete kar daili: {deleted}.',
+        'wipe_nothing': 'Delete kare khatir kuch naikhe — hum ee me se kuch rakhle hi na rahi.',
         'could_not_understand': 'Maaf kara, hum recording samajh na paili. Dobara koshish kara.',
         'could_not_record': 'Maaf kara, hum record na kar paili. Microphone ke anumati jaancha.',
         'no_internet': 'Maaf kara, internet na milal. Awaaz pehchaane khatir internet chahi.',
@@ -1003,6 +1041,7 @@ STRINGS = {
         'brain_empty': 'Humke tohar notes me {topic} ke baare me kuch na milal.',
         'brain_how': 'Batawa notes me ka dekhi — jaise: mere notes me DBMS kya hai.',
         'brain_indexed': 'Tohar notes index ho gail: {files} file se {chunks} tukda.',
+        'brain_scanned_pdf': "Dhyaan da: {files} scan kail tasveer jaisan lagal, okra me koi text na rahal, ee khatir hum okra ke padh na paili.",
         'brain_no_files': 'Khoje khatir abhi humra paas koi notes na ba. {folder} me .txt, .md ya .pdf file daala aur kaha: rebuild my notes.',
         'introduce': 'Hum Peter hain, ih phone par tohar personal voice assistant. Humke {name} khatir banawal gail ba.',
         'thanks': 'Tohar swagat ba.',
@@ -3567,6 +3606,9 @@ def check_answer(question: dict, given: str) -> bool:
 
     Accepts the option letter (a/b/c/d), the option number (1-4), or
     the option text itself (case-insensitive, substring either way).
+    A single letter only counts when it is the whole answer: "b"
+    alone means option B, but "b" inside "database..." must not
+    match (v3.6.0 A15 fix for the v3.4.0 quirk — mirrors peter/quiz.py).
     """
     given_norm = _quiz_normalise(given)
     if not given_norm:
@@ -3577,8 +3619,10 @@ def check_answer(question: dict, given: str) -> bool:
     correct_norm = _quiz_normalise(correct)
     letter = given_norm.split()[-1] if given_norm.split() else ""
     if len(letter) == 1 and letter in "abcd"[: len(options)]:
-        if ord(letter) - ord("a") == answer:
-            return True
+        if given_norm in (letter, f"option {letter}"):
+            if ord(letter) - ord("a") == answer:
+                return True
+            return False
     if given_norm.isdigit() or (
         given_norm.split()[-1].isdigit()
         and given_norm.replace("option", "").strip().isdigit()
@@ -3588,7 +3632,9 @@ def check_answer(question: dict, given: str) -> bool:
             return True
     if given_norm == correct_norm:
         return True
-    if given_norm in correct_norm or correct_norm in given_norm:
+    if len(given_norm) > 1 and (
+        given_norm in correct_norm or correct_norm in given_norm
+    ):
         return True
     return False
 
@@ -4700,6 +4746,18 @@ def vibrate(milliseconds: int = 200) -> None:
 # --- did-you-mean (mirror peter/suggest.py) --------------------------------
 
 SUGGEST_MIN_RATIO = 0.6
+#: Word-level matches need a stricter bar than whole phrases: difflib
+#: rewards substring containment, so "unknown" scores 0.73 against
+#: "know" and "fizzle" 0.80 against "file" — any three-word gibberish
+#: then "suggests" a real command, including destructive ones
+#: ("delete everything you know about me"). A real typo changes
+#: one or two letters, so the lengths stay within one: that guard
+#: plus ratio >= 0.75 keeps "tine" -> "time" (0.75) and "wether" ->
+#: "weather" (0.92) while gibberish suggests nothing.
+
+
+SUGGEST_MIN_WORD_RATIO = 0.75
+SUGGEST_MAX_WORD_LEN_DIFF = 1
 
 
 def _suggest_normalise(text: str) -> str:
@@ -4736,10 +4794,14 @@ def suggest_command(query: str, commands) -> str | None:
         return close[0]
     best: tuple[float, str] | None = None
     for word in query.split():
+        if len(word) < 3:
+            continue
         for phrase in phrases:
             for token in phrase.split():
+                if abs(len(word) - len(token)) > SUGGEST_MAX_WORD_LEN_DIFF:
+                    continue
                 ratio = difflib.SequenceMatcher(None, word, token).ratio()
-                if ratio >= SUGGEST_MIN_RATIO and (best is None or ratio > best[0]):
+                if ratio >= SUGGEST_MIN_WORD_RATIO and (best is None or ratio > best[0]):
                     best = (ratio, phrase)
     return best[1] if best else None
 
@@ -5833,6 +5895,60 @@ def collect_dashboard(getter) -> dict:
 MAX_COMMAND_LENGTH = 1000
 MAX_COMMAND_BODY = 64 * 1024
 
+#: Per-install dashboard token (v3.6.0, A8 — mirrors peter/dashboard.py):
+#: a random secret the APK must send as an ``X-Peter-Token`` header on
+#: POST /command. Local-only file in ~/.peter/, mode 0600, never in
+#: the repo. The phone and the laptop each have their own token file
+#: (same path on each device: ~/.peter/dashboard_token).
+DEFAULT_TOKEN_PATH = os.path.join(
+    os.path.expanduser("~"), ".peter", "dashboard_token"
+)
+TOKEN_HEADER = "X-Peter-Token"
+#: Rate limit: voice use is ~1 request per few seconds; anything over
+#: 10 requests/second from one client is abuse, not a user.
+RATE_LIMIT_PER_SECOND = 10
+RATE_LIMIT_WINDOW_S = 1.0
+
+
+def load_or_create_token(token_path: str | None = None) -> tuple[str, bool]:
+    """The per-install dashboard token, creating it on first run.
+
+    Returns (token, created). ``created`` is True only the first
+    time — the caller prints the token once then, so Alex can paste
+    it into the Peter app. The file is mode 0600. ``token_path`` is
+    injectable for tests (and honours ``PETER_DASHBOARD_TOKEN_FILE``).
+    """
+    path = (
+        token_path
+        or os.environ.get("PETER_DASHBOARD_TOKEN_FILE", "")
+        or DEFAULT_TOKEN_PATH
+    )
+    try:
+        with open(path, encoding="utf-8") as f:
+            token = f.read().strip()
+        if token:
+            return token, False
+    except OSError:
+        pass
+    token = secrets.token_hex(32)
+    try:
+        parent = os.path.dirname(path)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(token + "\n")
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+    return token, True
+
+
+def _token_matches(provided: str | None, expected: str | None) -> bool:
+    """Constant-time token check; False when either side is missing."""
+    if not provided or not expected:
+        return False
+    return hmac.compare_digest(provided.strip(), expected.strip())
+
 
 def parse_command_body(body: bytes) -> str:
     """Parse a POST /command body. Returns the command text.
@@ -5857,7 +5973,8 @@ def parse_command_body(body: bytes) -> str:
     return text
 
 
-def make_dashboard_handler(getter, command_handler=None):
+def make_dashboard_handler(getter, command_handler=None, token=None,
+                           rate_limit_per_second: int = RATE_LIMIT_PER_SECOND):
     """An http.server handler class serving the dashboard page.
 
     ``command_handler`` (v3.5.0) is an optional ``text -> reply``
@@ -5866,9 +5983,19 @@ def make_dashboard_handler(getter, command_handler=None):
     and follow-up questions short-circuited (no microphone over
     HTTP). When it is None, POST /command answers 503: the page
     stays read-only and the endpoint is simply not enabled.
+
+    ``token`` (v3.6.0, A8): when given, POST /command requires the
+    ``X-Peter-Token`` header to match it, else 401 — and never
+    accepts an unauthenticated request once a token exists. GET /
+    stays public (it is only a status page). Requests over
+    ``rate_limit_per_second`` per second from one client get 429.
+    Mirrors ``peter/dashboard.py`` on the laptop.
     """
 
     class DashboardHandler(http.server.BaseHTTPRequestHandler):
+        _request_times: list[float] = []
+        _rate_lock = threading.Lock()
+
         def do_GET(self):  # noqa: N802 - stdlib name
             if self.path not in ("/", "/index.html"):
                 self.send_error(404, "Not found")
@@ -5880,6 +6007,22 @@ def make_dashboard_handler(getter, command_handler=None):
             self.end_headers()
             self.wfile.write(page)
 
+        def _rate_limited(self) -> bool:
+            # State lives on the CLASS (one per server): assigning to
+            # self._request_times would create a fresh per-connection
+            # list and the limiter would never fire (v3.6.0 A8 fix).
+            now = time.monotonic()
+            cls = type(self)
+            with cls._rate_lock:
+                cls._request_times = [
+                    t for t in cls._request_times
+                    if now - t < RATE_LIMIT_WINDOW_S
+                ]
+                if len(cls._request_times) >= rate_limit_per_second:
+                    return True
+                cls._request_times.append(now)
+                return False
+
         def do_POST(self):  # noqa: N802 - stdlib name
             if self.path != "/command":
                 self.send_error(404, "Not found")
@@ -5887,6 +6030,22 @@ def make_dashboard_handler(getter, command_handler=None):
             if command_handler is None:
                 self._send_json(503, {"error": "command endpoint is not enabled"})
                 return
+            if self._rate_limited():
+                self._send_json(429, {"error": "too many requests"})
+                return
+            if token is not None:
+                provided = self.headers.get(TOKEN_HEADER)
+                if not _token_matches(provided, token):
+                    # Log the attempt, never the token value.
+                    log.warning(
+                        "dashboard: rejected unauthenticated /command from %s",
+                        self.client_address[0],
+                    )
+                    self._send_json(
+                        401,
+                        {"error": "unauthorised — X-Peter-Token header missing or wrong"},
+                    )
+                    return
             try:
                 length = int(self.headers.get("Content-Length") or 0)
             except ValueError:
@@ -5925,25 +6084,27 @@ class _DashboardServer(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
 
 
-def start_dashboard(getter, port: int = 0, command_handler=None):
+def start_dashboard(getter, port: int = 0, command_handler=None, token=None):
     """Start the dashboard server on 127.0.0.1. Returns (server, url).
 
     ``port=0`` picks a free port. The caller must keep the server
     alive (e.g. ``server.serve_forever()`` in a thread) for as long as
     the page should be up. ``command_handler`` enables POST /command
     (see :func:`make_dashboard_handler`); without it the endpoint
-    answers 503.
+    answers 503. ``token`` (v3.6.0) enables the X-Peter-Token check.
     """
     server = _DashboardServer(
-        ("127.0.0.1", port), make_dashboard_handler(getter, command_handler)
+        ("127.0.0.1", port),
+        make_dashboard_handler(getter, command_handler, token=token),
     )
     actual_port = server.server_address[1]
     return server, f"http://127.0.0.1:{actual_port}/"
 
 
-def serve_dashboard_in_background(getter, port: int = 0, command_handler=None):
+def serve_dashboard_in_background(getter, port: int = 0, command_handler=None,
+                                  token=None):
     """Start the dashboard in a daemon thread. Returns (server, url)."""
-    server, url = start_dashboard(getter, port, command_handler)
+    server, url = start_dashboard(getter, port, command_handler, token=token)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     return server, url
@@ -6053,6 +6214,8 @@ class AndroidAssistant:
         self._pomodoro: Pomodoro | None = None
         self._dashboard_server = None
         self._dashboard_url = ""
+        # v3.6.0 (A8): per-install dashboard token for POST /command.
+        self._dashboard_token = None
         # Last SMS read (in memory only, never logged or saved): "reply
         # <text>" answers this sender.
         self._last_sms_number = ""
@@ -6346,6 +6509,17 @@ class AndroidAssistant:
             info = wav_header_info(data)
             if info is None:
                 return None
+            try:
+                os.remove(converted)
+            except OSError:
+                pass
+        # v3.6.0 (A13): the transient recording is deleted as soon as
+        # it is read — enrolment/verification audio must not linger
+        # on disk after the embedding is computed.
+        try:
+            os.remove(REC_PATH)
+        except OSError:
+            pass
         sample_rate, sample_width, channels = info
         pcm = data[44:]
         return resample_pcm_16k(pcm, sample_rate, channels, sample_width)
@@ -6387,9 +6561,23 @@ class AndroidAssistant:
         return None
 
     def start_web_dashboard(self) -> str:
-        """Start the read-only localhost dashboard; return its URL."""
+        """Start the read-only localhost dashboard; return its URL.
+
+        v3.6.0 (A8): POST /command now needs the per-install token
+        (``~/.peter/dashboard_token``, mode 0600). The token is
+        created on first run and printed ONCE to the console so Alex
+        can paste it into the Peter app — it is never written to the
+        log. ``self._dashboard_token`` holds it for the session.
+        """
         if self._dashboard_server is not None:
             return self._dashboard_url
+        token, created = load_or_create_token()
+        self._dashboard_token = token
+        if created:
+            print(
+                "Dashboard token (paste it once into the Peter app's "
+                f"server settings): {token}"
+            )
         try:
             server, url = serve_dashboard_in_background(
                 self._dashboard_getter,
@@ -6399,6 +6587,7 @@ class AndroidAssistant:
                 # questions short-circuited (no microphone over HTTP).
                 # This is the entry point the Peter APK talks to.
                 command_handler=self.telegram_reply,
+                token=token,
             )
         except OSError:
             # Port busy — take any free port instead.
@@ -6406,6 +6595,7 @@ class AndroidAssistant:
                 self._dashboard_getter,
                 port=0,
                 command_handler=self.telegram_reply,
+                token=token,
             )
         self._dashboard_server = server
         self._dashboard_url = url
@@ -7621,6 +7811,10 @@ def rebuild_second_brain(ctx, query):
             files=stats["files"],
         )
     )
+    if stats.get("scanned_pdf"):
+        ctx.say(
+            ctx._msg("brain_scanned_pdf", files=", ".join(stats["scanned_pdf"]))
+        )
 
 
 @command(

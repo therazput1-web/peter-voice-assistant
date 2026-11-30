@@ -128,4 +128,16 @@
             android:text="Save" />
     </LinearLayout>
 
+    <!-- Dashboard token (v3.6.0): Peter's server only answers commands
+         with the per-install token. Peter prints it once when the
+         dashboard starts; paste it here and tap Save. -->
+    <EditText
+        android:id="@+id/tokenInput"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:hint="Dashboard token (from Peter's first dashboard start)"
+        android:inputType="textPassword"
+        android:textSize="13sp" />
+
 </LinearLayout>

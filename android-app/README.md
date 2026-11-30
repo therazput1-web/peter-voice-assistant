@@ -18,6 +18,14 @@ only his face. It talks to Peter's local dashboard server over
      (`python peter_android.py --dashboard`, or say "web dashboard").
    - **Laptop:** `python main.py --dashboard` — the same endpoint
      works there; the APK talks to whichever device runs Peter.
+5. **Paste the dashboard token (v3.6.0).** On the first dashboard
+   start, Peter prints a per-install token once in the console and
+   saves it at `~/.peter/dashboard_token` (0600). Paste it into the
+   "Dashboard token" field in the app and tap **Save**. Without the
+   token, `POST /command` answers 401 and the app says the token is
+   wrong or missing. The token never leaves the device — it is just
+   the shared secret between Peter and his own app. If you lose it,
+   read it back with `cat ~/.peter/dashboard_token` in Termux.
 
 ## Use
 
@@ -32,6 +40,9 @@ only his face. It talks to Peter's local dashboard server over
 - **Server address:** default `http://127.0.0.1:8765` (Peter on this
   device). Change it only if Peter's dashboard runs on another port
   — the app always talks to a server on the same device.
+- **Dashboard token:** paste once (see Install step 5) and tap Save.
+  It is stored in the app's own preferences, never sent anywhere
+  except to Peter's server on this device.
 - **Status dot:** green = connected to Peter, red = not connected.
 
 ## v1 limits — read this before expecting more

@@ -228,7 +228,14 @@ def test_find_model_none_when_empty(tmp_path):
 
 
 def test_backend_available_false_without_llama_cpp():
-    # llama_cpp is not installed in this VM's system python.
+    # Only meaningful where llama_cpp is NOT installed. In this VM
+    # it is installed now (v3.6.0 A1 built it for the real-LLM bench),
+    # so the missing-backend path is covered by the injected-class
+    # test below instead.
+    import importlib.util
+
+    if importlib.util.find_spec("llama_cpp") is not None:
+        pytest.skip("llama_cpp is installed in this VM")
     assert backend_available() is False
 
 
@@ -324,6 +331,18 @@ def test_brain_build_indexes_files_notes_memory_quiz(brain_dir):
 
 
 def test_brain_pdf_skipped_without_reader(brain_dir):
+    # Only meaningful where no PDF reader is installed. In this VM
+    # pypdf is installed now (v3.6.0 A11), so the fixture PDF is
+    # read (and lands in scanned_pdf, since it is fake bytes with no
+    # text) instead of skipped. The with-reader behaviour is covered
+    # by tests/test_v36a.py (real text PDF indexed, blank PDF
+    # reported as scanned).
+    import importlib.util
+
+    if importlib.util.find_spec("pypdf") is not None or importlib.util.find_spec(
+        "PyPDF2"
+    ) is not None:
+        pytest.skip("a PDF reader is installed in this VM")
     brain, _files, _root = brain_dir
     stats = brain.build()
     assert "slides.pdf" in stats["skipped_pdf"]

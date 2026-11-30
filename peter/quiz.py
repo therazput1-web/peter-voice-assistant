@@ -83,7 +83,10 @@ def check_answer(question: dict, given: str) -> bool:
     """True when ``given`` matches the correct option.
 
     Accepts the option letter (a/b/c/d), the option number (1-4), or
-    the option text (case-insensitive, substring either way).
+    the option text (case-insensitive, substring either way). A
+    single letter only counts when it is the whole answer: "b" alone
+    means option B, but "b" inside "database..." must not match
+    (v3.6.0 A15 fix for the v3.4.0 quirk).
     """
     given_norm = _normalise(given)
     if not given_norm:
@@ -92,11 +95,14 @@ def check_answer(question: dict, given: str) -> bool:
     answer = question["answer"]
     correct = options[answer]
     correct_norm = _normalise(correct)
-    # Letter: "a" / "option b" / "b".
+    # Letter: "a" / "option b" / "b" — only when the whole answer is
+    # that letter (or "option <letter>").
     letter = given_norm.split()[-1] if given_norm.split() else ""
     if len(letter) == 1 and letter in "abcd"[: len(options)]:
-        if ord(letter) - ord("a") == answer:
-            return True
+        if given_norm in (letter, f"option {letter}"):
+            if ord(letter) - ord("a") == answer:
+                return True
+            return False
     # Number: "2" / "option 2".
     if given_norm.isdigit() or (
         given_norm.split()[-1].isdigit()
@@ -105,10 +111,13 @@ def check_answer(question: dict, given: str) -> bool:
         num = int(given_norm.split()[-1])
         if num - 1 == answer:
             return True
-    # Text: exact, or one contains the other.
+    # Text: exact, or one contains the other — but a single letter
+    # never matches by substring ("b" is not "database...").
     if given_norm == correct_norm:
         return True
-    if given_norm in correct_norm or correct_norm in given_norm:
+    if len(given_norm) > 1 and (
+        given_norm in correct_norm or correct_norm in given_norm
+    ):
         return True
     return False
 

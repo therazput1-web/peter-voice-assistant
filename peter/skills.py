@@ -769,6 +769,10 @@ def rebuild_second_brain(ctx, query):
             files=stats["files"],
         )
     )
+    if stats.get("scanned_pdf"):
+        ctx.say(
+            ctx.t("brain_scanned_pdf", files=", ".join(stats["scanned_pdf"]))
+        )
 
 
 @command(
@@ -797,6 +801,127 @@ def search_second_brain(ctx, query):
         ctx.say(ctx.t("brain_empty", topic=topic))
         return
     ctx.say(ctx.t("brain_found", sources=", ".join(sources), answer=answer))
+
+
+# ------------------------------------------------------------- routine learning + data (v3.6.0, A9)
+
+_WIPE_CONFIRM_PHRASES = (
+    "yes, delete everything",
+    "yes delete everything",
+    "confirm delete everything",
+)
+
+
+@command(
+    ["learn my routine", "learn my routines", "seekh meri routine"],
+    "Opt in to routine learning from your command history",
+)
+def learn_my_routine(ctx, query):
+    """Opt in + build the patterns from history.json (local only)."""
+    from .routine import (
+        ROUTINE_LEARNING_FILE,
+        ROUTINE_PATTERNS_FILE,
+        format_patterns,
+        learn_routines,
+        save_patterns,
+        set_learning_opt_in,
+    )
+
+    root = ctx.project_root
+    set_learning_opt_in(os.path.join(root, ROUTINE_LEARNING_FILE), True)
+    history = load_json_file(os.path.join(root, HISTORY_FILE))
+    patterns = learn_routines(history if isinstance(history, list) else [])
+    if not patterns:
+        ctx.say(ctx.t("routine_no_history"))
+        return
+    save_patterns(os.path.join(root, ROUTINE_PATTERNS_FILE), patterns)
+    ctx.say(ctx.t("routine_learned", patterns=format_patterns(patterns)))
+
+
+@command(
+    ["what have you learned about my routine",
+     "what did you learn about my routine", "my routine patterns"],
+    "Show the routine patterns Peter learned",
+)
+def show_routine(ctx, query):
+    """Read the learned patterns back (or say none exist yet)."""
+    from .routine import ROUTINE_PATTERNS_FILE, format_patterns, load_patterns
+
+    patterns = load_patterns(os.path.join(ctx.project_root, ROUTINE_PATTERNS_FILE))
+    if not patterns:
+        ctx.say(ctx.t("routine_none"))
+        return
+    ctx.say(ctx.t("routine_patterns", patterns=format_patterns(patterns)))
+
+
+@command(
+    ["forget my routine", "forget my routines", "bhool jao meri routine"],
+    "Delete the learned routine patterns",
+)
+def forget_routine(ctx, query):
+    """Delete patterns + opt-out. The history itself is untouched."""
+    from .routine import ROUTINE_LEARNING_FILE, ROUTINE_PATTERNS_FILE
+
+    root = ctx.project_root
+    for name in (ROUTINE_PATTERNS_FILE, ROUTINE_LEARNING_FILE):
+        try:
+            os.remove(os.path.join(root, name))
+        except OSError:
+            pass
+    ctx.say(ctx.t("routine_forgotten"))
+
+
+@command(
+    ["what data do you keep", "what do you keep about me",
+     "what data do you have about me"],
+    "List the local files Peter keeps about you",
+)
+def data_kept(ctx, query):
+    """The data inventory: file + what it holds, only what exists."""
+    from .routine import data_inventory
+
+    items = [
+        f"{entry['file']} ({entry['holds']})"
+        for entry in data_inventory(ctx.project_root)
+        if entry["exists"]
+    ]
+    if not items:
+        ctx.say(ctx.t("wipe_nothing"))
+        return
+    ctx.say(ctx.t("data_kept", items="; ".join(items)))
+
+
+@command(
+    ["delete everything you know about me", "delete all my data",
+     "forget everything about me"],
+    "Delete everything Peter knows about you (asks twice)",
+)
+def delete_everything(ctx, query):
+    """First half of the double-confirmed wipe: arm it, do not delete."""
+    ctx._pending_wipe = True  # noqa: SLF001 - the confirm step reads it
+    ctx.say(ctx.t("wipe_confirm"))
+
+
+@command(
+    ["yes, delete everything", "yes delete everything",
+     "confirm delete everything"],
+    "Confirm deleting everything Peter knows about you",
+)
+def confirm_delete_everything(ctx, query):
+    """Second half: wipe only when the first half armed it."""
+    if not getattr(ctx, "_pending_wipe", False):
+        # "yes, delete everything" with nothing armed is not a wipe.
+        ctx.say(ctx.t("wipe_confirm"))
+        ctx._pending_wipe = True  # noqa: SLF001 - arming for the next yes
+        return
+    from .routine import wipe_data
+
+    ctx._pending_wipe = False  # noqa: SLF001
+    deleted = wipe_data(ctx.project_root)
+    if not deleted:
+        ctx.say(ctx.t("wipe_nothing"))
+        return
+    ctx.say(ctx.t("wipe_done", deleted=", ".join(deleted)))
 
 
 @command(["stop talking", "be quiet", "quiet"], "Stop Peter mid-sentence")

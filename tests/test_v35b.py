@@ -39,11 +39,14 @@ def _getter(key):
     }.get(key)
 
 
-def _post(url, payload, raw=None):
+def _post(url, payload, raw=None, headers=None):
     """POST to ``url``; returns (status, parsed JSON body)."""
     data = raw if raw is not None else json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
-        url, data=data, headers={"Content-Type": "application/json"}, method="POST"
+        url,
+        data=data,
+        headers={"Content-Type": "application/json", **(headers or {})},
+        method="POST",
     )
     try:
         with urllib.request.urlopen(req, timeout=5) as resp:
@@ -178,8 +181,16 @@ def test_laptop_real_assistant_command(tmp_path):
     assistant = Assistant(Config.load(None), str(tmp_path), text_mode=True)
     url = assistant.start_web_dashboard()
     assert url.startswith("http://127.0.0.1:")
+    token = assistant._dashboard_token
+    assert token and len(token) == 64
+    headers = {dashboard.TOKEN_HEADER: token}
     try:
-        status, body = _post(url + "command", {"text": "calculate 45 * 12"})
+        # v3.6.0 (A8): no token -> 401, even for a real Assistant.
+        status, _body = _post(url + "command", {"text": "calculate 45 * 12"})
+        assert status == 401
+        status, body = _post(
+            url + "command", {"text": "calculate 45 * 12"}, headers=headers
+        )
         assert status == 200
         assert "540" in body["reply"]
         status, page = _get(url)
@@ -233,8 +244,15 @@ def test_phone_real_assistant_command():
     assistant = ja.AndroidAssistant(text_mode=True, lang="en")
     url = assistant.start_web_dashboard()
     assert url.startswith("http://127.0.0.1:")
+    token = assistant._dashboard_token
+    assert token and len(token) == 64
+    headers = {ja.TOKEN_HEADER: token}
     try:
-        status, body = _post(url + "command", {"text": "calculate 45 * 12"})
+        status, _body = _post(url + "command", {"text": "calculate 45 * 12"})
+        assert status == 401
+        status, body = _post(
+            url + "command", {"text": "calculate 45 * 12"}, headers=headers
+        )
         assert status == 200
         assert "540" in body["reply"]
     finally:

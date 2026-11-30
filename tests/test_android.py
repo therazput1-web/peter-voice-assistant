@@ -1311,4 +1311,4 @@ def test_android_parser_flags():
     assert args.gemini is True
     assert args.wake_word is True
     assert ja.build_parser().parse_args([]).wake_word is False
-    assert ja.__version__ == "3.5.0"
+    assert ja.__version__ == "3.6.0"

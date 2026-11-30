@@ -14,6 +14,18 @@ from __future__ import annotations
 import difflib
 
 MIN_RATIO = 0.6
+#: Word-level matches need a stricter bar than whole phrases: difflib
+#: rewards substring containment, so "unknown" scores 0.73 against
+#: "know" and "fizzle" 0.80 against "file" — any three-word gibberish
+#: then "suggests" a real command, including destructive ones
+#: ("delete everything you know about me"). A real typo changes
+#: one or two letters, so the lengths stay within one: that guard
+#: plus ratio >= 0.75 keeps "tine" -> "time" (0.75) and "wether" ->
+#: "weather" (0.92) while gibberish suggests nothing.
+
+
+MIN_WORD_RATIO = 0.75
+MAX_WORD_LEN_DIFF = 1
 
 
 def _normalise(text: str) -> str:
@@ -47,11 +59,19 @@ def suggest_command(query: str, commands) -> str | None:
     if close:
         return close[0]
     # Word-level match ("wether" -> "weather", "tine" -> "time").
+    # Stricter than the whole-phrase cutoff: a typo is one or two
+    # changed letters, so the word and the token must be near the
+    # same length, or substring containment ("unknown" has "know"
+    # inside it) suggests nonsense — see MIN_WORD_RATIO above.
     best: tuple[float, str] | None = None
     for word in query.split():
+        if len(word) < 3:
+            continue
         for phrase in phrases:
             for token in phrase.split():
+                if abs(len(word) - len(token)) > MAX_WORD_LEN_DIFF:
+                    continue
                 ratio = difflib.SequenceMatcher(None, word, token).ratio()
-                if ratio >= MIN_RATIO and (best is None or ratio > best[0]):
+                if ratio >= MIN_WORD_RATIO and (best is None or ratio > best[0]):
                     best = (ratio, phrase)
     return best[1] if best else None

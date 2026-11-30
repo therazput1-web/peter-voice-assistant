@@ -51,11 +51,24 @@ and **never** pushed to the repo.
 - **Did you mean?** — an unrecognised command gets the closest known command suggested instead of a flat "I didn't understand"
 - **Expenses, study mode, deadlines** — "kharcha 100 chai" records an expense; "study mode" starts a 25-minute Pomodoro; "assignment dbms 10 december yaad rakhna" stores a deadline and the morning briefing lists it; "exam countdown" speaks the days left. All stored locally, never pushed
 - **Call contacts by name** — "call mom" looks the name up in a local `contacts.json` (see `contacts.example.json`) and shows the number (dialling is phone-only)
-- **Local web dashboard** — `python main.py --dashboard` serves a status page on 127.0.0.1 (version, language, reminders, expenses, deadlines, battery, recent commands) plus a `POST /command` endpoint the Android app uses to talk to Peter
+- **Local web dashboard** — `python main.py --dashboard` serves a status page on 127.0.0.1 (version, language, reminders, expenses, deadlines, battery, recent commands) plus a `POST /command` endpoint the Android app uses to talk to Peter. Since v3.6.0, `POST /command` needs the per-install token in `~/.peter/dashboard_token` (printed once on first dashboard start; paste it into the APK's token field — see `android-app/README.md`)
 - **Real Android app (APK v1)** — native Kotlin app in `android-app/`: mic tap-to-talk, conversation list, Android TTS replies, language setting, connection status. Talks to Peter over the local dashboard server — start Peter with `--dashboard` first. Delivered as a file for sideloading; see `android-app/README.md`
 - **Optional Piper voice** — `python main.py --tts piper` speaks with a natural Hindi voice (one-time ~63 MB voice download, see below); falls back to the normal voice when missing
 - **Optional speaker check (EXPERIMENTAL)** — "meri awaaz seekho" enrolls your voice; UPI, calls, SMS send and expense deletes then require the speaker to be you (WeSpeaker model, one-time ~26 MB download). Fails closed — model missing means the PIN gate instead, never auto-allow. The PIN remains the real protection
-- **Tested** — 516 tests pass, 3 skipped (`pytest`); every run is logged to `peter.log`
+- **Tested** — 595 tests pass, 3 skipped (`pytest`); every run is logged to `peter.log`
+
+## What's new in 3.6.0
+
+- **Real LLM inference, verified** — the on-device model now actually ran (prebuilt `llama-cli` + Qwen2.5-1.5B, 60 prompts, ~20 tok/s; the 0.5B model is too weak and echoes questions). 1.5B is the recommendation. See `scripts/bench_llm.py` and [CHANGELOG.md](CHANGELOG.md).
+- **Smarter answers** — second-brain notes + the last few turns now go into the LLM prompt, the LLM answers non-question input too, and it streams: the first sentence is spoken while the rest is still generating.
+- **Dashboard POST /command is now authenticated** — a per-install token (`~/.peter/dashboard_token`, printed once on first dashboard start). Paste it into the APK once. Rate-limited to ~10 requests/second.
+- **Privacy hardening** — passwords, PINs and OTPs are redacted from the log; local-only files are 0600; enrolment recordings are deleted after reading.
+- **Routine learning (opt-in)** — "learn my routine", "what have you learned about my routine", "what data do you keep", "delete everything you know about me" (double-confirmed).
+- **Hotword baseline measured** — "peter pan" scores 0.97 on the shipped TTS-trained model (it will wake Peter); retrain checklist in `docs/hotword-retrain-checklist.md`.
+- **Quiz fix + new banks** — a single letter counts only standalone ("b" no longer matches "database…"); OS and Data Structures banks added (10 questions each).
+- **Phone test checklist** — `docs/phone-test-v1.md` (install/run APK v1 on the Galaxy A15 5G).
+- **Function calling NOT shipped** — the 1.5B model emits valid JSON (10/10 parseable) but its argument values are not exact enough (8/10; chai filed as "tea" not "food"), and the same model invents personal facts. No fake function calling; the probe (`scripts/probe_json.py`) stays for re-testing later.
+- See [CHANGELOG.md](CHANGELOG.md) for the full list.
 
 ## What's new in 3.5.0
 
@@ -423,7 +436,12 @@ peter-voice-assistant/
 │                           #   alarms, habits, diary, nudges, Telegram,
 │                           #   YouTube, Gmail, battery saver, multi-turn)
 │   ├── test_v35a.py        # v3.5.0 AI brain tests (LLM + second brain)
-│   └── test_v35b.py        # v3.5.0 dashboard /command tests (laptop + phone)
+│   ├── test_v35b.py        # v3.5.0 dashboard /command tests (laptop + phone)
+│   ├── test_v36a.py        # v3.6.0 Bucket A tests (LLM quality, grounding,
+│   │                       #   streaming, latency, dashboard auth, recovery,
+│   │                       #   routines, SMS parser, second brain, quiz)
+│   └── test_privacy.py     # v3.6.0 privacy tests (repo secret grep,
+│                           #   log scrubbing, 0600 modes, WAV deletion)
 ├── config.json             # Your settings
 ├── config.example.json     # Template settings
 ├── requirements.txt        # Runtime dependencies

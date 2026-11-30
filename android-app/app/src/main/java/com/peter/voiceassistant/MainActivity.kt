@@ -44,6 +44,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     companion object {
         private const val PREFS = "peter_prefs"
         private const val KEY_SERVER = "server_url"
+        private const val KEY_TOKEN = "dashboard_token"
         private const val KEY_LANG = "language"
         private const val DEFAULT_SERVER = "http://127.0.0.1:8765"
         private const val REQ_MIC = 1
@@ -74,6 +75,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var micButton: Button
     private lateinit var langSpinner: Spinner
     private lateinit var serverInput: EditText
+    private lateinit var tokenInput: EditText
 
     private lateinit var adapter: ChatAdapter
     private var tts: TextToSpeech? = null
@@ -102,6 +104,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         micButton = findViewById(R.id.micButton)
         langSpinner = findViewById(R.id.langSpinner)
         serverInput = findViewById(R.id.serverInput)
+        tokenInput = findViewById(R.id.tokenInput)
 
         adapter = ChatAdapter(this, mutableListOf())
         chatList.adapter = adapter
@@ -109,6 +112,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         serverInput.setText(prefs.getString(KEY_SERVER, DEFAULT_SERVER))
+        tokenInput.setText(prefs.getString(KEY_TOKEN, ""))
 
         langSpinner.adapter = ArrayAdapter(
             this, android.R.layout.simple_spinner_dropdown_item, languages
@@ -146,7 +150,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 Toast.makeText(this, "Server address khaali hai", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            prefs.edit().putString(KEY_SERVER, url).apply()
+            val token = tokenInput.text.toString().trim()
+            prefs.edit()
+                .putString(KEY_SERVER, url)
+                .putString(KEY_TOKEN, token)
+                .apply()
             Toast.makeText(this, "Server saved", Toast.LENGTH_SHORT).show()
             checkConnection()
         }
@@ -201,6 +209,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         getSharedPreferences(PREFS, MODE_PRIVATE)
             .getString(KEY_SERVER, DEFAULT_SERVER) ?: DEFAULT_SERVER
 
+    /** The dashboard token, saved once from Peter's first dashboard start. */
+    private fun dashboardToken(): String? =
+        getSharedPreferences(PREFS, MODE_PRIVATE)
+            .getString(KEY_TOKEN, "")?.takeIf { it.isNotBlank() }
+
     private fun currentLanguage(): String =
         langSpinner.selectedItem?.toString() ?: "Hindi"
 
@@ -243,10 +256,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         val url = serverUrl()
         Thread {
-            val reply = PeterClient(url).sendCommand(text)
+            val client = PeterClient(url, dashboardToken())
+            val reply = client.sendCommand(text)
             runOnUiThread {
                 val answer = reply?.takeIf { it.isNotBlank() }
-                    ?: "Peter ne kuch jawab nahi diya."
+                    ?: if (client.lastHttpCode == 401) {
+                        "Token galat hai ya khaali hai — Peter ke dashboard " +
+                            "token ko neeche paste karo aur Save dabao. " +
+                            "Token Peter ke pehli baar --dashboard chalane par milta hai."
+                    } else {
+                        "Peter ne kuch jawab nahi diya."
+                    }
                 adapter.add(ChatMessage(false, answer))
                 chatList.setSelection(adapter.count - 1)
                 speak(answer)

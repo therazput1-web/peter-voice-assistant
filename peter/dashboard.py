@@ -22,14 +22,22 @@ on the same device can reach it.
 from __future__ import annotations
 
 import datetime
+import hashlib
+import hmac
 import html
 import http.server
 import json
+import logging
+import os
+import secrets
 import socketserver
 import threading
+import time
 
 from . import __version__
+from .privacy import write_private_file
 
+log = logging.getLogger(__name__)
 
 DASHBOARD_PORT = 8765
 
@@ -37,6 +45,54 @@ DASHBOARD_PORT = 8765
 # mistake (or abuse) and is rejected rather than routed to the handler.
 MAX_COMMAND_LENGTH = 1000
 MAX_COMMAND_BODY = 64 * 1024
+
+#: Per-install dashboard token (v3.6.0, A8): a random secret the APK
+#: must send as an ``X-Peter-Token`` header on POST /command. Without
+#: it, any app on the device could drive Peter over localhost.
+#: Local-only file, mode 0600, never in the repo.
+DEFAULT_TOKEN_PATH = os.path.join(
+    os.path.expanduser("~"), ".peter", "dashboard_token"
+)
+TOKEN_HEADER = "X-Peter-Token"
+#: Rate limit: voice use is ~1 request per few seconds; anything
+#: over 10 requests/second from one client is abuse, not a user.
+RATE_LIMIT_PER_SECOND = 10
+RATE_LIMIT_WINDOW_S = 1.0
+
+
+def load_or_create_token(token_path: str | None = None) -> tuple[str, bool]:
+    """The per-install dashboard token, creating it on first run.
+
+    Returns (token, created). ``created`` is True only the first time
+    — the caller prints the token once then, so Alex can paste it
+    into the Peter app. The file is mode 0600. ``token_path`` is
+    injectable for tests (and honours ``PETER_DASHBOARD_TOKEN_FILE``).
+    """
+    path = (
+        token_path
+        or os.environ.get("PETER_DASHBOARD_TOKEN_FILE", "")
+        or DEFAULT_TOKEN_PATH
+    )
+    try:
+        with open(path, encoding="utf-8") as f:
+            token = f.read().strip()
+        if token:
+            return token, False
+    except OSError:
+        pass
+    token = secrets.token_hex(32)
+    if write_private_file(path, token + "\n"):
+        return token, True
+    # Could not persist (read-only home?) — still return the token so
+    # this session works; the next start will make a new one.
+    return token, True
+
+
+def _token_matches(provided: str | None, expected: str | None) -> bool:
+    """Constant-time token check; False when either side is missing."""
+    if not provided or not expected:
+        return False
+    return hmac.compare_digest(provided.strip(), expected.strip())
 
 
 def parse_command_body(body: bytes) -> str:
@@ -131,7 +187,8 @@ def collect_dashboard(getter) -> dict:
     }
 
 
-def make_handler(getter, command_handler=None):
+def make_handler(getter, command_handler=None, token=None,
+                   rate_limit_per_second: int = RATE_LIMIT_PER_SECOND):
     """An http.server handler class serving the dashboard page.
 
     ``command_handler`` (v3.5.0) is an optional ``text -> reply``
@@ -140,9 +197,20 @@ def make_handler(getter, command_handler=None):
     and follow-up questions short-circuited (no microphone over
     HTTP). When it is None, POST /command answers 503: the page
     stays read-only and the endpoint is simply not enabled.
+
+    ``token`` (v3.6.0, A8): when given, POST /command requires the
+    ``X-Peter-Token`` header to match it, else 401 — and never
+    accepts an unauthenticated request once a token exists. GET /
+    stays public (it is only a status page). Requests over
+    ``rate_limit_per_second`` per second from one client get 429.
+    When ``token`` is None (tests that build a bare server), POST
+    /command stays open — the real Assistant always passes a token.
     """
 
     class DashboardHandler(http.server.BaseHTTPRequestHandler):
+        _request_times: list[float] = []
+        _rate_lock = threading.Lock()
+
         def do_GET(self):  # noqa: N802 - stdlib name
             if self.path not in ("/", "/index.html"):
                 self.send_error(404, "Not found")
@@ -154,6 +222,22 @@ def make_handler(getter, command_handler=None):
             self.end_headers()
             self.wfile.write(page)
 
+        def _rate_limited(self) -> bool:
+            # State lives on the CLASS (one per server): assigning to
+            # self._request_times would create a fresh per-connection
+            # list and the limiter would never fire (v3.6.0 A8 fix).
+            now = time.monotonic()
+            cls = type(self)
+            with cls._rate_lock:
+                cls._request_times = [
+                    t for t in cls._request_times
+                    if now - t < RATE_LIMIT_WINDOW_S
+                ]
+                if len(cls._request_times) >= rate_limit_per_second:
+                    return True
+                cls._request_times.append(now)
+                return False
+
         def do_POST(self):  # noqa: N802 - stdlib name
             if self.path != "/command":
                 self.send_error(404, "Not found")
@@ -161,6 +245,22 @@ def make_handler(getter, command_handler=None):
             if command_handler is None:
                 self._send_json(503, {"error": "command endpoint is not enabled"})
                 return
+            if self._rate_limited():
+                self._send_json(429, {"error": "too many requests"})
+                return
+            if token is not None:
+                provided = self.headers.get(TOKEN_HEADER)
+                if not _token_matches(provided, token):
+                    # Log the attempt, never the token value.
+                    log.warning(
+                        "dashboard: rejected unauthenticated /command from %s",
+                        self.client_address[0],
+                    )
+                    self._send_json(
+                        401,
+                        {"error": "unauthorised — X-Peter-Token header missing or wrong"},
+                    )
+                    return
             try:
                 length = int(self.headers.get("Content-Length") or 0)
             except ValueError:
@@ -199,22 +299,26 @@ class _Server(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
 
 
-def start_dashboard(getter, port: int = 0, command_handler=None):
+def start_dashboard(getter, port: int = 0, command_handler=None, token=None):
     """Start the dashboard server on 127.0.0.1. Returns (server, url).
 
     ``port=0`` picks a free port. The caller must keep the server
     alive (e.g. ``server.serve_forever()`` in a thread) for as long as
     the page should be up. ``command_handler`` enables POST /command
     (see :func:`make_handler`); without it the endpoint answers 503.
+    ``token`` (v3.6.0) enables the X-Peter-Token check on /command.
     """
-    server = _Server(("127.0.0.1", port), make_handler(getter, command_handler))
+    server = _Server(
+        ("127.0.0.1", port),
+        make_handler(getter, command_handler, token=token),
+    )
     actual_port = server.server_address[1]
     return server, f"http://127.0.0.1:{actual_port}/"
 
 
-def serve_in_background(getter, port: int = 0, command_handler=None):
+def serve_in_background(getter, port: int = 0, command_handler=None, token=None):
     """Start the dashboard in a daemon thread. Returns (server, url)."""
-    server, url = start_dashboard(getter, port, command_handler)
+    server, url = start_dashboard(getter, port, command_handler, token=token)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     return server, url

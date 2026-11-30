@@ -73,6 +73,16 @@ DEFAULT_SYSTEM_PROMPT = (
 )
 
 
+def build_prompt_for_bench(
+    user_text: str, system: str | None = None
+) -> str:
+    """ChatML prompt for a question (module-level, for bench scripts)."""
+    return CHAT_TEMPLATE.format(
+        system=system or DEFAULT_SYSTEM_PROMPT,
+        user=(user_text or "").strip(),
+    )
+
+
 def find_model(model_dir: str | None = None) -> str | None:
     """Path of a downloaded GGUF model, or None.
 
@@ -208,11 +218,39 @@ class LocalLLM:
             return False
         return True
 
-    def build_prompt(self, user_text: str, system: str | None = None) -> str:
-        """Wrap a question in the model's chat template."""
+    def build_prompt(
+        self,
+        user_text: str,
+        system: str | None = None,
+        grounding: str | None = None,
+        history: list[dict] | None = None,
+    ) -> str:
+        """Wrap a question in the model's chat template.
+
+        ``grounding`` is retrieved second-brain text (the user's own
+        notes) and ``history`` is the last few conversation turns —
+        both are prepended to the user message so the model answers
+        from Alex's notes and in context, instead of from nothing
+        (v3.6.0 A3). Either may be empty/None.
+        """
+        user = (user_text or "").strip()
+        parts = []
+        if grounding:
+            parts.append(
+                "Notes from Alex's own files (answer using these when "
+                f"they are relevant):\n{grounding}"
+            )
+        if history:
+            lines = []
+            for turn in history[-6:]:
+                role = "Alex" if turn.get("role") == "user" else "Peter"
+                lines.append(f"{role}: {turn.get('text', '')}")
+            if lines:
+                parts.append("Recent conversation:\n" + "\n".join(lines))
+        parts.append(user)
         return CHAT_TEMPLATE.format(
             system=system or DEFAULT_SYSTEM_PROMPT,
-            user=(user_text or "").strip(),
+            user="\n\n".join(parts),
         )
 
     def ask(
@@ -221,6 +259,8 @@ class LocalLLM:
         system: str | None = None,
         max_tokens: int = 256,
         temperature: float = 0.7,
+        grounding: str | None = None,
+        history: list[dict] | None = None,
     ) -> str | None:
         """Ask the model one question. Returns the answer or None.
 
@@ -234,7 +274,9 @@ class LocalLLM:
             return None
         try:
             result = self._llm(
-                self.build_prompt(prompt, system=system),
+                self.build_prompt(
+                    prompt, system=system, grounding=grounding, history=history
+                ),
                 max_tokens=max_tokens,
                 temperature=temperature,
                 stop=STOP_TOKENS,
@@ -251,6 +293,98 @@ class LocalLLM:
         if text.startswith("<|im_start|>"):
             text = text.split("<|im_start|>", 1)[-1].strip()
         return text or None
+
+    def ask_stream(
+        self,
+        prompt: str,
+        system: str | None = None,
+        max_tokens: int = 150,
+        temperature: float = 0.7,
+        grounding: str | None = None,
+        history: list[dict] | None = None,
+    ):
+        """Yield the answer as text deltas, as the model generates it.
+
+        Voice answers are capped at ~150 tokens by default (v3.6.0
+        A5): shorter answers are faster *and* better voice UX. The
+        caller speaks the first complete sentence while generation
+        continues. Yields nothing when the model/backend is missing
+        or streaming is unsupported — the caller then falls back to
+        :meth:`ask` (whole answer, then speak).
+        """
+        if not (prompt or "").strip():
+            return
+        if not self.load():
+            return
+        try:
+            stream = self._llm(
+                self.build_prompt(
+                    prompt, system=system, grounding=grounding, history=history
+                ),
+                max_tokens=max_tokens,
+                temperature=temperature,
+                stop=STOP_TOKENS,
+                echo=False,
+                stream=True,
+            )
+        except Exception:
+            log.exception("On-device LLM streaming failed.")
+            return
+        try:
+            for chunk in stream:
+                choices = (chunk or {}).get("choices") or []
+                if not choices:
+                    continue
+                delta = choices[0].get("text") or choices[0].get("delta") or {}
+                if isinstance(delta, dict):
+                    text = delta.get("content") or ""
+                else:
+                    text = delta
+                if text:
+                    yield text
+        except Exception:
+            log.exception("On-device LLM streaming failed.")
+
+    def stream_sentences(
+        self,
+        prompt: str,
+        system: str | None = None,
+        max_tokens: int = 150,
+        temperature: float = 0.7,
+        grounding: str | None = None,
+        history: list[dict] | None = None,
+    ):
+        """Yield complete sentences as soon as the model finishes them.
+
+        The last (possibly partial) sentence is yielded at the end.
+        The caller speaks each yielded sentence straight away, so the
+        user hears the first sentence while the model is still
+        generating the rest (v3.6.0 A5).
+        """
+        import re
+
+        buffer = ""
+        for delta in self.ask_stream(
+            prompt,
+            system=system,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            grounding=grounding,
+            history=history,
+        ):
+            buffer += delta
+            while True:
+                match = re.search(r"[.!?](\s|$)", buffer)
+                if not match:
+                    break
+                end = match.start() + 1
+                sentence = buffer[:end].strip()
+                buffer = buffer[match.end() :].lstrip()
+                if sentence:
+                    yield sentence
+        tail = buffer.strip()
+        if tail:
+            yield tail
 
     def status(self) -> dict:
         """Plain facts about the LLM for status replies / debugging."""

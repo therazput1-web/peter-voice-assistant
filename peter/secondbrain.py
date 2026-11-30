@@ -45,14 +45,26 @@ CHUNK_OVERLAP = 100
 DEFAULT_LIMIT = 3
 
 # Words too common to search on their own (FTS5 would match everything).
+# Roman + Devanagari: the Devanagari stopwords matter because FTS5's
+# unicode61 tokenizer does split Devanagari words (v3.6.0 A11).
 _STOPWORDS = {
     "kya", "hai", "hain", "ka", "ki", "ke", "me", "mein", "se", "ko",
     "aur", "ya", "the", "a", "an", "is", "are", "what", "which", "who",
     "how", "in", "on", "of", "to", "for", "batao", "bataiye", "tell",
     "mujhe", "mere", "meri", "mera", "notes", "note",
+    "क्या", "है", "हैं", "का", "की", "के", "को", "से", "में", "और",
+    "या", "यह", "वह", "जो", "तो", "भी", "ही", "मुझे", "मेरे", "मेरी",
+    "मेरा", "बताओ", "बताइए", "नोट्स", "नोट",
 }
 
-_WORD_RE = re.compile(r"[a-z0-9]+", re.IGNORECASE)
+# Unicode words (not just ASCII): Devanagari notes must tokenise.
+#: Words are \w runs plus Devanagari runs. A plain [\w]+ splits
+#: Devanagari words at their combining vowel signs (े, ा, ो are
+#: category Mn, not \w), so "डेटाबेस" tokenised as single letters
+#: and the Devanagari stopwords never matched. Including the
+#: Devanagari block (U+0900-U+097F: letters + vowel signs + anusvara)
+#: keeps "डेटाबेस" one word (v3.6.0 A11 fix).
+_WORD_RE = re.compile(r"[\w\u0900-\u097F]+", re.UNICODE)
 
 
 def _read_text_file(path: str) -> str:
@@ -61,6 +73,34 @@ def _read_text_file(path: str) -> str:
             return f.read()
     except OSError:
         return ""
+
+
+def _read_docx_file(path: str) -> str:
+    """Text of a .docx, with the stdlib only (v3.6.0 A11).
+
+    A .docx is a zip; the words live in ``word/document.xml`` as
+    ``<w:t>`` runs. No new dependency. Returns "" when the file is
+    not a readable .docx.
+    """
+    import xml.etree.ElementTree as ET
+    import zipfile
+
+    try:
+        with zipfile.ZipFile(path) as zf:
+            xml_bytes = zf.read("word/document.xml")
+    except (OSError, KeyError, zipfile.BadZipFile):
+        return ""
+    try:
+        root = ET.fromstring(xml_bytes)
+    except ET.ParseError:
+        return ""
+    parts = []
+    for node in root.iter():
+        if node.tag.endswith("}t") or node.tag == "t":
+            parts.append(node.text or "")
+        elif node.tag.endswith("}p") or node.tag == "p":
+            parts.append("\n")
+    return " ".join("".join(parts).split())
 
 
 def _read_pdf_file(path: str) -> str | None:
@@ -152,8 +192,13 @@ class SecondBrain:
     def _collect_chunks(self) -> tuple[list[dict], dict]:
         """All chunks + a stats dict (files, skipped PDFs, ...)."""
         chunks: list[dict] = []
-        stats = {"files": 0, "skipped_pdf": [], "skipped_pdf_no_reader": False}
-        # 1. His chosen folder: .txt/.md/.pdf, any subfolder.
+        stats = {
+            "files": 0,
+            "skipped_pdf": [],
+            "skipped_pdf_no_reader": False,
+            "scanned_pdf": [],
+        }
+        # 1. His chosen folder: .txt/.md/.docx/.pdf, any subfolder.
         if os.path.isdir(self.files_dir):
             for root, _dirs, names in os.walk(self.files_dir):
                 for name in sorted(names):
@@ -164,11 +209,20 @@ class SecondBrain:
                         text = _read_text_file(path)
                         chunks.extend(_chunk_text(text, rel))
                         stats["files"] += 1
+                    elif lower.endswith(".docx"):
+                        text = _read_docx_file(path)
+                        chunks.extend(_chunk_text(text, rel))
+                        stats["files"] += 1
                     elif lower.endswith(".pdf"):
                         text = _read_pdf_file(path)
                         if text is None:
                             stats["skipped_pdf"].append(rel)
                             stats["skipped_pdf_no_reader"] = True
+                        elif not text.strip():
+                            # Readable PDF, no text: a scanned/image
+                            # PDF. Reported honestly, never faked.
+                            stats["scanned_pdf"].append(rel)
+                            stats["files"] += 1
                         else:
                             chunks.extend(_chunk_text(text, rel))
                             stats["files"] += 1

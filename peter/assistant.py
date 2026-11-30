@@ -41,6 +41,7 @@ from .gemini import ask_gemini, load_api_key
 from .knowledge import load_knowledge, load_private_info
 from .nudges import due_nudges
 from .offline import OfflineRecognizer
+from .privacy import scrub_log_text
 from .speech import Listener, Speaker
 from .suggest import suggest_command
 from .telegram_bot import TelegramBridge, load_token as load_telegram_token
@@ -99,6 +100,16 @@ class Assistant:
         self.llm_enabled = bool(getattr(config, "llm_enabled", True))
         self._llm = None
         self._second_brain = None
+        # v3.6.0: consecutive-failure counter for the three-step
+        # error recovery (A7) + per-command latency stages (A6).
+        self._consecutive_failures = 0
+        self._handled_unknown = False
+        self._last_route_ms = 0.0
+        self._last_llm_ms = 0.0
+        # v3.6.0 (A9): armed by "delete everything you know about
+        # me", cleared by any other command; the wipe needs a second
+        # "yes, delete everything" while armed.
+        self._pending_wipe = False
         # Set by CLI flags: --wake-word, --conversation.
         self.wake_word = False
         self.conversation_mode = False
@@ -113,6 +124,8 @@ class Assistant:
         self._voiceprint_path_override: str | None = None
         self._dashboard_server = None
         self._dashboard_url = ""
+        # v3.6.0 (A8): per-install dashboard token for POST /command.
+        self._dashboard_token: str | None = None
 
     @property
     def voiceprint_path(self) -> str:
@@ -438,9 +451,25 @@ class Assistant:
         return None
 
     def start_web_dashboard(self) -> str:
-        """Start the read-only localhost dashboard; return its URL."""
+        """Start the read-only localhost dashboard; return its URL.
+
+        v3.6.0 (A8): POST /command now needs the per-install token
+        (``~/.peter/dashboard_token``, mode 0600). The token is
+        created on first run and printed ONCE to the console so Alex
+        can paste it into the Peter app — it is never written to the
+        log. ``self._dashboard_token`` holds it for the session.
+        """
         if self._dashboard_server is not None:
             return self._dashboard_url
+        from .dashboard import load_or_create_token
+
+        token, created = load_or_create_token()
+        self._dashboard_token = token
+        if created:
+            print(
+                "Dashboard token (paste it once into the Peter app's "
+                f"server settings): {token}"
+            )
         try:
             server, url = serve_in_background(
                 self._dashboard_getter,
@@ -450,6 +479,7 @@ class Assistant:
                 # questions short-circuited (no microphone over HTTP).
                 # This is the entry point the Peter APK talks to.
                 command_handler=self.telegram_reply,
+                token=token,
             )
         except OSError:
             # Port busy — take any free port instead.
@@ -457,6 +487,7 @@ class Assistant:
                 self._dashboard_getter,
                 port=0,
                 command_handler=self.telegram_reply,
+                token=token,
             )
         self._dashboard_server = server
         self._dashboard_url = url
@@ -548,10 +579,57 @@ class Assistant:
 
     # -- routing --------------------------------------------------------
     def handle(self, query: str) -> None:
+        """Timed wrapper around :meth:`_handle_inner` (v3.6.0, A6/A7).
+
+        Records per-command latency in ``peter.log`` and tracks
+        consecutive failures for the three-step error recovery:
+        a handled command resets the counter; an unrecognised one
+        raises it (the escalated reply is chosen inside).
+        """
+        from .latency import StageTimer, log_command
+
+        timer = StageTimer()
+        self._handled_unknown = False
+        self._last_llm_ms = 0.0
+        try:
+            self._handle_inner(query)
+        finally:
+            stages = {"total_ms": timer.total_ms()}
+            if self._last_route_ms:
+                stages["route_ms"] = self._last_route_ms
+            if self._last_llm_ms:
+                stages["llm_ms"] = self._last_llm_ms
+            log_command(log, query, stages)
+            if self._handled_unknown:
+                self._consecutive_failures += 1
+            else:
+                self._consecutive_failures = 0
+
+    def _recovery_reply(self) -> str:
+        """The escalated reply for an unrecognised command (v3.6.0 A7).
+
+        Step 1 (first failure) is the plain "didn't understand" hint;
+        step 2 gives examples of what Peter can do; step 3 offers an
+        alternative channel. A "did you mean?" suggestion counts as
+        step 1 when one exists (see :meth:`_handle_inner`).
+        """
+        step = self._consecutive_failures
+        if step == 0:
+            return self.t("unknown")
+        if step == 1:
+            return self.t("unknown_examples")
+        return self.t("unknown_alternative")
+
+    def _handle_inner(self, query: str) -> None:
         query = query.strip().lower()
         if not query:
             return
-        log.info("Heard: %s", query)
+        # v3.6.0 (A9): a wipe stays armed only until the next command
+        # that is not part of the delete-everything confirmation.
+        if "delete everything" not in query:
+            self._pending_wipe = False
+        self._last_route_ms = 0.0
+        log.info("Heard: %s", scrub_log_text(query))
         self.last_command = query
         if "password" not in query:
             # Never record a password check in the history. Record what the
@@ -594,6 +672,7 @@ class Assistant:
         query = translate_hindi(query)
         if self.lang == "bho":
             query = translate_bhojpuri(query)
+        _route_start = time.monotonic()
         if "calculate" in query or self._is_arithmetic(query):
             self._calculate(query)
             return
@@ -606,16 +685,27 @@ class Assistant:
                 self.say(taught)
                 return
         handler = skills.find_handler(query)
+        self._last_route_ms = (time.monotonic() - _route_start) * 1000.0
         if handler is None:
             if is_question(query) and self._ask_web(query):
                 return
             # Did you mean? Suggest the closest known command instead of
-            # just saying "I didn't understand".
+            # just saying "I didn't understand" (recovery step 1).
             suggestion = suggest_command(query, skills.list_commands())
             if suggestion:
+                self._handled_unknown = True
                 self.say(self.t("did_you_mean", suggestion=suggestion))
                 return
-            self.say(self.t("unknown"))
+            # v3.6.0 (A3): a non-question unmatched input reaches the
+            # on-device LLM too — only when no skill matched and no
+            # suggestion was confident. (Questions already tried the
+            # LLM inside _ask_web, so they are not asked twice.)
+            if not is_question(query) and self._ask_llm(query):
+                return
+            # Three-step error recovery (v3.6.0 A7): the reply
+            # escalates with consecutive failures.
+            self._handled_unknown = True
+            self.say(self._recovery_reply())
             return
         try:
             handler(self, query)
@@ -669,19 +759,76 @@ class Assistant:
         Skipped (False) when the LLM is off, or when no model file or
         backend is on this device — the caller then tries Gemini or
         says it does not know. A missing model is never faked.
+
+        v3.6.0 (A3): before asking, the top-3 second-brain chunks for
+        the question are passed as grounding and the last ~6 turns as
+        history, so the model answers from Alex's notes and in
+        context. v3.6.0 (A5): when the backend streams, the first
+        complete sentence is spoken while generation continues;
+        voice answers are capped at ~150 tokens. v3.6.0 (A7): spoken
+        LLM answers are stripped of markdown, never read out a URL,
+        and capped at ~3 sentences.
         """
         if not self.llm_enabled:
             return False
         llm = self.llm()
         if llm is None:
             return False
-        answer = llm.ask(query)
+        from .voice_text import shorten_for_voice
+
+        grounding = None
+        try:
+            brain = self.second_brain()
+            hits = brain.search(query, limit=3) if brain is not None else []
+            if hits:
+                grounding = "\n---\n".join(
+                    f"[{hit['source']}] {hit['text']}" for hit in hits
+                )
+        except Exception:
+            grounding = None
+        history = list(self.context.turns[-6:]) if self.context else None
+        started = time.monotonic()
+        # Streaming path: speak each complete sentence as it arrives.
+        # The first sentence is labelled; the rest are plain.
+        if hasattr(llm, "stream_sentences"):
+            spoken_any = False
+            first = True
+            try:
+                for sentence in llm.stream_sentences(
+                    query,
+                    max_tokens=150,
+                    grounding=grounding,
+                    history=history,
+                ):
+                    text = shorten_for_voice(sentence)
+                    if not text:
+                        continue
+                    if first:
+                        self.say(self.t("from_llm", answer=text))
+                        first = False
+                    else:
+                        self.say(text)
+                    spoken_any = True
+            except Exception:
+                # Keep whatever was already spoken; fall through to
+                # the whole-answer path only if nothing was spoken.
+                log.exception("Streaming LLM answer failed.")
+            self._last_llm_ms = (time.monotonic() - started) * 1000.0
+            if spoken_any:
+                # Remember the topic so "aur batao" / "usko yaad
+                # rakhna" can refer back to this question (v3.4.0).
+                self.context.note_topic(query)
+                return True
+        answer = llm.ask(
+            query, max_tokens=150, grounding=grounding, history=history
+        )
+        self._last_llm_ms = (time.monotonic() - started) * 1000.0
         if not answer:
             return False
         # Remember the topic so "aur batao" / "usko yaad rakhna" can
         # refer back to this question (v3.4.0 multi-turn).
         self.context.note_topic(query)
-        self.say(self.t("from_llm", answer=answer))
+        self.say(self.t("from_llm", answer=shorten_for_voice(answer)))
         return True
 
     @staticmethod

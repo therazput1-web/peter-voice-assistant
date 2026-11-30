@@ -657,10 +657,19 @@ def load_json_file(path: str) -> dict | list:
 
 
 def save_json_file(path: str, data) -> bool:
-    """Write JSON to a file. False when it fails."""
+    """Write JSON to a file. False when it fails.
+
+    v3.6.0 (A13): the file is set to mode 0600 — every caller writes
+    a local-only data file (memory, history, schedules, expenses,
+    habits, deadlines, alarms, study), never a shared document.
+    """
     try:
         with open(path, "w", encoding="utf-8") as f:
             _json.dump(data, f, indent=2)
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
         return True
     except OSError:
         return False

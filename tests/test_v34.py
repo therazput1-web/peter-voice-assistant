@@ -292,7 +292,8 @@ def test_train_handler_fetch_with_mock(monkeypatch, tmp_path):
 
 def test_quiz_banks_ship():
     subjects = list_subjects(QUIZ_DIR)
-    assert subjects == ["dbms", "networks", "python"]
+    # v3.6.0 added the OS + Data Structures banks (A15).
+    assert subjects == ["datastructures", "dbms", "networks", "os", "python"]
     for subject in subjects:
         bank = load_bank(subject, QUIZ_DIR)
         assert len(bank) == 10

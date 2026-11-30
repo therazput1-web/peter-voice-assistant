@@ -143,13 +143,21 @@ def load_voiceprint(path: str) -> dict | None:
 
 
 def save_voiceprint(path: str, embedding, samples: int = ENROLL_SAMPLES) -> bool:
-    """Store an enrollment embedding (numbers only, no audio)."""
+    """Store an enrollment embedding (numbers only, no audio).
+
+    v3.6.0 (A13): the file is set to mode 0600 — an embedding is
+    biometric data, even though it is only numbers.
+    """
     try:
         with open(path, "w", encoding="utf-8") as f:
             json.dump(
                 {"embedding": [float(v) for v in embedding], "samples": int(samples)},
                 f,
             )
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
         return True
     except OSError:
         return False
