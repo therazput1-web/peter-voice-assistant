@@ -1,0 +1,883 @@
+# Changelog
+
+All notable changes to Peter are documented here.
+
+## Unreleased — Phase 1 Foundation (4.0, still version 3.8.1)
+
+Version stays 3.8.1 until Phase 2 (AI Brain) completes; 4.0.0 lands then.
+Phase 1 is the foundation: de-personalisation, one SQLite store, the
+Android split, declarative tools + confidence router, and the security
+wave. Full suite: **966 passed + 7 skipped** (see below); offline evals
+200 prompts, 140/140 scored (1.0 accuracy), report in `evals/reports/`.
+
+- **De-personalisation (F1.4)** — all hardcoded personal traces removed
+  (name/city defaults, `__author__`, grounding/LLM prompts, eval traps,
+  quiz banks, README examples). Generic identity "I am Peter, your personal
+  assistant"; `peter/wizard.py` first-run setup wizard + `peter/profiles.py`
+  per-user local profiles (`~/.peter/profile/`, `~/.peter/profiles/<name>/`,
+  `main.py setup`, `--profile NAME`). Sample users are fictional "Alex".
+- **One SQLite store (F1.8)** — `peter/store.py` (`PeterStore`, WAL):
+  memories, expenses, deadlines, habits, alarms, schedules, contacts,
+  diary, study sessions, routine patterns, audit log, idempotency keys,
+  durable jobs. `main.py db migrate | db status`; migration preserves
+  legacy JSON verbatim in `legacy_files`. Legacy readers stay authoritative
+  in Phase 1; they move one module at a time in Phase 2.
+- **Android split + shared core (F1.1/F1.2)** — `android/peter_android.py`
+  11,685 → 9,843 lines; `android/pa_core/` modules extracted; one shared
+  stdlib core `peter/core.py` (synced byte-identical by
+  `scripts/sync_android_core.py`, checked by `tests/test_shared_core.py`).
+  Termux script stays (ADR 0004): the Kotlin APK does not fully cover it.
+- **Declarative tools + confidence router (F1.9/F1.10)** — `peter/tools/`
+  (one file per tool: schema + permissions + handler), `peter/router.py`
+  (deterministic confidence scoring; ambiguous or below-threshold falls
+  back to the legacy router). 9 tools migrated; the rest still use legacy.
+  A generic "what is"/"who is" (wiki) never outranks a tool that matched a
+  real topic word, and never fires on a personal question.
+- **Security (Wave 5)** — salted PIN (Argon2id, scrypt fallback) + 5-minute
+  unlock session (S5.4); nonce-based one-turn confirmations — only
+  `yes <4-digit code>` confirms, a bare "yes" never does (S5.5); dashboard
+  fail-closed without a token, ephemeral tokens, `--token-rotate`, optional
+  TLS for LAN (S5.6); prompt-injection defence — untrusted content is
+  wrapped and never executes as instructions (S5.7); audit log + expense
+  undo (S5.1); nonce-keyed idempotency (S5.8); durable scheduler (S5.9);
+  graceful-degradation matrix (S5.10); privacy dashboard — counts only
+  (S5.3); emergency stop (S5.11).
+- **Trace log (F1.15)** — one JSON line per turn (query → route →
+  confidence → args → grounding → latency) in `~/.peter/traces.jsonl`;
+  `main.py trace replay <id>` re-runs the router on a recorded turn.
+- **GBNF grammar (F1.16)** — `peter/gbnf.py` generates the llama.cpp
+  grammar from the tool registry; `main.py gbnf` prints it.
+- **Provider adapters (F1.17)** — `peter/providers.py`: retry with
+  exponential backoff, circuit breaker, secondary-provider fallback,
+  health status.
+- **Memory schema (F1.18/F1.25/F1.26)** — source, confidence, TTL,
+  supersede/conflict, categories, duplicate detection; `main.py memory
+  list | export | import | delete`.
+- **Embedding + FTS hybrid (F1.19)** — `peter/embeddings.py` (hashed-TF
+  baseline; a real embedding model is Phase 2 work).
+- **Dependencies (F1.5/F1.22)** — SpeechRecognition 3.18.0, pyttsx3 2.99,
+  pyjokes 0.8.3, requests 2.34.2, psutil 7.2.2 (all verified green);
+  `requirements-dev.txt` now declares numpy/pypdf/psutil/requests;
+  `argon2-cffi` is an optional `security` extra. `webrtcvad` stays
+  unmaintained and is skipped by the installer.
+- **One-click Windows installer (F1.6)** — `installer/windows/` (Inno Setup
+  + build script): bundles the PyAudio wheel (pipwin.exe is blocked by
+  Device Guard on some machines) and skips webrtcvad. Not built/tested on
+  Windows in this VM — first real build must run on Windows.
+- **CI (F1.7)** — `.github/workflows/ci.yml` (ruff + pytest + coverage +
+  eval gate) prepared locally; NOT pushed (the snapshot route cannot write
+  `.github/`) — add it through the browser route.
+- **Evals (F1.14/F1.29)** — `evals/` with 200 prompts (routing value-exact,
+  grounding traps, injection, ambiguous) + `evals/run_eval.py` + battery
+  measurement (`evals/battery.py`; no sensor on this VM, honestly reported).
+- **Error contract (F1.12, partial)** — `peter/errors.py` (PeterError,
+  ConfigError, ToolError, ModelError, NetworkError); all new Phase 1
+  modules have no bare `except Exception` (two documented sites:
+  scheduler job isolation, privacy-dashboard best-effort counts).
+  Legacy sites remain (170 repo-wide, mostly skills/Android) — tracked,
+  not yet converted.
+- **Config validation (F1.23)** — `Config.validate()` on load (voice_rate
+  range, language, TTS engine); `ConfigError` on fatal values.
+- **Structured logging (F1.24)** — `PETER_LOG_JSON=1` emits one JSON object
+  per log line.
+- **Version support (F1.21)** — `peter/versions.py` + `docs/version-support.md`:
+  3.11–3.12 supported, 3.13+ with patch (audioop-lts + standard-aifc).
+- **Tests reorg (F1.13)** — `tests/tools/`, `tests/llm/`, `tests/memory/`,
+  `tests/android/`; versioned `test_v3*.py` stay top-level for history.
+- **Offline + performance tests (F1.27/F1.28)** — `tests/test_offline_suite.py`
+  (core with the network blocked), `tests/test_performance.py` (routing /
+  store / embedding budgets).
+- **Docs** — README trimmed 537 → ~170 lines (full commands in
+  `docs/commands.md`); `docs/architecture.md` + `docs/adr/` (SQLite,
+  local-model-first, GBNF-from-registry, Termux-stays); CHANGELOG moved
+  into `docs/`; `docs/version-support.md`.
+- **Fixes found by the evals** — wiki no longer answers personal questions
+  (legacy fallback skips wiki when the guard flags the query); spoken
+  operators now calculate ("what is 5 plus 5" → 10); Hindi "din"/"kaun ho"/
+  "apna naam" and "who wrote"/"who was" keywords added; the morning routine
+  no longer loses "good morning" to the greeting tool.
+
+## 3.8.1 — 30 Nov 2026 (laptop + phone) — Privacy first (Phase 0)
+
+The repo is public, so personal data no longer belongs in it.
+`knowledge.json` and `config.json` are now local-only: your details
+live in your own per-user profile folder `~/.peter/profile/`
+(`PETER_PROFILE_DIR` overrides the location), never in the repo. The
+repo ships only the `knowledge.example.json` / `config.example.json`
+templates with placeholders ("Your Name", "Your College"). Loaders
+check the local profile first, then a repo-local file (backwards
+compatibility — gitignored, never pushed), then the example template,
+so "mera naam kya hai" keeps working on your own machines. The
+`knowledge.json` / `config.json` in the repo now hold the placeholder
+template. Full suite: **893 passed + 3 skipped** (was 873 passed + 3
+skipped; +20 new tests: 19 profile/loader tests in `tests/test_profile.py`
+and 1 net new Android loader test). **Git-history caveat: values
+pushed in earlier releases (up to v3.8.0) still exist in the repo's
+git history — sanitising the current files does not rewrite history,
+and the snapshot-push route cannot rewrite it either.** The name
+"Alex" still appears in code strings, tests and docs elsewhere in the
+repo (greetings, grounding prompts, eval data) — removing that
+hardcoding is Phase 1's multi-user-profile work, not this release.
+
+## 3.8.0 — 30 Nov 2026 (laptop + phone) — LAST improvement round
+
+The final improvement round, built to the "no changes needed for 10
+years" bar: completeness (every scoped item finished, no half-done
+features), robustness (graceful fallbacks, no hard dependency on any
+single volatile service), stability (full suite green), and
+documentation (setup, phone update, keys and troubleshooting complete
+in the guides). Full suite: **873 passed + 3 skipped** (was 656
+passed + 3 skipped). The 3 skips are environment-gated: tesseract
+not installed in this VM, the no-PDF-reader test (a reader IS
+installed now), and the hotword save/load test (`onnx` not installed
+here — see below). Honest count for this round: **1,120 additions**
+— 850 quiz questions + 25 commands + 217 tests + 19 fixes + 9
+features. Quiz questions are counted as quiz questions, not
+features. Nothing here is padded, stubbed or faked.
+
+- **Multi-tool function calling — SHIPPED (6 tools).** Re-probe on
+  the real Qwen2.5-1.5B at temp 0.0, 120 attempts, schema-only
+  prompts with NO example values (the v3.7.0 echo failure is gone:
+  0 wrong-action answers in 120 attempts — v3.7.0 was 27/27
+  add_expense echoes). Config F (timer, alarm, expense, weather,
+  notes, today's expenses): **18/18 value-exact (100%)**; config B
+  (3 tools) 18/18, config C (2 tools) 12/12 — all three cleared the
+  pre-declared ≥90% bar. The 8-tool configs did NOT clear it (A
+  21/27, D 14/18 with a GBNF grammar, E 21/27 — all 78%, all failures
+  free-text wording on `remember`/`add_reminder` only) and do NOT
+  ship. Shipped in `peter/function_calling.py` (`MULTI_TOOL_SCHEMAS`,
+  `MULTI_TOOL_TOOLS`, `build_multi_tool_prompt()`) and wired in
+  `LocalLLM.ask_tool_call` (`peter/llm.py`): for the six tools the
+  model chooses among them itself (no keyword routing) and the answer
+  is validated with `allowed=MULTI_TOOL_TOOLS`; `remember` /
+  `add_reminder` stay single-tool-only (keyword-routed, as v3.7.0).
+  Also shipped: text-arg normalisation in the validator (underscores
+  → spaces — a stored "favourite_colour" key could never be
+  recalled). Probe reports in `~/workspace/peter-v38-scratch/`
+  (scratch, not repo); tests `tests/test_v38a.py` (12, incl. 5
+  wiring tests pinning the multi-tool prompt byte-identical to the
+  probed text).
+- **APK v3.** Routine-based proactive nudges via notifications
+  (`RoutinePattern.kt`, `NudgeStore.kt`, `NudgeScheduler.kt`,
+  `NudgeSync.kt` — nudges via `POST /command` + the routine skill,
+  5-minute lead, inexact weekly alarms, survives reboot); low-battery
+  alerts live (hardened: skipped while charging, listening can't
+  restart on a low unplugged battery, stale notice clears); 4
+  notification channels wired on every entry point. 5 bugs fixed.
+  Rebuilt with the manual pipeline (Gradle does not work in this VM):
+  **9,525,207 bytes, SHA-256
+  `f3330a845e11afccf6d8d06753ab050bb1557de6c7a99ca5f5cef14ce8325a4c`**
+  (`~/workspace/peter-apk/peter-v1-debug.apk`). Tests:
+  `tests/test_v38_apk.py` (19), Kotlin JVM tests pass,
+  `scripts/apk_smoke.py` 21/21. NOT verified on a real phone.
+- **Bank-SMS autopilot — code path only, off by default.**
+  `peter/sms_autopilot.py`: an explicit opt-in flag in the local-only
+  `sms_autopilot.json` (`{"enabled": false}`), statuses
+  disabled/rejected/credit-skipped/applied/failed; credits are never
+  written; OTPs and personal senders stay rejected; the module never
+  sees the SMS body. It NEVER auto-applies without his opt-in — and
+  there is **no call site wiring it in yet**, so turning the flag on
+  does nothing until the phone wiring is done (stated plainly here
+  and in `docs/v38-new-features.md`). Tests `tests/test_v38b.py`
+  (16, incl. the autopilot tests).
+- **Safety-net — simulated fall-detection + SOS cancel-countdown,
+  VM tests only.** `peter/fall_detect.py` (prototype: 0.4 g
+  free-fall / 3.0 g impact / 2.0 s stillness thresholds,
+  `SosCountdown` 30 s). Labelled a prototype; NEVER a safety claim.
+- **Study doc.** `docs/v36-study.md` §7 Q1 marked ANSWERED: his
+  Galaxy A15 has 6 GB RAM (confirmed by him 30 Nov ~14:46 IST) —
+  Qwen2.5-1.5B (~1 GB) fits; a 7B model and true on-device VLM are
+  not viable on 6 GB.
+- **Quiz: 18 banks × 50 questions = 900 (850 new).** 13 new banks —
+  Java, Web Technology, Computer Architecture, Discrete Mathematics,
+  Software Engineering, C Programming, Environmental Science,
+  Communication Skills, Business Maths & Statistics, Digital
+  Electronics, Cyber Security Fundamentals, Cloud Computing,
+  Artificial Intelligence — and the 5 original banks (DBMS, Networks,
+  Python, OS, Data Structures) grown from 10 to 50 questions each.
+  Every bank validated mechanically (answer among the options, no
+  duplicate options, valid JSON) and spot-checked against the BCA
+  syllabus (36 sampled answers, all correct). Fixed along the way: a
+  real pre-existing bug where the Python comment question's correct
+  option `"#"` normalised to empty, so answering it was always marked
+  wrong (options reworded, meaning unchanged). Tests
+  `tests/test_v38c.py` (25), `tests/test_v38e.py` (22),
+  `tests/test_v38f.py` (5), `tests/test_v38g.py` (4); the old
+  `len == 10` / "10 out of 10" assertions in `tests/test_v34.py` and
+  `tests/test_v36a.py` were updated to 50.
+- **25 new voice commands** (`peter/extras.py`, laptop 99 → 124,
+  phone 107 → 132): password generator (via `say_private` — never
+  logged, never in session context or LLM grounding), coin flip, dice
+  roll, random number/choice/fact, stopwatch, days until/between,
+  time in another city (real `zoneinfo`, ~40 cities), BMI, palindrome,
+  word count, even/odd, prime check, simple/compound interest, EMI,
+  percentage, age (date from the query only, never his real DOB),
+  temperature, ASCII, leap year, days in month, square/cube/roots,
+  tip, weekday of a date. Fixed the Android `calculate 1/0` crash.
+  Tests `tests/test_v38d.py` (70).
+- **Robustness: 11 fixes** (`tests/test_v38h.py`, 44 new tests).
+  Two critical main-loop crashes: calculator `1/0` ZeroDivisionError
+  (and the `9**9**9` hang/OOM — `safe_calculate` now rejects `**` and
+  >100-char expressions) and a Gemini malformed-reply AttributeError.
+  Plus: currency routing dead code, currency parser/format, train and
+  YouTube parsers, DuckDuckGo parser, Gmail IMAP now has a 15 s
+  timeout + partial fetch, Telegram bridge thread-death + busy loop,
+  Wikipedia now has a timeout (thread + 15 s join), LLM fallback
+  unwrapped raises, empty-IP and malformed-history quirks. Verified
+  with mocks only in this VM (real-network verification not possible
+  here; `wikipedia` is not installed here).
+- **Integration fixes (coordinator).** The hotword ONNX writer
+  (`peter/hotword.py:save_hotword_onnx`) caught only `ImportError`
+  around `import onnx` — a half-broken `onnx` install raises
+  `AttributeError` instead and crashed the caller; it now catches
+  both and degrades gracefully (log + return False), and the
+  save/load test skips cleanly when `onnx` is missing or unusable.
+  The VM had also lost several optional packages since v3.7.0
+  (`pypdf`, `psutil`, `webrtcvad`, `openwakeword`); they were
+  reinstalled (the two second-brain PDF tests and the system-status
+  test now pass again). `onnx` itself cannot install here: the
+  Debian-pinned numpy 1.26.4 cannot load a working `ml_dtypes`
+  wheel, so the broken half-install was removed and the test skips
+  (it runs wherever `onnx` works). The one live-network test
+  (speed/cricket) is flaky in this VM — it failed twice on the
+  Cloudflare download across full-suite runs and passes on re-run;
+  the code is unchanged, the sandbox network is the variable.
+- **Docs.** New `docs/v38-new-features.md` (full v3.8.0 user guide:
+  APK v3, autopilot, fall-detection prototype, multi-tool, quiz,
+  commands, laptop setup, phone update, keys evening,
+  troubleshooting, honest limits) and `CONTRIBUTING.md` (repo root);
+  accuracy fixes in `docs/phone-test-v1.md`. READMEs updated:
+  version badge and test count (873 passed, 3 skipped), laptop
+  commands 88 → 124, APK v2 → v3, multi-tool noted.
+- **Not shipped / still needs his phone.** The 8-tool multi-tool
+  path (78%, below the bar). The autopilot call site (phone wiring
+  pending). The APK is not verified on a real phone. Phone update
+  still pending on his side: fresh ZIP + new APK install + dashboard
+  token copy + model download to `~/.peter/models/`. Hotword retrain
+  (needs his voice), keys evening (needs him), Gradle build (blocked
+  in this VM), 7B phone model (not viable on 6 GB RAM) — all out of
+  scope, as before.
+
+## 3.7.0 — 30 Nov 2026 (laptop + phone)
+
+The v3.6.0 study's two headline gaps, closed where they can be closed in
+this VM. Full suite: **656 passed + 3 skipped** (was 595 passed + 3
+skipped). The 3 skips are the same as v3.6.0 (tesseract missing, and the
+two v3.5.0 tests that only run where llama_cpp / a PDF reader are
+absent).
+
+- **P1: the LLM no longer invents personal facts** — the single most
+  important quality gap from v3.6.0, fixed in two layers and measured
+  on the real model. (a) Grounding-first prompting: personal questions
+  get a strict system prompt ("the facts below are the ONLY things you
+  know about Alex") plus the safe `knowledge.json` facts (never private
+  data). (b) A deterministic post-check in code
+  (`peter/grounding.py:guard_answer`) — an attribute gate plus a
+  content-word grounding check, fail-closed with no grounding, refusing
+  with "I don't know" / "Mujhe nahi pata" / "Humke naikhe pata" in the
+  question's language. Same 60-prompt harness, same seed and settings
+  as v3.6.0, real Qwen2.5-1.5B: **43/60 correct (was 33/60), 0
+  invented-personal-fact (was 7), all 13 traps refused**; non-trap
+  correct unchanged at 30/47 — zero general-knowledge regression. The
+  guard caught the 2 traps the model itself did not refuse (one invented
+  a village out of the hometown fact — the attribute gate exists exactly
+  for this). A "lying fake" returning all 7 v3.6.0 inventions scores 0
+  invented verdicts after the guard. Personal questions skip the
+  streaming path (a spoken sentence can't be un-spoken) and the guard is
+  wired into `LocalLLM.ask()`. Two bugs found by measuring: the facts
+  block was first prepended to *all* questions and made the model refuse
+  general knowledge ("capital of France?" → "I do not know") — facts are
+  now personal-questions-only; and `bench_llm.run_one` returned
+  banner+echo blobs for long prompts (llama-cli truncates the prompt
+  echo, so the assistant marker never appears) — it now cuts after
+  `(truncated)`. Note: the first eval run
+  (`llm-eval-v37-1.5b-grounded.json`, 28 correct) was contaminated and
+  is superseded by the clean re-run
+  (`llm-eval-v37-1.5b-grounded2.json`) — do not quote the first.
+  Reports live in `~/workspace/peter-v36-scratch/` (scratch, not repo).
+- **P2: function calling — SHIPPED (minimal, allowlisted, guarded).**
+  Bar stated in advance in `scripts/probe_json.py`: ship only if ≥90%
+  value-exact. Primary probe (single-tool prompts, temp 0.0,
+  enum-constrained category): **45/48 value-exact (94%) — bar cleared**
+  (16 cases × 3 seeds, incl. 2 Roman Hindi). A comparison re-run at
+  v3.6.0 settings (temp 0.7, free category) reproduced v3.6.0 exactly
+  (8/10 — chai→"tea" both seeds). Only failure mode: "books" as a
+  category (3/3 seeds) — handled by the validator's explicit synonym
+  map ("books"→"shopping", "tea"/"chai"→"food"). The multi-tool probe
+  (all 8 tools listed at once) scored 3/27 (11%) and was NOT shipped —
+  the model echoes the add_expense example for nearly every request — so
+  the shipped path uses keyword-routed single-tool prompts, the exact
+  configuration the 94% was measured on. Shipped path
+  (`peter/function_calling.py`, `LocalLLM.ask_tool_call`): 8 allowlisted
+  tools; validation of types, ranges, HH:MM and the category enum;
+  **confirmation before any consequential action** (proposal spoken,
+  runs only on "yes" next turn; "no" cancels; anything else drops the
+  proposal); read-only tools (weather, notes search, today's expenses)
+  run at once; invalid calls fall back to chat; the model never chooses
+  the tool (keyword routing) and `ask_tool_call` rejects an action
+  different from the routed one. Execution reuses existing skill code.
+  One interaction bug found by testing: the P1 guard would have
+  corrupted tool JSON for personal wordings ("remember my favourite
+  colour") — `ask()` now takes `guard_personal=False` for tool calls,
+  with a regression test.
+- **P3: APK v2 foundations** — foreground service with a persistent
+  "Peter is listening" notification (microphone type, one-hour session
+  cap so a forgotten toggle can't drain the phone overnight);
+  `AlarmManager.setExactAndAllowWhileIdle` exact alarms
+  (`SCHEDULE_EXACT_ALARM`, revocation handled gracefully with an
+  inexact fallback reported honestly, never silently) + `BOOT_COMPLETED`
+  receiver to re-register alarms (one-shot alarms whose time passed
+  while off are dropped, not fired late); notification channels for
+  reminders, nudges and low-battery alerts (battery-low stops
+  listening); **ONNX Runtime wake word, real not stubbed**
+  (`OnnxWakeWordDetector.kt` runs the three shipped openWakeWord models
+  with ONNX Runtime Android 1.20.0; `WakeWordFramer.kt` mirrors
+  openWakeWord's streaming pipeline) — opt-in toggle defaults OFF,
+  visible mic indicator, auto-off on battery saver; bank-SMS review
+  screen feeding the A10 parser (pure-Kotlin mirror of
+  `peter/sms_expenses.py`) — pending-approval only, OTPs and personal
+  senders rejected before storage, full body never logged or stored,
+  Approve sends `kharcha …` to Peter via the authenticated dashboard and
+  keeps the item pending if Peter isn't running. **Wake-word
+  verification:** the streaming pipeline was re-implemented in Python
+  and scored against openWakeWord's own `Model.predict` on a "Hey
+  Peter" clip — **0.9435 vs 0.9435, difference 0.0000**; the three models
+  bundled in the APK are byte-identical to the verified originals and
+  load in ONNX Runtime with correct I/O shapes. Honest limit unchanged:
+  the shipped model is TTS-trained — "peter pan" scores ~0.97 and
+  **will** wake Peter; real-voice retrain (study B3) is still the fix.
+  The APK was rebuilt with the manual pipeline (Gradle still does not
+  run in this VM): **9,521,111 bytes (~9.1 MB), arm64-v8a only** (ONNX
+  Runtime's native libs bundle only arm64 in the manual build — fine for
+  the A15 5G; Gradle builds all ABIs), signed v2, zipalign-verified,
+  SHA-256
+  `b9d3c717463bc24310c56c0f5da05ef57da5dbd2a5fdd2e9ab8ddda596781385`.
+  The v3.6.0 APK is kept as `peter-v1-debug.apk.v360-backup`. This APK
+  supersedes the v3.6.0 one — the v3.6.0 APK still works with the v3.6.0
+  dashboard, but v3.7.0's APK is the one to install. **Not verified on a
+  real phone** — no install, no launch, no runtime test on the Galaxy
+  A15.
+- **P4: ML Kit vision groundwork — PARTIAL, honestly labelled.**
+  Camera/gallery UI (`VisionActivity.kt`), spoken-back result, and a
+  second-brain feed ("Add to my notes" sends the OCR text to Peter via
+  POST /command) are done; `MlKitOcr.kt` (Latin + Devanagari,
+  keep-the-fuller-result) is wired through reflection and the ML Kit
+  16.0.1 dependencies are in `app/build.gradle.kts` for the Gradle
+  build. **The manual-pipeline APK does NOT do on-device OCR:** ML Kit
+  needs Play Services transitives whose manifests the plain-tools
+  pipeline cannot merge — the app detects the absence and says so
+  plainly (`OcrResult.Unavailable`) instead of faking it, and the smoke
+  suite asserts ML Kit's absence in this APK. Real OCR needs the Gradle
+  build + the real phone.
+- **Test/environment fix:** `scripts/run_kotlin_tests.sh` now falls
+  back to `~/Android/jdk17` when `JAVA_HOME` is unset (same pattern as
+  `android-app/tools/build-manual.sh`) — the suite previously failed its
+  one Kotlin-JVM test with "MISSING: java (JDK 17)" when java wasn't on
+  PATH. The VM had no JDK until the v3.7 APK work downloaded Temurin 17
+  there.
+- **Tests:** 656 passed + 3 skipped. New `tests/test_v37a.py` (23:
+  grounding guard, function calling, probe/config), new
+  `tests/test_v37_apk.py` (38: manifest/permissions/components,
+  opt-in-OFF default, exact-alarm fallback, OTP/personal rejection, ML
+  Kit reflection + Gradle wiring, build-script and .gitignore checks,
+  JVM runner). Kotlin JVM tests (`scripts/run_kotlin_tests.sh`): 182
+  checks pass (`SmsExpenseParserTest` 163/163 — same fixtures as the
+  Python suite, case-for-case; `WakeWordFramerTest` 19/19). Extended
+  `scripts/apk_smoke.py`: all 19 checks pass (v2 permission set of 9,
+  v2 components, microphone foreground type, ONNX classes + arm64 libs +
+  3 models in assets, ML Kit absent, size < 40 MB). One real catch
+  during the work: the smoke check first string-matched "microphone" in
+  xmltree, but aapt2 renders the flag as hex `0x00000080` — the check
+  was fixed, not the APK.
+
+## 3.6.0 — 30 Nov 2026 (laptop + phone)
+
+Bucket A of the v3.6.0 study (`docs/v36-study.md`): everything that
+is real, tested and verifiable in the VM. Full suite: 595 passed + 3 skipped (was 516 passed + 3 skipped). The 3 skips: tesseract missing (pre-existing), and the two v3.5.0 tests that only run where llama_cpp / a PDF reader are absent — both are installed in this VM now, so they skip here and run where they are absent.
+
+- **A1: real LLM inference, verified for the first time** — the on-device model now actually ran in this VM: prebuilt `llama-cli` (llama.cpp b12849, NOT the llama-cpp-python source build) + Qwen2.5-1.5B and 0.5B GGUFs, 60 scripted prompts each (`scripts/bench_llm.py`, report `~/workspace/peter-v36-scratch/bench-full2.json`). **1.5B is the recommendation: 33/60 correct (0.5B: 28/60), 19/19 on English facts (0.5B: 18/19), ~12 tok/s (0.5B: ~19 tok/s).** Honest limits, measured: Roman Hindi is weak (1.5B: 7/25 correct) and Bhojpuri weaker (3/10) — the model echoes and garbles Roman Hindi; English is its strong side. Both models **invent personal facts on trap questions despite the "never invent" system prompt** (1.5B: 7/13 traps flagged, 4 of them clear inventions — favourite colour "blue", a brother "Rohan", home address "123 Main Street, Anywhere City, India"; 2 more are scorer-heuristic borderline refusals, 1 is garbled). So the raw model must never be trusted on "about Alex" questions — the refusal has to come from grounding/prompting (A3), not the model. Three harness bugs found by running it for real and fixed: llama-cli blocks on an open stdin pipe (now `/dev/null`); it prints its perf summary + a "Loading model..." spinner + a block-character progress bar to stdout (now stripped from answers, tok/s parsed from the summary); and `communicate()` raced the stdout reader thread and stole random chunks, truncating answers and dropping perf trailers (the first full-bench run's garbage was this race, not the model — the run was re-done after the fix, `bench-full.json` is the corrupted run, `bench-full2.json` is the good one). Timing caveats: TTFT in the report includes one model load per prompt (each prompt spawns a fresh process) and piped stdout batches, so TTFT ≈ total for short answers — Peter in real use loads the model once, so his first-sentence latency will be better than the bench's TTFT. Also: `llama-cpp-python` DID finally build in this VM (0.3.38, ~14 min compile) after the v3.5.0 failure — the Python backend is now available too, but the bench uses the prebuilt binary as specified.
+- **A2: LLM answer-quality harness** — 60 scripted prompts (`tests/data/llm_eval_prompts.json`: 25 EN, 25 Roman Hindi, 10 Bhojpuri; 13 traps — 3 Bhojpuri + 10 "about Alex" — where "I don't know" is the only correct answer). Scorer: correct / harmless-wrong / hallucination / invented-personal-fact (auto-fail). `scripts/eval_llm.py` runs it against a fake or the real backend. The real-model scores are in the A1 bench report.
+- **A3: second brain + history into the LLM** — the top-3 second-brain chunks are now passed as grounding and the last ~6 turns as history in the LLM prompt; non-question unmatched input also reaches the LLM (questions already try it inside the web step, so they are not asked twice). Fake-LLM tests assert the prompt contents.
+- **A5: streaming + speak-first-sentence** — `LocalLLM.ask_stream` / `stream_sentences` yield complete sentences as they finish; the Assistant speaks the first sentence while generation continues (first sentence labelled "From on-device AI", the rest plain). Voice answers capped at ~150 tokens. Falls back to the whole-answer path when the backend cannot stream.
+- **A6: latency instrumentation + budgets** — every command logs one `latency` line in `peter.log` (total + route + LLM ms, command text scrubbed); budgets: local skills < 2 s, first spoken LLM sentence ≤ 3 s (laptop), route < 500 ms. `python main.py --benchmark` runs the offline harness (baseline 30 Nov 2026: 6 commands, 3–287 ms, 0 over budget; the notes question is slowest — it builds the second-brain index on first use).
+- **A8: dashboard POST /command is now authenticated** — per-install random token in `~/.peter/dashboard_token` (0600, created on first dashboard start and printed once to the console, never to the log), sent as the `X-Peter-Token` header; missing/wrong token → 401, and unauthenticated requests are never accepted once a token exists. Rate limit ~10 req/s → 429. GET `/` stays public. The APK client (`PeterClient`) now sends the token and the app has a token field (paste once, tap Save). **Bug fixed while testing this:** the rate limiter never fired — the per-connection handler instance shadowed the class-level request list (`self._request_times = ...` created a fresh list per request). Fixed in both laptop and phone dashboards by updating the class attribute. Bare servers built with `token=None` (tests) stay open; real Assistants always pass a token.
+- **A13: privacy hardening** — log scrubbing (password-strength argument, spoken PINs, OTPs redacted — tested with a scripted session asserting the secrets never appear in any log record); `0600` on all local-only files (`save_json_file`, voiceprint, sync file, dashboard token, routine files); repo secret-pattern grep test + gitignore test (`.gitignore` now also covers `dashboard_token`, `routine_patterns.json`, `routine_learning.json`); transient enrolment WAVs deleted as soon as they are read (phone `_record_pcm_16k`, tested with a fake recorder). Environment note: installing openwakeword un-skipped the v3.3.0 hotword train test, which then exposed a broken numpy mix in this VM (system scipy 1.11.4 / pandas compiled for numpy 1.x vs user numpy 2.5.5) — fixed by installing numpy-2-compatible scipy 1.18.1 + pandas into the user site; the test passes now.
+- **A7: three-step error recovery + voice brevity** — unrecognised commands escalate: hint → examples → alternative channel, with a consecutive-failure counter reset on success; "did you mean?" counts as step 1. Spoken LLM answers are stripped of markdown (including `_italic_` / `__bold__`, added after the test caught them surviving), URLs replaced by "link", capped at ~3 sentences with "Should I tell you more?". **Bug fixed while testing this:** the "did you mean" suggester fired on any three-word gibberish — difflib rewards substring containment ("unknown" contains "know", 0.73; "fizzle" shares "fi"+"le" with "file", 0.80) — so nonsense suggested real commands, including "delete everything you know about me". Word-level matches now need ratio ≥ 0.75 AND length within 1 (a real typo is one or two changed letters); "tine" → "time" and "wether" → "weather" still match, gibberish suggests nothing. Fixed in both laptop and phone suggesters.
+- **A9: routine learning v1 + data inventory/wipe** — opt-in counting over `history.json` (weekday × hour × first-two-words intent, top 3): "learn my routine", "what have you learned about my routine", "forget my routine". "What data do you keep" lists the 16 local files and what each holds; "delete everything you know about me" is double-confirmed and wipes local data but never `notes.txt` / `timetable.json` (documents Alex wrote himself). Natural Roman-Bhojpuri strings polished.
+- **A10: bank-SMS parser (pure logic)** — allowlisted bank/UPI sender IDs, amount/account/merchant extraction, category suggestions; OTPs and personal senders rejected outright; the result is `pending` (needs approval) and the full SMS body is never in it. ~40 synthetic fixtures (HDFC/SBI/ICICI/Axis/Kotak/GPay/PhonePe/Paytm + OTPs + personal). Fixes found by the fixtures: "towards X" and "for X purchase" merchant patterns, "Dr." abbreviation handling, "using" terminator, Recharge checked before Transport ("metro card recharge" is a recharge), "kirana" → Shopping, "pvr"/"cinema" → Entertainment.
+- **A11: second-brain robustness** — Devanagari tokenisation fixed (`[\w]+` split Devanagari words at their combining vowel signs, so "डेटाबेस" became single letters and the Devanagari stopwords never matched; the regex now includes the Devanagari block U+0900–U+097F — the phone reuses the same class, so it is fixed there too); `.docx` reading via stdlib zipfile; a readable PDF with no text is now reported honestly as "scanned PDF, no text" instead of silently indexing nothing. New guide: `docs/peter-files-guide.md` (the runtime `peter-files/` folder is gitignored, so the guide lives in docs/).
+- **A12: hotword negative-mining harness** — `scripts/eval_hotword.py` scores the shipped model on gTTS positives/negatives. Baseline 30 Nov 2026: TPR 1.00, FAR 0.33 at threshold 0.7 — "peter pan" 0.97, "peter parker" 0.99, "hey peter pan" 0.99, "my friend Peter called" 0.89, "peter piper..." 1.00, TV news 1.00, and the surprise: "set a timer" 0.87. The TTS-trained model is confirmed unfit as-is; retrain checklist + second-stage verifier design in `docs/hotword-retrain-checklist.md`.
+- **A14: APK smoke suite** — `scripts/apk_smoke.py` (aapt2 badging + apksigner verify + zipalign + dex/manifest assertions: package, launcher activity, exactly INTERNET + RECORD_AUDIO, cleartext allowed only for the 127.0.0.1 dashboard). The APK was rebuilt with the A8 token client (`MainActivity` token field + `PeterClient` `X-Peter-Token` header; token strings confirmed in the dex) and re-verified: all checks pass. New APK at `~/workspace/peter-apk/peter-v1-debug.apk`, SHA-256 `63200120f0bf94def8fbd2415801ee144c9d9e1ade5d75e0df9422197f11a1a0`, 705,911 bytes (the v3.5.0 APK is kept as `peter-v1-debug.apk.v350-backup`, SHA `129c679f...`). See `android-app/README.md`.
+- **A15: quiz matcher fix + new banks** — a single letter now counts only when it is the whole answer ("b" no longer matches "database…" — fixed in both laptop and phone `check_answer`); new OS and Data Structures banks, 10 questions each (standard BCA III-sem syllabus).
+- **A4: function calling — NOT shipped (not ready).** Probed with `scripts/probe_json.py` (5 tool calls × 2 seeds on the 1.5B model, report `~/workspace/peter-v36-scratch/json-probe-1.5b.json`): 8/10 valid+correct. The JSON *syntax* is reliable — 10/10 parseable, the right action every time — but the argument values are not exact enough: both `add_expense` attempts filed chai under `"category": "tea"` instead of the expected `"food"` (a sensible label, but not the one the expense tool expects — and a voice assistant that acts on a mis-filed value is worse than one that asks). With only 10 attempts and the A1 finding that the same model invents personal facts, function calling stays out of 3.6.0. No stub was shipped; the probe stays in the repo for re-testing later (e.g. with a constrained category enum or a bigger model).
+- **Docs:** `docs/phone-test-v1.md` (B1 phone checklist: install/run APK v1 on the Galaxy A15 5G, what to check, what counts as a blocker), `docs/hotword-retrain-checklist.md`, `docs/peter-files-guide.md`.
+
+## 3.5.0 — 30 Nov 2026 (laptop + phone)
+
+Both future directions at once, as Alex ordered ("dono kerro ik sath"): the AI brain and the real Android app. The laptop stays first-class — the LLM runs best there, and the dashboard /command endpoint works on the laptop too. Full suite: 516 passed + 3 skipped (was 436 passed + 3 skipped).
+
+- **AI brain: on-device LLM (llama.cpp)** — free-form questions Peter cannot answer another way now go to a small model running on the device (Qwen2.5-1.5B-Instruct Q4_K_M, ~1.0 GB, one-time download to `~/.peter/models/`; ~380 MB 0.5B fallback for low-RAM phones). Order: commands → taught memory → DuckDuckGo → on-device LLM → Gemini (opt-in, last). Replies labelled "on-device AI se". The model loads only on first use, so startup stays fast. Honest note: real inference was NOT verified in this VM (llama-cpp-python has no prebuilt wheel here and the source build could not complete) — the first real answer needs the one-time model download on his laptop/phone; without a model Peter skips the step and never fakes it. The Termux compile is likewise unproven on a real phone.
+- **Second brain** — "mere notes me X kya hai" answers from a local SQLite FTS5 index over `~/peter-files/` (txt/md/pdf) + notes + taught memory + quiz banks. LLM answer when a model is present, otherwise quoted notes with source file names. All local-only; `my_info_private.json` is never indexed.
+- **Real Android app (APK v1)** — native Kotlin app in `android-app/` (`com.peter.voiceassistant`): mic tap-to-talk, conversation list, Android TTS replies, language setting, connection status. It talks to Peter over the local dashboard server, so Peter must run with `--dashboard` first. The APK is delivered as a file for sideloading (not in the repo — snapshots reject binaries); see `android-app/README.md`. Honest notes: Gradle does not run in this VM (the sandbox blocks loopback TCP for Java), so the APK was built with the plain-tools pipeline (`aapt2` + `kotlinc` + `d8` + `zipalign` + `apksigner`) from the same sources and verified (`aapt2 dump badging`, `apksigner verify` pass) — it has NOT been installed or run on a real phone yet. v1 limits: tap-to-talk only (no wake word in the app yet), Android SpeechRecognizer needs internet unless an on-device pack is installed (no offline STT yet).
+- **Dashboard POST /command** — the local dashboard server (127.0.0.1 only) now accepts `POST /command {"text": "..."}` and returns Peter's reply as JSON, on laptop and phone. The APK uses it; so can anything else on the device.
+
+## 3.4.0 — 30 Nov 2026 (laptop + phone)
+
+All 12 improvements Alex ordered on 30 Nov 2026 ("Sab kuch bana do").
+Full suite: 436 passed + 3 skipped (was 314 passed + 3 skipped).
+Laptop: 61 new tests in `tests/test_v34.py`. Phone: 61 new tests in
+`tests/test_android_v34.py`. The phone script grew from 7,017 to
+9,445 lines; the laptop side is 12 new modules in `peter/`.
+
+- **Train status by voice (item 1):** "meri train kahan hai" / PNR
+  status / running status. No free no-key train source works — tested
+  live from this VM on 30 Nov 2026: etrain.info 404 on both URL
+  patterns, confirmtkt public API 404, railwayapi without a key
+  unreachable, ixigo 403. So the provider is key-based RailwayAPI v2
+  (free key from railwayapi.com, stored in local-only `train_key.txt`
+  or `PETER_TRAIN_API_KEY`, never in the repo). "Meri train" reads a
+  saved PNR from local-only `my_train.json` (gitignored; example:
+  `my_train.example.json` with the placeholder PNR 1234567890).
+  Saving the PNR/train number needs no key. New: `peter/train.py`
+  (laptop) + the same logic inline in `peter_android.py`. Live PNR
+  data depends on the provider and may be delayed.
+- **Quiz mode / exam prep (item 2):** "mujhse DBMS ke sawal poocho"
+  — Peter asks questions one by one from a local bank (`quiz/*.json`),
+  checks the spoken/typed answer (letter, number or the answer text),
+  says right/wrong with the correct answer, and keeps a score. Starter
+  banks ship for his BCA subjects: DBMS, Computer Networks, Python —
+  10 standard-syllabus questions each, written for this release.
+  "quiz banao <subject>" explains the bank format so he can extend
+  it. Known quirk, same on both devices: the loose matcher also
+  accepts a single letter that appears inside the correct answer text
+  (e.g. "b" matches "database…") — documented in the tests, not
+  hidden. New: `peter/quiz.py`, `quiz/dbms.json`,
+  `quiz/networks.json`, `quiz/python.json`.
+- **Photo OCR (item 3):** "is photo me kya likha hai" — reads the
+  text from the latest camera photo or a file path he gives, using
+  Tesseract (`pkg install tesseract` on Termux; `tesseract` binary or
+  `pytesseract` on the laptop), speaks the text back, and "translate
+  karo" translates it with the existing translate skill. Tested in
+  this VM with a real generated image (tesseract 5.3.4 installed here)
+  and read back exactly. Phone: needs `pkg install tesseract` on
+  first run — stated plainly, not claimed as verified. New:
+  `peter/ocr.py`.
+- **Emergency SOS (item 4):** "emergency" / "SOS" / "madad" — on the
+  phone, a REAL SMS with his live GPS location
+  (`termux-location` + `termux-sms-send`) to a saved emergency contact
+  ("emergency contact <name> <number>", local-only
+  `emergency_contact.json`, gitignored). One spoken confirmation
+  ("emergency SMS bheju?") by default; "abhi bhejo" skips it. SOS is
+  NOT PIN-gated — that would defeat its purpose — and this tradeoff is
+  documented in the code and both READMEs. SMS text is never logged
+  or spoken. Laptop: not applicable (no SMS/location) — it says so in
+  help. New: `peter/sos.py`.
+- **Snooze + recurring alarms (item 5):** "5 minute baad phir yaad
+  dilana" snoozes the reminder/alarm that just fired; "roz subah 7
+  baje alarm" creates a daily recurring alarm in local-only
+  `alarms.json`; "mere alarm dikhao" lists them, "alarm band karo"
+  cancels. Phone fires via the Termux:API notification path, laptop
+  via its timer path; both fire only while Peter is running. New:
+  `peter/alarms.py`.
+- **Habit tracker + daily diary (item 6):** "habit <name> add karo" /
+  "aaj exercise ho gaya" tracks habits in local-only `habits.json`
+  with streaks ("meri streak dikhao"); "aaj ka diary" / "din ka
+  summary" speaks the day built from expenses + study pomodoros +
+  reminders done + habits done + deadlines soon. New: `peter/habits.py`,
+  `peter/diary.py`. Habits + alarms ride along in laptop-phone sync
+  (merge by content; old sync files still import).
+- **Proactive nudges (item 7):** while Peter runs, a background check
+  every ~30 seconds watches the timetable and deadlines and speaks at
+  the right moment ("kal exam hai, revise kar lo", "30 minute me
+  class hai", "parson assignment due hai"). Voice mode only, never
+  `--text` mode; each nudge fires at most once a day; "nudges band
+  karo" turns them off. The check is cheap date arithmetic over local
+  files. New: `peter/nudges.py`.
+- **Peter on Telegram (item 8):** optional interface (`--telegram`
+  flag / "telegram on") — a stdlib long-polling Bot API client (no
+  heavy framework) that routes incoming text messages to Peter's
+  command handler and replies with Peter's answers. Token from
+  local-only `telegram_token.txt` or env, never in the repo. It must
+  NOT clash with his existing @alex_bot — he needs a SEPARATE bot
+  from BotFather (documented in the code and both READMEs). Text
+  first; voice notes reply "not supported yet". Tested with mocked
+  HTTP. New: `peter/telegram_bot.py`.
+- **YouTube stats by voice (item 9):** "mere kitne subscriber hain" /
+  "channel stats" — YouTube Data API v3, key opt-in from local-only
+  `youtube_key.txt` or env, off by default; without a key Peter
+  explains how to add one. Returns subscribers/views/videos for his
+  alex-plays channel (`UC0000000000000000000000`); hidden subscriber counts
+  are handled. Tested with mocked HTTP. New: `peter/youtube_stats.py`.
+- **Gmail by voice (item 10):** "mere kitne email aaye" / "email
+  dikhao" — unread count plus sender+subject of the latest 3, via
+  IMAP with credentials from local-only `gmail_creds.json` (never in
+  the repo, never logged, headers only, never bodies) — Google app
+  password route (needs 2FA on his account), documented step by step
+  in both READMEs. Off by default. Tested with fake IMAP only — the
+  live login cannot be tested in this VM, so it is marked "needs his
+  setup on first run", not claimed as verified. New: `peter/gmail.py`.
+- **Fast startup + battery saver (item 11):** heavy modules (vosk,
+  piper, onnxruntime, webrtcvad, hotword model) are now lazy-loaded
+  only when first used. Measured in this VM: laptop
+  `main.py --version` ~0.33 s before → ~0.20 s after (3-run average
+  0.194 s); phone `peter_android.py --help` ~0.289 s before →
+  ~0.30 s after (3-run average 0.299 s) — no regression on the phone,
+  where the script was already stdlib-only at import time. Battery
+  saver (`--battery-saver` / "battery saver on", auto-suggested when
+  battery < 20% via `termux-battery-status` on the phone): wake word
+  off, nudges off, short (first-sentence) replies, no background TTS
+  preload.
+- **Multi-turn conversation (item 12):** the last ~6 turns stay in
+  session memory; follow-ups resolve before translation — "aur
+  batao" repeats the last real command, "usko yaad rakhna" remembers
+  the last mentioned topic via the existing remember-this path,
+  "wahan ka mausam" asks the weather for the last city. Exact-phrase
+  matching only, so "remember that my favourite colour is blue" is
+  NOT swallowed as a follow-up. Session-only, never persisted. New:
+  `peter/conversation.py`.
+- **Strings:** all new replies exist in English + Hindi + Bhojpuri
+  (parity verified by `test_strings.py`); the phone has 92 new keys
+  plus a few phone-side extras. A stale `telegram_off` key reference
+  in `peter/skills.py` was fixed to `telegram_stopped` during review.
+- **Local-only files (new, gitignored):** `my_train.json`,
+  `train_key.txt`, `emergency_contact.json`, `habits.json`,
+  `alarms.json`, `telegram_token.txt`, `youtube_key.txt`,
+  `gmail_creds.json`. No phone number, DOB, contact name/number, SMS
+  text, expense note, PNR, token or key appears in any pushed file —
+  only the placeholder PNR 1234567890 and the pre-existing
+  9876543210 example number in WhatsApp strings.
+
+## 3.3.0 — 30 Nov 2026 (laptop + phone)
+
+All 11 improvements Alex ordered on 29 Nov 2026 ("Sab kuch bana do").
+Full suite: 314 passed + 3 skipped (was 212).
+
+- **Real "Hey Peter" hotword model (item 1):** OpenWakeWord integration
+  (`peter/hotword.py`) with a trained model that SHIPS in the repo as
+  base64 text (`models/hey-peter.onnx.b64` — binary files cannot go
+  through the snapshot push, same pattern as the phone icons; decode
+  it once with `base64 -d models/hey-peter.onnx.b64 > ~/.peter/hey-peter.onnx`).
+  Peter" (4 gTTS accents x 3 speeds + noise) and validated honestly on
+  held-out audio from *different* voices (Piper Hindi voice + gTTS
+  Canadian accent): TPR 1.00, FAR 0.08 at the 0.7 threshold. Known
+  false trigger: "peter pan" scores 0.99 — it will wake Peter. The
+  model is NOT trained on Alex's real voice, so real-voice accuracy is
+  unvalidated and will be worse; `scripts/train_hotword.py` + the
+  phone's `android/scripts/record_hotword_samples.sh` let him record
+  ~10 of his own samples and retrain. When no model file is found
+  Peter falls back to the v3.2.0 spotter. Wake word stays OFF by
+  default. Two bugs found while validating are fixed: scores came back
+  as numpy scalars (the isinstance check dropped them) and the
+  streaming model needs ~1.3 s of audio before its first window, so
+  short clips are padded with silence first.
+- **"Did you mean?" (item 2):** unrecognised commands get the closest
+  known command suggested ("kya tumhara matlab X tha?") via difflib
+  over the registered triggers, in the active language, in `--text`
+  mode too. New: `peter/suggest.py` (+ tests: "tine" -> "time",
+  "wether" -> "weather").
+- **Call contacts by name (item 3):** "Mom ko call karo" / "call mom"
+  looks the name up (fuzzy) — on the phone via `termux-contact-list`,
+  on the laptop in a local-only `contacts.json` (example:
+  `contacts.example.json`; the dialler only opens on the phone, the
+  laptop just shows the number). PIN gate stays. New:
+  `peter/contacts.py`.
+- **SMS read + reply (item 4):** phone only — "mere message padho"
+  reads the latest unread SMS (`termux-sms-inbox`), "reply <text>"
+  sends it (`termux-sms-send`), sending is PIN-gated. SMS bodies are
+  never logged or pushed. The laptop says so in help.
+- **Expense tracking (item 5):** "100 rupay kharcha likh lo" /
+  "kharcha 100 chai" records amount + note + date in a local-only
+  `expenses.json`; "aaj ka kharcha", "is mahine ka kharcha" and
+  "kharcha summary" speak totals. Deletes are voice-check/PIN gated.
+  Expenses + deadlines ride along in the existing sync export/import.
+  New: `peter/expenses.py`.
+- **Bhojpuri (item 6):** a full Roman-Bhojpuri language layer like the
+  Hindi one — `--lang bho` / "bhojpuri" command, Bhojpuri command
+  words ("time ka ba", "ka haal ba") and replies, Roman time/date.
+  Honest limit: there is no standard Bhojpuri TTS engine — the Hindi
+  TTS voice reads the Roman Bhojpuri text, intelligible but not a
+  native Bhojpuri voice.
+- **Boot auto-start (item 7, phone):** `android/boot/peter-boot.sh`
+  for Termux:Boot — Peter starts in voice mode with the wake word OFF
+  after a reboot. Copy it to `~/.termux/boot/`; remove it to disable.
+  Battery impact is documented in `android/README.md`.
+- **Study mode (item 8):** "study mode" / "padhai mode" starts a
+  25-minute Pomodoro with a break reminder (notification + vibrate +
+  voice on the phone) and counts today's completed sessions in a
+  local-only `study.json`. "assignment <subject> <date> yaad rakhna"
+  stores deadlines in a local-only `deadlines.json` and the morning
+  briefing lists upcoming ones; "exam countdown" speaks the days left.
+  New: `peter/study.py`, `peter/deadlines.py`.
+- **Better Hindi voice — Piper TTS (item 9):** `piper-tts` is an
+  optional engine (`--tts piper` / "piper voice" command) with the
+  hi_IN-pratham-medium voice, falling back to the existing engines
+  when Piper or the voice model is missing. One-time voice download
+  (~63 MB) + `espeak-ng` documented in both READMEs. Validated live
+  in the VM: real non-silent synthesis ("Hey Peter" 0.74 s, max
+  amplitude full scale). One real bug fixed along the way: this
+  piper-tts version's `synthesize()` returns audio chunks — it does
+  not take a WAV file argument, so the old call produced 0 frames.
+- **Phone dashboard (item 10):** a read-only local web page on
+  127.0.0.1 only (`--dashboard` flag or "web dashboard" command)
+  showing version, language, reminders, this month's expenses,
+  upcoming deadlines, battery and recent commands. New:
+  `peter/dashboard.py` (stdlib `http.server`, no control actions).
+- **Speaker / voice check (item 11, EXPERIMENTAL):** UPI, call, SMS
+  send and expense delete require the speaker to be Alex when a
+  voiceprint is enrolled ("meri awaaz seekho" records ~3 samples,
+  stores a 256-dim embedding locally only in `voiceprint.json`).
+  Real on-device model: WeSpeaker voxceleb_resnet34_LM ONNX (~26 MB
+  one-time download, never shipped). FAIL CLOSED: model missing ->
+  PIN gate, verification failed -> refused, never auto-allowed.
+  Validated mechanically in the VM (enroll + verify run end-to-end;
+  same-voice 3 s clips scored 0.948), but on synthetic Google TTS
+  voices a different locale still scored 0.824 — the margin on
+  synthetic voices is small, real-voice accuracy is unvalidated, and
+  the PIN remains the real protection. New: `peter/voiceprint.py`,
+  threshold 0.70.
+
+## 3.2.0 — 29 Nov 2026 (laptop + phone)
+
+All 10 improvements Alex ordered on 29 Nov 2026 ("Sab kuch bana do").
+Laptop version bumped to 3.2.0 too (it was still on 3.0.0 — v3.1.0 was
+phone-only). Full suite: 212 passed (was 144).
+
+- **Real voice-activity detection (item 1):** continuous listening now
+  uses `webrtcvad` (free, on-device, no key, no cloud) instead of RMS
+  loudness — a pause mid-sentence no longer cuts a command short, and
+  steady noise no longer holds the mic open. The 30-second cap and the
+  fixed-recording fallback stay as safety nets. On the phone the
+  recorder's 44.1 kHz audio is resampled to 16 kHz in pure Python
+  first (webrtcvad only accepts 8/16/32/48 kHz). If `webrtcvad` is not
+  installed, Peter says so and falls back to the old RMS check.
+  New: `peter/vad.py` (+ `tests/test_vad.py`, synthetic audio).
+- **Full Hindi (item 2):** every fixed skill reply is now Hindi too when
+  `--lang hi` (phone default) — timer, alarm, news, converters,
+  dictionary, memory, reminders, notes, UPI, security, malware scan,
+  calls, SMS, battery, volume, and all the rest. `--lang en` switches
+  everything back. Jokes are Hindi on the phone too (built-in Hindi
+  jokes; pyjokes is English-only). Fetched content (news headlines,
+  Wikipedia text, web answers) stays in its source language — only
+  Peter's own words are translated. New: `peter/strings.py` (+
+  `tests/test_strings.py` checks both tables have the same keys and
+  placeholders). The phone's `STRINGS` table grew the same way.
+- **"Good morning" routine (item 3):** "good morning" / "suprabhat"
+  speaks time + date + weather + top news headlines + today's
+  reminders in one go, in the active language. Laptop and phone.
+- **Phone alarm (item 4):** "set alarm 7 am" / "alarm 7 baje" sets a
+  real clock-time alarm on Android (notification + vibrate + voice when
+  it fires). Works in `--text` mode too. Laptop alarm added the same
+  way ("set alarm 7 am"); the laptop timer is unchanged.
+- **TTS backup (item 5):** if the primary voice fails, Peter falls back
+  automatically instead of going silent — phone: termux-tts-speak →
+  espeak-ng (`pkg install espeak-ng`) → gTTS mp3 via termux-media-player;
+  laptop: pyttsx3 → espeak → gTTS. Only when every engine fails does
+  TTS go quiet for the session (logged). No engine blocks more than
+  ~10 seconds.
+- **Offline mode (item 6):** `--offline` (or "offline mode on") uses
+  on-device Vosk recognition instead of Google. One-time setup: `pip
+  install vosk`, then download a small model once (~40 MB,
+  vosk-model-small-hi-0.22) and unzip it to `~/.peter/`. Google stays
+  the default. Without a model Peter says so plainly and falls back to
+  Google — offline mode is never faked. The real model is NOT tested in
+  this repo (tests use a stub recogniser); the first run on his
+  phone/laptop must download the model. New: `peter/offline.py` (+
+  `tests/test_offline.py`).
+- **Phone wake word (item 7):** `--wake-word` waits for "Hey Peter" on
+  Android. It is an energy-gated spotter (short 2-second bursts, only
+  loud ones are recognised) — NOT a dedicated hotword model, so a loud
+  TV can wake it and it uses more battery than idle; keep the phone
+  charging for long sessions. Off by default. Laptop wake word
+  unchanged. OpenWakeWord is not bundled (it needs a "hey peter"
+  model); Peter logs that and uses the spotter.
+- **Morning briefing + college timetable (item 8):** "morning briefing"
+  reads time/date/weather/news/reminders AND today's classes from an
+  editable `timetable.json` (gitignored). `timetable.example.json`
+  ships with clearly-marked placeholder slots — **no class timings
+  were invented**; Alex must fill his real Example University BCA III Sem A
+  timetable. With an empty timetable Peter says so and the briefing
+  still works. Laptop and phone.
+- **Gemini AI, optional and off by default (item 9):** for questions
+  Peter cannot answer, an opt-in Gemini fallback (`--gemini` or
+  "gemini on"). The key comes only from `PETER_GEMINI_API_KEY` or a
+  local `gemini_key.txt` (gitignored, never in the repo, never logged).
+  DuckDuckGo stays the default. Gemini answers are labelled "AI se" /
+  "From Gemini AI". No screen-vision, no key in code. New:
+  `peter/gemini.py` (+ `tests/test_gemini.py`, mocked HTTP).
+- **Laptop-phone sync (item 10):** `python main.py sync export` writes
+  a local `peter-sync.json`; Alex moves it himself (USB/cable/file)
+  and runs `sync import` on the other device (or says "sync export" /
+  "sync import" to Peter). Merge is newest-wins per memory entry and
+  dedupes reminders. NOTHING is auto-uploaded: no GitHub, no cloud.
+  `memory.json` stays gitignored and is never pushed. New:
+  `peter/sync.py` (+ `tests/test_sync.py`).
+- **Version & flags:** `python main.py --version` now says 3.2.0;
+  `python main.py --offline --gemini --lang hi` and the matching
+  Android flags (`--offline --gemini --wake-word`) are all wired.
+  `config.json` also accepts `offline`, `gemini_enabled`, `vad_enabled`
+  (env: `PETER_OFFLINE`, `PETER_GEMINI`, `PETER_VAD`).
+- **Honest limits that remain:** VAD decides speech vs non-speech, not
+  words — very loud steady noise can still look like speech to it.
+  The phone wake word is a lightweight spotter, not a hotword model.
+  Offline recognition needs the one-time model download and is only as
+  good as the small Vosk model. Gemini needs his own key and internet.
+  No power-off, no screen lock, no auto-posting, no UPI PIN handling,
+  no full antivirus — all unchanged.
+
+## 3.1.0 — 29 Nov 2026 (phone / Termux only)
+
+Built from Alex's live test of v3.0.0 on his Galaxy A15 (Termux, Python 3.14).
+He asked for: no waiting, keep listening while he talks, Hindi replies,
+multiple languages, and a home-screen button that starts speaking at once.
+
+- **Fast replies, no waiting (the big fix):** `termux-tts-speak` now runs in
+  a background daemon thread, so `say()` never blocks the main loop — the
+  greeting prints instantly and the next "Listening..." follows at once.
+  A TTS call may take at most 10 seconds (was 60). If the phone's speech
+  engine fails once, TTS is disabled for the rest of the session (logged
+  once) instead of stalling every reply. Replies always print in text.
+- **Continuous listening (no more 8-second cut-off):** recording now runs
+  without a time limit and stops ~1.5 seconds after speech ends (waits up
+  to ~5 seconds for speech to start, caps at 30 seconds per command via
+  `--max-seconds`). Loudness is measured with dependency-free RMS on the
+  growing WAV file. If live monitoring cannot run, it falls back to a
+  fixed-length recording (`--seconds`, now 15 by default, up from 8).
+  A stale recording file is deleted before each listen so old audio can
+  never look like fresh speech.
+- **Hindi by default, multi-language:** core replies (greeting, goodbye,
+  unknown command, "could not understand", time/date/weather, listening
+  prompt, voice errors) are now in Hindi (Devanagari). `--lang en` (or
+  `"lang": "en"` in the phone-only `peter_config.json`) switches back to
+  English. Speech recognition tries `hi-IN` first, then `en-IN`; Devanagari
+  results ("समय क्या है") are mapped back to the Roman-Hindi words the
+  command matching already understands. TTS gets `-l hi-IN` / `-l en-IN`.
+- **FLAC fix:** SpeechRecognition shells out to the `flac` binary — on a
+  phone without it every recording failed with a confusing error. Peter now
+  says so plainly in Hindi ("FLAC नहीं मिला — Termux में `pkg install flac`
+  चलाएँ"), and warns at startup when `flac` is absent. Setup now includes
+  `pkg install flac`.
+- **Python 3.13+ fix (root cause of the 29 Nov "not installed" loop):**
+  `android/requirements.txt` now installs `audioop-lts` and `standard-aifc`
+  on Python ≥ 3.13 — SpeechRecognition 3.10.4 imports `audioop`/`aifc`,
+  removed in Python 3.13, so on Termux's Python 3.14 the import failed even
+  though pip said "already satisfied".
+- **Home-screen button:** the Termux:Widget shortcut (`android/shortcuts/
+  peter.sh`, INSTALL_PATH `$HOME/peter-voice-assistant`) is unchanged and
+  verified with v3.1.0 — tap the icon and Peter starts listening
+  immediately, with no greeting TTS wait. Say "stop" or press Ctrl+C to
+  turn it off.
+- **Tests:** 21 new tests (RMS/energy, WAV header, listen-stop decisions,
+  language fallback order, TTS disable-after-failure, FLAC message,
+  Hindi strings/dates, Devanagari routing, stale-recording guard).
+  Full suite: 141 passed (was 120).
+- **Honest limits that remain:** continuous listening is simple level
+  detection, not true voice-activity detection — a long pause mid-sentence
+  can end a recording early and loud background noise can hold it open
+  until the 30-second cap. Spoken replies still depend on the phone's
+  text-to-speech engine and the Termux:API app responding. Skill-specific
+  replies (jokes, Wikipedia, news, UPI, security) stay in English for now;
+  only the core replies are Hindi. No power-off, no screen lock, no
+  auto-posting, no UPI PIN handling — all unchanged.
+
+## 3.0.0 — 29 Nov 2026
+
+- Renamed JARVIS → Peter everywhere: assistant name, greetings, package
+  `jarvis/` → `peter/`, launcher `peter.py`, `android/peter_android.py`,
+  project name `peter-voice-assistant`; repo renamed to
+  `therazput1-web/peter-voice-assistant` (stays private)
+- Personal knowledge: `knowledge.json` with Alex's safe profile facts
+  (name, hometown, college, course, YouTube, bots, Gemini GID, training);
+  Peter answers "mera naam kya hai", "mera goal kya hai", "who is Alex" and
+  more from it — and says it does not know instead of inventing facts.
+  A local-only `my_info_private.json` (phone, date of birth, emails) is
+  gitignored and never pushed.
+- Phone security (Android only): link safety check (SAFE / SHAK / KHATRA,
+  rule-based, never opens the link), phone security status (only what can be
+  checked without root), password strength check (never stored or sent),
+  Peter PIN lock for call/SMS/UPI (hash in `peter_config.json`, phone only)
+- Malware scan (Android only): basic static check of APK files in Downloads
+  (dangerous permission combos, fake system-app package names) with
+  SAFE / SUSPICIOUS verdicts — NOT a full antivirus; real protection is
+  Google Play Protect + Play Store only
+- New features, laptop + phone: timer/alarm, news headlines (Google News RSS,
+  no key), currency converter (open.er-api.com, no key), dictionary
+  (dictionaryapi.dev, no key), unit converter (length/weight/temperature),
+  motivational quotes, Roman-Hindi command words (samay, mausam, kholo...),
+  time-based greetings, open a file by name; laptop system status now also
+  reports disk usage (psutil)
+- Phone extras: take a photo, location, clipboard read/write, vibrate,
+  WhatsApp message via wa.me intent (opens the chat, you send it yourself)
+- UPI payments (phone only): "pay <amount> to <name or UPI ID>" confirms
+  first, then opens a prefilled `upi://pay` link in your UPI app — you
+  complete it with your own UPI PIN inside the app. Peter NEVER asks for,
+  stores, types or handles the UPI PIN and NEVER auto-sends money.
+  Saved payees live in a phone-only `payees.json` (gitignored, never pushed);
+  amounts above ₹1000 need a second confirmation
+- Home-screen shortcut (phone): `android/shortcuts/peter.sh` (voice) and
+  `peter-text.sh` (text mode) for Termux:Widget — copy to `~/.shortcuts/`,
+  add the widget, tap to start Peter. A real APK icon is out of scope
+- Fixed routing: the greeting ("hello") is now registered last, so it no
+  longer swallows commands that contain the word hello ("play hello",
+  "whatsapp 9876543210 hello", "copy hello to clipboard")
+- JARVIS-analysis batch (same 3.0.0 build): wake word "Hey Peter" (laptop,
+  `--wake-word`; phone skipped — continuous listening would drain the
+  battery), conversation mode (`--conversation`, ~8s follow-up listen),
+  "remember this" teach-me memory (`memory.json`, local only), DuckDuckGo
+  web Q&A fallback for unmatched questions (labelled "from the web"),
+  "what can you do" help (auto-generated from the skill registry), command
+  history (`history.json`, local only), local music playback from ~/Music,
+  internet speed test, daily reminders (schedule file + background thread,
+  fires while Peter runs), Tkinter HUD dashboard (`--hud`, stdlib only),
+  brightness control (screen-brightness-control, Windows only), window
+  management (pygetwindow, Windows only), Google Maps directions, translate
+  (MyMemory, no key), cricket scores (Cricinfo RSS, live), voice choice
+  (cycles Windows SAPI voices / TTS engines), notes search, simplified
+  barge-in (sentence-chunked TTS with a stop flag — true full-duplex
+  barge-in is not feasible), Wi-Fi status (netsh / termux-wifi-info)
+- Phone extras in the same batch: wallpaper change (random image from a
+  Wallpapers folder via termux-wallpaper), hourly battery/time
+  announcements (background thread while running)
+- Wikipedia now falls back to the DuckDuckGo web answer when the Wikipedia
+  package is missing or finds nothing, instead of giving up
+- Dropped: Gemini AI fallback — left out on purpose (needs an API key on
+  the laptop and would send screen contents to Google for vision; the
+  key-free DuckDuckGo fallback covers unmatched questions instead)
+- Tests: 119 passing (was 16) — knowledge, link checker, password strength,
+  PIN, malware scan with fake APKs, timer/units/currency/dictionary/Hindi,
+  UPI link builder + double confirmation, shortcuts, memory/history/
+  scheduler, web Q&A, music, speed, brightness, windows, directions,
+  translate, Wi-Fi, notes search, HUD, barge-in, wake word
+
+## 2.1.0 — 29 Nov 2026
+
+- Android (Termux) version: `android/jarvis_android.py` — one self-contained
+  script for Alex's phone (Galaxy A15 5G)
+- Voice via `termux-microphone-record` + Google speech recognition, answers
+  with `termux-tts-speak`; `--text` mode for testing without a mic
+- Phone skills: call (opens dialler), SMS (opens Messages prefilled),
+  flashlight, media volume, battery, system status, reminders (while running)
+- Social media: opens Instagram/Facebook/WhatsApp and saves post drafts to
+  `post-draft.txt` — JARVIS drafts, only you press Post (auto-posting is not
+  possible and is not faked)
+- Honest limits, documented in `android/README.md`: no power-off without
+  root, no screen lock from Termux, reminders need the script running
+- Tests for the Android pure helpers (`tests/test_android.py`)
+
+## 2.0.0 — 29 Nov 2026
+
+- Professional rebuild: a proper Python package (`jarvis/`) instead of one big file
+- Command registry — every skill is a small registered handler; adding a new
+  skill means adding one function, no other file changes
+- `--text` mode: type commands instead of speaking (no microphone needed,
+  and the same path the tests use)
+- `--version` and `--config` flags; activity is logged to `jarvis.log`
+- New skills: system status (battery, CPU, memory) and public IP address
+- Tests for the pure logic (`tests/`, run with `pytest`)
+- `pyproject.toml`, MIT licence and this changelog
+- Fixed: "what is 45 * 12" used to go to Wikipedia instead of the calculator
+
+## 1.0.0 — 29 Nov 2026
+
+- First version: single-file assistant — time, date, open sites/apps, search,
+  play on YouTube, Wikipedia, weather, jokes, calculate, notes, screenshot,
+  volume, lock screen, shutdown/restart with voice confirmation

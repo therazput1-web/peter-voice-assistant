@@ -14,6 +14,7 @@ from urllib.parse import quote as url_quote
 
 from . import skills
 from .alarms import ALARMS_FILE, due_alarms, mark_fired
+from .confirm import ConfirmationManager
 from .conversation import ConversationContext
 from .dashboard import DASHBOARD_PORT, serve_in_background
 from .deadlines import DEADLINES_FILE, exam_countdown, upcoming_deadlines
@@ -111,12 +112,22 @@ class Assistant:
         # and the notes index is only built on first use.
         self.llm_enabled = bool(getattr(config, "llm_enabled", True))
         self._llm = None
+        # v4.0 Phase 1 (F1.8): the single SQLite store. Lazy — opened
+        # on first access so constructing an Assistant never touches
+        # the disk; a failure to open it is logged and Peter keeps
+        # working on the legacy JSON files.
+        self._store = None
+        self._store_failed = False
         self._second_brain = None
         # v3.6.0: consecutive-failure counter for the three-step
         # error recovery (A7) + per-command latency stages (A6).
         self._consecutive_failures = 0
         self._handled_unknown = False
         self._last_route_ms = 0.0
+        self._last_route = None
+        from .trace import TraceLogger
+
+        self._tracer = TraceLogger()
         self._last_llm_ms = 0.0
         # v3.6.0 (A9): armed by "delete everything you know about
         # me", cleared by any other command; the wipe needs a second
@@ -126,6 +137,11 @@ class Assistant:
         # (action, args) or None. Consequential tools never run
         # without this confirmation; anything else clears it.
         self._pending_tool_call: tuple[str, dict] | None = None
+        # Phase 1 (S5.5): nonce-based one-turn replay protection. The
+        # manager owns the pending proposal; _pending_tool_call mirrors
+        # it for backwards compatibility (tests + _execute_tool_call).
+        self._confirmations = ConfirmationManager()
+        self._pending_nonce: str | None = None
         # Set by CLI flags: --wake-word, --conversation.
         self.wake_word = False
         self.conversation_mode = False
@@ -142,6 +158,29 @@ class Assistant:
         self._dashboard_url = ""
         # v3.6.0 (A8): per-install dashboard token for POST /command.
         self._dashboard_token: str | None = None
+
+    @property
+    def store(self):
+        """The :class:`peter.store.PeterStore`, or None if unavailable."""
+        if self._store is None and not self._store_failed:
+            try:
+                from .store import PeterStore
+
+                self._store = PeterStore()
+            except Exception:
+                self._store_failed = True
+                log.exception("peter.db unavailable; continuing without it")
+        return self._store
+
+    def ensure_store_migrated(self) -> dict | None:
+        """Open the store and import legacy JSON files (idempotent)."""
+        store = self.store
+        if store is None:
+            return None
+        from .knowledge import profile_dir
+        from .store import migrate_from_json
+
+        return migrate_from_json(store, self.project_root, profile_dir())
 
     @property
     def voiceprint_path(self) -> str:
@@ -350,7 +389,7 @@ class Assistant:
             self.t(
                 "greet",
                 part=part,
-                name=self.config.user_name,
+                name=self.config.display_name,
                 assistant=self.config.assistant_name,
             )
         )
@@ -413,7 +452,7 @@ class Assistant:
         return self._voiceprint if self._voiceprint.available() else None
 
     def check_speaker(self) -> bool:
-        """True when the speaker is Alex — or no voice check is set up.
+        """True when the speaker is the user — or no voice check is set up.
 
         FAIL CLOSED: when a voiceprint is enrolled but the model is
         missing, or the voice cannot be recorded (text mode), the
@@ -479,16 +518,31 @@ class Assistant:
             return upcoming_deadlines(
                 os.path.join(self.project_root, DEADLINES_FILE)
             )
+        if key == "privacy":
+            from .privacy_dashboard import privacy_summary
+
+            return privacy_summary(self.project_root, self.store)
+        if key == "memories":
+            # F1.26: recent stored memories for the dashboard (inspect).
+            # The dashboard is localhost + token-gated; this is the
+            # user's own data on their own device.
+            if self.store is None:
+                return []
+            return self.store.list_memories(limit=20)
         if key == "history":
             return read_history(self.history_path)[-10:]
         return None
 
-    def start_web_dashboard(self) -> str:
+    def start_web_dashboard(self, tls_certfile: str | None = None,
+                            tls_keyfile: str | None = None) -> str:
         """Start the read-only localhost dashboard; return its URL.
+
+        ``tls_certfile``/``tls_keyfile`` wrap it in TLS for LAN use
+        (S5.6); without them it is plain HTTP on 127.0.0.1 only.
 
         v3.6.0 (A8): POST /command now needs the per-install token
         (``~/.peter/dashboard_token``, mode 0600). The token is
-        created on first run and printed ONCE to the console so Alex
+        created on first run and printed ONCE to the console so the user
         can paste it into the Peter app — it is never written to the
         log. ``self._dashboard_token`` holds it for the session.
         """
@@ -507,6 +561,7 @@ class Assistant:
             server, url = serve_in_background(
                 self._dashboard_getter,
                 port=DASHBOARD_PORT,
+                tls_certfile=tls_certfile, tls_keyfile=tls_keyfile,
                 # v3.5.0: POST /command routes through telegram_reply —
                 # the normal handler with say() captured and follow-up
                 # questions short-circuited (no microphone over HTTP).
@@ -519,6 +574,7 @@ class Assistant:
             server, url = serve_in_background(
                 self._dashboard_getter,
                 port=0,
+                tls_certfile=tls_certfile, tls_keyfile=tls_keyfile,
                 command_handler=self.telegram_reply,
                 token=token,
             )
@@ -548,6 +604,22 @@ class Assistant:
         self._schedule_thread.start()
 
     def _fire_due_schedules(self) -> None:
+        # S5.9: durable jobs from peter.db survive restarts; fire them
+        # here alongside the legacy JSON schedules.
+        try:
+            store = self.store
+            if store is not None:
+                from .scheduler import DurableScheduler
+
+                def _fire_job(payload: dict) -> None:
+                    text = (payload or {}).get("text", "")
+                    if text:
+                        self._last_fired = {"kind": "reminder", "text": text}
+                        self.say(self.t("reminder_fired", task=text))
+
+                DurableScheduler(store).run_due(handler=_fire_job)
+        except Exception:
+            log.exception("Durable scheduler check failed.")
         schedules = load_json_file(self.schedules_path)
         if not isinstance(schedules, list) or not schedules:
             return
@@ -633,6 +705,23 @@ class Assistant:
             if self._last_llm_ms:
                 stages["llm_ms"] = self._last_llm_ms
             log_command(log, query, stages)
+            # F1.15: one trace line per turn (query -> route -> latency).
+            if self._tracer.enabled:
+                route = self._last_route
+                self._tracer.record({
+                    "query": query,
+                    "route": {
+                        "tool": route.tool.name if route and route.tool else None,
+                        "confidence": route.confidence if route else 0.0,
+                        "ambiguous": route.ambiguous if route else False,
+                    },
+                    "grounding": "llm" if self._last_llm_ms else "local",
+                    "latency_ms": {
+                        "total": round(timer.total_ms(), 1),
+                        "route": round(self._last_route_ms, 1),
+                        "llm": round(self._last_llm_ms, 1),
+                    },
+                })
             if self._handled_unknown:
                 self._consecutive_failures += 1
             else:
@@ -653,6 +742,15 @@ class Assistant:
             return self.t("unknown_examples")
         return self.t("unknown_alternative")
 
+    def _audit(self, action: str, target: str = "", detail: str = "") -> None:
+        """Best-effort audit-log entry (S5.1); never breaks a command."""
+        try:
+            store = self.store
+            if store is not None:
+                store.audit(action, target, detail)
+        except Exception:
+            log.exception("audit log failed for %s", action)
+
     def _handle_inner(self, query: str) -> None:
         query = query.strip().lower()
         if not query:
@@ -664,15 +762,51 @@ class Assistant:
         # v3.7.0: a proposed tool call waits for a yes/no on this
         # turn. "yes" runs it, "no" cancels it, anything else drops
         # the proposal and is handled normally.
-        if self._pending_tool_call is not None:
-            action, args = self._pending_tool_call
+        if self._confirmations.pending is not None:
+            # S5.5: only "yes <nonce>" on this one turn confirms. A
+            # bare "yes", a wrong code, or any other command drops the
+            # proposal — nothing runs on a replayed "yes".
+            confirmed = self._confirmations.confirm(query)
             self._pending_tool_call = None
-            if query in _TOOL_YES:
-                self._execute_tool_call(action, args)
+            self._pending_nonce = None
+            if confirmed is not None:
+                self._audit("tool_call.confirmed", confirmed.action,
+                            str(confirmed.args))
+                # S5.8: the idempotency key IS the nonce — a replayed
+                # confirmation can never double-execute, while a fresh
+                # proposal may legitimately record the same expense.
+                self._execute_tool_call(
+                    confirmed.action, confirmed.args,
+                    idempotency_key=f"tool_call:{confirmed.nonce}",
+                )
                 return
-            if query in _TOOL_NO:
+            if query.strip().lower() in _TOOL_NO:
                 self.say(self.t("tool_cancelled"))
                 return
+            self.say(self.t("tool_confirm_failed"))
+            return
+        # S5.11: emergency stop — voice commands + gate for new actions.
+        from .emergency import disengage as _emergency_off
+        from .emergency import engage as _emergency_on
+        from .emergency import is_engaged as _emergency_engaged
+
+        if query in ("emergency stop", "emergency band karo", "rok do sab"):
+            _emergency_on("voice command")
+            self._audit("emergency.stop", detail="voice command")
+            self.say(self.t("emergency_stop_engaged"))
+            return
+        if query in ("emergency resume", "resume peter"):
+            was_on = _emergency_off()
+            self._audit("emergency.resume")
+            self.say(
+                self.t("emergency_stop_resumed")
+                if was_on
+                else self.t("emergency_stop_not_on")
+            )
+            return
+        if _emergency_engaged():
+            self.say(self.t("emergency_stopped"))
+            return
         self._last_route_ms = 0.0
         log.info("Heard: %s", scrub_log_text(query))
         self.last_command = query
@@ -744,8 +878,32 @@ class Assistant:
             if taught:
                 self.say(taught)
                 return
-        handler = skills.find_handler(query)
+        # Phase 1 (F1.9): confidence-based router over the declarative
+        # tools. A confident, unambiguous tool wins; anything else
+        # falls through to the legacy keyword router below, so all
+        # commands keep working while tools migrate one file at a time.
+        from .router import route as _route_query
+
+        routed = _route_query(query)
         self._last_route_ms = (time.monotonic() - _route_start) * 1000.0
+        self._last_route = routed
+        if routed.tool is not None and routed.tool.handler is not None:
+            try:
+                routed.tool.handler(self, query)
+            except skills.StopAssistant:
+                raise
+            except Exception:
+                log.exception("Tool failed for query: %s", query)
+                self.say(self.t("went_wrong"))
+            return
+        handler = skills.find_handler(query)
+        if handler is not None and handler is skills.wiki \
+                and is_personal_question(query):
+            # A personal question must never be answered from the web
+            # ("what is my favourite colour" -> Wikipedia). Let it
+            # fall through to the LLM path, where the guard answers
+            # "I don't know" instead of inventing a fact.
+            handler = None
         if handler is None:
             if is_question(query) and self._ask_web(query):
                 return
@@ -822,14 +980,14 @@ class Assistant:
 
         v3.6.0 (A3): before asking, the top-3 second-brain chunks for
         the question are passed as grounding and the last ~6 turns as
-        history, so the model answers from Alex's notes and in
+        history, so the model answers from the user's notes and in
         context. v3.6.0 (A5): when the backend streams, the first
         complete sentence is spoken while generation continues;
         voice answers are capped at ~150 tokens. v3.6.0 (A7): spoken
         LLM answers are stripped of markdown, never read out a URL,
         and capped at ~3 sentences. v3.7.0: the known facts about
-        Alex (safe ``knowledge.json`` facts only, never private data)
-        are prepended to the grounding, and a question about Alex
+        the user (safe ``knowledge.json`` facts only, never private data)
+        are prepended to the grounding, and a question about the user
         NEVER uses the streaming path — the guarded whole-answer
         path is used instead, because a streamed sentence cannot be
         un-spoken if the personal-fact guard blocks it.
@@ -841,10 +999,10 @@ class Assistant:
             return False
         from .voice_text import shorten_for_voice
 
-        # Grounding-first (v3.7.0): known facts about Alex first,
+        # Grounding-first (v3.7.0): known facts about the user first,
         # then his own notes. Private data (phone, DOB, emails) is
         # never in here — facts_text() only renders knowledge.json.
-        # The facts are grounding ONLY for questions about Alex: for
+        # The facts are grounding ONLY for questions about the user: for
         # a general question they backfire (the model reads "the
         # ONLY facts you know" and refuses things it actually
         # knows). General questions get the notes only.
@@ -898,11 +1056,13 @@ class Assistant:
                 if tool is not None:
                     action, args = tool
                     if is_consequential(action):
+                        nonce = self._confirmations.propose(action, args)
                         self._pending_tool_call = (action, args)
+                        self._pending_nonce = nonce
                         self.say(
                             describe_proposal(action, args, self.lang)
                             + " "
-                            + self.t("tool_confirm")
+                            + self.t("tool_confirm_nonce", nonce=nonce)
                         )
                         self._last_llm_ms = (
                             time.monotonic() - started
@@ -965,7 +1125,9 @@ class Assistant:
         self.say(self.t("from_llm", answer=shorten_for_voice(answer)))
         return True
 
-    def _execute_tool_call(self, action: str, args: dict) -> None:
+    def _execute_tool_call(
+        self, action: str, args: dict, idempotency_key: str | None = None
+    ) -> None:
         """Run a VALIDATED tool call through the existing skill code.
 
         Only ever called with ``(action, args)`` that passed
@@ -981,12 +1143,24 @@ class Assistant:
         from .expenses import EXPENSES_FILE, add_expense
         from .features import SCHEDULES_FILE, load_json_file, save_json_file
 
+        self._audit("tool_call.execute", action, str(args))
         if action == "set_timer":
             skills.set_timer(self, f"set a timer for {args['minutes']} minutes")
         elif action == "set_alarm":
             skills.set_alarm(self, f"set an alarm for {args['time']}")
         elif action == "add_expense":
             path = os.path.join(self.project_root, EXPENSES_FILE)
+            # S5.8: when the caller supplies an idempotency key (the
+            # confirmation nonce), a replayed execution is refused.
+            # A payload-derived key would be wrong: two identical
+            # expenses on one day are legitimate.
+            if idempotency_key is not None:
+                _store = self.store
+                if _store is not None and not _store.claim_idempotency_key(
+                    "tool_call", idempotency_key
+                ):
+                    self.say(self.t("expense_already_saved"))
+                    return
             # The note is the validated category: the probe's tool
             # call carries amount + category only, and grouping
             # expenses by category is what the summary already does.
@@ -1038,7 +1212,10 @@ class Assistant:
 
     @staticmethod
     def _is_arithmetic(query: str) -> bool:
+        from .core import normalize_arithmetic
+
         expr = query.replace("calculate", "").replace("what is", "").strip()
+        expr = normalize_arithmetic(expr)
         return bool(expr) and bool(_ARITHMETIC.fullmatch(expr))
 
     def _calculate(self, query: str) -> None:
@@ -1072,7 +1249,7 @@ class Assistant:
             try:
                 query = self.listen()
             except (KeyboardInterrupt, EOFError):
-                self.say(self.t("goodbye_short", name=self.config.user_name))
+                self.say(self.t("goodbye_short", name=self.config.display_name))
                 break
             if not query:
                 continue
@@ -1081,7 +1258,7 @@ class Assistant:
             except skills.StopAssistant:
                 break
             except (KeyboardInterrupt, EOFError):
-                self.say(self.t("goodbye_short", name=self.config.user_name))
+                self.say(self.t("goodbye_short", name=self.config.display_name))
                 break
             if self.stop_requested:
                 break
@@ -1101,4 +1278,4 @@ class Assistant:
                     self.wait_for_wake_word()
                     if self.stop_requested:
                         break
-                    self.say(self.t("wake_reply", name=self.config.user_name))
+                    self.say(self.t("wake_reply", name=self.config.display_name))

@@ -1,6 +1,6 @@
 # Contributing to Peter
 
-Peter is a personal voice assistant for one user (Alex Sharma, BCA
+Peter is a personal voice assistant for one user (the user Kumar, BCA
 student, Example University) — a Windows laptop app, a
 Termux phone script, and a native Android app that share one brain.
 This file is for anyone who wants to contribute a fix or a feature,

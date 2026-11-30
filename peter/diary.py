@@ -1,6 +1,6 @@
 """Daily diary (v3.4.0).
 
-"aaj ka diary" / "din ka summary" speaks the day back to Alex from
+"aaj ka diary" / "din ka summary" speaks the day back to the user from
 what Peter already knows locally: today's expenses, completed
 Pomodoros, reminders that fired, and habits done. Everything is read
 from local-only files on this device — nothing is uploaded anywhere.

@@ -44,7 +44,7 @@ Honest limits (also in android/README.md):
   were tested 30 Nov 2026 and all fail); photo OCR needs one install
   (`pkg install tesseract`); emergency SOS sends a real SMS with live
   location and is NOT PIN-gated by design; Telegram needs its own bot
-  from BotFather (NOT the existing @alex_bot); YouTube stats and
+  from BotFather (NOT the existing @example_bot); YouTube stats and
   Gmail need their own key / app password (see android/README.md).
 """
 
@@ -81,7 +81,7 @@ from logging.handlers import RotatingFileHandler
 from urllib.parse import quote_plus, urlencode
 
 __version__ = "3.8.1"
-__author__ = "Alex Sharma"
+__author__ = "the user Kumar"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 NOTES_PATH = os.path.join(BASE_DIR, "notes.txt")
@@ -102,11 +102,8 @@ PROFILE_DIR = os.environ.get(
     os.path.join(os.path.expanduser("~"), ".peter", "profile"),
 )
 REPO_ROOT = os.path.normpath(os.path.join(BASE_DIR, ".."))
-KNOWLEDGE_PATH = os.path.normpath(os.path.join(BASE_DIR, "..", "knowledge.json"))
-KNOWLEDGE_EXAMPLE_PATH = os.path.normpath(
-    os.path.join(BASE_DIR, "..", "knowledge.example.json")
-)
-PRIVATE_PATH = os.path.normpath(os.path.join(BASE_DIR, "..", "my_info_private.json"))
+# KNOWLEDGE_PATH / KNOWLEDGE_EXAMPLE_PATH / PRIVATE_PATH come from
+# the pa_core.knowledge import below (same repo-root paths).
 # Optional local PIN config (phone only, gitignored, never in the repo).
 PIN_CONFIG_PATH = os.path.join(BASE_DIR, "peter_config.json")
 # Saved UPI payees (phone only, gitignored, never in the repo).
@@ -131,7 +128,7 @@ PIPER_VOICE_NAMES = {
 }
 VOICEPRINT_MODEL_NAMES = ("voxceleb_resnet34_LM.onnx", "wespeaker_resnet34_LM.onnx")
 
-USER_NAME = "Alex"
+USER_NAME = "the user"
 ASSISTANT_NAME = "Peter"
 LANGUAGE = "en-IN"
 # Speech recognition tries Hindi first, then English (see
@@ -176,1505 +173,7 @@ def setup_logging() -> None:
 # Core replies, Hindi by default. Only the listed core messages are
 # translated — skill-specific replies (jokes, Wikipedia summaries, news,
 # UPI, PIN, security) stay in their source language for now.
-STRINGS = {
-    "hi": {
-        'greeting': '{part}, {name}. मैं पीटर हूँ, आपका फोन असिस्टेंट। मैं आपकी क्या मदद कर सकता हूँ?',
-        'goodbye': 'अलविदा, {name}। आपका दिन शुभ हो।',
-        'goodbye_short': 'अलविदा, {name}।',
-        'unknown': "माफ़ कीजिए, मैं समझ नहीं पाया। समय पूछकर देखें, या कहें 'YouTube खोलो'।",
-        'unknown_examples': "अभी भी समझ नहीं आया। इनमें से एक करके देखें: 'समय क्या है', 'मुज़फ़्फ़रपुर का मौसम', 'खर्चा 100 चाय', या 'what can you do'।",
-        'unknown_alternative': "आवाज़ से समझ नहीं आ रहा। आप टाइप करके भी कह सकते हैं, 'what can you do' कहकर सुन सकते हैं मैं क्या-क्या कर सकता हूँ, या डैशबोर्ड खोल सकते हैं।",
-        'routine_learned': 'ठीक है, मैं आपकी रूटीन सीखूँगा। अभी तक: {patterns}।',
-        'routine_no_history': 'सीखने के लिए अभी कोई हिस्ट्री नहीं है। कुछ देर Peter को इस्तेमाल करें, फिर दोबारा पूछें।',
-        'routine_patterns': 'आपकी रूटीन के बारे में मैंने यह सीखा है: {patterns}।',
-        'routine_none': "मैंने आपकी रूटीन के बारे में अभी कुछ नहीं सीखा। चालू करने के लिए कहें 'learn my routine'।",
-        'routine_forgotten': 'हो गया — मैंने आपकी रूटीन भुला दी।',
-        'data_kept': 'आपके बारे में मैं यह सब रखता हूँ, सब इसी डिवाइस पर: {items}।',
-        'wipe_confirm': "इससे मैं आपके बारे में सब कुछ डिलीट कर दूँगा — जो सिखाया, हिस्ट्री, खर्चा, हैबिट्स और रिमाइंडर। आपके नोट्स और टाइमटेबल रहेंगे। कन्फर्म करने के लिए कहें 'yes, delete everything', या कैंसिल के लिए कुछ और कहें।",
-        'wipe_done': 'हो गया। मैंने डिलीट किया: {deleted}।',
-        'wipe_nothing': 'डिलीट करने को कुछ नहीं था — मैं इनमें से कुछ रख ही नहीं रहा था।',
-        'could_not_understand': 'माफ़ कीजिए, मैं रिकॉर्डिंग समझ नहीं पाया। कृपया दोबारा कोशिश करें।',
-        'could_not_record': 'माफ़ कीजिए, मैं रिकॉर्ड नहीं कर पाया। माइक्रोफ़ोन की अनुमति जाँचें।',
-        'no_internet': 'माफ़ कीजिए, इंटरनेट नहीं मिल रहा। आवाज़ पहचानने के लिए इंटरनेट चाहिए।',
-        'speech_not_installed': 'Speech recognition इंस्टॉल नहीं है। पहले `pip install -r android/requirements.txt` चलाएँ।',
-        'flac_missing': 'FLAC नहीं मिला — Termux में `pkg install flac` चलाएँ, फिर दोबारा कोशिश करें।',
-        'listening': 'सुन रहा हूँ... बोलिए — जब तक आप बोलेंगे, मैं सुनता रहूँगा।',
-        'listening_fixed': 'सुन रहा हूँ... बोलिए, {seconds} सेकंड रिकॉर्ड हो रहा है।',
-        'time_is': 'अभी {time} बजे हैं।',
-        'date_is': 'आज {date} है।',
-        'weather_is': '{city} में मौसम {condition} है।',
-        'weather_fail': 'माफ़ कीजिए, मुझे {city} का मौसम नहीं मिल पाया।',
-        'weather_unreachable': 'माफ़ कीजिए, मौसम सेवा से संपर्क नहीं हो पाया।',
-        'voice_needs_api': 'आवाज़ के लिए Termux:API चाहिए। F-Droid से इंस्टॉल करें और माइक्रोफ़ोन की अनुमति दें।',
-        'went_wrong': 'माफ़ कीजिए, कुछ गड़बड़ हो गई। कृपया दोबारा कोशिश करें।',
-        'answer_is': 'जवाब है {answer}।',
-        'cannot_calculate': 'माफ़ कीजिए, मैं इसका हिसाब नहीं लगा पाया।',
-        'calculate_what': 'किसका हिसाब लगाऊँ?',
-        'from_web': 'वेब से: {answer}',
-        'from_gemini': 'Gemini AI से: {answer}',
-        'from_llm': 'ऑन-डिवाइस AI से: {answer}',
-        'llm_on': 'ऑन-डिवाइस AI चालू हो गया। जब मुझे जवाब नहीं पता होगा, मैं इस डिवाइस पर चलने वाले छोटे AI मॉडल से पूछूँगा — कुछ भी डिवाइस से बाहर नहीं जाता।',
-        'llm_off': 'ऑन-डिवाइस AI बंद हो गया।',
-        'llm_no_model': 'ऑन-डिवाइस AI के लिए पहले उसका मॉडल चाहिए — एक बार के डाउनलोड के लिए README देखिए (लगभग 1 GB)। तब तक मैं वेब सर्च इस्तेमाल करूँगा।',
-        'llm_status_on': 'ऑन-डिवाइस AI चालू है। मॉडल: {model}।',
-        'llm_status_off': 'ऑन-डिवाइस AI बंद है। मॉडल: {model}।',
-        'brain_found': 'आपके नोट्स से ({sources}): {answer}',
-        'brain_empty': 'मुझे आपके नोट्स में {topic} के बारे में कुछ नहीं मिला।',
-        'brain_how': 'बताइए नोट्स में क्या देखूँ — जैसे: मेरे नोट्स में DBMS क्या है।',
-        'brain_indexed': 'आपके नोट्स इंडेक्स हो गए: {files} फाइलों से {chunks} टुकड़े।',
-        'brain_scanned_pdf': "ध्यान दें: {files} स्कैन की हुई तस्वीर जैसी लगीं, जिनमें कोई टेक्स्ट नहीं था, इसलिए मैं उन्हें पढ़ नहीं पाया।",
-        'brain_no_files': 'खोजने के लिए अभी मेरे पास कोई नोट्स नहीं हैं। {folder} में .txt, .md या .pdf फाइलें डालिए और कहिए: rebuild my notes।',
-        'introduce': 'मैं पीटर हूँ, इस फोन पर आपका पर्सनल वॉइस असिस्टेंट। मुझे {name} के लिए बनाया गया है।',
-        'thanks': 'आपका स्वागत है।',
-        'dont_know_about_user': 'माफ़ कीजिए, मैं Alex के बारे में ये नहीं जानता।',
-        'timer_how_long': 'कितनी देर के लिए? जैसे कहें, 5 मिनट का टाइमर लगाओ।',
-        'timer_set': '{label} का टाइमर लग गया। पूरा होते ही बता दूँगा।',
-        'timer_finished': 'टाइमर पूरा हुआ — {label}।',
-        'alarm_set': '{time} का अलार्म लग गया। उस समय जगा दूँगा।',
-        'alarm_fired': 'अलार्म — {time} बज गए हैं। उठने का समय है!',
-        'alarm_how': 'किस समय? जैसे कहें, सुबह 7 बजे का अलार्म लगाओ।',
-        'news_fail': 'माफ़ कीजिए, अभी खबरें नहीं मिल पाईं। इंटरनेट जाँचकर दोबारा कोशिश करें।',
-        'news_empty': 'माफ़ कीजिए, अभी खबरें नहीं मिल पाईं।',
-        'news_headlines': 'ताज़ा सुर्खियाँ: {titles}।',
-        'convert_cannot': 'माफ़ कीजिए, मैं {src} को {dst} में नहीं बदल सकता।',
-        'convert_result': '{value} {src}, {result} {dst} के बराबर है।',
-        'convert_how': 'बताइए क्या बदलना है — जैसे, 5 km को miles में बदलो, या 100 usd को inr में बदलो।',
-        'convert_unreachable': 'माफ़ कीजिए, अभी करेंसी सेवा से संपर्क नहीं हो पाया।',
-        'convert_no_rate': 'माफ़ कीजिए, मुझे {dst} का रेट नहीं पता।',
-        'dictionary_fail': 'माफ़ कीजिए, अभी {word} का मतलब नहीं देख पाया।',
-        'dictionary_none': 'माफ़ कीजिए, मुझे {word} की परिभाषा नहीं मिली।',
-        'dictionary_result': '{word}: {definition}',
-        'jokes_not_installed': 'चुटकुले वाली सुविधा इंस्टॉल नहीं है।',
-        'open_file_not_found': 'माफ़ कीजिए, मुझे Downloads, Documents या DCIM में {name} नाम की फाइल नहीं मिली।',
-        'opening': '{name} खोल रहा हूँ।',
-        'open_file_failed': 'मुझे ये {path} पर मिली, लेकिन मैं यहाँ से खोल नहीं पाया ({error})।',
-        'clipboard_copied': 'क्लिपबोर्ड पर कॉपी हो गया।',
-        'clipboard_copy_failed': 'मैं ये कॉपी नहीं कर पाया ({error})।',
-        'clipboard_read_failed': 'मैं क्लिपबोर्ड पढ़ नहीं पाया ({error})।',
-        'clipboard_is': 'आपका क्लिपबोर्ड कहता है: {text}',
-        'clipboard_empty': 'आपका क्लिपबोर्ड खाली है।',
-        'remember_how': 'बताइए क्या याद रखूँ — जैसे, याद रखो मेरा पसंदीदा रंग नीला है।',
-        'remember_saved': 'ठीक है, याद रखूँगा कि आपका {label}, {value} है।',
-        'remember_failed': 'माफ़ कीजिए, मैं इसे सहेज नहीं पाया।',
-        'history_empty': 'अभी कोई history नहीं है। पहले कोई कमांड दीजिए।',
-        'history_list': 'आपके हाल के कमांड: {items}।',
-        'reminder_how': 'जैसे कहें: हर दिन सुबह 7 बजे मुझे पढ़ने की याद दिलाओ।',
-        'reminder_saved': 'ठीक है, हर दिन {when} बजे आपको {task} की याद दिलाऊँगा — जब तक मैं चल रहा हूँ।',
-        'reminder_save_failed': 'माफ़ कीजिए, मैं ये reminder सहेज नहीं पाया।',
-        'reminders_empty': 'आपका कोई daily reminder नहीं है।',
-        'reminders_list': 'आपके daily reminders: {items}।',
-        'notes_not_found': 'मुझे आपके नोट्स में {word} नहीं मिला।',
-        'notes_found': '{word} वाले {count} नोट मिले: {items}।',
-        'battery_ann_on': 'बैटरी announcements चालू। जब तक मैं चल रहा हूँ, हर घंटे समय और बैटरी बताऊँगा।',
-        'battery_ann_already': 'बैटरी announcements पहले से चालू हैं।',
-        'battery_ann_off': 'बैटरी announcements बंद।',
-        'remind_how': 'ऐसे कहिए: 5 मिनट में मुझे माँ को कॉल करने की याद दिलाओ। कितनी देर, और क्या याद दिलाऊँ?',
-        'remind_set': 'ठीक है, {minutes} मिनट में आपको {text} की याद दिलाऊँगा। Peter खुला रखिए — reminders तभी काम करते हैं जब मैं खुला हूँ।',
-        'reminder_fired': 'याद दिलाना: {text}',
-        'open_failed': 'माफ़ कीजिए, मैं {name} नहीं खोल पाया: {error}',
-        'open_unknown': 'माफ़ कीजिए, मैं ये खोलना नहीं जानता।',
-        'open_api_missing': 'माफ़ कीजिए, मैं {name} नहीं खोल पाया। Termux:API इंस्टॉल नहीं है — ये F-Droid से मिलता है।',
-        'search_ask': 'क्या खोजूँ?',
-        'play_ask': 'क्या बजाऊँ?',
-        'wiki_ask': 'किसके बारे में देखूँ?',
-        'wiki_not_found': 'माफ़ कीजिए, मुझे {topic} के बारे में कुछ नहीं मिला।',
-        'note_ask': 'क्या लिखूँ?',
-        'note_saved': 'नोट सहेज लिया।',
-        'file_ask': 'कौन सी फाइल खोलूँ?',
-        'copy_ask': 'क्लिपबोर्ड पर क्या कॉपी करूँ?',
-        'call_ask': 'किस नंबर पर कॉल करूँ?',
-        'call_no_number': 'माफ़ कीजिए, मुझे कोई सही नंबर नहीं मिला।',
-        'call_opening': '{number} के लिए डायलर खोल रहा हूँ। कॉल दबाकर बात कीजिए।',
-        'call_failed': 'माफ़ कीजिए, मैं डायलर नहीं खोल पाया: {error}',
-        'sms_ask_number': 'किस नंबर पर मैसेज भेजूँ?',
-        'sms_no_number': 'माफ़ कीजिए, मुझे कोई सही नंबर नहीं मिला।',
-        'sms_ask_text': 'मैसेज में क्या लिखूँ?',
-        'sms_opening': '{number} के लिए मैसेज तैयार है। Messages ऐप में Send दबाइए।',
-        'sms_failed': 'माफ़ कीजिए, मैं Messages नहीं खोल पाया: {error}',
-        'flashlight_ask': 'फ्लैशलाइट ऑन करूँ या ऑफ?',
-        'flashlight_same': 'ठीक है, फ्लैशलाइट जैसी है वैसी ही रहेगी।',
-        'flashlight_set': 'फ्लैशलाइट {action}।',
-        'flashlight_fail': 'माफ़ कीजिए, फ्लैशलाइट काम नहीं की। Termux:API इंस्टॉल या अनुमति नहीं है: {error}',
-        'volume_read_fail': 'माफ़ कीजिए, वॉल्यूम पढ़ नहीं पाया। Termux:API इंस्टॉल या अनुमति नहीं है।',
-        'volume_parse_fail': 'माफ़ कीजिए, वॉल्यूम का स्तर समझ नहीं पाया।',
-        'volume_how': 'कहिए वॉल्यूम बढ़ाओ, वॉल्यूम घटाओ, या म्यूट।',
-        'volume_set': 'वॉल्यूम {level} कर दिया, कुल {maximum} में से।',
-        'volume_set_fail': 'माफ़ कीजिए, वॉल्यूम नहीं बदल पाया: {error}',
-        'battery_read_fail': 'माफ़ कीजिए, बैटरी पढ़ नहीं पाया। Termux:API इंस्टॉल या अनुमति नहीं है।',
-        'battery_parse_fail': 'माफ़ कीजिए, बैटरी की जानकारी समझ नहीं पाया।',
-        'battery_no_level': 'माफ़ कीजिए, बैटरी का स्तर पढ़ नहीं पाया।',
-        'battery_is': 'बैटरी {percent} प्रतिशत है{extra}।',
-        'system_status': 'सिस्टम स्थिति: {parts}।',
-        'ip_is': 'आपका पब्लिक IP पता {ip} है।',
-        'ip_fail': 'माफ़ कीजिए, आपका IP पता नहीं मिल पाया।',
-        'draft_topic_ask': 'पोस्ट किस बारे में है?',
-        'draft_app_ask': 'कौन सा ऐप — Instagram, Facebook या WhatsApp?',
-        'draft_saved': '{app} के लिए ड्राफ्ट सहेज लिया। मैंने {app} खोल दिया है — post-draft.txt से ड्राफ्ट कॉपी करके खुद पोस्ट कीजिए। मैं आपके लिए Post नहीं दबा सकता।',
-        'link_ask': 'कौन सा लिंक जाँचूँ? पेस्ट कीजिए या बोलिए।',
-        'link_no_link': 'मुझे कोई लिंक नहीं मिला।',
-        'link_verdict': '{verdict} — लिंक सुरक्षा जाँच (सिर्फ़ नियमों से, मैंने लिंक खोला नहीं)।',
-        'link_reasons': 'वजह: {reasons}।',
-        'link_safe_note': 'ठीक लगता है, फिर भी सावधान रहिए — ये जाँच 100 प्रतिशत गारंटी नहीं है।',
-        'link_danger_note': 'इसे मत खोलिए, और वहाँ कभी OTP या पासवर्ड शेयर मत कीजिए।',
-        'phone_security_intro': 'फोन सुरक्षा जाँच:',
-        'phone_security_note': 'जिन चीज़ों की जाँच नहीं कर पाया, उन्हें खुद Settings या Play Store में देखिए।',
-        'password_ask': 'पासवर्ड क्या है? मैं सिर्फ़ रेट करूँगा — इसे कभी स्टोर या भेजता नहीं हूँ।',
-        'password_strength': 'पासवर्ड मज़बूती: {label}, 5 में से {score}।',
-        'password_tips': 'सुझाव: {tips}।',
-        'password_private': 'मैंने आपका पासवर्ड कहीं स्टोर या भेजा नहीं है।',
-        'malware_not_found': 'मुझे {target} नहीं मिला। फोन पर कोई फाइल या फ़ोल्डर का रास्ता दीजिए।',
-        'malware_no_apk': '{folder} में कोई APK फाइल नहीं मिली।',
-        'malware_scanned': '{folder} में {count} ऐप फाइल जाँचीं।',
-        'malware_suspicious': '{name}: शक्की — {reasons}।',
-        'malware_safe': '{name}: सुरक्षित।',
-        'malware_suspicious_note': '{count} शक्की फाइल — इन्हें इंस्टॉल मत कीजिए। ये सिर्फ़ एक बुनियादी जाँच है, पूरा एंटीवायरस नहीं: असली सुरक्षा Google Play Protect और सिर्फ़ Play Store से इंस्टॉल करना है।',
-        'malware_safe_note': 'कुछ शक्की नहीं मिला — लेकिन ये सिर्फ़ एक बुनियादी जाँच है, पूरा एंटीवायरस नहीं।',
-        'photo_saved': 'फोटो {path} में सहेज ली।',
-        'photo_failed': 'मैं फोटो नहीं ले पाया ({error})। Termux:API को कैमरा की अनुमति दीजिए और दोबारा कोशिश करें।',
-        'location_failed': 'मैं आपकी लोकेशन नहीं ले पाया ({error})। GPS चालू कीजिए और Termux:API को लोकेशन की अनुमति दीजिए।',
-        'location_is': 'आप {latitude} अक्षांश, {longitude} देशांतर पर हैं।',
-        'location_parse_fail': 'लोकेशन का जवाब मिला, लेकिन मैं समझ नहीं पाया।',
-        'vibrate_needs_api': 'वाइब्रेशन के लिए Termux:API चाहिए, जो यहाँ उपलब्ध नहीं है।',
-        'vibrating': 'वाइब्रेट कर रहा हूँ।',
-        'whatsapp_no_number': 'WhatsApp किस नंबर पर खोलूँ? जैसे कहें, whatsapp 9876543210 hello।',
-        'whatsapp_opened': '{number} के साथ WhatsApp चैट खोल दी। मैसेज खुद लिखिए और Send दबाइए — मैं आपके लिए मैसेज नहीं भेजता।',
-        'whatsapp_failed': 'मैं WhatsApp नहीं खोल पाया ({error})।',
-        'upi_how': 'रकम और किसको देना है, बताइए — जैसे, pay 500 to mom।',
-        'upi_no_payee': 'मेरे पास {recipient} का UPI ID नहीं है। पहले सहेजिए: save payee {recipient} name@bank।',
-        'upi_confirm': '{amount} रुपये {recipient} ({upi_id}) को दें? हाँ कहकर अपना UPI ऐप खोलिए।',
-        'upi_confirm_big': 'ये 1000 रुपये से ऊपर है — {amount} रुपये {recipient} को। क्या आप पक्का हैं? हाँ कहकर आगे बढ़िए।',
-        'upi_cancelled': 'ठीक है, पेमेंट रद्द। मैंने कुछ नहीं खोला।',
-        'upi_opened': '{amount} रुपये {recipient} को देने के लिए आपका UPI ऐप खोल दिया। ऐप के अंदर अपने UPI PIN से पेमेंट पूरा कीजिए — मैं आपका UPI PIN कभी नहीं माँगता, और खुद पैसे नहीं भेज सकता।',
-        'upi_open_failed': 'मैं पेमेंट लिंक नहीं खोल पाया ({error})। लिंक ये था: {link} — मैं आपका UPI PIN कभी नहीं माँगता; अगर फिर भी देना है तो लिंक खुद अपने UPI ऐप में खोलिए।',
-        'payee_how': 'कहिए: save payee <name> <upi-id>। जैसे: save payee mom mom@okhdfcbank।',
-        'payee_bad_id': '{upi_id} UPI ID जैसा नहीं लगता — इसमें @ होना चाहिए, जैसे name@okhdfcbank।',
-        'payee_saved': '{name} को {upi_id} के रूप में सिर्फ़ इस फोन पर सहेज लिया। मैं payees कहीं अपलोड नहीं करता।',
-        'payee_failed': 'माफ़ कीजिए, मैं ये payee सहेज नहीं पाया।',
-        'directions_ask': 'कहाँ के रास्ते चाहिए?',
-        'directions_opening': '{place} के रास्ते खोल रहा हूँ।',
-        'directions_failed': 'मैं रास्ते नहीं खोल पाया ({error})।',
-        'translate_how': 'जैसे कहें: hello को Hindi में translate करो।',
-        'translate_unknown_lang': 'माफ़ कीजिए, मुझे {language} भाषा नहीं आती। Hindi, Spanish या French आज़माएँ।',
-        'translate_unreachable': 'माफ़ कीजिए, अभी अनुवाद सेवा से संपर्क नहीं हो पाया।',
-        'translate_busy': 'माफ़ कीजिए, अनुवाद सेवा अभी व्यस्त है। थोड़ी देर बाद कोशिश करें।',
-        'translate_result': '{language} में: {text}',
-        'cricket_fail': 'माफ़ कीजिए, अभी क्रिकेट स्कोर नहीं मिल पाया।',
-        'cricket_empty': 'माफ़ कीजिए, अभी कोई लाइव क्रिकेट स्कोर नहीं है।',
-        'cricket_scores': 'लाइव क्रिकेट स्कोर: {titles}।',
-        'wifi_fail': 'मैं Wi-Fi स्थिति नहीं जाँच पाया ({error})।',
-        'wifi_not_connected': 'लगता है आप Wi-Fi से जुड़े नहीं हैं।',
-        'wifi_on': 'आप Wi-Fi {ssid} पर हैं।',
-        'speed_fail': 'माफ़ कीजिए, इंटरनेट स्पीड नाप नहीं पाया। कनेक्शन जाँचिए।',
-        'speed_result': 'आपकी डाउनलोड स्पीड लगभग {speed} है।',
-        'speed_ping': ' Ping {ping} मिलीसेकंड है।',
-        'wallpaper_changed': 'वॉलपेपर बदल दिया: {name}।',
-        'wallpaper_failed': 'मैं वॉलपेपर नहीं बदल पाया ({error})।',
-        'wallpaper_none': 'मुझे कोई वॉलपेपर इमेज नहीं मिली। पहले DCIM या Pictures में Wallpapers फ़ोल्डर में कुछ JPG या PNG इमेज रखिए।',
-        'voice_change_unavailable': 'आवाज़ बदलना यहाँ उपलब्ध नहीं है — Termux:API कोई TTS इंजन नहीं बता पाया।',
-        'voice_change_failed': 'मैं {engine} वाली आवाज़ पर नहीं जा पाया। पुरानी आवाज़ ही रहेगी।',
-        'voice_changed': 'आवाज़ बदल दी: {engine}।',
-        'lock_explain': 'मैं Termux से स्क्रीन लॉक नहीं कर सकता — Android सिर्फ़ पावर बटन या डिवाइस-एडमिन ऐप को ही ये करने देता है। कृपया पावर बटन दबाइए।',
-        'poweroff_explain': 'मैं फोन बंद नहीं कर सकता — Android बिना root के किसी भी सामान्य ऐप को ये करने नहीं देता। कृपया पावर बटन दबाकर रखिए।',
-        'pin_ask': 'आगे बढ़ने के लिए अपना PIN बताइए।',
-        'pin_wrong': 'गलत PIN। दोबारा कोशिश कीजिए।',
-        'pin_wrong_3x': 'तीन बार गलत PIN। रद्द कर दिया।',
-        'good_morning': 'सुप्रभात, {name}। अभी {time} बजे हैं, {date} है। {weather} {news} {reminders} {classes} {deadlines}',
-        'briefing': 'ये रही आपकी ब्रीफ़िंग, {name}। अभी {time} बजे हैं, {date} है। {weather} {news} {reminders} {classes} {deadlines}',
-        'briefing_weather': '{city} में मौसम {condition} है।',
-        'briefing_weather_fail': 'मौसम नहीं मिल पाया।',
-        'briefing_news': 'मुख्य सुर्खियाँ: {titles}।',
-        'briefing_news_fail': 'अभी कोई खबर नहीं है।',
-        'briefing_reminders': 'आज के आपके reminders: {items}।',
-        'briefing_no_reminders': 'आज आपका कोई reminder नहीं है।',
-        'briefing_classes': 'आज की आपकी क्लासें: {items}।',
-        'briefing_no_classes': 'आज timetable में कोई क्लास नहीं है — timetable.json में अपनी असली क्लास टाइमिंग भरिए।',
-        'briefing_timetable_empty': 'आपका timetable खाली है — timetable.json में अपनी असली क्लास टाइमिंग भरिए, फिर मैं यहाँ पढ़कर सुनाऊँगा।',
-        'gemini_on': 'Gemini AI चालू हो गया। जब मुझे जवाब नहीं पता होगा, मैं Gemini से पूछूँगा। आपकी key इसी डिवाइस पर रहती है।',
-        'gemini_off': 'Gemini AI बंद हो गया। अब मैं सिर्फ़ मुफ़्त वेब सर्च इस्तेमाल करूँगा।',
-        'gemini_no_key': 'Gemini चालू है, लेकिन इस डिवाइस पर कोई API key नहीं है। अपनी key PETER_GEMINI_API_KEY में या gemini_key.txt में डालिए (कभी शेयर नहीं होती)।',
-        'offline_on': 'ऑफ़लाइन मोड चालू हो गया। अब मैं बिना इंटरनेट के, डिवाइस पर ही सुनूँगा।',
-        'offline_off': 'ऑफ़लाइन मोड बंद हो गया। अब मैं Google speech recognition इस्तेमाल करूँगा।',
-        'offline_no_model': 'ऑफ़लाइन मोड के लिए पहले Vosk मॉडल चाहिए — एक बार के डाउनलोड के लिए README देखिए। अभी Google recognition पर वापस जा रहा हूँ।',
-        'sync_exported': 'Sync फाइल {path} में सहेज ली। इसे खुद अपने दूसरे डिवाइस पर ले जाइए (USB, केबल या फाइल भेजकर) और वहाँ sync import कहिए। कुछ भी कहीं अपलोड नहीं हुआ।',
-        'sync_imported': '{path} से sync हो गया: {memory} यादें और {schedules} reminders मिल गए। कुछ भी कहीं अपलोड नहीं हुआ।',
-        'sync_failed': 'माफ़ कीजिए, मैं ये sync फाइल पढ़ नहीं पाया।',
-        'sync_how': 'कहिए: sync export — मैं एक फाइल सहेज दूँगा जिसे आप दूसरे डिवाइस पर ले जा सकते हैं। या: sync import <file>।',
-        'vad_fallback': 'नोट: असली voice detection यहाँ इंस्टॉल नहीं है, इसलिए मैं आवाज़ की ज़ोर से अंदाज़ा लगा रहा हूँ। सही detection के लिए pip install webrtcvad चलाएँ।',
-        'greet': '{part}, {name}. मैं {assistant} हूँ, आपका पर्सनल असिस्टेंट। मैं आपकी क्या मदद कर सकता हूँ?',
-        'hello': '{part}, {name}. मैं आपकी क्या मदद कर सकता हूँ?',
-        'wake_reply': 'जी, {name}?',
-        'currency_result': '{amount} {src}, {converted} {dst} के बराबर है।',
-        'recall_empty': "मुझे अभी कुछ याद नहीं है। 'याद रखो...' कहकर सिखाइए।",
-        'recall_list': 'मुझे याद है: {items}।',
-        'recall_one': 'आपका {label}, {value} है।',
-        'help_intro': 'मैं ये सब कर सकता हूँ: {items}।',
-        'brightness_needs_pkg': 'ब्राइटनेस बदलने के लिए screen-brightness-control पैकेज चाहिए, जो इंस्टॉल नहीं है।',
-        'brightness_how': 'ब्राइटनेस कितनी रखूँ — जैसे, ब्राइटनेस 70 प्रतिशत, या ब्राइटनेस बढ़ाओ।',
-        'brightness_set': 'ब्राइटनेस {target} प्रतिशत कर दी।',
-        'brightness_fail': 'माफ़ कीजिए, इस कंप्यूटर पर ब्राइटनेस नहीं बदल पाया। ये Windows पर काम करता है।',
-        'window_how': 'जैसे कहें: विंडो छोटी करो, Chrome पर जाओ, या विंडो बंद करो।',
-        'window_unavailable': 'विंडो मैनेजमेंट इस कंप्यूटर पर उपलब्ध नहीं है। ये Windows पर काम करता है।',
-        'window_not_found': 'मुझे कोई खुली विंडो नहीं मिली।',
-        'window_minimised': 'विंडो छोटी कर दी।',
-        'window_closed': 'विंडो बंद कर दी।',
-        'window_switch_which': 'किस ऐप पर जाऊँ?',
-        'window_app_not_found': 'मुझे {app} की विंडो नहीं मिली।',
-        'window_switched': '{title} पर चला गया।',
-        'window_fail': 'माफ़ कीजिए, इस कंप्यूटर पर विंडो नहीं संभाल पाया। ये Windows पर काम करता है।',
-        'wifi_needs_windows': 'Wi-Fi स्थिति के लिए Windows (netsh) चाहिए। इस कंप्यूटर पर मैं जाँच नहीं सकता।',
-        'wifi_signal': ' सिग्नल {signal} है।',
-        'voice_needs_mode': 'आवाज़ बदलने के लिए वॉइस मोड चाहिए — टेक्स्ट मोड में कोई आवाज़ नहीं होती।',
-        'stop_talking': 'ठीक है, मैं चुप हो जाता हूँ।',
-        'dashboard_open': 'डैशबोर्ड खुल गया।',
-        'dashboard_fail': 'माफ़ कीजिए, यहाँ डैशबोर्ड नहीं खुल पाया — इसके लिए स्क्रीन चाहिए। ये आपके Windows लैपटॉप पर काम करता है।',
-        'search_google': 'Google पर {topic} खोज रहा हूँ।',
-        'play_music': 'आपके म्यूज़िक से {song} बजा रहा हूँ।',
-        'play_music_failed': 'आपके म्यूज़िक में {file} मिला, लेकिन मैं यहाँ से बजा नहीं पाया।',
-        'play_youtube': 'YouTube पर {song} बजा रहा हूँ।',
-        'screenshot_not_installed': 'स्क्रीनशॉट वाली सुविधा इंस्टॉल नहीं है।',
-        'screenshot_saved': 'स्क्रीनशॉट सहेज लिया।',
-        'volume_not_installed': 'वॉल्यूम वाली सुविधा इंस्टॉल नहीं है।',
-        'volume_muted': 'वॉल्यूम बंद कर दिया।',
-        'volume_up': 'वॉल्यूम बढ़ा दिया।',
-        'volume_down': 'वॉल्यूम कम कर दिया।',
-        'locking': 'स्क्रीन लॉक कर रहा हूँ।',
-        'system_needs_psutil': 'सिस्टम स्थिति के लिए psutil पैकेज चाहिए, जो इंस्टॉल नहीं है।',
-        'power_confirm': 'क्या आप सच में लैपटॉप {action} करना चाहते हैं? हाँ कहकर पुष्टि करें।',
-        'power_doing': 'ठीक है, अभी {action} कर रहा हूँ। अलविदा, {name}।',
-        'power_cancelled': 'ठीक है, रद्द कर दिया।',
-        'did_you_mean': "क्या आपका मतलब '{suggestion}' था?",
-        'contact_no_contact': 'माफ़ कीजिए, मुझे आपके contacts में {name} नहीं मिला।',
-        'contact_which': 'मुझे एक से ज़्यादा मिले: {names}। कौन सा?',
-        'contact_number_is': '{name} का नंबर {number} है।',
-        'contacts_empty': 'आपकी contacts फ़ाइल खाली है — पहले contacts.json में नाम भरिए।',
-        'contacts_how': 'पहले contacts.json में contact भरिए — contacts.example.json देखिए।',
-        'sms_not_on_laptop': 'SMS फ़ोन वाली सुविधा है — ये लैपटॉप पर काम नहीं करती।',
-        'expense_saved': '{amount} रुपये {note} के लिए सहेज लिए।',
-        'expense_how': 'रकम बताइए — जैसे, खर्चा 100 चाय।',
-        'expense_today': 'आज आपने {amount} रुपये खर्च किए।',
-        'expense_month': 'इस महीने आपने {amount} रुपये खर्च किए, {count} खर्चों में।',
-        'expense_summary': 'इस महीने: {amount} रुपये, {count} खर्चों में। {breakdown}',
-        'expense_empty': 'अभी कोई खर्चा दर्ज नहीं है।',
-        'expense_deleted': '{amount} रुपये {note} वाला खर्चा मिटा दिया।',
-        'expense_delete_how': 'कौन सा खर्चा? जैसे कहें, delete expense 1।',
-        'expense_not_found': 'मैं ये खर्चा नहीं पा सका।',
-        'study_started': 'स्टडी मोड चालू — 25 मिनट ध्यान, फिर 5 मिनट का ब्रेक। शुभकामनाएँ!',
-        'study_already': 'एक स्टडी सेशन पहले से चल रहा है।',
-        'study_focus_done': '25 मिनट पूरे — शाबाश! अब 5 मिनट का ब्रेक लीजिए।',
-        'study_break_done': 'ब्रेक खत्म — वापस पढ़ाई! एक और राउंड के लिए स्टडी मोड कहिए।',
-        'study_today': 'आज आपने {count} फोकस सेशन पूरे किए।',
-        'study_stopped': 'स्टडी मोड बंद कर दिया।',
-        'deadline_saved': 'ठीक है, याद रखूँगा: {subject}, {date} को बाकी है।',
-        'deadline_how': 'विषय और तारीख बताइए — जैसे, assignment dbms 10 december yaad rakhna।',
-        'deadlines_empty': 'आपकी कोई deadline सहेजी नहीं है।',
-        'deadlines_list': 'आपकी deadlines: {items}।',
-        'exam_set': 'परीक्षा सहेज ली: {subject}, {date} को।',
-        'exam_countdown': 'आपकी {subject} परीक्षा {date} को है, {days} दिन बाकी हैं।',
-        'exam_countdown_today': 'आपकी {subject} परीक्षा आज है!',
-        'exam_none': 'अभी कोई परीक्षा तारीख सहेजी नहीं है। जैसे कहें, exam on 15 january।',
-        'briefing_deadlines': 'आने वाली deadlines: {items}।',
-        'briefing_no_deadlines': 'कोई deadline आने वाली नहीं है।',
-        'dashboard_web_open': 'वेब डैशबोर्ड {url} पर चल रहा है। ब्राउज़र में खोलिए।',
-        'hotword_on': "वेक वर्ड चालू है — 'Hey Peter' कहिए और मैं सुनूँगा।",
-        'hotword_off': 'वेक वर्ड बंद है।',
-        'hotword_no_model': 'वेक वर्ड के लिए पहले हॉटवर्ड मॉडल चाहिए — ट्रेनिंग के लिए README देखिए। अभी सामान्य सुनने पर वापस जा रहा हूँ।',
-        'hotword_model_found': "हॉटवर्ड मॉडल लोड हो गया — मैं 'Hey Peter' सुनूँगा।",
-        'piper_on': 'Piper आवाज़ चालू है — अब मैं प्राकृतिक हिंदी आवाज़ में बोलूँगा।',
-        'piper_off': 'Piper आवाज़ बंद है — वापस सामान्य आवाज़ पर।',
-        'piper_no_model': 'Piper के लिए पहले उसका वॉइस मॉडल चाहिए — एक बार के डाउनलोड के लिए README देखिए।',
-        'voice_enroll_start': "मैं आपकी आवाज़ सीखूँगा। जब मैं कहूँ, 'Hey Peter' तीन बार कहिए।",
-        'voice_enroll_say': "'Hey Peter' कहिए — सैंपल {n} of 3।",
-        'voice_enroll_done': 'हो गया — मैंने आपकी आवाज़ सीख ली। अब संवेदनशील कामों से पहले जाँच होगी कि आप ही हैं।',
-        'voice_enroll_failed': 'माफ़ कीजिए, मैं आपकी आवाज़ सीख नहीं पाया। शांत जगह पर दोबारा कोशिश कीजिए।',
-        'voice_no_model': 'आवाज़ जाँच के लिए पहले स्पीकर मॉडल चाहिए — एक बार के डाउनलोड के लिए README देखिए। इसकी जगह आपका PIN इस्तेमाल कर रहा हूँ।',
-        'voice_not_you': 'ये आपकी आवाज़ नहीं लगती, इसलिए मैं ये नहीं करूँगा।',
-        'voice_check_failed': 'माफ़ कीजिए, अभी आपकी आवाज़ जाँच नहीं पाया।',
-        'voice_not_enrolled': "आपकी आवाज़ अभी सीखी नहीं है। पहले 'learn my voice' कहिए।",
-        'voice_enroll_text_mode': 'आवाज़ सीखने के लिए वॉइस मोड चाहिए — टेक्स्ट मोड में मैं आपको सुन नहीं सकता।',
-        'lang_set': 'भाषा {language} कर दी।',
-        'lang_unknown': 'माफ़ कीजिए, मुझे ये भाषा नहीं आती। Hindi, English या Bhojpuri आज़माएँ।',
-        'sms_read_fail': 'माफ़ कीजिए, मैं मैसेज पढ़ नहीं पाया। Termux:API को SMS की अनुमति दीजिए।',
-        'sms_none': 'कोई नया मैसेज नहीं है।',
-        'sms_from': '{sender} का मैसेज:',
-        'sms_reply_how': 'किसको जवाब दूँ? पहले कोई मैसेज पढ़िए — जैसे कहें, मेरे message padho।',
-        'sms_sent': 'मैसेज भेज दिया।',
-        'sms_send_failed': 'माफ़ कीजिए, मैं मैसेज भेज नहीं पाया: {error}।',
-        # v3.4.0
-        'train_no_key': 'ट्रेन स्टेटस के लिए API key चाहिए। train_key.txt में key डालिए (railwayapi.com से फ्री key मिलती है) या PETER_TRAIN_API_KEY सेट कीजिए, फिर दोबारा पूछिए।',
-        'train_my_train_empty': 'आपकी ट्रेन अभी सहेजी नहीं है। कहिए: my train PNR और फिर अपना 10 अंकों का PNR, या my train और फिर ट्रेन नंबर।',
-        'train_pnr_saved': 'सहेज लिया। आपकी ट्रेन का PNR {pnr} है।',
-        'train_no_saved': 'सहेज लिया। आपकी ट्रेन का नंबर {train_no} है।',
-        'train_set_how': 'कहिए: my train PNR और फिर अपना 10 अंकों का PNR, या my train और फिर ट्रेन नंबर।',
-        'train_status': 'PNR {pnr} की ट्रेन स्टेटस: {lines}।',
-        'train_live': 'लाइव स्टेटस: {lines}।',
-        'train_fail': 'माफ़ कीजिए, अभी ट्रेन स्टेटस नहीं ला पाया। सर्वर में दिक्कत हो सकती है — थोड़ी देर में फिर पूछिए।',
-        'train_no_pnr': 'PNR अभी सहेजा नहीं है। कहिए: my train PNR और फिर अपना 10 अंकों का PNR।',
-        'train_no_train': 'ट्रेन नंबर अभी सहेजा नहीं है। कहिए: my train और फिर ट्रेन नंबर।',
-        'quiz_no_bank': 'मेरे पास {subject} के सवाल अभी नहीं हैं। मेरे पास ये हैं: {subjects}।',
-        'quiz_how': 'कहिए: quiz me on DBMS — मैं एक-एक करके सवाल पूछूँगा। मेरे पास ये विषय हैं: {subjects}।',
-        'quiz_question': 'सवाल {number} / {total}: {question} {options}।',
-        'quiz_correct': 'सही जवाब!',
-        'quiz_wrong': 'गलत। सही जवाब है: {answer}।',
-        'quiz_done': 'क्विज़ खत्म! आपका स्कोर: {score}।',
-        'quiz_stopped': 'क्विज़ रुक गई। आपका स्कोर था: {score}।',
-        'quiz_make_how': 'नया विषय जोड़ने के लिए quiz/{subject}.json फाइल बनाइए — DBMS वाली फाइल जैसा, हर सवाल में q, चार options और answer नंबर चाहिए। README देखिए।',
-        'quiz_no_answer': 'जवाब सुनाई नहीं दिया — a, b, c या d कहिए, या जवाब ही बोलिए।',
-        'ocr_no_tesseract': 'फोटो पढ़ने के लिए Tesseract चाहिए। फोन पर चलाइए: pkg install tesseract। फिर दोबारा पूछिए।',
-        'ocr_no_photo': 'मुझे कोई फोटो नहीं मिली। कहिए: read this photo, या फाइल का नाम बताइए।',
-        'ocr_result': 'फोटो में लिखा है: {text}। ट्रांसलेट करने के लिए कहिए: translate it।',
-        'ocr_empty': 'इस फोटो में कोई अक्षर पढ़ नहीं पाया। साफ़ रोशनी वाली साफ़ फोटो आज़माइए।',
-        'ocr_translate_no_text': 'अभी कोई फोटो वाला टेक्स्ट नहीं है जिसे ट्रांसलेट करूँ। पहले फोटो पढ़वाइए।',
-        'ocr_translated': 'अनुवाद: {text}।',
-        'sos_no_contact': 'इमरजेंसी कॉन्टैक्ट अभी सहेजा नहीं है। कहिए: emergency contact और फिर नाम और नंबर।',
-        'sos_contact_saved': 'इमरजेंसी कॉन्टैक्ट सहेज लिया: {name}, {number}।',
-        'sos_contact_how': 'कहिए: emergency contact और फिर नाम और 10 अंकों का नंबर — जैसे: emergency contact mom 1111111111।',
-        'sos_confirm': 'क्या {name} को आपकी लोकेशन के साथ इमरजेंसी SMS भेजूँ? भेजने के लिए yes कहिए, रद्द करने के लिए no।',
-        'sos_sent': '{name} को इमरजेंसी SMS भेज दिया।',
-        'sos_cancelled': 'ठीक है, मैंने कुछ नहीं भेजा।',
-        'sos_no_location': 'आपकी लोकेशन नहीं मिली, इसलिए SMS बिना लोकेशन के जाएगा।',
-        'sos_not_on_laptop': 'इमरजेंसी SMS के लिए फोन चाहिए — लैपटॉप में SMS या GPS नहीं है। फोन पर कहिए: emergency।',
-        'sos_no_sms': 'SMS नहीं भेज पाया। जाँचिए कि इस डिवाइस से मैसेज भेजा जा सकता है।',
-        'alarm_daily_set': 'रोज़ का अलार्म {time} पर लग गया। हर दिन {time} पर जगाऊँगा।',
-        'alarm_daily_list': 'आपके रोज़ के अलार्म: {items}।',
-        'alarm_daily_empty': 'आपके कोई रोज़ के अलार्म नहीं लगे हैं।',
-        'alarm_daily_cancelled': '{time} वाला रोज़ का अलार्म बंद कर दिया।',
-        'alarm_daily_none': '{time} पर कोई रोज़ का अलार्म नहीं है।',
-        'alarm_snooze_none': 'अभी स्नूज़ करने के लिए कुछ नहीं है।',
-        'alarm_daily_how': 'कहिए: roz subah 7 baje alarm — मैं हर दिन 7 बजे जगाऊँगा।',
-        'habit_added': 'आदत जोड़ दी: {name}।',
-        'habit_exists': '{name} पहले से आपकी आदतों में है।',
-        'habit_how': 'कहिए: habit exercise add karo, या: aaj exercise ho gaya।',
-        'habit_done': 'हो गया! आज के लिए {name} पूरा हुआ। आपकी स्ट्रीक {streak} दिन की है।',
-        'habit_unknown': 'मेरे पास {name} नाम की कोई आदत नहीं है। आदतें देखने के लिए कहिए: habit list।',
-        'habit_streak': '{name}: लगातार {streak} दिन।',
-        'habit_streaks': 'आपकी स्ट्रीक: {items}।',
-        'habit_streaks_empty': 'अभी कोई आदत नहीं है। कहिए: habit exercise add karo।',
-        'habit_list': 'आपकी आदतें: {items}।',
-        'habit_list_empty': 'अभी कोई आदत नहीं है। कहिए: habit exercise add karo।',
-        'diary_summary': 'आज की डायरी: {parts}।',
-        'diary_empty': 'आज की डायरी में अभी कुछ नहीं है — न खर्चा, न पढ़ाई, न आदत पूरी। दिन अभी बाकी है!',
-        'nudges_on': 'प्रोएक्टिव nudges ऑन हैं। चलते रहते मैं क्लास, डेडलाइन और एग्ज़ाम के बारे में याद दिलाऊँगा।',
-        'nudges_off': 'प्रोएक्टिव nudges बंद हैं।',
-        'nudge_exam_tomorrow': 'कल {subject} का एग्ज़ाम है — आज रिवाइज़ कर लो!',
-        'nudge_exam_today': 'आज {subject} का एग्ज़ाम है — all the best!',
-        'nudge_class_soon': '{subject} की क्लास {minutes} मिनट में है।',
-        'nudge_deadline_today': 'आज {subject} की डेडलाइन है!',
-        'nudge_deadline_soon': '{subject} की डेडलाइन {days} दिन में है।',
-        'telegram_no_token': 'Telegram के लिए पहले bot token चाहिए। telegram_token.txt में डालिए या PETER_TELEGRAM_TOKEN सेट कीजिए — BotFather से नया bot बनाइए, अपना @alex_bot नहीं।',
-        'telegram_started': 'Peter अब Telegram पर भी है। Bot को मैसेज कीजिए, मैं वहाँ जवाब दूँगा।',
-        'telegram_stopped': 'Telegram बंद है।',
-        'youtube_no_key': 'YouTube stats के लिए API key चाहिए। youtube_key.txt में डालिए (Google Cloud Console से फ्री key) या PETER_YOUTUBE_API_KEY सेट कीजिए।',
-        'youtube_stats': '{title}: {subscribers} सब्सक्राइबर, {views} व्यूज़, {videos} वीडियो।',
-        'youtube_stats_hidden': '{title}: {views} व्यूज़, {videos} वीडियो। सब्सक्राइबर संख्या छिपी हुई है।',
-        'youtube_fail': 'माफ़ कीजिए, अभी आपके चैनल के stats नहीं ला पाया।',
-        'gmail_no_creds': 'Gmail के लिए पहले app password चाहिए। gmail_creds.json में अपनी ईमेल और app password डालिए — app password बनाने का तरीका README में है।',
-        'gmail_unread': 'आपके {count} unread ईमेल हैं।',
-        'gmail_none': 'कोई unread ईमेल नहीं है। इनबॉक्स खाली!',
-        'gmail_latest': 'ताज़ा unread: {items}।',
-        'gmail_fail': 'माफ़ कीजिए, अभी Gmail नहीं देख पाया। इंटरनेट और app password जाँचिए।',
-        'battery_saver_on': 'बैटरी सेवर ऑन है: wake word बंद, nudges बंद, और मैं छोटे जवाब दूँगा।',
-        'battery_saver_off': 'बैटरी सेवर बंद है।',
-        'battery_saver_low': 'बैटरी {percent} प्रतिशत है। क्या बैटरी सेवर ऑन कर दूँ?',
-        'battery_saver_status': 'बैटरी सेवर {state} है।',
-        'followup_remembered': 'ठीक है, मैं याद रखूँगा कि {topic}।',
-        'followup_no_topic': 'इस बातचीत में याद रखने के लिए अभी कुछ नहीं है।',
-        'followup_no_last': 'आगे बढ़ने के लिए अभी कुछ नहीं है — पहले मुझसे कुछ पूछिए।',
-        'quiz_which_subject': 'किस विषय पर? DBMS, Networks या Python कहिए।',
-        'quiz_subjects': 'मेरे पास इन विषयों के क्विज़ हैं: {subjects}।',
-        'ocr_failed': 'माफ़ कीजिए, ये फोटो पढ़ नहीं पाया। साफ़ फोटो आज़माइए।',
-        'translate_fail': 'माफ़ कीजिए, अनुवाद नहीं हो पाया। थोड़ी देर में फिर कोशिश कीजिए।',
-        'sos_contact_failed': 'माफ़ कीजिए, ये कॉन्टैक्ट सहेज नहीं पाया। नाम और 10 अंकों का नंबर कहिए।',
-        'snooze_set': 'ठीक है, {label} बाद फिर याद दिलाऊँगा।',
-        'snooze_fired': 'फिर से याद दिला रहा हूँ: {text}।',
-        'snooze_none': 'अभी स्नूज़ करने के लिए कुछ नहीं है।',
-        'diary_expenses': '{count} खर्चों में {total} रुपये खर्च हुए',
-        'diary_study': '{count} फोकस सेशन',
-        'diary_habits': 'आदतें पूरी हुईं: {items}',
-        'diary_reminders': '{count} रिमाइंडर बजे',
-        'diary_deadlines': 'जल्द की डेडलाइन: {items}',
-        # v3.8.0 (Worker E) — extra small skills (same set as laptop peter/extras.py)
-        'password_generated': 'ये रहा नया {length} अक्षर का पासवर्ड — मैं इसे सिर्फ एक बार दिखा रहा हूँ, सहेजूँगा नहीं।',
-        'password_how': 'जैसे कहें: generate a password, या generate a password 16।',
-        'coin_heads': 'चित!',
-        'coin_tails': 'पट!',
-        'dice_result': 'पासा {value} आया।',
-        'dice_result_many': 'पासे {values} आए — कुल {total}।',
-        'dice_how': 'जैसे कहें: roll a dice, या roll 3 dice।',
-        'random_number': '{low} से {high} के बीच एक रैंडम नंबर {value} है।',
-        'random_number_how': 'जैसे कहें: random number between 1 and 100।',
-        'random_choice': 'मैं {choice} चुनता हूँ।',
-        'random_choice_how': 'जैसे कहें: pick between tea and coffee।',
-        'random_fact': 'एक रोचक तथ्य: {fact}',
-        'stopwatch_started': 'स्टॉपवॉच शुरू हो गई।',
-        'stopwatch_already': 'स्टॉपवॉच पहले से चल रही है।',
-        'stopwatch_stopped': 'स्टॉपवॉच {elapsed} पर रुकी।',
-        'stopwatch_status': 'स्टॉपवॉच: अभी तक {elapsed}।',
-        'stopwatch_not_running': 'स्टॉपवॉच चल नहीं रही है। कहें: start stopwatch।',
-        'stopwatch_reset': 'स्टॉपवॉच रीसेट हो गई।',
-        'stopwatch_how': 'कहें: start stopwatch, stop stopwatch, या reset stopwatch।',
-        'days_until_future': '{date} तक {days} दिन बाकी हैं।',
-        'days_until_today': 'वो आज ही है!',
-        'days_until_past': 'वो {days} दिन पहले था, {date} को।',
-        'days_between': '{date1} से {date2} के बीच {days} दिन हैं।',
-        'days_until_how': 'जैसे कहें: how many days until 25 december।',
-        'time_in_city': '{city} में अभी {time} बजे हैं, {date} है।',
-        'time_city_unknown': 'माफ़ कीजिए, मुझे {city} का टाइम ज़ोन नहीं पता।',
-        'time_city_how': 'जैसे कहें: time in London।',
-        'time_zone_unavailable': 'माफ़ कीजिए, इस डिवाइस पर टाइम ज़ोन डेटा नहीं है।',
-        'bmi_result': 'आपका BMI {bmi} है — {category}।',
-        'bmi_underweight': 'कम वज़न',
-        'bmi_normal': 'सामान्य',
-        'bmi_overweight': 'ज़्यादा वज़न',
-        'bmi_obese': 'मोटापा',
-        'bmi_how': 'जैसे कहें: BMI 70 kg 175 cm।',
-        'palindrome_yes': '{word} एक पैलिंड्रोम है।',
-        'palindrome_no': '{word} पैलिंड्रोम नहीं है।',
-        'palindrome_how': 'जैसे कहें: palindrome madam।',
-        'word_count_result': '"{text}" में {words} शब्द और {chars} अक्षर हैं।',
-        'word_count_one': '"{text}" में 1 शब्द और {chars} अक्षर हैं।',
-        'word_count_how': 'जैसे कहें: word count hello world।',
-        'even_result': '{number} सम है।',
-        'odd_result': '{number} विषम है।',
-        'even_odd_how': 'जैसे कहें: 42 even or odd।',
-        'prime_yes': '{number} एक अभाज्य संख्या है।',
-        'prime_no': '{number} अभाज्य संख्या नहीं है।',
-        'prime_too_big': 'ये नंबर मेरे लिए बहुत बड़ा है — छोटा नंबर आज़माएँ।',
-        'prime_how': 'जैसे कहें: is 17 a prime number।',
-        'interest_result': 'साधारण ब्याज {interest} है। कुल रकम: {total}।',
-        'compound_result': 'चक्रवृद्धि ब्याज {interest} है। कुल रकम: {total}।',
-        'interest_how': 'जैसे कहें: simple interest 10000 at 5 percent for 2 years।',
-        'emi_result': 'EMI {emi} प्रति माह है। कुल ब्याज: {interest}, कुल भुगतान: {total}।',
-        'emi_how': 'जैसे कहें: EMI 500000 at 10 percent for 5 years।',
-        'percent_of': '{value} का {percent} प्रतिशत {result} है।',
-        'percent_is': '{part}, {whole} का {percent} प्रतिशत है।',
-        'percent_change': '{old} से {new} तक {percent} प्रतिशत {direction} है।',
-        'percent_increase': 'बढ़ोतरी',
-        'percent_decrease': 'कमी',
-        'percentage_how': 'जैसे कहें: 20 percent of 500, या 50 is what percent of 200।',
-        'age_result': 'उम्र {years} साल, {months} महीने और {days} दिन है।',
-        'age_future': 'वो तारीख आने वाले समय में है।',
-        'age_how': 'जैसे कहें: how old am I born 15 August 2010।',
-        'temp_result': '{value} {src}, {result} {dst} के बराबर है।',
-        'temp_how': 'जैसे कहें: 30 celsius to fahrenheit।',
-        'ascii_of': '{char} का ASCII कोड {code} है।',
-        'char_of': '{code} नंबर का अक्षर {char} है।',
-        'ascii_range': 'मैं सिर्फ 32 से 126 तक के अक्षर बता सकता हूँ।',
-        'ascii_how': 'जैसे कहें: ASCII of A, या ASCII 65।',
-        'leap_yes': '{year} लीप वर्ष है।',
-        'leap_no': '{year} लीप वर्ष नहीं है।',
-        'leap_how': 'जैसे कहें: is 2028 a leap year।',
-        'days_in_month': '{month} {year} में {days} दिन हैं।',
-        'days_in_month_how': 'जैसे कहें: how many days in February 2028।',
-        'square_result': '{number} का वर्ग {result} है।',
-        'cube_result': '{number} का घन {result} है।',
-        'sqrt_result': '{number} का वर्गमूल {result} है।',
-        'cbrt_result': '{number} का घनमूल {result} है।',
-        'sqrt_negative': 'ऋणात्मक संख्या का वास्तविक वर्गमूल नहीं होता।',
-        'power_how': 'जैसे कहें: square root of 144, या cube of 5।',
-        'tip_result': 'टिप {tip} है। कुल: {total}।',
-        'tip_how': 'जैसे कहें: tip 15 percent on 500।',
-        'weekday_result': '{date}, {day} है।',
-        'weekday_how': 'जैसे कहें: what day is 15 August 2027।',
-    },
-    "en": {
-        'greeting': '{part}, {name}. I am Peter, your phone assistant. How can I help you?',
-        'goodbye': 'Goodbye, {name}. Have a great day.',
-        'goodbye_short': 'Goodbye, {name}.',
-        'unknown': 'Sorry, I did not understand that. Try asking for the time, or say open YouTube.',
-        'unknown_examples': "I still did not get that. Try one of these: 'what is the time', 'weather in Example Town', 'kharcha 100 chai', or 'what can you do'.",
-        'unknown_alternative': "I am not getting this by voice. You can type it instead, say 'what can you do' to hear what I can do, or open the dashboard.",
-        'routine_learned': 'Okay, I will learn your routine. So far: {patterns}.',
-        'routine_no_history': 'There is no history to learn from yet. Use Peter for a while, then ask again.',
-        'routine_patterns': "Here is what I have learned about your routine: {patterns}.",
-        'routine_none': "I have not learned anything about your routine yet. Say 'learn my routine' to turn it on.",
-        'routine_forgotten': 'Done — I forgot your routine patterns.',
-        'data_kept': 'Here is what I keep about you, all on this device: {items}.',
-        'wipe_confirm': "This will delete everything I know about you — what you taught me, your history, expenses, habits and reminders. Your notes and timetable stay. Say 'yes, delete everything' to confirm, or anything else to cancel.",
-        'wipe_done': 'Done. I deleted: {deleted}.',
-        'wipe_nothing': 'Nothing to delete — I was not keeping any of that.',
-        'could_not_understand': 'Sorry, I could not understand the recording. Please try again.',
-        'could_not_record': 'Sorry, I could not record. Check the microphone permission.',
-        'no_internet': 'Sorry, I could not reach the internet. Voice recognition needs internet.',
-        'speech_not_installed': 'Speech recognition is not installed. Run pip install -r android/requirements.txt first.',
-        'flac_missing': 'FLAC is missing — run `pkg install flac` in Termux, then try again.',
-        'listening': 'Listening... speak — I will keep listening as long as you talk.',
-        'listening_fixed': 'Listening... (speak now, recording {seconds} seconds)',
-        'time_is': 'It is {time}.',
-        'date_is': 'Today is {date}.',
-        'weather_is': 'In {city}, the weather is {condition}.',
-        'weather_fail': 'Sorry, I could not get the weather for {city}.',
-        'weather_unreachable': 'Sorry, I could not reach the weather service.',
-        'voice_needs_api': 'Voice needs Termux:API. Please install it from F-Droid and allow the microphone permission.',
-        'went_wrong': 'Sorry, something went wrong. Please try again.',
-        'answer_is': 'The answer is {answer}.',
-        'cannot_calculate': 'Sorry, I could not calculate that.',
-        'calculate_what': 'What should I calculate?',
-        'from_web': 'From the web: {answer}',
-        'from_gemini': 'From Gemini AI: {answer}',
-        'from_llm': 'From on-device AI: {answer}',
-        'llm_on': 'On-device AI is on. When I do not know an answer, I will ask the small AI model on this device — nothing leaves the device.',
-        'llm_off': 'On-device AI is off.',
-        'llm_no_model': 'On-device AI needs its model first — see the README for the one-time download (about 1 GB). Until then I will use the web search.',
-        'llm_status_on': 'On-device AI is on. Model: {model}.',
-        'llm_status_off': 'On-device AI is off. Model: {model}.',
-        'brain_found': 'From your notes ({sources}): {answer}',
-        'brain_empty': 'I did not find anything about {topic} in your notes.',
-        'brain_how': 'Tell me what to look up in your notes — for example: mere notes me DBMS kya hai.',
-        'brain_indexed': 'Your notes are indexed: {chunks} pieces from {files} files.',
-        'brain_scanned_pdf': "Note: {files} looked like scanned images with no text, so I could not read them.",
-        'brain_no_files': 'I have no notes to search yet. Put .txt, .md or .pdf files in {folder} and say: rebuild my notes.',
-        'introduce': 'I am Peter, your personal voice assistant on this phone. I was built for {name}.',
-        'thanks': 'You are welcome, sir.',
-        'dont_know_about_user': "Sorry, I don't know that about Alex.",
-        'timer_how_long': 'For how long? Say, for example, set a timer for 5 minutes.',
-        'timer_set': 'Timer set for {label}. I will tell you when it finishes.',
-        'timer_finished': 'Timer finished — {label}.',
-        'alarm_set': 'Alarm set for {time}. I will wake you then.',
-        'alarm_fired': 'Alarm — it is {time}. Time to wake up!',
-        'alarm_how': 'At what time? Say, for example, set an alarm for 7 am.',
-        'news_fail': 'Sorry, I could not fetch the news right now. Check your internet and try again.',
-        'news_empty': 'Sorry, I could not fetch the news right now.',
-        'news_headlines': 'Here are the latest headlines: {titles}.',
-        'convert_cannot': 'Sorry, I cannot convert {src} to {dst}.',
-        'convert_result': '{value} {src} is {result} {dst}.',
-        'convert_how': 'Tell me what to convert — for example, convert 5 km to miles, or convert 100 usd to inr.',
-        'convert_unreachable': 'Sorry, I could not reach the currency service right now.',
-        'convert_no_rate': 'Sorry, I do not know the rate for {dst}.',
-        'dictionary_fail': 'Sorry, I could not look up {word} right now.',
-        'dictionary_none': 'Sorry, I could not find a definition for {word}.',
-        'dictionary_result': '{word}: {definition}',
-        'jokes_not_installed': 'The jokes feature is not installed.',
-        'open_file_not_found': 'Sorry, I could not find a file named {name} in Downloads, Documents or DCIM.',
-        'opening': 'Opening {name}.',
-        'open_file_failed': 'Found it at {path}, but I could not open it here ({error}).',
-        'clipboard_copied': 'Copied to the clipboard.',
-        'clipboard_copy_failed': 'I could not copy that ({error}).',
-        'clipboard_read_failed': 'I could not read the clipboard ({error}).',
-        'clipboard_is': 'Your clipboard says: {text}',
-        'clipboard_empty': 'Your clipboard is empty.',
-        'remember_how': 'Tell me what to remember — for example, remember that my favourite colour is blue.',
-        'remember_saved': 'Okay, I will remember that your {label} is {value}.',
-        'remember_failed': 'Sorry, I could not save that.',
-        'history_empty': 'No history yet. Give me a command first.',
-        'history_list': 'Your recent commands: {items}.',
-        'reminder_how': 'Say, for example: remind me every day at 7 am to study.',
-        'reminder_saved': 'Okay, I will remind you every day at {when} to {task} — while I am running.',
-        'reminder_save_failed': 'Sorry, I could not save that reminder.',
-        'reminders_empty': 'You have no daily reminders set.',
-        'reminders_list': 'Your daily reminders: {items}.',
-        'notes_not_found': 'I did not find {word} in your notes.',
-        'notes_found': 'Found {count} note(s) with {word}: {items}.',
-        'battery_ann_on': 'Battery announcements on. I will tell you the time and battery level every hour while I am running.',
-        'battery_ann_already': 'Battery announcements are already on.',
-        'battery_ann_off': 'Battery announcements off.',
-        'remind_how': 'Say it like this: remind me in 5 minutes to call mom. How long, and what should I remind you about?',
-        'remind_set': 'Okay, I will remind you in {minutes} minutes to {text}. Keep Peter running — reminders only work while I am open.',
-        'reminder_fired': 'Reminder: {text}',
-        'open_failed': 'Sorry, I could not open {name}: {error}',
-        'open_unknown': 'Sorry, I do not know how to open that yet.',
-        'open_api_missing': 'Sorry, I could not open {name}. Termux:API may not be installed — it comes from F-Droid.',
-        'search_ask': 'What should I search for?',
-        'play_ask': 'What should I play?',
-        'wiki_ask': 'What should I look up on Wikipedia?',
-        'wiki_not_found': 'Sorry, I could not find anything about {topic}.',
-        'note_ask': 'What should I write down?',
-        'note_saved': 'Note saved.',
-        'file_ask': 'Which file should I open?',
-        'copy_ask': 'What should I copy to the clipboard?',
-        'call_ask': 'What number should I call?',
-        'call_no_number': 'Sorry, I did not get a valid number.',
-        'call_opening': 'Opening the dialler for {number}. Press Call when ready.',
-        'call_failed': 'Sorry, I could not open the dialler: {error}',
-        'sms_ask_number': 'What number should I text?',
-        'sms_no_number': 'Sorry, I did not get a valid number.',
-        'sms_ask_text': 'What should the message say?',
-        'sms_opening': 'Message ready for {number}. Press Send in the Messages app.',
-        'sms_failed': 'Sorry, I could not open Messages: {error}',
-        'flashlight_ask': 'Should the flashlight be on or off?',
-        'flashlight_same': 'Okay, leaving the flashlight as it is.',
-        'flashlight_set': 'Flashlight {action}.',
-        'flashlight_fail': 'Sorry, the flashlight did not work. Termux:API may not be installed or allowed: {error}',
-        'volume_read_fail': 'Sorry, I could not read the volume. Termux:API may not be installed or allowed.',
-        'volume_parse_fail': 'Sorry, I could not understand the volume levels.',
-        'volume_how': 'Say volume up, volume down, or mute.',
-        'volume_set': 'Volume set to {level} out of {maximum}.',
-        'volume_set_fail': 'Sorry, I could not set the volume: {error}',
-        'battery_read_fail': 'Sorry, I could not read the battery. Termux:API may not be installed or allowed.',
-        'battery_parse_fail': 'Sorry, I could not understand the battery information.',
-        'battery_no_level': 'Sorry, I could not read the battery level.',
-        'battery_is': 'Battery is at {percent} percent{extra}.',
-        'system_status': 'System status: {parts}.',
-        'ip_is': 'Your public IP address is {ip}.',
-        'ip_fail': 'Sorry, I could not find your IP address.',
-        'draft_topic_ask': 'What is the post about?',
-        'draft_app_ask': 'Which app — Instagram, Facebook or WhatsApp?',
-        'draft_saved': 'Draft saved for {app}. I opened {app} — copy the draft from post-draft.txt and post it yourself. I cannot press Post for you.',
-        'link_ask': 'Which link should I check? Paste it or say it.',
-        'link_no_link': 'I did not get a link to check.',
-        'link_verdict': '{verdict} — link safety check (rule-based only, I did not open the link).',
-        'link_reasons': 'Reasons: {reasons}.',
-        'link_safe_note': 'It looks okay, but stay careful — this check is not a 100 percent guarantee.',
-        'link_danger_note': 'Do not open it, and never share OTP or passwords there.',
-        'phone_security_intro': 'Phone security check:',
-        'phone_security_note': 'For the things I could not check, look in Settings or the Play Store yourself.',
-        'password_ask': 'What is the password? I will only rate it — I never store or send it.',
-        'password_strength': 'Password strength: {label}, {score} out of 5.',
-        'password_tips': 'Tips: {tips}.',
-        'password_private': 'I did not store or send your password anywhere.',
-        'malware_not_found': 'I could not find {target}. Give me a file or folder path on the phone.',
-        'malware_no_apk': 'No APK files found in {folder}.',
-        'malware_scanned': 'Scanned {count} app file(s) in {folder}.',
-        'malware_suspicious': '{name}: SUSPICIOUS — {reasons}.',
-        'malware_safe': '{name}: SAFE.',
-        'malware_suspicious_note': '{count} suspicious file(s) — do not install them. This is a basic check, not a full antivirus: real protection is Google Play Protect plus installing only from the Play Store.',
-        'malware_safe_note': 'Nothing suspicious found — but this is only a basic check, not a full antivirus.',
-        'photo_saved': 'Photo saved to {path}.',
-        'photo_failed': 'I could not take a photo ({error}). Allow camera permission for Termux:API and try again.',
-        'location_failed': 'I could not get your location ({error}). Turn on GPS and allow location permission for Termux:API.',
-        'location_is': 'You are at latitude {latitude}, longitude {longitude}.',
-        'location_parse_fail': 'I got a location reply I could not understand.',
-        'vibrate_needs_api': 'Vibration needs Termux:API, which is not available here.',
-        'vibrating': 'Vibrating.',
-        'whatsapp_no_number': 'Which number should I open on WhatsApp? Say, for example, whatsapp 9876543210 hello.',
-        'whatsapp_opened': 'Opened a WhatsApp chat with {number}. Type your message and press send yourself — I never send messages for you.',
-        'whatsapp_failed': 'I could not open WhatsApp ({error}).',
-        'upi_how': 'Tell me the amount and who to pay — for example, pay 500 to mom.',
-        'upi_no_payee': 'I do not have a UPI ID for {recipient}. Save it first with: save payee {recipient} name@bank.',
-        'upi_confirm': 'Pay {amount} rupees to {recipient} ({upi_id})? Say yes to open your UPI app.',
-        'upi_confirm_big': 'This is above 1000 rupees — {amount} rupees to {recipient}. Are you sure? Say yes to continue.',
-        'upi_cancelled': 'Okay, payment cancelled. I did not open anything.',
-        'upi_opened': 'Opened your UPI app to pay {amount} rupees to {recipient}. Complete the payment inside the app with your own UPI PIN — I never ask for or handle your UPI PIN, and I cannot send money myself.',
-        'upi_open_failed': 'I could not open the payment link ({error}). The link was: {link} — I never ask for or handle your UPI PIN; open the link in your UPI app yourself if you still want to pay.',
-        'payee_how': 'Say: save payee <name> <upi-id>. For example: save payee mom mom@okhdfcbank.',
-        'payee_bad_id': '{upi_id} does not look like a UPI ID — it must contain @, like name@okhdfcbank.',
-        'payee_saved': 'Saved {name} as {upi_id} on this phone only. I never upload payees anywhere.',
-        'payee_failed': 'Sorry, I could not save that payee.',
-        'directions_ask': 'Directions to where?',
-        'directions_opening': 'Opening directions to {place}.',
-        'directions_failed': 'I could not open directions ({error}).',
-        'translate_how': 'Say, for example: translate hello to Hindi.',
-        'translate_unknown_lang': 'Sorry, I do not know the language {language}. Try Hindi, Spanish or French.',
-        'translate_unreachable': 'Sorry, I could not reach the translation service right now.',
-        'translate_busy': 'Sorry, the translation service is busy right now. Try again later.',
-        'translate_result': 'In {language}: {text}',
-        'cricket_fail': 'Sorry, I could not fetch the cricket scores right now.',
-        'cricket_empty': 'Sorry, there are no live cricket scores right now.',
-        'cricket_scores': 'Live cricket scores: {titles}.',
-        'wifi_fail': 'I could not check the Wi-Fi status ({error}).',
-        'wifi_not_connected': 'You do not seem to be connected to Wi-Fi.',
-        'wifi_on': 'You are on Wi-Fi {ssid}.',
-        'speed_fail': 'Sorry, I could not measure your internet speed. Check your connection.',
-        'speed_result': 'Your download speed is about {speed}.',
-        'speed_ping': ' Ping is {ping} milliseconds.',
-        'wallpaper_changed': 'Wallpaper changed to {name}.',
-        'wallpaper_failed': 'I could not set the wallpaper ({error}).',
-        'wallpaper_none': 'I did not find any wallpaper images. Put some JPG or PNG images in the Wallpapers folder in your DCIM or Pictures folder first.',
-        'voice_change_unavailable': 'Voice changing is not available here — Termux:API could not list any TTS engines.',
-        'voice_change_failed': 'I could not switch to the voice {engine}. Keeping the current voice.',
-        'voice_changed': 'Voice changed to {engine}.',
-        'lock_explain': 'I cannot lock the screen from Termux — Android only allows the power button or a device-admin app to do that. Please press the power button.',
-        'poweroff_explain': 'I cannot switch the phone off — Android does not let any normal app do that without root. Please hold the power button.',
-        'pin_ask': 'Please tell me your PIN to continue.',
-        'pin_wrong': 'Wrong PIN. Please try again.',
-        'pin_wrong_3x': 'Wrong PIN three times. Cancelled.',
-        'good_morning': 'Good morning, {name}. It is {time} on {date}. {weather} {news} {reminders} {classes} {deadlines}',
-        'briefing': 'Here is your briefing, {name}. It is {time} on {date}. {weather} {news} {reminders} {classes} {deadlines}',
-        'briefing_weather': 'In {city}, the weather is {condition}.',
-        'briefing_weather_fail': 'I could not get the weather.',
-        'briefing_news': 'Top headlines: {titles}.',
-        'briefing_news_fail': 'No news right now.',
-        'briefing_reminders': 'Your reminders today: {items}.',
-        'briefing_no_reminders': 'You have no reminders today.',
-        'briefing_classes': 'Your classes today: {items}.',
-        'briefing_no_classes': 'No classes in your timetable today — fill timetable.json with your real class timings.',
-        'briefing_timetable_empty': 'Your timetable is empty — fill timetable.json with your real class timings and I will read them here.',
-        'gemini_on': 'Gemini AI is on. I will ask Gemini when I do not know an answer. Your key stays on this device.',
-        'gemini_off': 'Gemini AI is off. I will only use the free web search.',
-        'gemini_no_key': 'Gemini is on, but I have no API key on this device. Put your key in the PETER_GEMINI_API_KEY environment variable or in gemini_key.txt (never shared).',
-        'offline_on': 'Offline mode is on. I will use on-device speech recognition — no internet needed for listening.',
-        'offline_off': 'Offline mode is off. I will use Google speech recognition.',
-        'offline_no_model': 'Offline mode needs a Vosk model first — see the README for the one-time download. Falling back to Google recognition.',
-        'sync_exported': 'Sync file saved to {path}. Move it to your other device yourself (USB, cable or as a file) and say sync import there. Nothing was uploaded anywhere.',
-        'sync_imported': 'Sync imported from {path}: {memory} memories and {schedules} reminders merged. Nothing was uploaded anywhere.',
-        'sync_failed': 'Sorry, I could not read that sync file.',
-        'sync_how': 'Say: sync export, and I will save a file you can move to your other device. Or: sync import <file>.',
-        'vad_fallback': 'Note: real voice detection is not installed here, so I am using loudness instead. Install webrtcvad for proper voice detection.',
-        'greet': '{part}, {name}. I am {assistant}, your personal assistant. How can I help you?',
-        'hello': '{part}, {name}. How can I help you?',
-        'wake_reply': 'Yes, {name}?',
-        'currency_result': '{amount} {src} is {converted} {dst}.',
-        'recall_empty': "I don't remember anything yet. Teach me with: remember that ...",
-        'recall_list': 'I remember: {items}.',
-        'recall_one': 'Your {label} is {value}.',
-        'help_intro': 'I can do these things: {items}.',
-        'brightness_needs_pkg': 'Brightness control needs the screen-brightness-control package, which is not installed.',
-        'brightness_how': 'Tell me a brightness level — for example, brightness 70 percent, or brightness up.',
-        'brightness_set': 'Brightness set to {target} percent.',
-        'brightness_fail': 'Sorry, I could not change the brightness on this computer. Brightness control works on Windows.',
-        'window_how': 'Say, for example: minimise window, switch to Chrome, or close window.',
-        'window_unavailable': 'Window management is not available on this computer. It works on Windows.',
-        'window_not_found': 'I could not find an active window.',
-        'window_minimised': 'Window minimised.',
-        'window_closed': 'Window closed.',
-        'window_switch_which': 'Switch to which app?',
-        'window_app_not_found': 'I could not find a window for {app}.',
-        'window_switched': 'Switched to {title}.',
-        'window_fail': 'Sorry, I could not manage windows on this computer. Window management works on Windows.',
-        'wifi_needs_windows': 'Wi-Fi status needs Windows (netsh). On this computer I cannot check it.',
-        'wifi_signal': ' Signal strength {signal}.',
-        'voice_needs_mode': 'Voice changing needs voice mode — in text mode there is no voice to change.',
-        'stop_talking': 'Okay, I will stop talking.',
-        'dashboard_open': 'Dashboard open.',
-        'dashboard_fail': 'Sorry, I could not open the dashboard here — it needs a screen. It works on your Windows laptop.',
-        'search_google': 'Searching Google for {topic}.',
-        'play_music': 'Playing {song} from your music.',
-        'play_music_failed': 'Found {file} in your music, but I could not play it here.',
-        'play_youtube': 'Playing {song} on YouTube.',
-        'screenshot_not_installed': 'The screenshot feature is not installed.',
-        'screenshot_saved': 'Screenshot saved.',
-        'volume_not_installed': 'The volume feature is not installed.',
-        'volume_muted': 'Volume muted.',
-        'volume_up': 'Volume increased.',
-        'volume_down': 'Volume decreased.',
-        'locking': 'Locking the screen.',
-        'system_needs_psutil': 'System status needs the psutil package, which is not installed.',
-        'power_confirm': 'Are you sure you want to {action} the laptop? Say yes to confirm.',
-        'power_doing': 'Okay, {action}ing now. Goodbye, {name}.',
-        'power_cancelled': 'Okay, cancelled.',
-        'did_you_mean': "Did you mean '{suggestion}'?",
-        'contact_no_contact': 'Sorry, I could not find {name} in your contacts.',
-        'contact_which': 'I found more than one: {names}. Which one?',
-        'contact_number_is': "{name}'s number is {number}.",
-        'contacts_empty': 'Your contacts file is empty — add names to contacts.json first.',
-        'contacts_how': 'Add contacts to contacts.json first — see contacts.example.json.',
-        'sms_not_on_laptop': 'SMS is a phone feature — it does not work on the laptop.',
-        'expense_saved': 'Saved {amount} rupees for {note}.',
-        'expense_how': 'Tell me the amount — for example, kharcha 100 chai.',
-        'expense_today': 'Today you spent {amount} rupees.',
-        'expense_month': 'This month you spent {amount} rupees in {count} expenses.',
-        'expense_summary': 'This month: {amount} rupees in {count} expenses. {breakdown}',
-        'expense_empty': 'No expenses recorded yet.',
-        'expense_deleted': 'Deleted the expense of {amount} rupees for {note}.',
-        'expense_delete_how': 'Which expense? Say, for example, delete expense 1.',
-        'expense_not_found': 'I could not find that expense.',
-        'study_started': 'Study mode on — 25 minutes of focus, then a 5-minute break. Good luck!',
-        'study_already': 'A study session is already running.',
-        'study_focus_done': '25 minutes done — well done! Take a 5-minute break now.',
-        'study_break_done': 'Break over — back to study! Say study mode for another round.',
-        'study_today': 'You finished {count} focus sessions today.',
-        'study_stopped': 'Study mode stopped.',
-        'deadline_saved': 'Okay, I will remind you: {subject} is due on {date}.',
-        'deadline_how': 'Tell me the subject and date — for example, assignment dbms 10 december yaad rakhna.',
-        'deadlines_empty': 'You have no deadlines saved.',
-        'deadlines_list': 'Your deadlines: {items}.',
-        'exam_set': 'Exam saved: {subject} on {date}.',
-        'exam_countdown': 'Your {subject} exam is in {days} days, on {date}.',
-        'exam_countdown_today': 'Your {subject} exam is today!',
-        'exam_none': 'No exam date saved yet. Say, for example, exam on 15 january.',
-        'briefing_deadlines': 'Upcoming deadlines: {items}.',
-        'briefing_no_deadlines': 'No deadlines coming up.',
-        'dashboard_web_open': 'Web dashboard is up at {url}. Open it in your browser.',
-        'hotword_on': "Wake word is on — say 'Hey Peter' and I will listen.",
-        'hotword_off': 'Wake word is off.',
-        'hotword_no_model': 'Wake word needs a hotword model first — see the README for training one. Using normal listening for now.',
-        'hotword_model_found': "Hotword model loaded — I will listen for 'Hey Peter'.",
-        'piper_on': 'Piper voice is on — I will speak with the natural Hindi voice.',
-        'piper_off': 'Piper voice is off — back to the normal voice.',
-        'piper_no_model': 'Piper needs its voice model first — see the README for the one-time download.',
-        'voice_enroll_start': "I will learn your voice. Say 'Hey Peter' three times when I ask.",
-        'voice_enroll_say': "Say 'Hey Peter' — sample {n} of 3.",
-        'voice_enroll_done': 'Done — I have learned your voice. Sensitive actions will now check it is you.',
-        'voice_enroll_failed': 'Sorry, I could not learn your voice. Try again in a quiet room.',
-        'voice_no_model': 'Voice check needs the speaker model first — see the README for the one-time download. Using your PIN instead.',
-        'voice_not_you': 'That does not sound like you, so I will not do that.',
-        'voice_check_failed': 'Sorry, I could not check your voice right now.',
-        'voice_not_enrolled': "Your voice is not enrolled yet. Say 'learn my voice' first.",
-        'voice_enroll_text_mode': 'Voice enrollment needs voice mode — it cannot hear you in text mode.',
-        'lang_set': 'Language set to {language}.',
-        'lang_unknown': 'Sorry, I do not know that language. Try Hindi, English or Bhojpuri.',
-        'sms_read_fail': 'Sorry, I could not read your messages. Allow the SMS permission for Termux:API.',
-        'sms_none': 'No new messages.',
-        'sms_from': 'Message from {sender}:',
-        'sms_reply_how': 'Reply to whom? Read a message first — say, read my messages.',
-        'sms_sent': 'Message sent.',
-        'sms_send_failed': 'Sorry, I could not send the message: {error}.',
-        # v3.4.0
-        'train_no_key': 'Train status needs an API key. Add it to train_key.txt (a free key from railwayapi.com) or set PETER_TRAIN_API_KEY, then ask again.',
-        'train_my_train_empty': "I don't have your train saved yet. Say: my train PNR followed by your 10 digit PNR, or my train followed by the train number.",
-        'train_pnr_saved': 'Saved. Your train PNR is {pnr}.',
-        'train_no_saved': 'Saved. Your train number is {train_no}.',
-        'train_set_how': 'Say: my train PNR followed by your 10 digit PNR, or my train followed by the train number.',
-        'train_status': 'Train status for PNR {pnr}: {lines}.',
-        'train_live': 'Live status: {lines}.',
-        'train_fail': 'Sorry, I could not get the train status right now. The provider may be down — try again in a bit.',
-        'train_no_pnr': "I don't have a PNR saved. Say: my train PNR followed by your 10 digit PNR.",
-        'train_no_train': "I don't have a train number saved. Say: my train followed by the train number.",
-        'quiz_no_bank': "I don't have questions for {subject} yet. I have: {subjects}.",
-        'quiz_how': 'Say: quiz me on DBMS, and I will ask questions one by one. I have these subjects: {subjects}.',
-        'quiz_question': 'Question {number} of {total}: {question} {options}.',
-        'quiz_correct': 'Correct!',
-        'quiz_wrong': 'Wrong. The correct answer is {answer}.',
-        'quiz_done': 'Quiz over! Your score: {score}.',
-        'quiz_stopped': 'Quiz stopped. Your score was {score}.',
-        'quiz_make_how': 'To add a subject, make a file quiz/{subject}.json with questions like the DBMS bank — each question needs q, four options and the answer number. See the README.',
-        'quiz_no_answer': 'I did not hear an answer — say a, b, c or d, or the answer itself.',
-        'ocr_no_tesseract': 'Photo reading needs Tesseract. On your phone run: pkg install tesseract. Then ask again.',
-        'ocr_no_photo': 'I could not find a photo. Say: read this photo, or give me the file name.',
-        'ocr_result': 'The photo says: {text}. Say: translate it, and I will translate this text.',
-        'ocr_empty': 'I could not read any text in that photo. Try a clearer photo with good light.',
-        'ocr_translate_no_text': 'I have no photo text to translate yet. Read a photo first.',
-        'ocr_translated': 'Translated: {text}.',
-        'sos_no_contact': "I don't have an emergency contact saved. Say: emergency contact followed by a name and number.",
-        'sos_contact_saved': 'Emergency contact saved: {name}, {number}.',
-        'sos_contact_how': 'Say: emergency contact followed by a name and a 10 digit number — for example, emergency contact mom 1111111111.',
-        'sos_confirm': 'Should I send an emergency SMS with your location to {name}? Say yes to send, or no to cancel.',
-        'sos_sent': 'Emergency SMS sent to {name}.',
-        'sos_cancelled': 'Okay, I did not send anything.',
-        'sos_no_location': 'I could not get your location, so the SMS will go without it.',
-        'sos_not_on_laptop': 'Emergency SMS needs a phone — the laptop has no SMS or GPS. On your phone, say: emergency.',
-        'sos_no_sms': 'I could not send the SMS. Check that messages can be sent from this device.',
-        'alarm_daily_set': 'Daily alarm set for {time}. I will wake you every day at {time}.',
-        'alarm_daily_list': 'Your daily alarms: {items}.',
-        'alarm_daily_empty': 'You have no daily alarms set.',
-        'alarm_daily_cancelled': 'Daily alarm at {time} cancelled.',
-        'alarm_daily_none': 'There is no daily alarm at {time}.',
-        'alarm_snooze_none': 'There is nothing to snooze right now.',
-        'alarm_daily_how': 'Say: roz subah 7 baje alarm, and I will wake you every day at 7.',
-        'habit_added': 'Habit added: {name}.',
-        'habit_exists': '{name} is already in your habits.',
-        'habit_how': 'Say: habit exercise add karo, or: aaj exercise ho gaya.',
-        'habit_done': 'Done! {name} is marked for today. Your streak is {streak} days.',
-        'habit_unknown': "I don't have a habit called {name}. Say: habit list, to see your habits.",
-        'habit_streak': '{name}: {streak} days in a row.',
-        'habit_streaks': 'Your streaks: {items}.',
-        'habit_streaks_empty': 'You have no habits yet. Say: habit exercise add karo.',
-        'habit_list': 'Your habits: {items}.',
-        'habit_list_empty': 'You have no habits yet. Say: habit exercise add karo.',
-        'diary_summary': "Today's diary: {parts}.",
-        'diary_empty': "Nothing in today's diary yet — no expenses, no study sessions, no habits done. The day is young!",
-        'nudges_on': 'Proactive nudges are on. I will remind you about classes, deadlines and exams while I run.',
-        'nudges_off': 'Proactive nudges are off.',
-        'nudge_exam_tomorrow': 'Kal {subject} ka exam hai — aaj revise kar lo!',
-        'nudge_exam_today': 'Aaj {subject} ka exam hai — all the best!',
-        'nudge_class_soon': '{subject} ki class {minutes} minute me hai.',
-        'nudge_deadline_today': 'Aaj {subject} ki deadline hai!',
-        'nudge_deadline_soon': '{subject} ki deadline {days} din me hai.',
-        'telegram_no_token': 'Telegram needs a bot token first. Add it to telegram_token.txt or set PETER_TELEGRAM_TOKEN — use a new bot from BotFather, not your @alex_bot.',
-        'telegram_started': 'Peter is now on Telegram too. Message the bot and I will answer there.',
-        'telegram_stopped': 'Telegram is off.',
-        'youtube_no_key': 'YouTube stats need an API key. Add it to youtube_key.txt (a free key from Google Cloud Console) or set PETER_YOUTUBE_API_KEY.',
-        'youtube_stats': '{title}: {subscribers} subscribers, {views} views, {videos} videos.',
-        'youtube_stats_hidden': '{title}: {views} views, {videos} videos. Subscriber count is hidden.',
-        'youtube_fail': 'Sorry, I could not fetch your channel stats right now.',
-        'gmail_no_creds': 'Gmail needs an app password first. Add your email and app password to gmail_creds.json — the README explains how to make an app password.',
-        'gmail_unread': 'You have {count} unread emails.',
-        'gmail_none': 'No unread emails. Inbox zero!',
-        'gmail_latest': 'Latest unread: {items}.',
-        'gmail_fail': 'Sorry, I could not check Gmail right now. Check your internet and the app password.',
-        'battery_saver_on': 'Battery saver is on: wake word off, nudges off, and I will keep replies short.',
-        'battery_saver_off': 'Battery saver is off.',
-        'battery_saver_low': 'Battery is at {percent} percent. Should I turn battery saver on?',
-        'battery_saver_status': 'Battery saver is {state}.',
-        'followup_remembered': 'Okay, I will remember that {topic}.',
-        'followup_no_topic': "I don't have anything to remember from this chat yet.",
-        'followup_no_last': 'There is nothing to continue from — ask me something first.',
-        'quiz_which_subject': 'Which subject? Say DBMS, Networks or Python.',
-        'quiz_subjects': 'I have quizzes for: {subjects}.',
-        'ocr_failed': 'Sorry, I could not read that photo. Try a clearer photo.',
-        'translate_fail': 'Sorry, the translation failed. Try again in a bit.',
-        'sos_contact_failed': 'Sorry, I could not save that contact. Say a name and a 10-digit number.',
-        'snooze_set': 'Okay, I will remind you again in {label}.',
-        'snooze_fired': 'Reminder again: {text}.',
-        'snooze_none': 'There is nothing to snooze right now.',
-        'diary_expenses': 'spent {total} rupees in {count} expenses',
-        'diary_study': '{count} focus sessions',
-        'diary_habits': 'habits done: {items}',
-        'diary_reminders': '{count} reminders fired',
-        'diary_deadlines': 'deadlines soon: {items}',
-        # v3.8.0 (Worker E) — extra small skills (same set as laptop peter/extras.py)
-        'password_generated': "Here's a new {length}-character password — I am showing it once and I will not save it.",
-        'password_how': 'Say, for example: generate a password, or generate a password 16.',
-        'coin_heads': 'Heads!',
-        'coin_tails': 'Tails!',
-        'dice_result': 'You rolled a {value}.',
-        'dice_result_many': 'You rolled {values} — total {total}.',
-        'dice_how': 'Say, for example: roll a dice, or roll 3 dice.',
-        'random_number': 'A random number between {low} and {high} is {value}.',
-        'random_number_how': 'Say, for example: random number between 1 and 100.',
-        'random_choice': 'I pick {choice}.',
-        'random_choice_how': 'Say, for example: pick between tea and coffee.',
-        'random_fact': 'Here is a fact: {fact}',
-        'stopwatch_started': 'Stopwatch started.',
-        'stopwatch_already': 'The stopwatch is already running.',
-        'stopwatch_stopped': 'Stopwatch stopped at {elapsed}.',
-        'stopwatch_status': 'Stopwatch: {elapsed} so far.',
-        'stopwatch_not_running': 'The stopwatch is not running. Say: start stopwatch.',
-        'stopwatch_reset': 'Stopwatch reset.',
-        'stopwatch_how': 'Say: start stopwatch, stop stopwatch, or reset stopwatch.',
-        'days_until_future': 'There are {days} days left until {date}.',
-        'days_until_today': 'That is today!',
-        'days_until_past': 'That was {days} days ago, on {date}.',
-        'days_between': 'There are {days} days between {date1} and {date2}.',
-        'days_until_how': 'Say, for example: how many days until 25 december.',
-        'time_in_city': 'In {city}, it is {time} on {date}.',
-        'time_city_unknown': 'Sorry, I do not know the time zone for {city}.',
-        'time_city_how': 'Say, for example: time in London.',
-        'time_zone_unavailable': 'Sorry, the time zone data is not on this device.',
-        'bmi_result': 'Your BMI is {bmi} — {category}.',
-        'bmi_underweight': 'underweight',
-        'bmi_normal': 'normal',
-        'bmi_overweight': 'overweight',
-        'bmi_obese': 'obese',
-        'bmi_how': 'Say, for example: BMI 70 kg 175 cm.',
-        'palindrome_yes': '{word} is a palindrome.',
-        'palindrome_no': '{word} is not a palindrome.',
-        'palindrome_how': 'Say, for example: palindrome madam.',
-        'word_count_result': '"{text}" has {words} words and {chars} characters.',
-        'word_count_one': '"{text}" has 1 word and {chars} characters.',
-        'word_count_how': 'Say, for example: word count hello world.',
-        'even_result': '{number} is even.',
-        'odd_result': '{number} is odd.',
-        'even_odd_how': 'Say, for example: 42 even or odd.',
-        'prime_yes': '{number} is a prime number.',
-        'prime_no': '{number} is not a prime number.',
-        'prime_too_big': 'That number is too big for me to check — try a smaller one.',
-        'prime_how': 'Say, for example: is 17 a prime number.',
-        'interest_result': 'Simple interest is {interest}. Total amount: {total}.',
-        'compound_result': 'Compound interest is {interest}. Total amount: {total}.',
-        'interest_how': 'Say, for example: simple interest 10000 at 5 percent for 2 years.',
-        'emi_result': 'EMI is {emi} per month. Total interest: {interest}, total payment: {total}.',
-        'emi_how': 'Say, for example: EMI 500000 at 10 percent for 5 years.',
-        'percent_of': '{percent} percent of {value} is {result}.',
-        'percent_is': '{part} is {percent} percent of {whole}.',
-        'percent_change': 'From {old} to {new} is a {percent} percent {direction}.',
-        'percent_increase': 'increase',
-        'percent_decrease': 'decrease',
-        'percentage_how': 'Say, for example: 20 percent of 500, or 50 is what percent of 200.',
-        'age_result': 'Age is {years} years, {months} months and {days} days.',
-        'age_future': 'That date is in the future.',
-        'age_how': 'Say, for example: how old am I born 15 August 2010.',
-        'temp_result': '{value} {src} is {result} {dst}.',
-        'temp_how': 'Say, for example: 30 celsius to fahrenheit.',
-        'ascii_of': 'The ASCII code of {char} is {code}.',
-        'char_of': 'Character {code} is {char}.',
-        'ascii_range': 'I can only name printable characters, codes 32 to 126.',
-        'ascii_how': 'Say, for example: ASCII of A, or ASCII 65.',
-        'leap_yes': '{year} is a leap year.',
-        'leap_no': '{year} is not a leap year.',
-        'leap_how': 'Say, for example: is 2028 a leap year.',
-        'days_in_month': '{month} {year} has {days} days.',
-        'days_in_month_how': 'Say, for example: how many days in February 2028.',
-        'square_result': 'Square of {number} is {result}.',
-        'cube_result': 'Cube of {number} is {result}.',
-        'sqrt_result': 'Square root of {number} is {result}.',
-        'cbrt_result': 'Cube root of {number} is {result}.',
-        'sqrt_negative': 'A negative number has no real square root.',
-        'power_how': 'Say, for example: square root of 144, or cube of 5.',
-        'tip_result': 'Tip is {tip}. Total: {total}.',
-        'tip_how': 'Say, for example: tip 15 percent on 500.',
-        'weekday_result': '{date} is a {day}.',
-        'weekday_how': 'Say, for example: what day is 15 August 2027.',
-    },
-    "bho": {
-        'greeting': '{part}, {name}. Hum Peter hain, tohar phone assistant. Ka madad kari?',
-        'goodbye': 'Alvida, {name}. Tohar din shubh rahe.',
-        'goodbye_short': 'Alvida, {name}.',
-        'unknown': "Maaf kara, hum samajh na paili. Samay puchh ke dekha, ya kaha 'YouTube khola'.",
-        'unknown_examples': "Abhi le samajh na aail. E me se ek try kara: 'samay ka ba', 'Example Town ke mausam ka haal', 'kharcha 100 chai', ya 'what can you do'.",
-        'unknown_alternative': "Bol ke samajh na aawat ba. Tani type karke bol da, ya 'what can you do' kaha ke suna hum ka ka kar sakila, ya dashboard khol la.",
-        'routine_learned': 'Thik ba, hum tohar routine seekhab. Abhi le: {patterns}.',
-        'routine_no_history': 'Seekhe khatir abhi koi history naikhe. Kuch der Peter ke use kara, phir dobara puchha.',
-        'routine_patterns': 'Tohar routine ke baare me hum ee seekhle bani: {patterns}.',
-        'routine_none': "Hum tohar routine ke baare me abhi kuch na seekhle bani. Chalu kare khatir kaha 'learn my routine'.",
-        'routine_forgotten': 'Ho gail — hum tohar routine bhula daili.',
-        'data_kept': 'Tohare baare me hum ee sab rakhila, sab ee device par: {items}.',
-        'wipe_confirm': "Ee sab kuch delete kar dihi jo hum tohare baare me janila — jo sikhawla, history, kharcha, habits aur reminders. Tohar notes aur timetable rahi. Confirm kare khatir kaha 'yes, delete everything', ya cancel kare khatir kuch aur kaha.",
-        'wipe_done': 'Ho gail. Hum delete kar daili: {deleted}.',
-        'wipe_nothing': 'Delete kare khatir kuch naikhe — hum ee me se kuch rakhle hi na rahi.',
-        'could_not_understand': 'Maaf kara, hum recording samajh na paili. Dobara koshish kara.',
-        'could_not_record': 'Maaf kara, hum record na kar paili. Microphone ke anumati jaancha.',
-        'no_internet': 'Maaf kara, internet na milal. Awaaz pehchaane khatir internet chahi.',
-        'speech_not_installed': 'Speech recognition install na ba. Pahile `pip install -r android/requirements.txt` chalawa.',
-        'flac_missing': 'FLAC na milal — Termux me `pkg install flac` chalawa, phir dobara koshish kara.',
-        'listening': 'Sun rhe hain... bola — jab tak tu bolba, hum sunat rahab.',
-        'listening_fixed': 'Sun rhe hain... bola, {seconds} second record ho rhe ba.',
-        'time_is': 'Abhi {time} bajal ba.',
-        'date_is': 'Aaj {date} ba.',
-        'weather_is': '{city} me mausam {condition} ba.',
-        'weather_fail': 'Maaf kara, humke {city} ke mausam na mil pail.',
-        'weather_unreachable': 'Maaf kara, mausam seva se sampark na ho pail.',
-        'voice_needs_api': 'Awaaz khatir Termux:API chahi. F-Droid se install kara aur microphone ke anumati da.',
-        'went_wrong': 'Maaf kara, kuch gadbad ho gail. Dobara koshish kara.',
-        'answer_is': 'Jawaab hai {answer}.',
-        'cannot_calculate': 'Maaf kara, hum iske hisaab na laga paili.',
-        'calculate_what': 'Kekar hisaab lagawi?',
-        'from_web': 'Web se: {answer}',
-        'from_gemini': 'Gemini AI se: {answer}',
-        'from_llm': 'On-device AI se: {answer}',
-        'llm_on': 'On-device AI chalu ho gail. Jab humke jawab na pata hoi, hum ih device par chale wala chhot AI model se puchhab — kuch bhi device se bahar na jai.',
-        'llm_off': 'On-device AI band ho gail.',
-        'llm_no_model': 'On-device AI khatir pahile uske model chahi — ek baar ke download khatir README dekha (lagbhag 1 GB). Tab tak hum web search istemal karab.',
-        'llm_status_on': 'On-device AI chalu ba. Model: {model}.',
-        'llm_status_off': 'On-device AI band ba. Model: {model}.',
-        'brain_found': 'Tohar notes se ({sources}): {answer}',
-        'brain_empty': 'Humke tohar notes me {topic} ke baare me kuch na milal.',
-        'brain_how': 'Batawa notes me ka dekhi — jaise: mere notes me DBMS kya hai.',
-        'brain_indexed': 'Tohar notes index ho gail: {files} file se {chunks} tukda.',
-        'brain_scanned_pdf': "Dhyaan da: {files} scan kail tasveer jaisan lagal, okra me koi text na rahal, ee khatir hum okra ke padh na paili.",
-        'brain_no_files': 'Khoje khatir abhi humra paas koi notes na ba. {folder} me .txt, .md ya .pdf file daala aur kaha: rebuild my notes.',
-        'introduce': 'Hum Peter hain, ih phone par tohar personal voice assistant. Humke {name} khatir banawal gail ba.',
-        'thanks': 'Tohar swagat ba.',
-        'dont_know_about_user': 'Maaf kara, hum Alex ke baare me ih na janat.',
-        'timer_how_long': 'Ketna der khatir? Jaise kaha, 5 minute ke timer lagawa.',
-        'timer_set': '{label} ke timer lag gail. Poora hote hi bata deb.',
-        'timer_finished': 'Timer poora bhail — {label}.',
-        'alarm_set': '{time} ke alarm lag gail. Uh samay jaga deb.',
-        'alarm_fired': 'Alarm — {time} baj gail. Uthe ke samay ba!',
-        'alarm_how': 'Ke samay? Jaise kaha, subah 7 baje ke alarm lagawa.',
-        'news_fail': 'Maaf kara, abhi khabar na mil pail. Internet jaanch ke dobara koshish kara.',
-        'news_empty': 'Maaf kara, abhi khabar na mil pail.',
-        'news_headlines': 'Taaza surkhi: {titles}.',
-        'convert_cannot': 'Maaf kara, hum {src} ke {dst} me na badal sakat.',
-        'convert_result': '{value} {src}, {result} {dst} ke barabar ba.',
-        'convert_how': 'Batawa ka badle ke ba — jaise, 5 km ke miles me badla, ya 100 usd ke inr me badla.',
-        'convert_unreachable': 'Maaf kara, abhi currency seva se sampark na ho pail.',
-        'convert_no_rate': 'Maaf kara, humke {dst} ke rate na pata.',
-        'dictionary_fail': 'Maaf kara, abhi {word} ke matlab na dekh paili.',
-        'dictionary_none': 'Maaf kara, humke {word} ke paribhasha na milal.',
-        'dictionary_result': '{word}: {definition}',
-        'jokes_not_installed': 'Chutkula wala suvidha install na ba.',
-        'open_file_not_found': 'Maaf kara, humke Desktop, Documents ya Downloads me {name} naam ke file na milal.',
-        'opening': '{name} khol rhe hain.',
-        'open_file_failed': 'Humke ih {path} par milal, lekin hum ihan se khol na paili ({error}).',
-        'clipboard_copied': 'Clipboard par copy ho gail.',
-        'clipboard_copy_failed': 'Hum ih copy na kar paili ({error}).',
-        'clipboard_read_failed': 'Hum clipboard padh na paili ({error}).',
-        'clipboard_is': 'Tohar clipboard kahe la: {text}',
-        'clipboard_empty': 'Tohar clipboard khaali ba.',
-        'remember_how': 'Batawa ka yaad rakhi — jaise, yaad rakha hamar pasandida rang neela ba.',
-        'remember_saved': 'Thik ba, yaad rakh lebi ki tohar {label}, {value} ba.',
-        'remember_failed': 'Maaf kara, hum ihke sahaj na paili.',
-        'history_empty': 'Abhi koi history na ba. Pahile koi command da.',
-        'history_list': 'Tohar haal ke command: {items}.',
-        'reminder_how': 'Jaise kaha: har din subah 7 baje humke padhe ke yaad dila.',
-        'reminder_saved': 'Thik ba, har din {when} baje toke {task} ke yaad dilaib — jab tak hum chal rhe hain.',
-        'reminder_save_failed': 'Maaf kara, hum ih reminder sahaj na paili.',
-        'reminders_empty': 'Tohar koi daily reminder na ba.',
-        'reminders_list': 'Tohar daily reminders: {items}.',
-        'notes_not_found': 'Humke tohar notes me {word} na milal.',
-        'notes_found': '{word} wala {count} note milal: {items}.',
-        'battery_ann_on': 'Battery announcements chalu. Jab tak hum chal rhe hain, har ghanta samay aur battery bataib.',
-        'battery_ann_already': 'Battery announcements pahile se chalu ba.',
-        'battery_ann_off': 'Battery announcements band.',
-        'remind_how': 'Aisan kaha: 5 minute me humke mom ke call kare ke yaad dila. Ketna der, aur ka yaad dilawi?',
-        'remind_set': 'Thik ba, {minutes} minute me toke {text} ke yaad dilaib. Peter khula rakha — reminders tabhi kaam kare la jab hum khula hain.',
-        'reminder_fired': 'Yaad dilawe: {text}.',
-        'open_failed': 'Maaf kara, hum {name} na khol paili: {error}.',
-        'open_unknown': 'Maaf kara, hum ih kholna na janat.',
-        'open_api_missing': 'Maaf kara, hum {name} na khol paili. Termux:API install na ba — ih F-Droid se mile la.',
-        'search_ask': 'Ka khoji?',
-        'play_ask': 'Ka bajawi?',
-        'wiki_ask': 'Kekar baare me dekhi?',
-        'wiki_not_found': 'Maaf kara, humke {topic} ke baare me kuch na milal.',
-        'note_ask': 'Ka likhi?',
-        'note_saved': 'Note sahaj lihal.',
-        'file_ask': 'Ke file kholi?',
-        'copy_ask': 'Clipboard par ka copy kari?',
-        'call_ask': 'Ke number par call kari?',
-        'call_no_number': 'Maaf kara, humke koi sahi number na milal.',
-        'call_opening': '{number} khatir dialler khol rhe hain. Call dabake baat kara.',
-        'call_failed': 'Maaf kara, hum dialler na khol paili: {error}.',
-        'sms_ask_number': 'Ke number par message bhejji?',
-        'sms_no_number': 'Maaf kara, humke koi sahi number na milal.',
-        'sms_ask_text': 'Message me ka likhi?',
-        'sms_opening': '{number} khatir message taiyaar ba. Messages app me Send dabawa.',
-        'sms_failed': 'Maaf kara, hum Messages na khol paili: {error}.',
-        'flashlight_ask': 'Flashlight on kari ya off?',
-        'flashlight_same': 'Thik ba, flashlight jaisan ba waisan hi rahi.',
-        'flashlight_set': 'Flashlight {action}.',
-        'flashlight_fail': 'Maaf kara, flashlight kaam na kail. Termux:API install ya anumati na ba: {error}.',
-        'volume_read_fail': 'Maaf kara, volume padh na paili. Termux:API install ya anumati na ba.',
-        'volume_parse_fail': 'Maaf kara, volume ke star samajh na paili.',
-        'volume_how': 'Kaha volume badhawa, volume ghatawa, ya mute.',
-        'volume_set': 'Volume {level} kar dihal, kul {maximum} me se.',
-        'volume_set_fail': 'Maaf kara, volume na badal paili: {error}.',
-        'battery_read_fail': 'Maaf kara, battery padh na paili. Termux:API install ya anumati na ba.',
-        'battery_parse_fail': 'Maaf kara, battery ke jaankari samajh na paili.',
-        'battery_no_level': 'Maaf kara, battery ke star padh na paili.',
-        'battery_is': 'Battery {percent} percent ba{extra}.',
-        'system_status': 'System sthiti: {parts}.',
-        'ip_is': 'Tohar public IP pata {ip} ba.',
-        'ip_fail': 'Maaf kara, tohar IP pata na mil pail.',
-        'draft_topic_ask': 'Post ke baare me ba?',
-        'draft_app_ask': 'Ke app — Instagram, Facebook ya WhatsApp?',
-        'draft_saved': '{app} khatir draft sahaj lihal. Hum {app} khol dihal — post-draft.txt se draft copy karke khud post kara. Hum tohar khatir Post na daba sakat.',
-        'link_ask': 'Ke link jaanchi? Paste kara ya bol da.',
-        'link_no_link': 'Humke koi link na milal.',
-        'link_verdict': '{verdict} — link suraksha jaanch (sirf niyam se, hum link kholali na).',
-        'link_reasons': 'Wajah: {reasons}.',
-        'link_safe_note': 'Thik lage ta, phir bhi saavdhaan raha — ih jaanch 100 percent guarantee na ba.',
-        'link_danger_note': 'Ihke mat khola, aur huan kabhi OTP ya password share mat kara.',
-        'phone_security_intro': 'Phone suraksha jaanch:',
-        'phone_security_note': 'Je cheez ke jaanch na kar paili, huke khud Settings ya Play Store me dekha.',
-        'password_ask': 'Password ka ba? Hum sirf rate karab — ihke kabhi store ya bhejab na.',
-        'password_strength': 'Password mazbooti: {label}, 5 me se {score}.',
-        'password_tips': 'Sujaav: {tips}.',
-        'password_private': 'Hum tohar password kahi store ya bhejal na ba.',
-        'malware_not_found': 'Humke {target} na milal. Phone par koi file ya folder ke rasta da.',
-        'malware_no_apk': '{folder} me koi APK file na milal.',
-        'malware_scanned': '{folder} me {count} app file jaanchli.',
-        'malware_suspicious': '{name}: SHAQI — {reasons}.',
-        'malware_safe': '{name}: surakshit.',
-        'malware_suspicious_note': '{count} shaqi file — ihke install mat kara. Ih sirf ek buniyadi jaanch ba, poora antivirus na: asli suraksha Google Play Protect aur sirf Play Store se install karna ba.',
-        'malware_safe_note': 'Kuch shaqi na milal — lekin ih sirf ek buniyadi jaanch ba, poora antivirus na. Asli suraksha Google Play Protect aur sirf Play Store se install karna ba.',
-        'photo_saved': 'Photo {path} me sahaj lihal.',
-        'photo_failed': 'Hum photo na le paili ({error}). Termux:API ke camera ke anumati da aur dobara koshish kara.',
-        'location_failed': 'Hum tohar location na le paili ({error}). GPS chalu kara aur Termux:API ke location ke anumati da.',
-        'location_is': 'Tu {latitude} akshaansh, {longitude} deshaantar par hawa.',
-        'location_parse_fail': 'Location ke jawaab milal, lekin hum samajh na paili.',
-        'vibrate_needs_api': 'Vibration khatir Termux:API chahi, jo ihan uplabdh na ba.',
-        'vibrating': 'Vibrate kar rhe hain.',
-        'whatsapp_no_number': 'WhatsApp ke number par kholi? Jaise kaha, whatsapp 9876543210 hello.',
-        'whatsapp_opened': '{number} ke saath WhatsApp chat khol dihal. Message khud likha aur Send dabawa — hum tohar khatir message na bhejab.',
-        'whatsapp_failed': 'Hum WhatsApp na khol paili ({error}).',
-        'upi_how': 'Rakam aur keke dena ba, batawa — jaise, pay 500 to mom.',
-        'upi_no_payee': 'Hamre paas {recipient} ke UPI ID na ba. Pahile sahaja: save payee {recipient} name@bank.',
-        'upi_confirm': '{amount} rupiya {recipient} ({upi_id}) ke di? Haan kah ke apan UPI app khola.',
-        'upi_confirm_big': 'Ih 1000 rupiya se upar ba — {amount} rupiya {recipient} ke. Ka tu pakka hawa? Haan kah ke aage badha.',
-        'upi_cancelled': 'Thik ba, payment radd. Hum kuch na kholali.',
-        'upi_opened': '{amount} rupiya {recipient} ke dene khatir tohar UPI app khol dihal. App ke andar apan UPI PIN se payment poora kara — hum tohar UPI PIN kabhi na maangat, aur khud paisa na bhej sakat.',
-        'upi_open_failed': 'Hum payment link na khol paili ({error}). Link ih rahal: {link} — hum tohar UPI PIN kabhi na maangat; agar phir bhi dena ba ta link khud apan UPI app me khola.',
-        'payee_how': 'Kaha: save payee <name> <upi-id>. Jaise: save payee mom mom@okhdfcbank.',
-        'payee_bad_id': '{upi_id} UPI ID jaisan na lage la — ihme @ hona chahi, jaise name@okhdfcbank.',
-        'payee_saved': '{name} ke {upi_id} ke roop me sirf ih phone par sahaj lihal. Hum payees kahi upload na karat.',
-        'payee_failed': 'Maaf kara, hum ih payee sahaj na paili.',
-        'directions_ask': 'Kahan ke rasta chahi?',
-        'directions_opening': '{place} ke rasta khol rhe hain.',
-        'directions_failed': 'Hum rasta na khol paili ({error}).',
-        'translate_how': 'Jaise kaha: hello ke Hindi me translate kara.',
-        'translate_unknown_lang': 'Maaf kara, humke {language} bhasha na aawat. Hindi, Spanish ya French aazmawa.',
-        'translate_unreachable': 'Maaf kara, abhi anuvaad seva se sampark na ho pail.',
-        'translate_busy': 'Maaf kara, anuvaad seva abhi vyast ba. Thoda der baad koshish kara.',
-        'translate_result': '{language} me: {text}',
-        'cricket_fail': 'Maaf kara, abhi cricket score na mil pail.',
-        'cricket_empty': 'Maaf kara, abhi koi live cricket score na ba.',
-        'cricket_scores': 'Live cricket score: {titles}.',
-        'wifi_fail': 'Hum Wi-Fi sthiti na jaanch paili ({error}).',
-        'wifi_not_connected': 'Lage ta tu Wi-Fi se judal na hawa.',
-        'wifi_on': 'Tu Wi-Fi {ssid} par hawa.',
-        'speed_fail': 'Maaf kara, internet speed naap na paili. Connection jaancha.',
-        'speed_result': 'Tohar download speed lagbhag {speed} ba.',
-        'speed_ping': ' Ping {ping} millisecond ba.',
-        'wallpaper_changed': 'Wallpaper badal dihal: {name}.',
-        'wallpaper_failed': 'Hum wallpaper na badal paili ({error}).',
-        'wallpaper_none': 'Humke koi wallpaper image na milal. Pahile DCIM ya Pictures me Wallpapers folder me kuch JPG ya PNG image rakha.',
-        'voice_change_unavailable': 'Awaaz badalna ihan uplabdh na ba — Termux:API koi TTS engine na bata pailas.',
-        'voice_change_failed': 'Maaf kara, hum {engine} wala awaaz par na ja paili. Puran awaaz hi rahi.',
-        'voice_changed': 'Awaaz badal dihal: {engine}.',
-        'lock_explain': 'Hum Termux se screen lock na kar sakat — Android sirf power button ya device-admin app ke ih kare de la. Power button dabawa.',
-        'poweroff_explain': 'Hum phone band na kar sakat — Android bina root ke kisi bhi normal app ke ih kare na de la. Power button dabake rakha.',
-        'pin_ask': 'Aage badhe khatir apan PIN batawa.',
-        'pin_wrong': 'Galat PIN. Dobara koshish kara.',
-        'pin_wrong_3x': 'Teen baar galat PIN. Radd kar dihal.',
-        'good_morning': 'Suprabhat, {name}. Abhi {time} bajal ba, {date} ba. {weather} {news} {reminders} {classes} {deadlines}',
-        'briefing': 'Ih rahal tohar briefing, {name}. Abhi {time} bajal ba, {date} ba. {weather} {news} {reminders} {classes} {deadlines}',
-        'briefing_weather': '{city} me mausam {condition} ba.',
-        'briefing_weather_fail': 'Mausam na mil pail.',
-        'briefing_news': 'Mukhya surkhi: {titles}.',
-        'briefing_news_fail': 'Abhi koi khabar na ba.',
-        'briefing_reminders': 'Aaj ke tohar reminders: {items}.',
-        'briefing_no_reminders': 'Aaj tohar koi reminder na ba.',
-        'briefing_classes': 'Aaj ke tohar class: {items}.',
-        'briefing_no_classes': 'Aaj timetable me koi class na ba — timetable.json me apan asli class timing bhara.',
-        'briefing_timetable_empty': 'Tohar timetable khaali ba — timetable.json me apan asli class timing bhara, phir hum ihan padh ke sunaib.',
-        'gemini_on': 'Gemini AI chalu ho gail. Jab humke jawaab na pata hoi, hum Gemini se puchhab. Tohar key ihai device par rahe la.',
-        'gemini_off': 'Gemini AI band ho gail. Ab hum sirf muft web search istemal karab.',
-        'gemini_no_key': 'Gemini chalu ba, lekin ih device par koi API key na ba. Apan key PETER_GEMINI_API_KEY me ya gemini_key.txt me daala (kabhi share na hola).',
-        'offline_on': 'Offline mode chalu ho gail. Ab hum bina internet ke, device par hi sunab.',
-        'offline_off': 'Offline mode band ho gail. Ab hum Google speech recognition istemal karab.',
-        'offline_no_model': 'Offline mode khatir pahile Vosk model chahi — ek baar ke download khatir README dekha. Abhi Google recognition par wapas ja rhe hain.',
-        'sync_exported': 'Sync file {path} me sahaj lihal. Ihke khud apan dusra device par le ja (USB, cable ya file bhej ke) aur huan sync import kaha. Kuch bhi kahi upload na bhail.',
-        'sync_imported': '{path} se sync ho gail: {memory} yaad aur {schedules} reminders mil gail. Kuch bhi kahi upload na bhail.',
-        'sync_failed': 'Maaf kara, hum ih sync file padh na paili.',
-        'sync_how': 'Kaha: sync export — hum ek file sahaj deb jeke tu dusra device par le ja sakat hawa. Ya: sync import <file>.',
-        'vad_fallback': 'Note: asli voice detection ihan install na ba, isliye hum awaaz ke zor se andaaz laga rhe hain. Sahi detection khatir webrtcvad install kara.',
-        'greet': '{part}, {name}. Hum {assistant} hain, tohar personal assistant. Ka madad kari?',
-        'hello': '{part}, {name}. Ka madad kari?',
-        'wake_reply': 'Ji, {name}?',
-        'currency_result': '{amount} {src}, {converted} {dst} ke barabar ba.',
-        'recall_empty': "Humke abhi kuch yaad na ba. 'Yaad rakha...' kah ke sikhawa.",
-        'recall_list': 'Humke yaad ba: {items}.',
-        'recall_one': 'Tohar {label}, {value} ba.',
-        'help_intro': 'Hum ih sab kar sakat hain: {items}.',
-        'brightness_needs_pkg': 'Brightness badle khatir screen-brightness-control package chahi, jo install na ba.',
-        'brightness_how': 'Brightness ketna rakhi — jaise, brightness 70 percent, ya brightness badhawa.',
-        'brightness_set': 'Brightness {target} percent kar dihal.',
-        'brightness_fail': 'Maaf kara, ih computer par brightness na badal paili. Ih Windows par kaam kare la.',
-        'window_how': 'Jaise kaha: window chhota kara, Chrome par ja, ya window band kara.',
-        'window_unavailable': 'Window management ih computer par uplabdh na ba. Ih Windows par kaam kare la.',
-        'window_not_found': 'Humke koi khulal window na milal.',
-        'window_minimised': 'Window chhota kar dihal.',
-        'window_closed': 'Window band kar dihal.',
-        'window_switch_which': 'Ke app par jayi?',
-        'window_app_not_found': 'Humke {app} ke window na milal.',
-        'window_switched': '{title} par chala gail.',
-        'window_fail': 'Maaf kara, ih computer par window na sambhal paili. Ih Windows par kaam kare la.',
-        'wifi_needs_windows': 'Wi-Fi sthiti khatir Windows (netsh) chahi. Ih computer par hum jaanch na sakat.',
-        'wifi_signal': ' Signal {signal} ba.',
-        'voice_needs_mode': 'Awaaz badle khatir voice mode chahi — text mode me koi awaaz na hola.',
-        'stop_talking': 'Thik ba, hum chup ho jat hain.',
-        'dashboard_open': 'Dashboard khul gail.',
-        'dashboard_fail': 'Maaf kara, ihan dashboard na khul pail — ihke khatir screen chahi. Ih tohar Windows laptop par kaam kare la.',
-        'search_google': 'Google par {topic} khoj rhe hain.',
-        'play_music': 'Tohar music se {song} baja rhe hain.',
-        'play_music_failed': 'Tohar music me {file} milal, lekin hum ihan se baja na paili.',
-        'play_youtube': 'YouTube par {song} baja rhe hain.',
-        'screenshot_not_installed': 'Screenshot wala suvidha install na ba.',
-        'screenshot_saved': 'Screenshot sahaj lihal.',
-        'volume_not_installed': 'Volume wala suvidha install na ba.',
-        'volume_muted': 'Volume band kar dihal.',
-        'volume_up': 'Volume badha dihal.',
-        'volume_down': 'Volume ghata dihal.',
-        'locking': 'Screen lock kar rhe hain.',
-        'system_needs_psutil': 'System sthiti khatir psutil package chahi, jo install na ba.',
-        'power_confirm': 'Ka tu sach me laptop {action} karal chahat hawa? Haan kah ke pushti kara.',
-        'power_doing': 'Thik ba, abhi {action} kar rhe hain. Alvida, {name}.',
-        'power_cancelled': 'Thik ba, radd kar dihal.',
-        'did_you_mean': "Ka tohar matlab '{suggestion}' rahal ka?",
-        'contact_no_contact': 'Maaf kara, humke contact me {name} na milal.',
-        'contact_which': 'Ek se zyada milal: {names}. Ke ke?',
-        'contact_number_is': '{name} ke number {number} ba.',
-        'contacts_empty': 'Tohar contacts file khaali ba — pahile contacts.json me naam bhara.',
-        'contacts_how': 'Pahile contacts.json me contact bhara — contacts.example.json dekha.',
-        'sms_not_on_laptop': 'SMS phone wala suvidha ba — ih laptop par kaam na kare la.',
-        'expense_saved': '{amount} rupiya {note} khatir sahaj lihal.',
-        'expense_how': 'Rakam batawa — jaise, kharcha 100 chai.',
-        'expense_today': 'Aaj tu {amount} rupiya kharcha kail.',
-        'expense_month': 'Ih mahina tu {amount} rupiya kharcha kail, {count} kharcha me.',
-        'expense_summary': 'Ih mahina: {amount} rupiya, {count} kharcha me. {breakdown}',
-        'expense_empty': 'Abhi koi kharcha likhal na ba.',
-        'expense_deleted': '{amount} rupiya {note} wala kharcha mita dihal.',
-        'expense_delete_how': 'Ke kharcha? Jaise kaha, delete expense 1.',
-        'expense_not_found': 'Hum ih kharcha ke paa na paili.',
-        'study_started': 'Study mode chalu — 25 minute dhyaan, phir 5 minute break. All the best!',
-        'study_already': 'Ek study session pahile se chal rhe ba.',
-        'study_focus_done': '25 minute poora — badhai! Ab 5 minute break la.',
-        'study_break_done': 'Break khatam — wapas padhai! Dusra round khatir study mode kaha.',
-        'study_today': 'Aaj tu {count} focus session poora kail.',
-        'study_stopped': 'Study mode band kar dihal.',
-        'deadline_saved': 'Thik ba, yaad rakh lebi: {subject}, {date} ke baaki ba.',
-        'deadline_how': 'Subject aur date batawa — jaise, assignment dbms 10 december yaad rakhna.',
-        'deadlines_empty': 'Tohar koi deadline sahajal na ba.',
-        'deadlines_list': 'Tohar deadlines: {items}.',
-        'exam_set': 'Exam sahaj lihal: {subject}, {date} ke.',
-        'exam_countdown': 'Tohar {subject} exam {date} ke ba, {days} din baaki ba.',
-        'exam_countdown_today': 'Tohar {subject} exam aaj ba!',
-        'exam_none': 'Abhi koi exam date sahajal na ba. Jaise kaha, exam on 15 january.',
-        'briefing_deadlines': 'Aane wala deadlines: {items}.',
-        'briefing_no_deadlines': 'Koi deadline aane wala na ba.',
-        'dashboard_web_open': 'Web dashboard chalu ba {url} par. Browser me khola.',
-        'hotword_on': "Wake word chalu ba — 'Hey Peter' kaha aur hum sunab.",
-        'hotword_off': 'Wake word band ba.',
-        'hotword_no_model': 'Wake word khatir pahile hotword model chahi — training khatir README dekha. Abhi normal sunne par wapas ja rhe hain.',
-        'hotword_model_found': "Hotword model load ho gail — hum 'Hey Peter' sunab.",
-        'piper_on': 'Piper awaaz chalu ba — hum natural Hindi awaaz me bolab.',
-        'piper_off': 'Piper awaaz band ba — wapas normal awaaz par.',
-        'piper_no_model': 'Piper khatir pahile uske voice model chahi — ek baar ke download khatir README dekha.',
-        'voice_enroll_start': "Hum tohar awaaz seekh lebi. Jab hum kahi, 'Hey Peter' teen baar kaha.",
-        'voice_enroll_say': "'Hey Peter' kaha — sample {n} of 3.",
-        'voice_enroll_done': 'Ho gail — hum tohar awaaz seekh lihal. Ab sensitive kaam se pahile jaanch hoi ki tu hi hawa.',
-        'voice_enroll_failed': 'Maaf kara, hum tohar awaaz seekh na paili. Shaant jagah par dobara koshish kara.',
-        'voice_no_model': 'Voice jaanch khatir pahile speaker model chahi — ek baar ke download khatir README dekha. PIN istemal kar rhe hain.',
-        'voice_not_you': 'Ih tohar awaaz na lage ta, isliye hum ih na karab.',
-        'voice_check_failed': 'Maaf kara, abhi tohar awaaz jaanch na paili.',
-        'voice_not_enrolled': "Tohar awaaz abhi seekhal na ba. Pahile 'learn my voice' kaha.",
-        'voice_enroll_text_mode': 'Voice seekhe khatir voice mode chahi — text mode me hum toke sun na sakat.',
-        'lang_set': 'Bhasha {language} kar dihal gail.',
-        'lang_unknown': 'Maaf kara, hum ih bhasha na janat. Hindi, English ya Bhojpuri aazmawa.',
-        'sms_read_fail': 'Maaf kara, hum message padh na paili. Termux:API ke SMS ke anumati da.',
-        'sms_none': 'Koi naya message na ba.',
-        'sms_from': '{sender} ke message:',
-        'sms_reply_how': 'Keke jawaab di? Pahile koi message padha — jaise kaha, mere message padho.',
-        'sms_sent': 'Message bhej dihal.',
-        'sms_send_failed': 'Maaf kara, hum message bhej na paili: {error}.',
-        # v3.4.0
-        'train_no_key': 'Train status khatir API key chahi. train_key.txt me key daala (railwayapi.com se free key milat) ya PETER_TRAIN_API_KEY set kara, phir dobara puchha.',
-        'train_my_train_empty': 'Tohar train abhi sahajal na ba. Kaha: my train PNR aur phir tohar 10 anka ke PNR, ya my train aur phir train number.',
-        'train_pnr_saved': 'Sahaj lihal. Tohar train ke PNR {pnr} ba.',
-        'train_no_saved': 'Sahaj lihal. Tohar train ke number {train_no} ba.',
-        'train_set_how': 'Kaha: my train PNR aur phir tohar 10 anka ke PNR, ya my train aur phir train number.',
-        'train_status': 'PNR {pnr} ke train status: {lines}.',
-        'train_live': 'Live status: {lines}.',
-        'train_fail': 'Maaf kara, abhi train status na la paili. Server me dikkat ho sakat — thora der me phir puchha.',
-        'train_no_pnr': 'PNR abhi sahajal na ba. Kaha: my train PNR aur phir tohar 10 anka ke PNR.',
-        'train_no_train': 'Train number abhi sahajal na ba. Kaha: my train aur phir train number.',
-        'quiz_no_bank': 'Humra paas {subject} ke sawal abhi na ba. Humra paas ih ba: {subjects}.',
-        'quiz_how': 'Kaha: quiz me on DBMS — hum ek ek kaike sawal puchhab. Humra paas ih subject ba: {subjects}.',
-        'quiz_question': 'Sawal {number} / {total}: {question} {options}.',
-        'quiz_correct': 'Sahi jawab!',
-        'quiz_wrong': 'Galat. Sahi jawab ba: {answer}.',
-        'quiz_done': 'Quiz khatm! Tohar score: {score}.',
-        'quiz_stopped': 'Quiz ruk gail. Tohar score rahal: {score}.',
-        'quiz_make_how': 'Naya subject jode khatir quiz/{subject}.json file banaa — DBMS wali file jaisan, har sawal me q, chaar options aur answer number chahi. README dekha.',
-        'quiz_no_answer': 'Jawab sunai na dehal — a, b, c ya d kaha, ya jawab hi bola.',
-        'ocr_no_tesseract': 'Photo padhe khatir Tesseract chahi. Phone par chalaa: pkg install tesseract. Phir dobara puchha.',
-        'ocr_no_photo': 'Humke koi photo na milal. Kaha: read this photo, ya file ke naam batawa.',
-        'ocr_result': 'Photo me likhal ba: {text}. Translate kare khatir kaha: translate it.',
-        'ocr_empty': 'Ih photo me koi akshar padh na paili. Saaf roshni wali saaf photo aazmawa.',
-        'ocr_translate_no_text': 'Abhi koi photo wala text na ba jeke translate kari. Pahile photo padhawa.',
-        'ocr_translated': 'Anuvaad: {text}.',
-        'sos_no_contact': 'Emergency contact abhi sahajal na ba. Kaha: emergency contact aur phir naam aur number.',
-        'sos_contact_saved': 'Emergency contact sahaj lihal: {name}, {number}.',
-        'sos_contact_how': 'Kaha: emergency contact aur phir naam aur 10 anka ke number — jaise: emergency contact mom 1111111111.',
-        'sos_confirm': 'Ka {name} ke tohar location ke saath emergency SMS bheji? Bheje khatir yes kaha, radd kare khatir no.',
-        'sos_sent': '{name} ke emergency SMS bhej dihal.',
-        'sos_cancelled': 'Theek ba, hum kuch na bhejli.',
-        'sos_no_location': 'Tohar location na milal, isliye SMS bina location ke jai.',
-        'sos_not_on_laptop': 'Emergency SMS khatir phone chahi — laptop me SMS ya GPS na ba. Phone par kaha: emergency.',
-        'sos_no_sms': 'SMS bhej na paili. Jaancha ki ih device se message bhej sakat hawa.',
-        'alarm_daily_set': 'Roz ke alarm {time} par lag gail. Har din {time} par jagaib.',
-        'alarm_daily_list': 'Tohar roz ke alarm: {items}.',
-        'alarm_daily_empty': 'Tohar koi roz ke alarm na lagal ba.',
-        'alarm_daily_cancelled': '{time} wala roz ke alarm band kar dihal.',
-        'alarm_daily_none': '{time} par koi roz ke alarm na ba.',
-        'alarm_snooze_none': 'Abhi snooze kare khatir kuch na ba.',
-        'alarm_daily_how': 'Kaha: roz subah 7 baje alarm — hum har din 7 baje jagaib.',
-        'habit_added': 'Aadat jod dihal: {name}.',
-        'habit_exists': '{name} pahile se tohar aadat me ba.',
-        'habit_how': 'Kaha: habit exercise add karo, ya: aaj exercise ho gaya.',
-        'habit_done': 'Ho gail! Aaj khatir {name} poora bhail. Tohar streak {streak} din ke ba.',
-        'habit_unknown': 'Humra paas {name} naam ke koi aadat na ba. Aadat dekhe khatir kaha: habit list.',
-        'habit_streak': '{name}: lagatar {streak} din.',
-        'habit_streaks': 'Tohar streak: {items}.',
-        'habit_streaks_empty': 'Abhi koi aadat na ba. Kaha: habit exercise add karo.',
-        'habit_list': 'Tohar aadat: {items}.',
-        'habit_list_empty': 'Abhi koi aadat na ba. Kaha: habit exercise add karo.',
-        'diary_summary': 'Aaj ke diary: {parts}.',
-        'diary_empty': 'Aaj ke diary me abhi kuch na ba — na kharcha, na padhai, na aadat poora. Din abhi baaki ba!',
-        'nudges_on': 'Proactive nudges on ba. Chalat rahi hum class, deadline aur exam ke baare me yaad debaib.',
-        'nudges_off': 'Proactive nudges band ba.',
-        'nudge_exam_tomorrow': 'Kal {subject} ke exam ba — aaj revise kar la!',
-        'nudge_exam_today': 'Aaj {subject} ke exam ba — all the best!',
-        'nudge_class_soon': '{subject} ke class {minutes} minute me ba.',
-        'nudge_deadline_today': 'Aaj {subject} ke deadline ba!',
-        'nudge_deadline_soon': '{subject} ke deadline {days} din me ba.',
-        'telegram_no_token': 'Telegram khatir pahile bot token chahi. telegram_token.txt me daala ya PETER_TELEGRAM_TOKEN set kara — BotFather se naya bot banaa, tohar @alex_bot na.',
-        'telegram_started': 'Peter ab Telegram par bhi ba. Bot ke message kara, hum uhan jawab deb.',
-        'telegram_stopped': 'Telegram band ba.',
-        'youtube_no_key': 'YouTube stats khatir API key chahi. youtube_key.txt me daala (Google Cloud Console se free key) ya PETER_YOUTUBE_API_KEY set kara.',
-        'youtube_stats': '{title}: {subscribers} subscriber, {views} views, {videos} video.',
-        'youtube_stats_hidden': '{title}: {views} views, {videos} video. Subscriber sankhya chhupal ba.',
-        'youtube_fail': 'Maaf kara, abhi tohar channel ke stats na la paili.',
-        'gmail_no_creds': 'Gmail khatir pahile app password chahi. gmail_creds.json me tohar email aur app password daala — app password banave ke tareeka README me ba.',
-        'gmail_unread': 'Tohar {count} unread email ba.',
-        'gmail_none': 'Koi unread email na ba. Inbox khaali!',
-        'gmail_latest': 'Taza unread: {items}.',
-        'gmail_fail': 'Maaf kara, abhi Gmail na dekh paili. Internet aur app password jaancha.',
-        'battery_saver_on': 'Battery saver on ba: wake word band, nudges band, aur hum chhot jawab deb.',
-        'battery_saver_off': 'Battery saver band ba.',
-        'battery_saver_low': 'Battery {percent} percent ba. Ka battery saver on kar di?',
-        'battery_saver_status': 'Battery saver {state} ba.',
-        'followup_remembered': 'Theek ba, hum yaad rakhab ki {topic}.',
-        'followup_no_topic': 'Ih baat-cheet me yaad rakhe khatir abhi kuch na ba.',
-        'followup_no_last': 'Aage badhe khatir abhi kuch na ba — pahile humse kuch puchha.',
-        'quiz_which_subject': 'Kaun subject? DBMS, Networks ya Python kaha.',
-        'quiz_subjects': 'Humra paas ih subject ke quiz ba: {subjects}.',
-        'ocr_failed': 'Maaf kara, ih photo padh na paili. Saaf photo aazmawa.',
-        'translate_fail': 'Maaf kara, anuvaad na ho pail. Thora der me phir koshish kara.',
-        'sos_contact_failed': 'Maaf kara, ih contact sahaj na pail. Naam aur 10 anka ke number kaha.',
-        'snooze_set': 'Theek ba, {label} baad phir yaad debaib.',
-        'snooze_fired': 'Phir se yaad dewat hain: {text}.',
-        'snooze_none': 'Abhi snooze kare khatir kuch na ba.',
-        'diary_expenses': '{count} kharcha me {total} rupiya kharcha bhail',
-        'diary_study': '{count} focus session',
-        'diary_habits': 'aadat poora bhail: {items}',
-        'diary_reminders': '{count} reminder bajal',
-        'diary_deadlines': 'jald ke deadline: {items}',
-        # v3.8.0 (Worker E) — extra small skills (same set as laptop peter/extras.py)
-        'password_generated': 'Ih raha naya {length} akshar ke password — hum ihke sirf ek baar dikha rhe hain, sahajab na.',
-        'password_how': 'Jaise kaha: generate a password, ya generate a password 16.',
-        'coin_heads': 'Chit!',
-        'coin_tails': 'Pat!',
-        'dice_result': 'Pasa {value} aail.',
-        'dice_result_many': 'Pasa {values} aail — kul {total}.',
-        'dice_how': 'Jaise kaha: roll a dice, ya roll 3 dice.',
-        'random_number': '{low} se {high} ke beech ek random number {value} ba.',
-        'random_number_how': 'Jaise kaha: random number between 1 and 100.',
-        'random_choice': 'Hum {choice} chunat hain.',
-        'random_choice_how': 'Jaise kaha: pick between tea and coffee.',
-        'random_fact': 'Ek rochak tathya: {fact}',
-        'stopwatch_started': 'Stopwatch shuru ho gail.',
-        'stopwatch_already': 'Stopwatch pahile se chal rhe ba.',
-        'stopwatch_stopped': 'Stopwatch {elapsed} par rukal.',
-        'stopwatch_status': 'Stopwatch: abhi le {elapsed}.',
-        'stopwatch_not_running': 'Stopwatch chal na rhe ba. Kaha: start stopwatch.',
-        'stopwatch_reset': 'Stopwatch reset ho gail.',
-        'stopwatch_how': 'Kaha: start stopwatch, stop stopwatch, ya reset stopwatch.',
-        'days_until_future': '{date} tak {days} din baaki ba.',
-        'days_until_today': 'Uh aaj hi ba!',
-        'days_until_past': 'Uh {days} din pahile rahal, {date} ke.',
-        'days_between': '{date1} se {date2} ke beech {days} din ba.',
-        'days_until_how': 'Jaise kaha: how many days until 25 december.',
-        'time_in_city': '{city} me abhi {time} bajal ba, {date} ba.',
-        'time_city_unknown': 'Maaf kara, humke {city} ke time zone na pata.',
-        'time_city_how': 'Jaise kaha: time in London.',
-        'time_zone_unavailable': 'Maaf kara, ih device par time zone data na ba.',
-        'bmi_result': 'Tohar BMI {bmi} ba — {category}.',
-        'bmi_underweight': 'kam vazan',
-        'bmi_normal': 'samanya',
-        'bmi_overweight': 'zyada vazan',
-        'bmi_obese': 'motapa',
-        'bmi_how': 'Jaise kaha: BMI 70 kg 175 cm.',
-        'palindrome_yes': '{word} ek palindrome ba.',
-        'palindrome_no': '{word} palindrome na ba.',
-        'palindrome_how': 'Jaise kaha: palindrome madam.',
-        'word_count_result': '"{text}" me {words} shabd aur {chars} akshar ba.',
-        'word_count_one': '"{text}" me 1 shabd aur {chars} akshar ba.',
-        'word_count_how': 'Jaise kaha: word count hello world.',
-        'even_result': '{number} sam ba.',
-        'odd_result': '{number} visham ba.',
-        'even_odd_how': 'Jaise kaha: 42 even or odd.',
-        'prime_yes': '{number} ek prime number ba.',
-        'prime_no': '{number} prime number na ba.',
-        'prime_too_big': 'Ih number humra khatir bahut bad ba — chhota number aazmawa.',
-        'prime_how': 'Jaise kaha: is 17 a prime number.',
-        'interest_result': 'Sadharan byaaj {interest} ba. Kul rakam: {total}.',
-        'compound_result': 'Chakravriddhi byaaj {interest} ba. Kul rakam: {total}.',
-        'interest_how': 'Jaise kaha: simple interest 10000 at 5 percent for 2 years.',
-        'emi_result': 'EMI {emi} prati mahina ba. Kul byaaj: {interest}, kul bhugtan: {total}.',
-        'emi_how': 'Jaise kaha: EMI 500000 at 10 percent for 5 years.',
-        'percent_of': '{value} ke {percent} percent {result} ba.',
-        'percent_is': '{part}, {whole} ke {percent} percent ba.',
-        'percent_change': '{old} se {new} tak {percent} percent {direction} ba.',
-        'percent_increase': 'badhottari',
-        'percent_decrease': 'kami',
-        'percentage_how': 'Jaise kaha: 20 percent of 500, ya 50 is what percent of 200.',
-        'age_result': 'Umar {years} saal, {months} mahina aur {days} din ba.',
-        'age_future': 'Uh tarikh aane wala samay me ba.',
-        'age_how': 'Jaise kaha: how old am I born 15 August 2010.',
-        'temp_result': '{value} {src}, {result} {dst} ke barabar ba.',
-        'temp_how': 'Jaise kaha: 30 celsius to fahrenheit.',
-        'ascii_of': '{char} ke ASCII code {code} ba.',
-        'char_of': '{code} number ke akshar {char} ba.',
-        'ascii_range': 'Hum sirf 32 se 126 tak ke akshar bata sakat hain.',
-        'ascii_how': 'Jaise kaha: ASCII of A, ya ASCII 65.',
-        'leap_yes': '{year} leap saal ba.',
-        'leap_no': '{year} leap saal na ba.',
-        'leap_how': 'Jaise kaha: is 2028 a leap year.',
-        'days_in_month': '{month} {year} me {days} din ba.',
-        'days_in_month_how': 'Jaise kaha: how many days in February 2028.',
-        'square_result': '{number} ke varg {result} ba.',
-        'cube_result': '{number} ke ghan {result} ba.',
-        'sqrt_result': '{number} ke vargmool {result} ba.',
-        'cbrt_result': '{number} ke ghanmool {result} ba.',
-        'sqrt_negative': 'Negative number ke asli square root na hola.',
-        'power_how': 'Jaise kaha: square root of 144, ya cube of 5.',
-        'tip_result': 'Tip {tip} ba. Kul: {total}.',
-        'tip_how': 'Jaise kaha: tip 15 percent on 500.',
-        'weekday_result': '{date}, {day} ba.',
-        'weekday_how': 'Jaise kaha: what day is 15 August 2027.',
-    },
-}
+from pa_core.strings_data import STRINGS
 
 def msg(key: str, lang: str = "hi", **kwargs) -> str:
     """A core reply in the given language (Hindi by default).
@@ -1879,407 +378,89 @@ def vad_is_speech(frame_16k: bytes) -> bool:
     return rms_int16(frame_16k) >= SPEECH_RMS_THRESHOLD
 
 
-_ARITHMETIC = re.compile(r"^[\d\s\+\-\*\/\(\)\.\%]+$")
-
-
-#: Longest expression accepted: voice arithmetic is short, and a cap
-#: bounds the work ``eval`` can do on one command.
-_MAX_EXPR_LEN = 100
-
-
-def safe_calculate(expression: str) -> float | int:
-    """Evaluate simple arithmetic. Raises ValueError for anything else.
-
-    Only digits, spaces and ``+ - * / ( ) . %`` are allowed, so no code
-    can sneak in through the expression. ``**`` is rejected: the
-    character class would otherwise allow it, and ``9**9**9`` would
-    try to build a ~370M-digit number and hang the assistant.
-    Division/modulo by zero and float overflow are normalised to
-    ValueError too, so callers only ever have to handle one error
-    (v3.8.0, Worker E: "calculate 1/0" used to raise ZeroDivisionError
-    out of ``_calculate`` and kill the run loop).
-    """
-    expr = expression.strip()
-    if not expr or len(expr) > _MAX_EXPR_LEN or "**" in expr:
-        raise ValueError("Only simple arithmetic is supported.")
-    if not _ARITHMETIC.fullmatch(expr):
-        raise ValueError("Only simple arithmetic is supported.")
-    try:
-        return eval(expr, {"__builtins__": {}}, {})  # noqa: S307 - digits/operators only
-    except (ZeroDivisionError, OverflowError) as exc:
-        raise ValueError(str(exc)) from exc
-
-
-def extract_topic(query: str, *words: str) -> str:
-    """Remove leading command words from a query, e.g. 'play' from 'play X'."""
-    topic = query
-    for word in words:
-        topic = topic.replace(word, "", 1)
-    return topic.strip()
-
-
-NUMBER_WORDS = {
-    "a": 1,
-    "an": 1,
-    "one": 1,
-    "two": 2,
-    "three": 3,
-    "four": 4,
-    "five": 5,
-    "six": 6,
-    "seven": 7,
-    "eight": 8,
-    "nine": 9,
-    "ten": 10,
-    "fifteen": 15,
-    "twenty": 20,
-    "thirty": 30,
-    "sixty": 60,
-}
-
-_REMINDER_RE = re.compile(
-    r"remind me in\s+(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten"
-    r"|fifteen|twenty|thirty|sixty)\s*(minute|minutes|min|mins|hour|hours|hr|hrs)"
-    r"\s+to\s+(.+)",
-    re.IGNORECASE,
+from pa_core.core import (
+    _ARITHMETIC,
+    extract_topic,
+    parse_phone_number,
+    parse_reminder,
+    safe_calculate,
 )
 
 
-def parse_reminder(query: str):
-    """Parse 'remind me in 5 minutes to call mom' -> (5, 'call mom').
-
-    Returns (minutes, text) or None when the query is not a reminder.
-    """
-    match = _REMINDER_RE.search(query.lower())
-    if not match:
-        return None
-    raw_number, unit, text = match.group(1), match.group(2), match.group(3).strip()
-    minutes = int(raw_number) if raw_number.isdigit() else NUMBER_WORDS[raw_number]
-    if unit.startswith("hour") or unit.startswith("hr"):
-        minutes *= 60
-    return minutes, text
-
-
-def parse_phone_number(query: str) -> str:
-    """Pull the digits out of a query, e.g. 'call 9876543210' -> '9876543210'."""
-    digits = re.sub(r"\D", "", query)
-    return digits if len(digits) >= 10 else ""
-
-
 # --------------------------------------------------------------------------
-# Personal knowledge about Alex (mirrors peter/knowledge.py on the laptop)
-# --------------------------------------------------------------------------
-
-def load_knowledge_file(path: str) -> dict:
-    """Load a JSON knowledge file ({} if missing or unreadable)."""
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
-
-
-def _load_first_existing(paths) -> dict:
-    """Load the first candidate that exists and parses to a non-empty dict."""
-    for path in paths:
-        if os.path.exists(path):
-            data = load_knowledge_file(path)
-            if data:
-                return data
-    return {}
+from pa_core import knowledge as _knowledge_mod
+from pa_core.knowledge import (
+    KNOWLEDGE_EXAMPLE_PATH,
+    KNOWLEDGE_PATH,
+    PRIVATE_PATH,
+    answer_about_user,
+    load_knowledge_file,
+    short_bio,
+)
 
 
 def load_knowledge() -> dict:
-    """Profile knowledge: ~/.peter/profile/ first, then repo, then example."""
-    return _load_first_existing(
-        [
-            os.path.join(PROFILE_DIR, "knowledge.json"),
-            KNOWLEDGE_PATH,
-            KNOWLEDGE_EXAMPLE_PATH,
-        ]
-    )
+    """Load the profile knowledge (see ``pa_core.knowledge``).
+
+    Thin wrapper: tests patch ``PROFILE_DIR`` / ``KNOWLEDGE_PATH`` on
+    THIS module, so the ``pa_core`` globals are synced from here on
+    every call before delegating.
+    """
+    _knowledge_mod.PROFILE_DIR = PROFILE_DIR
+    _knowledge_mod.KNOWLEDGE_PATH = KNOWLEDGE_PATH
+    _knowledge_mod.KNOWLEDGE_EXAMPLE_PATH = KNOWLEDGE_EXAMPLE_PATH
+    return _knowledge_mod.load_knowledge()
 
 
 def load_private_info() -> dict:
-    """Local-only private facts: profile dir first, then the repo root."""
-    return _load_first_existing(
-        [os.path.join(PROFILE_DIR, "my_info_private.json"), PRIVATE_PATH]
-    )
-
-
-def short_bio(knowledge: dict) -> str:
-    """One line about Alex, built only from loaded facts ('' if unknown)."""
-    if not knowledge.get("name") or not knowledge.get("college"):
-        return ""
-    name = knowledge.get("name", "Alex")
-    course = knowledge.get("course", "")
-    semester = knowledge.get("semester", "")
-    college = knowledge.get("college", "")
-    hometown = knowledge.get("hometown", "")
-    return (
-        f"{name} is a {course} student ({semester}) at {college}, "
-        f"from {hometown}."
-    )
-
-
-def answer_about_user(query: str, knowledge: dict, private: dict | None = None) -> str | None:
-    """Answer a question about Alex from loaded facts, or None if unknown.
-
-    Returns None when the question matches no known topic — the caller must
-    say it does not know, never invent an answer.
-    """
-    q = query.lower()
-    private = private or {}
-    name = knowledge.get("name", "Alex")
-
-    if any(k in q for k in ("who is alex", "tell me about alex", "alex kaun", "about alex")):
-        bio = short_bio(knowledge)
-        if not bio:
-            return None
-        goal = knowledge.get("career_goal", "")
-        if goal:
-            goal_text = goal[0].lower() + goal[1:] if goal[0].isupper() else goal
-            bio += f" His goal is to {goal_text}."
-        return bio
-
-    if any(k in q for k in ("mera naam", "my name", "what is my name", "what's my name")):
-        return f"Your name is {name}."
-
-    if any(k in q for k in ("kahan padhta", "mera college", "my college", "university")):
-        return (
-            f"You study {knowledge.get('course', '')} "
-            f"({knowledge.get('semester', '')}, {knowledge.get('section', '')}) "
-            f"at {knowledge.get('college', '')}."
-        )
-
-    if any(k in q for k in ("mera youtube", "my youtube", "mera channel", "my channel")):
-        channel = knowledge.get("youtube_channel", {})
-        return (
-            f"Your YouTube channel is {channel.get('name', '')} "
-            f"({channel.get('handle', '')})."
-        )
-
-    if any(k in q for k in ("mera goal", "my goal")):
-        goal = knowledge.get("career_goal", "")
-        goal_text = goal[0].lower() + goal[1:] if goal and goal[0].isupper() else goal
-        return f"Your goal is to {goal_text}."
-
-    if any(k in q for k in ("mere bots", "my bots", "telegram bot", "mera telegram")):
-        return (
-            f"Your Telegram AI bot is {knowledge.get('telegram_bot', '')}. "
-            "You also built a WhatsApp Business bot and me, Peter."
-        )
-
-    if any(k in q for k in ("kahan se", "hometown", "example town", "bihar")):
-        return f"You are from {knowledge.get('hometown', '')}."
-
-    if any(k in q for k in ("mera interest", "my interests", "kis cheez me interest")):
-        interests = knowledge.get("interests", [])
-        return f"You are interested in {', '.join(interests)}."
-
-    if any(k in q for k in ("training", "training program")):
-        training = knowledge.get("training", {})
-        return (
-            f"You are registered for {training.get('name', '')}, "
-            f"{training.get('dates', '')}, {training.get('time', '')}."
-        )
-
-    if any(k in q for k in ("gid", "student ambassador", "ambassador")):
-        return (
-            "You are a Student Ambassador, "
-            f"GID {knowledge.get('gemini_ambassador_gid', '')}."
-        )
-
-    if any(k in q for k in ("github", "mera repo", "my repo", "daily repo")):
-        return f"Your daily GitHub repo is {knowledge.get('github_daily_repo', '')}."
-
-    if any(k in q for k in ("phone number", "mera number", "my number", "mobile number")):
-        phone = private.get("phone")
-        if phone:
-            return f"Your phone number is {phone}."
-        return "I don't have your phone number saved on this device."
-
-    if any(k in q for k in ("date of birth", "dob", "mera birthday", "my birthday")):
-        dob = private.get("date_of_birth")
-        if dob:
-            return f"Your date of birth is {dob}."
-        return "I don't have your date of birth saved on this device."
-
-    if any(k in q for k in ("mera email", "my email", "meri email", "email id", "mail id")):
-        emails = private.get("emails") or []
-        if emails:
-            return "Your emails are " + " and ".join(emails) + "."
-        return "I don't have your email saved on this device."
-
-    return None
-
-
+    """Load the local-only private facts (see ``pa_core.knowledge``)."""
+    _knowledge_mod.PROFILE_DIR = PROFILE_DIR
+    _knowledge_mod.PRIVATE_PATH = PRIVATE_PATH
+    return _knowledge_mod.load_private_info()
 KNOWLEDGE = load_knowledge()
 PRIVATE_INFO = load_private_info()
 
 
 # --------------------------------------------------------------------------
-# Link safety check — rule-based, never opens the link.
-# Same rules as the Telegram Cyber Safety Bot (SAFE / SHAK / KHATRA).
-# No API key on the phone, so this is rule-based only.
-# --------------------------------------------------------------------------
-
-URL_RE = re.compile(r"https?://[^\s]+", re.IGNORECASE)
-SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "goo.gl", "is.gd", "cutt.ly", "shorte.st", "adf.ly", "rebrand.ly", "s.id"}
-RISKY_TLDS = {"xyz", "top", "club", "online", "site", "buzz", "tk", "ml", "ga", "cf", "gq"}
-BRANDS = ["google", "amazon", "flipkart", "paytm", "phonepe", "sbi", "hdfc", "icici", "irctc", "whatsapp", "telegram", "facebook", "instagram"]
-TEXT_FLAGS = [
-    ("otp", "OTP maang raha hai"),
-    ("password", "Password maang raha hai"),
-    ("pin", "PIN maang raha hai"),
-    ("urgent", "Jaldi karne ka pressure bana raha hai"),
-    ("turant", "Jaldi karne ka pressure bana raha hai"),
-    ("blocked", "Account block hone ki dhamki de raha hai"),
-    ("block ho", "Account block hone ki dhamki de raha hai"),
-    ("prize", "Inaam/lottery ka lalach de raha hai"),
-    ("lottery", "Inaam/lottery ka lalach de raha hai"),
-    ("inaam", "Inaam/lottery ka lalach de raha hai"),
-    ("congratulations", "Inaam/lottery ka lalach de raha hai"),
-    ("kyc", "KYC ke naam par details maang raha hai"),
-    ("verify your account", "Account verify ke naam par details maang raha hai"),
-    ("job", "Naukri ke naam par paise/details maang sakta hai"),
-    ("earn money", "Paise kamane ka lalach de raha hai"),
-]
-
-
-def rule_check_url(url):
-    """Return (score, [reasons]) without opening the link. Higher = riskier."""
-    import urllib.parse
-
-    reasons = []
-    score = 0
-    try:
-        parsed = urllib.parse.urlparse(url)
-    except ValueError:
-        return 2, ["Link ka format hi galat lag raha hai"]
-    host = (parsed.netloc or "").lower().split("@")[-1].split(":")[0]
-    if parsed.scheme == "http":
-        score += 2
-        reasons.append("https nahi hai, sirf http hai (data secure nahi)")
-    if re.fullmatch(r"\d+\.\d+\.\d+\.\d+", host or ""):
-        score += 3
-        reasons.append("Link me IP address hai, naam nahi (aam taur par shak wala)")
-    if "xn--" in host:
-        score += 2
-        reasons.append("Link me ajeeb characters (punycode) hain")
-    if host in SHORTENERS:
-        score += 2
-        reasons.append("Short link hai, asli address chhupa hai")
-    tld = host.rsplit(".", 1)[-1] if "." in host else ""
-    if tld in RISKY_TLDS:
-        score += 1
-        reasons.append(f".{tld} domain aksar fraud me use hota hai")
-    if host.count(".") >= 3:
-        score += 1
-        reasons.append("Bahut zyada sub-domain hain (nakli site jaisa lagta hai)")
-    if len(url) > 120:
-        score += 1
-        reasons.append("Link bahut lamba hai")
-    for brand in BRANDS:
-        if brand in host and not host.endswith(brand + ".com") and not host.endswith(brand + ".in"):
-            score += 3
-            reasons.append(f"'{brand}' naam use kar raha hai par asli {brand} site nahi lagti")
-    return score, reasons
-
-
-def rule_check_text(text):
-    low = text.lower()
-    return [reason for word, reason in TEXT_FLAGS if word in low]
-
-
-def check_link(text):
-    """Check a message/link. Returns (verdict, [reasons]). Never opens the link.
-
-    Rule-based only (no API key on the phone): SAFE, SHAK or KHATRA.
-    """
-    urls = URL_RE.findall(text)
-    all_reasons = []
-    top_score = 0
-    for url in urls:
-        score, reasons = rule_check_url(url)
-        top_score = max(top_score, score)
-        all_reasons.extend(reasons)
-    text_reasons = rule_check_text(text)
-    if text_reasons:
-        top_score = max(top_score, 2)
-        all_reasons.extend(text_reasons)
-    seen = set()
-    reasons = [r for r in all_reasons if not (r in seen or seen.add(r))]
-    if top_score >= 3:
-        verdict = "KHATRA"
-    elif reasons:
-        verdict = "SHAK"
-    else:
-        verdict = "SAFE"
-    return verdict, reasons
-
-
-# --------------------------------------------------------------------------
-# Password strength — counted in memory only, never stored or sent anywhere.
-# --------------------------------------------------------------------------
-
-def password_strength(password: str):
-    """Rate a password. Returns (score 0-5, label, [tips])."""
-    score = 0
-    tips = []
-    length = len(password)
-    if length >= 12:
-        score += 2
-    elif length >= 8:
-        score += 1
-    else:
-        tips.append("Make it at least 12 characters long")
-    has_lower = any(c.islower() for c in password)
-    has_upper = any(c.isupper() for c in password)
-    has_digit = any(c.isdigit() for c in password)
-    has_symbol = any(not c.isalnum() for c in password)
-    if has_lower and has_upper:
-        score += 1
-    else:
-        tips.append("Mix capital and small letters")
-    if has_digit:
-        score += 1
-    else:
-        tips.append("Add some numbers")
-    if has_symbol:
-        score += 1
-    else:
-        tips.append("Add a symbol like ! @ # $")
-    if score >= 4:
-        label = "Strong"
-    elif score >= 2:
-        label = "Medium"
-    else:
-        label = "Weak"
-    return score, label, tips
-
-
-# --------------------------------------------------------------------------
+from pa_core.security import (
+    URL_RE,
+    check_link,
+    password_strength,
+)
 # Peter PIN lock — a simple PIN for sensitive actions (call / SMS).
-# The PIN itself is never stored: only its SHA-256 hash lives in
-# peter_config.json on the phone (gitignored, never in the repo).
+# The PIN itself is never stored: only its salted scrypt/Argon2id
+# hash lives in peter_config.json on the phone (gitignored, never in
+# the repo). Legacy unsalted SHA-256 hashes still verify, and are
+# re-hashed on the next successful unlock (see peter/pin.py).
 # --------------------------------------------------------------------------
+
+from pa_core.pin import PinSession, hash_pin, needs_rehash
+from pa_core.pin import verify_pin as _verify_pin_new
+
 
 def pin_sha256(pin: str) -> str:
-    import hashlib
+    """Legacy unsalted SHA-256 (kept for migration checks only).
+
+    New PINs are stored with :func:`hash_pin` (salted scrypt /
+    Argon2id). Do not use this for new hashes.
+    """
 
     return hashlib.sha256(pin.encode("utf-8")).hexdigest()
 
 
 def verify_pin(pin: str, expected_hash: str) -> bool:
-    return bool(expected_hash) and pin_sha256(pin) == expected_hash
+    """Verify against a new salted hash or a legacy SHA-256 hash."""
+    return _verify_pin_new(pin, expected_hash)
 
 
 def load_pin_hash() -> str:
+    """The stored PIN hash: ``pin_hash`` (new) or ``pin_sha256`` (legacy)."""
     config = load_knowledge_file(PIN_CONFIG_PATH)
-    value = config.get("pin_sha256", "")
-    return value if isinstance(value, str) else ""
+    for key in ("pin_hash", "pin_sha256"):
+        value = config.get(key, "")
+        if isinstance(value, str) and value:
+            return value
+    return ""
 
 
 # --------------------------------------------------------------------------
@@ -3654,7 +1835,7 @@ YOUTUBE_KEY_FILE = os.path.join(BASE_DIR, "youtube_key.txt")
 GMAIL_CREDS_FILE = os.path.join(BASE_DIR, "gmail_creds.json")
 # Question banks ship in the repo root (quiz/*.json), one level up.
 QUIZ_DIR = os.path.normpath(os.path.join(BASE_DIR, "..", "quiz"))
-# Alex's public alex-plays channel — a public identifier, not a secret.
+# the user's public alex-plays channel — a public identifier, not a secret.
 YOUTUBE_CHANNEL_ID = "UC0000000000000000000000"
 
 
@@ -4436,7 +2617,7 @@ def due_nudges(now: datetime.datetime, timetable: dict, deadlines: list,
 
 # ------------------------------------------------------------- Telegram
 # Same long-polling bridge as peter/telegram_bot.py (stdlib only).
-# The token must NOT be his existing @alex_bot token — that bot
+# The token must NOT be his existing @example_bot token — that bot
 # is a different assistant (n8n + Gemini); Peter on Telegram needs
 # its own bot from BotFather. Voice notes are not supported yet.
 
@@ -4552,7 +2733,7 @@ class TelegramBridge:
 
 
 # ------------------------------------------------------------- YouTube stats
-# Same as peter/youtube_stats.py. The channel ID is Alex's public
+# Same as peter/youtube_stats.py. The channel ID is the user's public
 # alex-plays channel — a public identifier, not a secret.
 
 def load_youtube_key(base_dir: str | None = None) -> str | None:
@@ -5827,7 +4008,7 @@ class PiperSpeaker:
 
 # --- speaker verification (mirror peter/voiceprint.py, EXPERIMENTAL) --------
 # UPI payments, calls, SMS sending and expense deletion are sensitive.
-# This adds a voice check — "is the person speaking actually Alex?" —
+# This adds a voice check — "is the person speaking actually the user?" —
 # with a real on-device speaker-embedding model (WeSpeaker ResNet34,
 # ONNX, ~26 MB one-time download to ~/.peter/, never in the repo).
 # Enrollment stores ONLY the 256-number embedding in a local-only
@@ -6224,7 +4405,7 @@ def load_or_create_token(token_path: str | None = None) -> tuple[str, bool]:
     """The per-install dashboard token, creating it on first run.
 
     Returns (token, created). ``created`` is True only the first
-    time — the caller prints the token once then, so Alex can paste
+    time — the caller prints the token once then, so the user can paste
     it into the Peter app. The file is mode 0600. ``token_path`` is
     injectable for tests (and honours ``PETER_DASHBOARD_TOKEN_FILE``).
     """
@@ -6714,14 +4895,28 @@ class AndroidAssistant:
 
         No PIN is configured by default (peter_config.json absent) — then
         this always allows. The PIN is never logged: ask() reads it
-        directly, not through handle().
+        directly, not through handle(). A successful unlock stays valid
+        for 5 minutes (PinSession); a legacy SHA-256 hash is re-hashed
+        to salted scrypt/Argon2id on the next successful unlock.
         """
         expected = load_pin_hash()
         if not expected:
             return True
+        session = getattr(self, "_pin_session", None)
+        if session is None:
+            session = PinSession(timeout_s=300)
+            self._pin_session = session
+        if session.is_unlocked():
+            return True
         for attempt in range(3):
             pin = self.ask(self._msg("pin_ask")).strip()
-            if verify_pin(pin, expected):
+            if session.unlock(pin, expected):
+                if needs_rehash(expected):
+                    config = load_json_file(PIN_CONFIG_PATH)
+                    if isinstance(config, dict):
+                        config["pin_hash"] = hash_pin(pin)
+                        config.pop("pin_sha256", None)
+                        save_json_file(PIN_CONFIG_PATH, config)
                 return True
             if attempt < 2:
                 self.say(self._msg("pin_wrong"))
@@ -6753,7 +4948,7 @@ class AndroidAssistant:
         return self._voiceprint if self._voiceprint.available() else None
 
     def check_speaker(self) -> bool:
-        """True when the speaker is Alex — or no voice check is set up.
+        """True when the speaker is the user — or no voice check is set up.
 
         FAIL CLOSED: when a voiceprint is enrolled but the model is
         missing, or the voice cannot be recorded (text mode), the
@@ -6875,7 +5070,7 @@ class AndroidAssistant:
 
         v3.6.0 (A8): POST /command now needs the per-install token
         (``~/.peter/dashboard_token``, mode 0600). The token is
-        created on first run and printed ONCE to the console so Alex
+        created on first run and printed ONCE to the console so the user
         can paste it into the Peter app — it is never written to the
         log. ``self._dashboard_token`` holds it for the session.
         """
@@ -7739,10 +5934,10 @@ def thanks(ctx, query):
     ctx.say(ctx._msg("thanks"))
 
 
-# ------------------------------------------------------------- about Alex
+# ------------------------------------------------------------- about the user
 
 @command(
-    ["mera naam", "my name", "who is alex", "tell me about alex", "alex kaun",
+    ["mera naam", "my name", "who am i", "tell me about me", "about me",
      "mera college", "my college", "kahan padhta",
      "mera youtube", "my youtube", "mera channel", "my channel",
      "mera goal", "my goal", "mere bots", "my bots", "mera telegram",
@@ -7751,14 +5946,14 @@ def thanks(ctx, query):
      "phone number", "mera number", "my number", "mobile number",
      "date of birth", "dob", "mera birthday", "my birthday",
      "mera email", "my email", "meri email", "email id", "mail id"],
-    "Answer questions about Alex from his profile",
+    "Answer questions about the user from their profile",
 )
 def about_user(ctx, query):
     answer = answer_about_user(query, ctx.knowledge, ctx.private_info)
     if answer:
         ctx.say(answer)
         return
-    # Fall back to things Alex taught Peter ("remember that ...").
+    # Fall back to things the user taught Peter ("remember that ...").
     memory = load_json_file(MEMORY_PATH)
     if isinstance(memory, dict):
         taught = answer_from_memory(query, memory, _lang_of(ctx))
@@ -10080,7 +8275,8 @@ def youtube_stats(ctx, query):
     subs = stats.get("subscribers")
     views = stats.get("views")
     videos = stats.get("videos")
-    fmt = lambda value: f"{value:,}" if isinstance(value, int) else "unknown"
+    def fmt(value):
+        return f"{value:,}" if isinstance(value, int) else "unknown"
     title = stats.get("title") or "alex-plays"
     if subs is None:
         ctx.say(
@@ -11644,7 +9840,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--telegram",
         action="store_true",
         help="Also start Peter on Telegram (needs its own bot token, "
-        "see README — NOT the @alex_bot token).",
+        "see README — NOT the @example_bot token).",
     )
     parser.add_argument(
         "--battery-saver",

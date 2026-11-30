@@ -25,11 +25,11 @@ CONFIG_FILENAME = "config.json"
 CONFIG_EXAMPLE_FILENAME = "config.example.json"
 
 DEFAULTS = {
-    "user_name": "Alex",
+    "user_name": "",
     "assistant_name": "Peter",
     "voice_rate": 175,
     "language": "en-IN",
-    "default_city": "Example City",
+    "default_city": "",
     "vad_enabled": True,
     "offline": False,
     "gemini_enabled": False,
@@ -62,11 +62,11 @@ _BOOL_KEYS = {"vad_enabled", "offline", "gemini_enabled", "battery_saver", "llm_
 
 @dataclass
 class Config:
-    user_name: str = "Alex"
+    user_name: str = ""
     assistant_name: str = "Peter"
     voice_rate: int = 175
     language: str = "en-IN"
-    default_city: str = "Example City"
+    default_city: str = ""
     vad_enabled: bool = True
     offline: bool = False
     gemini_enabled: bool = False
@@ -83,6 +83,37 @@ class Config:
     llm_enabled: bool = True
     # Second-brain folder ("": ~/peter-files/ on this device).
     peter_files_dir: str = ""
+
+    @property
+    def display_name(self) -> str:
+        """Name used in spoken greetings ("friend" until setup runs)."""
+        return self.user_name.strip() or "friend"
+
+
+
+
+
+
+    def validate(self) -> list[str]:
+        """Validate the loaded config; returns a list of problems.
+
+        Raises :class:`peter.errors.ConfigError` on the first fatal
+        problem (a value Peter cannot run with); non-fatal problems
+        are returned as warnings.
+        """
+        from .errors import ConfigError
+
+        problems: list[str] = []
+        if self.voice_rate < 50 or self.voice_rate > 400:
+            raise ConfigError(
+                f"voice_rate must be 50-400, got {self.voice_rate}")
+        if self.language not in ("en-IN", "hi-IN", "bho-IN", "en", "hi", "bho"):
+            raise ConfigError(f"unsupported language: {self.language!r}")
+        if self.tts_engine not in ("auto", "piper"):
+            raise ConfigError(f"unsupported tts_engine: {self.tts_engine!r}")
+        if self.user_name and len(self.user_name) > 100:
+            problems.append("user_name is unusually long")
+        return problems
 
     @staticmethod
     def resolve_config_path(
@@ -129,4 +160,6 @@ class Config:
                 elif cfg_key in _BOOL_KEYS:
                     value = str(value).strip().lower() in ("1", "true", "yes", "on")
                 data[cfg_key] = value
-        return cls(**{key: data[key] for key in DEFAULTS})
+        config = cls(**{key: data[key] for key in DEFAULTS})
+        config.validate()
+        return config

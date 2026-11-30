@@ -1,4 +1,4 @@
-# peter-files/ — Alex's own files for Peter's second brain
+# peter-files/ — the user's own files for Peter's second brain
 
 Put your own notes here and Peter will answer from them ("mere
 notes me dbms kya hai"). Peter reads this folder when you ask a

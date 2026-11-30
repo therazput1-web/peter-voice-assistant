@@ -1,6 +1,6 @@
 # Peter for Android (Termux)
 
-Peter on your phone — speak a command, it listens and acts. Built for Alex's Samsung Galaxy A15 5G, works on any Android phone with Termux.
+Peter on your phone — speak a command, it listens and acts. Built for the user's Samsung Galaxy A15 5G, works on any Android phone with Termux.
 
 ## What it can do
 
@@ -13,7 +13,7 @@ Peter on your phone — speak a command, it listens and acts. Built for Alex's S
 | "Search for Python tutorial" | Google search in the browser |
 | "Play Arijit Singh songs" | Opens the YouTube search for it |
 | "Wikipedia APJ Abdul Kalam" | Speaks a short summary |
-| "Weather in Example Town" | Speaks the current weather (no API key needed) |
+| "Weather in Delhi" | Speaks the current weather (no API key needed) |
 | "Tell me a joke" | Tells a joke — Hindi jokes in Hindi mode, programming jokes in English |
 | "Calculate 45 * 12" | Speaks the answer |
 | "Good morning" / "Suprabhat" | Time, weather, news, reminders, today's classes in one go |
@@ -71,7 +71,7 @@ Peter on your phone — speak a command, it listens and acts. Built for Alex's S
 | "Scan for malware" | Scans APKs in Downloads (basic static check, not antivirus) |
 | "Pay 500 to mom" | Opens a prefilled UPI payment link — **you** pay with your own UPI PIN in the app |
 | "Save payee mom mom@okhdfcbank" | Saves a payee on the phone only |
-| "Directions to Example Town" | Opens Google Maps directions |
+| "Directions to Delhi" | Opens Google Maps directions |
 | "Translate hello to Hindi" | Translation (MyMemory, no key) |
 | "Cricket score" | Live scores (Cricinfo RSS, no key) |
 | "Which Wi-Fi am I on?" | Current Wi-Fi network |
@@ -91,7 +91,7 @@ Peter on your phone — speak a command, it listens and acts. Built for Alex's S
 | "Habit exercise add karo" / "Aaj exercise ho gaya" / "Meri streak dikhao" | Habit tracker with streaks |
 | "Aaj ka diary" / "Din ka summary" | Speaks today back: expenses, Pomodoros, habits, reminders, deadlines |
 | "Nudges on" / "Nudges off" | Proactive reminders while Peter runs: exam tomorrow/today, class in 30 min, deadline today/in 2 days |
-| "Telegram on" / "Telegram off" | Peter on Telegram too (needs its own bot from BotFather — NOT your @alex_bot) |
+| "Telegram on" / "Telegram off" | Peter on Telegram too (needs its own bot from BotFather — NOT your another assistant's bot) |
 | "Mere kitne subscriber hain?" / "Channel stats" | alex-plays channel stats (needs a YouTube API key, see below) |
 | "Mere kitne email aaye?" / "Email dikhao" | Unread Gmail count + latest 3 (needs an app password, see below) |
 | "Battery saver on" / "Battery saver off" | Wake word off, nudges off, short replies |
@@ -507,7 +507,7 @@ saver turns them off too.
 **Peter on Telegram.** Run `python peter_android.py --telegram` or say
 "telegram on": Peter answers text messages to his own Telegram bot.
 **You need a separate bot from BotFather — it must NOT use your
-existing @alex_bot token** (that bot is a different n8n+Gemini
+existing another assistant's bot token** (that bot is a different n8n+Gemini
 assistant). Put the new bot's token alone in `telegram_token.txt` in
 the `android` folder, or set `PETER_TELEGRAM_TOKEN` (local only,
 never pushed, never logged). Voice notes are not supported yet —
@@ -740,7 +740,7 @@ Want reminders that work even when Peter is closed? That needs Termux:Boot (from
 | `emergency_contact.json` | SOS contact name + number (local only, never pushed) |
 | `my_train.json` | Your saved PNR / train number (local only, never pushed) |
 | `train_key.txt` | Train API key (local only, never pushed, never logged) |
-| `telegram_token.txt` | Peter's own Telegram bot token — NOT @alex_bot (local only, never pushed, never logged) |
+| `telegram_token.txt` | Peter's own Telegram bot token — NOT another assistant's bot (local only, never pushed, never logged) |
 | `youtube_key.txt` | YouTube Data API key (local only, never pushed, never logged) |
 | `gmail_creds.json` | Gmail address + app password (local only, never pushed, never logged) |
 | `../models/hey-peter.onnx.b64` | The shipped hotword model as base64 text — decode once on the phone (see above). The binary model is never in the repo. |

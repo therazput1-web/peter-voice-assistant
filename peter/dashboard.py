@@ -22,7 +22,6 @@ on the same device can reach it.
 from __future__ import annotations
 
 import datetime
-import hashlib
 import hmac
 import html
 import http.server
@@ -64,7 +63,7 @@ def load_or_create_token(token_path: str | None = None) -> tuple[str, bool]:
     """The per-install dashboard token, creating it on first run.
 
     Returns (token, created). ``created`` is True only the first time
-    — the caller prints the token once then, so Alex can paste it
+    — the caller prints the token once then, so the user can paste it
     into the Peter app. The file is mode 0600. ``token_path`` is
     injectable for tests (and honours ``PETER_DASHBOARD_TOKEN_FILE``).
     """
@@ -86,6 +85,43 @@ def load_or_create_token(token_path: str | None = None) -> tuple[str, bool]:
     # Could not persist (read-only home?) — still return the token so
     # this session works; the next start will make a new one.
     return token, True
+
+
+def rotate_token(token_path: str | None = None) -> tuple[str, bool]:
+    """Replace the dashboard token with a fresh random one (S5.6).
+
+    Returns (new_token, written). The old token stops working
+    immediately. The caller prints the new token once — it is never
+    logged.
+    """
+    path = (
+        token_path
+        or os.environ.get("PETER_DASHBOARD_TOKEN_FILE", "")
+        or DEFAULT_TOKEN_PATH
+    )
+    token = secrets.token_hex(32)
+    return token, write_private_file(path, token + "\n")
+
+
+def create_ephemeral_token(ttl_seconds: int = 3600) -> tuple[str, float]:
+    """A short-lived dashboard token (S5.6).
+
+    Returns (token, expires_at_monotonic). The caller keeps the token
+    in the ``ephemeral_tokens`` dict passed to :func:`make_handler`;
+    expired entries are ignored (and pruned on each request).
+    """
+    return secrets.token_hex(16), time.monotonic() + ttl_seconds
+
+
+def _ephemeral_valid(tokens: dict | None, provided: str | None) -> bool:
+    if not tokens or not provided:
+        return False
+    now = time.monotonic()
+    expired = [key for key, expiry in tokens.items() if expiry <= now]
+    for key in expired:
+        del tokens[key]
+    expiry = tokens.get(provided.strip())
+    return expiry is not None and expiry > now
 
 
 def _token_matches(provided: str | None, expected: str | None) -> bool:
@@ -127,6 +163,23 @@ def render_dashboard(data: dict) -> str:
     expenses = data.get("expenses") or []
     deadlines = data.get("deadlines") or []
     history = data.get("history") or []
+    memories = data.get("memories") or []
+    memory_rows = "".join(
+        f"<tr><td>{_esc(m.get('id'))}</td><td>{_esc(m.get('category'))}</td>"
+        f"<td>{_esc(m.get('text'))}</td></tr>"
+        for m in memories
+    )
+    privacy = data.get("privacy") or {}
+    privacy_files = privacy.get("files") or {}
+    privacy_db = (privacy.get("database") or {}).get("tables") or {}
+    privacy_rows = "".join(
+        f"<tr><td>{_esc(name)}</td><td>{_esc(count)} records</td></tr>"
+        for name, count in sorted(privacy_files.items())
+    )
+    privacy_db_rows = "".join(
+        f"<tr><td>peter.db · {_esc(name)}</td><td>{_esc(count)} records</td></tr>"
+        for name, count in sorted(privacy_db.items())
+    )
     rows = "".join(
         f"<tr><td>{_esc(e.get('date'))}</td><td>{_esc(e.get('note') or '—')}</td>"
         f"<td>₹{_esc(e.get('amount'))}</td></tr>"
@@ -163,6 +216,12 @@ Battery {_esc(data.get('battery'))} · {datetime.datetime.now().strftime('%d %b 
 <table><tr><th>Date</th><th>Note</th><th>Amount</th></tr>{rows or '<tr><td colspan="3">No expenses yet</td></tr>'}</table>
 <h2>Upcoming deadlines</h2>
 <table><tr><th>Subject</th><th>Date</th><th>Due in</th></tr>{deadline_rows or '<tr><td colspan="3">No deadlines</td></tr>'}</table>
+<h2>Memories (newest first)</h2>
+<table><tr><th>#</th><th>Category</th><th>Memory</th></tr>{memory_rows or '<tr><td colspan="3">Nothing stored yet</td></tr>'}</table>
+<p class="muted">Manage them with: <code>python main.py memory list | export | import | delete &lt;id&gt; | edit &lt;id&gt; &lt;new text&gt;</code></p>
+<h2>Privacy — what Peter keeps (all on this device)</h2>
+<table><tr><th>Store</th><th>Records</th></tr>{privacy_rows}{privacy_db_rows or '<tr><td colspan="2">Nothing stored yet</td></tr>'}</table>
+<p class="muted">Say "delete everything you know about me" to wipe it (asks twice).</p>
 <h2>Recent commands</h2>
 <table><tr><th>Time</th><th>Command</th></tr>{history_rows or '<tr><td colspan="2">No history yet</td></tr>'}</table>
 </body></html>"""
@@ -183,12 +242,16 @@ def collect_dashboard(getter) -> dict:
         "expenses": getter("expenses") or [],
         "deadlines": getter("deadlines") or [],
         "history": getter("history") or [],
+        "privacy": getter("privacy") or {},
+        "memories": getter("memories") or [],
         "month_total": getter("month_total"),
     }
 
 
 def make_handler(getter, command_handler=None, token=None,
-                   rate_limit_per_second: int = RATE_LIMIT_PER_SECOND):
+                   rate_limit_per_second: int = RATE_LIMIT_PER_SECOND,
+                   allow_unauthenticated: bool = False,
+                   ephemeral_tokens: dict | None = None):
     """An http.server handler class serving the dashboard page.
 
     ``command_handler`` (v3.5.0) is an optional ``text -> reply``
@@ -198,13 +261,18 @@ def make_handler(getter, command_handler=None, token=None,
     HTTP). When it is None, POST /command answers 503: the page
     stays read-only and the endpoint is simply not enabled.
 
-    ``token`` (v3.6.0, A8): when given, POST /command requires the
+    ``token`` (v3.6.0, A8): POST /command requires the
     ``X-Peter-Token`` header to match it, else 401 — and never
     accepts an unauthenticated request once a token exists. GET /
     stays public (it is only a status page). Requests over
     ``rate_limit_per_second`` per second from one client get 429.
-    When ``token`` is None (tests that build a bare server), POST
-    /command stays open — the real Assistant always passes a token.
+
+    Fail-closed (Phase 1, S5.6 / S-03): when ``token`` is None, POST
+    /command answers 401 unless ``allow_unauthenticated`` is True —
+    that opt-in exists only for tests that build a bare server; the
+    real Assistant always passes a token. ``ephemeral_tokens`` is a
+    dict of short-lived tokens (see :func:`create_ephemeral_token`);
+    a live ephemeral token is accepted like the master token.
     """
 
     class DashboardHandler(http.server.BaseHTTPRequestHandler):
@@ -248,19 +316,28 @@ def make_handler(getter, command_handler=None, token=None,
             if self._rate_limited():
                 self._send_json(429, {"error": "too many requests"})
                 return
-            if token is not None:
-                provided = self.headers.get(TOKEN_HEADER)
-                if not _token_matches(provided, token):
-                    # Log the attempt, never the token value.
-                    log.warning(
-                        "dashboard: rejected unauthenticated /command from %s",
-                        self.client_address[0],
-                    )
-                    self._send_json(
-                        401,
-                        {"error": "unauthorised — X-Peter-Token header missing or wrong"},
-                    )
-                    return
+            provided = self.headers.get(TOKEN_HEADER)
+            authorised = _token_matches(provided, token) or _ephemeral_valid(
+                ephemeral_tokens, provided
+            )
+            if token is None and not allow_unauthenticated:
+                # Fail closed (S-03): no token configured, no access.
+                self._send_json(
+                    401,
+                    {"error": "unauthorised — dashboard token is not configured"},
+                )
+                return
+            if token is not None and not authorised:
+                # Log the attempt, never the token value.
+                log.warning(
+                    "dashboard: rejected unauthenticated /command from %s",
+                    self.client_address[0],
+                )
+                self._send_json(
+                    401,
+                    {"error": "unauthorised — X-Peter-Token header missing or wrong"},
+                )
+                return
             try:
                 length = int(self.headers.get("Content-Length") or 0)
             except ValueError:
@@ -299,26 +376,69 @@ class _Server(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
 
 
-def start_dashboard(getter, port: int = 0, command_handler=None, token=None):
+def make_tls_context(certfile: str, keyfile: str):
+    """An ``ssl.SSLContext`` for optional LAN TLS (S5.6).
+
+    Raises FileNotFoundError with a clear message when either file is
+    missing. A self-signed certificate is fine for a LAN dashboard —
+    the point is encryption on a shared network, not public trust.
+    """
+    import ssl
+
+    if not os.path.isfile(certfile):
+        raise FileNotFoundError(f"TLS certificate not found: {certfile}")
+    if not os.path.isfile(keyfile):
+        raise FileNotFoundError(f"TLS key not found: {keyfile}")
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(certfile, keyfile)
+    return context
+
+
+def start_dashboard(getter, port: int = 0, command_handler=None, token=None,
+                    allow_unauthenticated: bool = False,
+                    ephemeral_tokens: dict | None = None,
+                    tls_certfile: str | None = None,
+                    tls_keyfile: str | None = None):
     """Start the dashboard server on 127.0.0.1. Returns (server, url).
 
     ``port=0`` picks a free port. The caller must keep the server
     alive (e.g. ``server.serve_forever()`` in a thread) for as long as
     the page should be up. ``command_handler`` enables POST /command
     (see :func:`make_handler`); without it the endpoint answers 503.
-    ``token`` (v3.6.0) enables the X-Peter-Token check on /command.
+    ``token`` (v3.6.0) enables the X-Peter-Token check on /command;
+    without a token the endpoint is fail-closed unless
+    ``allow_unauthenticated`` is set (tests only).
+    ``tls_certfile``/``tls_keyfile`` wrap the server in TLS for LAN
+    use (the URL becomes https); without them it is plain HTTP on
+    localhost only.
     """
     server = _Server(
         ("127.0.0.1", port),
-        make_handler(getter, command_handler, token=token),
+        make_handler(getter, command_handler, token=token,
+                     allow_unauthenticated=allow_unauthenticated,
+                     ephemeral_tokens=ephemeral_tokens),
     )
+    scheme = "http"
+    if tls_certfile or tls_keyfile:
+        context = make_tls_context(tls_certfile, tls_keyfile)
+        server.socket = context.wrap_socket(server.socket, server_side=True)
+        scheme = "https"
     actual_port = server.server_address[1]
-    return server, f"http://127.0.0.1:{actual_port}/"
+    return server, f"{scheme}://127.0.0.1:{actual_port}/"
 
 
-def serve_in_background(getter, port: int = 0, command_handler=None, token=None):
+def serve_in_background(getter, port: int = 0, command_handler=None, token=None,
+                        allow_unauthenticated: bool = False,
+                        ephemeral_tokens: dict | None = None,
+                        tls_certfile: str | None = None,
+                        tls_keyfile: str | None = None):
     """Start the dashboard in a daemon thread. Returns (server, url)."""
-    server, url = start_dashboard(getter, port, command_handler, token=token)
+    server, url = start_dashboard(
+        getter, port, command_handler, token=token,
+        allow_unauthenticated=allow_unauthenticated,
+        ephemeral_tokens=ephemeral_tokens,
+        tls_certfile=tls_certfile, tls_keyfile=tls_keyfile,
+    )
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     return server, url

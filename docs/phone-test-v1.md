@@ -8,7 +8,7 @@
 > v3 set, not the two-permission v1 set (see "Before you start").
 
 First run of the real Peter APK (v1, `com.peter.voiceassistant`) on
-Alex's phone. Do this once, in order, and write down what happens —
+the user's phone. Do this once, in order, and write down what happens —
 do not skip ahead when something fails; the failure *is* the result.
 
 ## Before you start

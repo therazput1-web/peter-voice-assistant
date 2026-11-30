@@ -1,7 +1,7 @@
 # Hotword retrain checklist (B3) + second-stage verifier note
 
 The shipped "Hey Peter" model (`models/hey-peter.onnx`) was trained
-on TTS (robot) voices, not on Alex's voice. Baseline measured in
+on TTS (robot) voices, not on the user's voice. Baseline measured in
 v3.6.0 with `scripts/eval_hotword.py` (report:
 `~/workspace/peter-v36-scratch/hotword-eval.json`, 30 Nov 2026):
 
@@ -16,9 +16,9 @@ v3.6.0 with `scripts/eval_hotword.py` (report:
   something Peter-like in it.
 - That is expected for a TTS-trained model. It is not a bug to fix
   by tuning the threshold (raising the threshold also drops real
-  "Hey Peter" detections). The fix is retraining on Alex's voice.
+  "Hey Peter" detections). The fix is retraining on the user's voice.
 
-## Retrain checklist (on the phone, Alex does this)
+## Retrain checklist (on the phone, the user does this)
 
 1. **Record positives — your own voice, your own rooms.**
    - 20+ clips of "Hey Peter", 1-2 seconds each.
