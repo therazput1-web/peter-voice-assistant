@@ -240,6 +240,30 @@ def test_multi_tool_outputs_parse_and_validate():
         allowed=MULTI_TOOL_TOOLS)[0] == "add_expense"
 
 
+def test_parse_tool_call_accepts_nested_single_key_form():
+    """The production backend (llama-cpp-python) emits set_timer as
+    {"set_timer": {"minutes": 5}}; the v3.8.0 llama-cli probe only
+    ever saw the flat form, so the shipped parser rejected every
+    timer call in production. The nested form normalises to the flat
+    one and validates identically."""
+    parsed = parse_tool_call('{\n  "set_timer": {\n    "minutes": 5\n  }\n}')
+    assert validate_tool_call(
+        parsed, allowed=MULTI_TOOL_TOOLS)[:2] == ("set_timer", {"minutes": 5})
+    parsed = parse_tool_call('{"weather": {"city": "Example City"}}')
+    assert validate_tool_call(
+        parsed, allowed=MULTI_TOOL_TOOLS)[:2] == ("weather", {"city": "Example City"})
+    # Nested with bad args still fails validation (same as flat).
+    parsed = parse_tool_call('{"set_timer": {"minutes": 0}}')
+    assert validate_tool_call(parsed, allowed=MULTI_TOOL_TOOLS)[0] is None
+    # Not a tool call: two keys, a bare value, an unknown tool.
+    assert parse_tool_call('{"a": 1, "b": 2}') is None
+    assert parse_tool_call('{"set_timer": 5}') is None
+    assert parse_tool_call('{"send_money": {"amount": 5}}') is not None
+    assert validate_tool_call(
+        parse_tool_call('{"send_money": {"amount": 5}}'),
+        allowed=MULTI_TOOL_TOOLS)[0] is None
+
+
 # ------------------------------------------------------------- wiring (coordinator)
 # LocalLLM.ask_tool_call must use the multi-tool prompt for the six
 # tools (the model chooses; no keyword routing) and keep the

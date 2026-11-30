@@ -223,7 +223,10 @@ def test_find_model_prefers_recommended(tmp_path):
     assert find_model(str(model_dir)).endswith(RECOMMENDED_MODEL["file"])
 
 
-def test_find_model_none_when_empty(tmp_path):
+def test_find_model_none_when_empty(tmp_path, monkeypatch):
+    # The real model is downloaded in this VM now, so "no model"
+    # is simulated by pointing the model search at this empty dir.
+    monkeypatch.setattr("peter.llm.MODEL_BASE", str(tmp_path))
     assert find_model(str(tmp_path)) is None
 
 
@@ -243,7 +246,10 @@ def test_backend_available_true_with_injected_class():
     assert backend_available(llama_cls=_FakeLlama) is True
 
 
-def test_llm_unavailable_without_model(tmp_path):
+def test_llm_unavailable_without_model(tmp_path, monkeypatch):
+    # The real model is downloaded in this VM now, so "no model"
+    # is simulated by pointing the model search at this empty dir.
+    monkeypatch.setattr("peter.llm.MODEL_BASE", str(tmp_path))
     llm = LocalLLM(model_dir=str(tmp_path))
     assert llm.available() is False
     assert llm.error == "no-model"
@@ -566,7 +572,10 @@ def _make_assistant(tmp_path, **overrides):
     return assistant
 
 
-def test_assistant_llm_is_none_without_model(tmp_path):
+def test_assistant_llm_is_none_without_model(tmp_path, monkeypatch):
+    # The real model is downloaded in this VM now, so "no model"
+    # is simulated by pointing the model search at this empty dir.
+    monkeypatch.setattr("peter.llm.MODEL_BASE", str(tmp_path))
     assistant = _make_assistant(tmp_path)
     assert assistant.llm() is None
     assert assistant.llm_enabled is True
@@ -575,6 +584,15 @@ def test_assistant_llm_is_none_without_model(tmp_path):
 def test_assistant_llm_disabled_by_config(tmp_path):
     assistant = _make_assistant(tmp_path, llm_enabled=False)
     assert assistant.llm_enabled is False
+
+
+def test_assistant_llm_none_when_disabled_even_with_model(tmp_path):
+    """llm() honours the off flag: the second-brain path asks for the
+    LLM object directly, so a flag checked only in _ask_llm left
+    notes questions running a ~30 s model inference with the LLM
+    "off" once a model file existed."""
+    assistant = _make_assistant(tmp_path, llm_enabled=False)
+    assert assistant.llm() is None
 
 
 def test_ask_llm_speaks_labelled_answer(tmp_path, monkeypatch):
@@ -596,7 +614,10 @@ def test_ask_llm_skipped_when_off(tmp_path):
     assert said == []
 
 
-def test_ask_llm_skipped_without_model(tmp_path):
+def test_ask_llm_skipped_without_model(tmp_path, monkeypatch):
+    # The real model is downloaded in this VM now, so "no model"
+    # is simulated by pointing the model search at this empty dir.
+    monkeypatch.setattr("peter.llm.MODEL_BASE", str(tmp_path))
     assistant = _make_assistant(tmp_path)
     said = []
     assistant.say = said.append
@@ -622,6 +643,9 @@ def test_ask_web_prefers_llm_over_gemini(tmp_path, monkeypatch):
 
 
 def test_ask_web_returns_false_with_no_llm_no_gemini(tmp_path, monkeypatch):
+    # The real model is downloaded in this VM now, so "no LLM"
+    # is simulated by pointing the model search at this empty dir.
+    monkeypatch.setattr("peter.llm.MODEL_BASE", str(tmp_path))
     assistant = _make_assistant(tmp_path)
     said = []
     assistant.say = said.append
@@ -852,6 +876,9 @@ def test_android_ask_web_prefers_llm(tmp_path, monkeypatch):
 
 
 def test_android_ask_web_no_llm_no_gemini(tmp_path, monkeypatch):
+    # The real model is downloaded in this VM now, so "no LLM"
+    # is simulated by pointing the model search at this empty dir.
+    monkeypatch.setattr("peter.llm.MODEL_BASE", str(tmp_path))
     assistant = ja.AndroidAssistant(text_mode=True, lang="en")
     said = []
     assistant.say = said.append
@@ -871,12 +898,15 @@ def test_android_parser_llm_flags():
     assert parser.parse_args([]).no_llm is False
 
 
-def test_android_llm_imports_shared_module(tmp_path):
+def test_android_llm_imports_shared_module(tmp_path, monkeypatch):
     """The phone reuses peter/llm.py from the repo root (whole-repo copy)."""
+    # The real model is downloaded in this VM now, so "no model"
+    # is simulated by pointing the model search at this empty dir;
+    # the import itself must work and report unavailable — never
+    # crash, never fake.
+    monkeypatch.setattr("peter.llm.MODEL_BASE", str(tmp_path))
     assistant = ja.AndroidAssistant(text_mode=True, lang="en")
     assistant._llm = None
     llm = assistant.llm()
-    # No model downloaded in this VM, but the import itself must work
-    # and the object must report unavailable — never crash, never fake.
     assert llm is None
     assert assistant._repo_root() == os.path.abspath(REPO_ROOT)

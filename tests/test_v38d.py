@@ -856,7 +856,11 @@ def test_safe_calculate_divide_by_zero_is_value_error():
 
 
 def test_assistant_handles_empty_and_unknown_gracefully(tmp_path, capsys):
-    assistant = Assistant(Config.load(None), project_root=str(tmp_path),
+    # LLM off: with the on-device model present, unknown input gets
+    # a model answer instead of the recovery reply this test checks.
+    config = Config.load(None)
+    config.llm_enabled = False
+    assistant = Assistant(config, project_root=str(tmp_path),
                           text_mode=True)
     assistant.handle("")
     assistant.handle("   ")

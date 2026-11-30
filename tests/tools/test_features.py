@@ -511,7 +511,11 @@ def test_assistant_web_fallback_with_mock(monkeypatch, tmp_path, capsys):
 
 
 def test_assistant_unknown_non_question(tmp_path, capsys):
-    assistant = Assistant(Config.load(None), project_root=str(tmp_path), text_mode=True)
+    # LLM off: with the on-device model present, unknown input gets
+    # a model answer instead of the "did not understand" recovery.
+    config = Config.load(None)
+    config.llm_enabled = False
+    assistant = Assistant(config, project_root=str(tmp_path), text_mode=True)
     assistant.handle("blablabla nothing")
     assert "did not understand" in capsys.readouterr().out
 

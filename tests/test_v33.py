@@ -96,6 +96,22 @@ def test_suggest_nothing_close():
     assert suggest_command("", commands) is None
 
 
+def test_suggest_no_generic_word_misfire():
+    # b24/b26 (30 Nov 2026): a lone "tell"/"how" exactly matched a
+    # token in a command phrase ("tell me about me", "how many
+    # words") and suggested it confidently. Generic function words
+    # must not drive the word-level match; typo correction still
+    # works on content words.
+    commands = [("tell me about me", "About me"),
+                ("how many words", "Count words"),
+                ("time", "Tell the time"),
+                ("weather", "Tell the weather")]
+    assert suggest_command("today ki date tell", commands) is None
+    assert suggest_command("5 plus 3 how much", commands) is None
+    assert suggest_command("tine", commands) == "time"
+    assert suggest_command("wether", commands) == "weather"
+
+
 def test_assistant_suggests_instead_of_unknown(tmp_path, capsys):
     assistant = Assistant(Config.load(None), str(tmp_path), text_mode=True)
     assistant.handle("tine")
@@ -105,7 +121,15 @@ def test_assistant_suggests_instead_of_unknown(tmp_path, capsys):
 
 
 def test_assistant_unknown_when_nothing_close(tmp_path, capsys):
-    assistant = Assistant(Config.load(None), str(tmp_path), text_mode=True)
+    # The LLM is off on purpose: this test is about the unknown-input
+    # recovery path ("did not understand"), not about the model. With
+    # a model present (downloaded in Phase 2, ~/.peter/models/), the
+    # same input reaches the real LLM instead and the reply text is
+    # whatever the model generates — the test would then depend on
+    # the machine, not on the code.
+    config = Config.load(None)
+    config.llm_enabled = False
+    assistant = Assistant(config, str(tmp_path), text_mode=True)
     assistant.handle("xqzwkj")
     out = capsys.readouterr().out
     assert "did not understand" in out.lower()
