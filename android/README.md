@@ -54,7 +54,7 @@ Peter on your phone — speak a command, it listens and acts. Built for Alex's S
 | "Meaning of serendipity" | Dictionary definition (no key) |
 | "Motivate me" | A motivational quote |
 | "Samay kya hai?" / "Mausam kaisa hai?" | Hindi commands work too |
-| "Mera naam kya hai?" / "Who is Alex?" | Answers from Alex's profile (knowledge.json) |
+| "Mera naam kya hai?" / "Who am I?" | Answers from your profile (`~/.peter/profile/knowledge.json`) |
 | "Remember that my favourite colour is blue" | Teaches Peter a fact (local memory.json) |
 | "What can you do?" | Lists every skill with an example |
 | "Show my history" | Reads back your recent commands |
@@ -97,13 +97,17 @@ Peter on your phone — speak a command, it listens and acts. Built for Alex's S
 | "Battery saver on" / "Battery saver off" | Wake word off, nudges off, short replies |
 | "Aur batao" / "Usko yaad rakhna" / "Wahan ka mausam" | Follow-ups: repeats the last command, remembers the last topic, weather for the last city |
 
-## Peter knows Alex
+## Peter knows you
 
-Peter keeps Alex's safe profile in `../knowledge.json` — name, hometown,
-college, course, YouTube channel, bots, Student Ambassador GID, training —
-and answers questions about him: "mera naam kya hai", "mera goal kya hai",
-"who is Alex". He never invents facts: an unknown personal question gets
-an honest "I don't know".
+Your profile lives in your own local profile folder,
+`~/.peter/profile/knowledge.json` (name, hometown, college, course,
+YouTube channel, bots) — copy `../knowledge.example.json` there and
+fill in your own details. Peter answers questions about you from it:
+"mera naam kya hai", "mera goal kya hai", "who am I". He never invents
+facts: an unknown personal question gets an honest "I don't know".
+The example file holds placeholders only; your details are never in
+the repo. A `knowledge.json` next to the project files still works as
+a fallback; it is gitignored and never pushed.
 
 Teach him more with **"remember that my favourite colour is blue"** —
 it goes into a local `memory.json` on the phone (never pushed). Ask

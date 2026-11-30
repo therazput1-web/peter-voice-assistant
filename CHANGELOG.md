@@ -2,6 +2,28 @@
 
 All notable changes to Peter are documented here.
 
+## 3.8.1 — 30 Nov 2026 (laptop + phone) — Privacy first (Phase 0)
+
+The repo is public, so personal data no longer belongs in it.
+`knowledge.json` and `config.json` are now local-only: your details
+live in your own per-user profile folder `~/.peter/profile/`
+(`PETER_PROFILE_DIR` overrides the location), never in the repo. The
+repo ships only the `knowledge.example.json` / `config.example.json`
+templates with placeholders ("Your Name", "Your College"). Loaders
+check the local profile first, then a repo-local file (backwards
+compatibility — gitignored, never pushed), then the example template,
+so "mera naam kya hai" keeps working on your own machines. The
+`knowledge.json` / `config.json` in the repo now hold the placeholder
+template. Full suite: **893 passed + 3 skipped** (was 873 passed + 3
+skipped; +20 new tests: 19 profile/loader tests in `tests/test_profile.py`
+and 1 net new Android loader test). **Git-history caveat: values
+pushed in earlier releases (up to v3.8.0) still exist in the repo's
+git history — sanitising the current files does not rewrite history,
+and the snapshot-push route cannot rewrite it either.** The name
+"Alex" still appears in code strings, tests and docs elsewhere in the
+repo (greetings, grounding prompts, eval data) — removing that
+hardcoding is Phase 1's multi-user-profile work, not this release.
+
 ## 3.8.0 — 30 Nov 2026 (laptop + phone) — LAST improvement round
 
 The final improvement round, built to the "no changes needed for 10

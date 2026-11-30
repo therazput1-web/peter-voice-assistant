@@ -85,3 +85,7 @@ android-app/app/build/manual/onnxruntime*
 *.egg-info/
 dist/
 build/
+# v3.8.1 local-only files (privacy: the repo is public — personal
+# profile data lives in ~/.peter/profile/, never in the repo).
+knowledge.json
+config.json

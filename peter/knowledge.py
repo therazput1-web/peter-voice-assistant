@@ -1,14 +1,25 @@
-"""Personal knowledge about Alex — what Peter knows about his user.
+"""Personal knowledge about the user — what Peter knows about them.
 
-Two sources:
-- ``knowledge.json`` (safe profile facts, committed to the repo) — loaded
-  when present.
-- ``my_info_private.json`` (phone, date of birth, emails — LOCAL ONLY,
-  gitignored, never pushed) — loaded only if the file exists.
+Sources, in priority order (first file that exists and parses wins):
 
-The answer function only answers from loaded data. Anything it does not
-know returns None, and the caller must say it does not know — Peter never
-invents facts about Alex.
+1. ``~/.peter/profile/knowledge.json`` — the user's own local profile.
+   ``PETER_PROFILE_DIR`` overrides the location (used by tests). This
+   file is NEVER in the repo.
+2. ``knowledge.json`` next to the project root — a local file, kept
+   for backwards compatibility with installs that already have one.
+   Gitignored, never pushed.
+3. ``knowledge.example.json`` — the shipped template (placeholders
+   only) used when no local profile exists, so a fresh install still
+   answers "what is my name" with the example values until the user
+   fills in their own profile.
+
+``my_info_private.json`` (phone, date of birth, emails — LOCAL ONLY,
+gitignored, never pushed) is loaded the same way: profile dir first,
+then the project root.
+
+The answer function only answers from loaded data. Anything it does
+not know returns None, and the caller must say it does not know —
+Peter never invents facts about the user.
 """
 
 from __future__ import annotations
@@ -17,7 +28,32 @@ import json
 import os
 
 KNOWLEDGE_FILENAME = "knowledge.json"
+KNOWLEDGE_EXAMPLE_FILENAME = "knowledge.example.json"
 PRIVATE_FILENAME = "my_info_private.json"
+
+#: Environment variable overriding the per-user profile directory
+#: (default ``~/.peter/profile``). Tests point it at a temp dir.
+PROFILE_ENV_VAR = "PETER_PROFILE_DIR"
+
+
+def profile_dir() -> str:
+    """Per-user local profile directory (outside the repo)."""
+    override = os.environ.get(PROFILE_ENV_VAR)
+    if override:
+        return os.path.expanduser(override)
+    return os.path.join(os.path.expanduser("~"), ".peter", "profile")
+
+
+def candidate_paths(
+    project_root: str | None, filename: str, example_filename: str | None = None
+) -> list[str]:
+    """Ordered locations to look for ``filename`` (first hit wins)."""
+    paths = [os.path.join(profile_dir(), filename)]
+    if project_root:
+        paths.append(os.path.join(project_root, filename))
+        if example_filename:
+            paths.append(os.path.join(project_root, example_filename))
+    return paths
 
 
 def _load_json(path: str) -> dict:
@@ -29,14 +65,26 @@ def _load_json(path: str) -> dict:
         return {}
 
 
+def _load_first(paths: list[str]) -> dict:
+    """Load the first candidate that exists and parses to a non-empty dict."""
+    for path in paths:
+        if os.path.exists(path):
+            data = _load_json(path)
+            if data:
+                return data
+    return {}
+
+
 def load_knowledge(project_root: str) -> dict:
-    """Load the public profile facts from knowledge.json ({} if missing)."""
-    return _load_json(os.path.join(project_root, KNOWLEDGE_FILENAME))
+    """Load the profile facts ({} if no profile, local file or example)."""
+    return _load_first(
+        candidate_paths(project_root, KNOWLEDGE_FILENAME, KNOWLEDGE_EXAMPLE_FILENAME)
+    )
 
 
 def load_private_info(project_root: str) -> dict:
     """Load the local-only private facts ({} if the file is absent)."""
-    return _load_json(os.path.join(project_root, PRIVATE_FILENAME))
+    return _load_first(candidate_paths(project_root, PRIVATE_FILENAME))
 
 
 def short_bio(knowledge: dict) -> str:

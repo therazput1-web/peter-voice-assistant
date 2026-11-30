@@ -109,41 +109,69 @@ class FakeCtx:
 
 
 # --- knowledge -------------------------------------------------------------
+# The sample user in these tests is the fictional "Alex" (D6). The
+# phone loader reads the per-user profile first (~/.peter/profile/),
+# then a repo-local knowledge.json, then knowledge.example.json.
 
-def test_knowledge_loaded_from_real_file():
-    assert ja.KNOWLEDGE["name"] == "Alex Sharma"
-    assert ja.KNOWLEDGE["college"] == "Example University"
-    assert ja.KNOWLEDGE["youtube_channel"]["name"] == "alex-plays"
-    assert ja.KNOWLEDGE["youtube_channel"]["handle"] == "@alex-plays"
+ALEX_KNOWLEDGE = {
+    "career_goal": "Build a successful career in robotics",
+    "college": "Example University",
+    "course": "BSc Computer Science",
+    "hometown": "Example Town",
+    "interests": ["Robotics", "music"],
+    "name": "Alex Sharma",
+    "semester": "II Sem",
+    "section": "Section-B",
+    "telegram_bot": "@alex_bot",
+    "youtube_channel": {"handle": "@alex-plays", "name": "alex-plays"},
+}
+
+
+def test_knowledge_loader_prefers_profile(tmp_path, monkeypatch):
+    profile = tmp_path / "profile"
+    profile.mkdir()
+    with open(profile / "knowledge.json", "w", encoding="utf-8") as f:
+        json.dump(ALEX_KNOWLEDGE, f)
+    monkeypatch.setattr(ja, "PROFILE_DIR", str(profile))
+    assert ja.load_knowledge()["name"] == "Alex Sharma"
+    assert ja.load_knowledge()["college"] == "Example University"
+
+
+def test_knowledge_loader_falls_back_to_example(monkeypatch):
+    monkeypatch.setattr(ja, "PROFILE_DIR", "/nonexistent/profile-dir")
+    monkeypatch.setattr(ja, "KNOWLEDGE_PATH", "/nonexistent/knowledge.json")
+    knowledge = ja.load_knowledge()
+    assert knowledge["name"] == "Your Name"
+    assert knowledge["college"] == "Your College"
 
 
 def test_knowledge_file_has_no_sensitive_data():
-    path = os.path.join(REPO_ROOT, "knowledge.json")
+    path = os.path.join(REPO_ROOT, "knowledge.example.json")
     with open(path, encoding="utf-8") as f:
         text = f.read()
     # Patterns, not literals, so the sensitive values never appear in the
     # repo at all — not even in the tests.
-    assert not re.search(r"\d{10}", text), "phone number in knowledge.json"
+    assert not re.search(r"\d{10}", text), "phone number in knowledge.example.json"
     assert not re.search(
         r"\d{1,2} (January|February|March|April|May|June|July|August|September|October|November|December) \d{4}",
         text,
-    ), "date of birth in knowledge.json"
+    ), "date of birth in knowledge.example.json"
     assert not re.search(
         r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", text
-    ), "email address in knowledge.json"
+    ), "email address in knowledge.example.json"
 
 
 def test_answer_about_user_android():
-    assert "Alex Sharma" in ja.answer_about_user("mera naam kya hai", ja.KNOWLEDGE)
+    assert "Alex Sharma" in ja.answer_about_user("mera naam kya hai", ALEX_KNOWLEDGE)
     assert "Example University" in ja.answer_about_user(
-        "main kahan padhta hoon", ja.KNOWLEDGE
+        "main kahan padhta hoon", ALEX_KNOWLEDGE
     )
-    assert ja.answer_about_user("what is my favourite food", ja.KNOWLEDGE) is None
+    assert ja.answer_about_user("what is my favourite food", ALEX_KNOWLEDGE) is None
     assert ja.load_knowledge_file("/nonexistent/path.json") == {}
 
 
 def test_about_user_handler_uses_loaded_knowledge():
-    ctx = FakeCtx()
+    ctx = FakeCtx(knowledge=dict(ALEX_KNOWLEDGE))
     ja.about_user(ctx, "mera naam kya hai")
     assert any("Alex Sharma" in line for line in ctx.said)
 
@@ -1311,4 +1339,4 @@ def test_android_parser_flags():
     assert args.gemini is True
     assert args.wake_word is True
     assert ja.build_parser().parse_args([]).wake_word is False
-    assert ja.__version__ == "3.8.0"
+    assert ja.__version__ == "3.8.1"

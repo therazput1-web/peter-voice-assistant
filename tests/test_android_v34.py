@@ -118,7 +118,7 @@ class _FakeResponse:
 
 
 def test_version_is_3_8_0():
-    assert ja.__version__ == "3.8.0"
+    assert ja.__version__ == "3.8.1"
 
 
 def test_parser_v34_flags():

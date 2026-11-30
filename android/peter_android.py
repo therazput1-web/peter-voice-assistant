@@ -80,7 +80,7 @@ import xml.etree.ElementTree as ET
 from logging.handlers import RotatingFileHandler
 from urllib.parse import quote_plus, urlencode
 
-__version__ = "3.8.0"
+__version__ = "3.8.1"
 __author__ = "Alex Sharma"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -91,8 +91,21 @@ REC_PATH = os.path.join(BASE_DIR, ".peter_rec.wav")
 REC_PATH_16K = os.path.join(BASE_DIR, ".peter_rec_16k.wav")
 LOG_PATH = os.path.join(BASE_DIR, "peter_android.log")
 
-# Personal knowledge lives one level up (repo root), next to the laptop code.
+# Personal knowledge: per-user local profile first, then the repo root
+# (backwards compatibility — a local knowledge.json there is gitignored,
+# never pushed), then the shipped knowledge.example.json template
+# (placeholders only). Personal data lives in the user's own profile
+# under ~/.peter/profile/, never in the repo. PETER_PROFILE_DIR
+# overrides the profile location (used by tests).
+PROFILE_DIR = os.environ.get(
+    "PETER_PROFILE_DIR",
+    os.path.join(os.path.expanduser("~"), ".peter", "profile"),
+)
+REPO_ROOT = os.path.normpath(os.path.join(BASE_DIR, ".."))
 KNOWLEDGE_PATH = os.path.normpath(os.path.join(BASE_DIR, "..", "knowledge.json"))
+KNOWLEDGE_EXAMPLE_PATH = os.path.normpath(
+    os.path.join(BASE_DIR, "..", "knowledge.example.json")
+)
 PRIVATE_PATH = os.path.normpath(os.path.join(BASE_DIR, "..", "my_info_private.json"))
 # Optional local PIN config (phone only, gitignored, never in the repo).
 PIN_CONFIG_PATH = os.path.join(BASE_DIR, "peter_config.json")
@@ -1967,6 +1980,34 @@ def load_knowledge_file(path: str) -> dict:
         return {}
 
 
+def _load_first_existing(paths) -> dict:
+    """Load the first candidate that exists and parses to a non-empty dict."""
+    for path in paths:
+        if os.path.exists(path):
+            data = load_knowledge_file(path)
+            if data:
+                return data
+    return {}
+
+
+def load_knowledge() -> dict:
+    """Profile knowledge: ~/.peter/profile/ first, then repo, then example."""
+    return _load_first_existing(
+        [
+            os.path.join(PROFILE_DIR, "knowledge.json"),
+            KNOWLEDGE_PATH,
+            KNOWLEDGE_EXAMPLE_PATH,
+        ]
+    )
+
+
+def load_private_info() -> dict:
+    """Local-only private facts: profile dir first, then the repo root."""
+    return _load_first_existing(
+        [os.path.join(PROFILE_DIR, "my_info_private.json"), PRIVATE_PATH]
+    )
+
+
 def short_bio(knowledge: dict) -> str:
     """One line about Alex, built only from loaded facts ('' if unknown)."""
     if not knowledge.get("name") or not knowledge.get("college"):
@@ -2074,8 +2115,8 @@ def answer_about_user(query: str, knowledge: dict, private: dict | None = None) 
     return None
 
 
-KNOWLEDGE = load_knowledge_file(KNOWLEDGE_PATH)
-PRIVATE_INFO = load_knowledge_file(PRIVATE_PATH)
+KNOWLEDGE = load_knowledge()
+PRIVATE_INFO = load_private_info()
 
 
 # --------------------------------------------------------------------------

@@ -103,8 +103,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--config",
-        default=os.path.join(PROJECT_ROOT, "config.json"),
-        help="Path to config.json (default: ./config.json).",
+        default=None,
+        help=(
+            "Path to config.json (default: ~/.peter/profile/config.json, "
+            "then ./config.json, then ./config.example.json)."
+        ),
     )
     # Sync subcommand: `python main.py sync export [file]` / `sync import [file]`
     parser.add_argument("command", nargs="?", choices=["sync"])
@@ -181,13 +184,13 @@ def main(argv=None) -> int:
         from peter.latency import format_benchmark, run_benchmark
 
         setup_logging(PROJECT_ROOT)
-        config = Config.load(args.config)
+        config = Config.load(args.config, project_root=PROJECT_ROOT)
         assistant = Assistant(config, PROJECT_ROOT, text_mode=True)
         rows = run_benchmark(assistant)
         print(format_benchmark(rows))
         return 0
     setup_logging(PROJECT_ROOT)
-    config = Config.load(args.config)
+    config = Config.load(args.config, project_root=PROJECT_ROOT)
     if args.lang:
         config.language = {"hi": "hi-IN", "en": "en-IN", "bho": "bho-IN"}[args.lang]
     if args.tts:

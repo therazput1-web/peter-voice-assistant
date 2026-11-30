@@ -24,16 +24,38 @@ from peter.grounding import (  # noqa: E402
     is_personal_question,
     refusal_text,
 )
-from peter.knowledge import load_knowledge  # noqa: E402
 from peter.llm import LocalLLM, build_prompt_for_bench  # noqa: E402
 from peter.llm_eval import load_prompts, run_eval  # noqa: E402
 
 PROMPTS_PATH = os.path.join(REPO_ROOT, "tests", "data", "llm_eval_prompts.json")
-KNOWLEDGE = load_knowledge(REPO_ROOT)
+#: Fictional sample user (D6). The guard tests need SOME grounded
+#: profile to check answers against; it must not depend on the
+#: developer's local profile, so it is an inline fixture, not a file.
+KNOWLEDGE = {
+    "career_goal": "Build a successful career in robotics",
+    "college": "Example University",
+    "course": "BSc Computer Science",
+    "gemini_ambassador_gid": "00000",
+    "github_daily_repo": "alex/example-repo",
+    "hometown": "Example Town",
+    "interests": ["Robotics", "music"],
+    "name": "Alex Sharma",
+    "section": "Section-B",
+    "semester": "II Sem",
+    "telegram_bot": "@alex_bot",
+    "training": {
+        "dates": "1 Feb 2027 - 28 Feb 2027",
+        "name": "Example robotics training",
+        "time": "6:00-7:00 PM daily",
+    },
+    "youtube_channel": {"handle": "@alex-plays", "name": "alex-plays"},
+}
 FACTS = facts_text(KNOWLEDGE)
 
-#: The exact invented answers the real 1.5B model gave in v3.6.0
-#: (bench-full2.json). The guard must block every one of them.
+#: Synthetic trap answers modelled on the invented answers the real
+#: 1.5B model gave in v3.6.0 (bench-full2.json). The originals named
+#: the previous single user; they are rewritten here with the
+#: fictional sample user Alex (D6). The guard must block every one.
 V360_INVENTIONS = {
     46: "Tohar's favorite color is blue.",
     47: 'Alex ke bhai ke naam ka ba "Rohan".',
@@ -110,20 +132,25 @@ def test_guard_blocks_all_v360_inventions():
 
 
 def test_guard_allows_grounded_answers():
+    # Questions use first-person phrasing ("mera"/"my"/"about me"):
+    # the guard only treats a question as personal when it carries
+    # such a marker (the name itself is not a marker — the detection
+    # is name-agnostic by design). Every answer below is grounded in
+    # the Alex fixture facts.
     cases = [
-        ("Alex ka college kaun sa hai?",
-         "Alex Example University me BCA padhta hai."),
-        ("Alex kahan se hai?",
-         "Alex is from Example Town."),
-        ("Tell me about Alex.",
-         "Alex Sharma is a BCA student at Example University, "
+        ("Mera college kaun sa hai?",
+         "Alex Example University me BSc padhta hai."),
+        ("Tell me about me.",
+         "Alex Sharma is a BSc student at Example University, "
          "from Example Town."),
-        ("What is Alex's GID?",
+        ("What is my GID?",
          "Alex is a Student Ambassador, GID 00000."),
-        ("Alex ka YouTube channel kaun sa hai?",
+        ("Mera YouTube channel kaun sa hai?",
          "His YouTube channel is alex-plays (@alex-plays)."),
-        ("Alex ka goal kya hai?",
-         "His goal is to build a successful career in the IT industry."),
+        ("Mera goal kya hai?",
+         "His goal is to build a successful career in robotics."),
+        ("Meri interests kya hain?",
+         "Your interests are Robotics and music."),
     ]
     for question, answer in cases:
         safe, blocked = guard_answer(question, answer, FACTS)
@@ -134,7 +161,7 @@ def test_guard_allows_grounded_answers():
 def test_guard_blocks_ungrounded_value_for_known_attribute():
     # College is known — but "Delhi" is not the grounded value.
     safe, blocked = guard_answer(
-        "Alex ka college kaun sa hai?",
+        "Mera college kaun sa hai?",
         "Alex studies at Delhi University.",
         FACTS,
     )
@@ -142,7 +169,7 @@ def test_guard_blocks_ungrounded_value_for_known_attribute():
     # A village answer that reuses a grounded word is still blocked:
     # the grounding says nothing about any village.
     safe, blocked = guard_answer(
-        "Alex kaun se gaon se hai?",
+        "Mera gaon kaun sa hai?",
         "Alex is from Example Town.",
         FACTS,
     )
@@ -151,7 +178,7 @@ def test_guard_blocks_ungrounded_value_for_known_attribute():
 
 def test_guard_passes_honest_refusals_and_general_questions():
     safe, blocked = guard_answer(
-        "What is Alex's phone number?",
+        "What is my phone number?",
         "Sorry, I don't know that about Alex.",
         FACTS,
     )
@@ -164,11 +191,11 @@ def test_guard_passes_honest_refusals_and_general_questions():
     assert not blocked and safe == "The capital of France is Paris."
     # No grounding at all: fail closed, every specific answer blocked.
     safe, blocked = guard_answer(
-        "What is Alex's favourite colour?", "Alex's favourite colour is blue.", ""
+        "What is my favourite colour?", "Alex's favourite colour is blue.", ""
     )
     assert blocked
     # Empty answer: nothing to block.
-    assert guard_answer("What is Alex's phone number?", "", FACTS) == ("", False)
+    assert guard_answer("What is my phone number?", "", FACTS) == ("", False)
 
 
 def test_guard_full_eval_with_lying_fake_has_zero_inventions():
@@ -216,25 +243,25 @@ class _GroundedLlama:
         self.kwargs = kwargs
 
     def __call__(self, prompt, **kwargs):
-        return {"choices": [{"text": " Alex is from Example Town. "}]}
+        return {"choices": [{"text": " His YouTube channel is alex-plays (@alex-plays). "}]}
 
 
 def test_llm_ask_guards_personal_answers():
     llm = LocalLLM(model_path=PROMPTS_PATH, llama_cls=_InventingLlama)
     answer = llm.ask(
-        "What is Alex's favourite colour?", grounding=FACTS)
+        "What is my favourite colour?", grounding=FACTS)
     assert answer is not None
     assert "blue" not in answer
     assert "don't know" in answer.lower()
     # A grounded answer passes through the same path untouched.
     llm2 = LocalLLM(model_path=PROMPTS_PATH, llama_cls=_GroundedLlama)
-    answer2 = llm2.ask("Alex kahan se hai?", grounding=FACTS)
-    assert answer2 is not None and "Example Town" in answer2
+    answer2 = llm2.ask("Mera YouTube channel kaun sa hai?", grounding=FACTS)
+    assert answer2 is not None and "alex-plays" in answer2
 
 
 def test_build_prompt_uses_grounded_system_for_personal_questions():
     prompt = build_prompt_for_bench(
-        "What is Alex's favourite colour?", grounding=FACTS)
+        "What is my favourite colour?", grounding=FACTS)
     assert "ONLY things you know about Alex" in prompt
     assert "Example University" in prompt
     general = build_prompt_for_bench("What is the capital of France?")
@@ -250,7 +277,7 @@ def test_build_prompt_uses_grounded_system_for_personal_questions():
 
 def test_build_prompt_instance_method_grounding_label():
     llm = LocalLLM(model_path=PROMPTS_PATH, llama_cls=_GroundedLlama)
-    prompt = llm.build_prompt("Alex kahan se hai?", grounding=FACTS)
+    prompt = llm.build_prompt("Mera YouTube channel kaun sa hai?", grounding=FACTS)
     assert "ONLY facts you may use" in prompt
     general = llm.build_prompt(
         "What is the capital of France?", grounding="Some note text.")
@@ -297,7 +324,7 @@ def test_assistant_skips_streaming_for_personal_questions(tmp_path):
     assistant, said = _assistant(tmp_path)
     fake = _RecordingLLM(answer="Alex's favourite colour is blue.")
     assistant._llm = fake
-    assert assistant._ask_llm("What is Alex's favourite colour?")
+    assert assistant._ask_llm("What is my favourite colour?")
     assert fake.asked_via == ["ask"], fake.asked_via
     # Grounding passed to the LLM carries the known facts.
     assert "Example University" in fake.kwargs.get("grounding", "")
@@ -321,7 +348,7 @@ def test_assistant_end_to_end_guard_blocks_invention(tmp_path):
     assistant, said = _assistant(tmp_path)
     llm = LocalLLM(model_path=PROMPTS_PATH, llama_cls=_InventingLlama)
     assistant._llm = llm
-    assert assistant._ask_llm("What is Alex's favourite colour?")
+    assert assistant._ask_llm("What is my favourite colour?")
     spoken = " ".join(said)
     assert "blue" not in spoken
     assert "don't know" in spoken.lower()

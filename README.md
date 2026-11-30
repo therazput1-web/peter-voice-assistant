@@ -1,11 +1,11 @@
 # Peter — Voice Assistant for Windows
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
-![Version](https://img.shields.io/badge/version-3.8.0-green)
+![Version](https://img.shields.io/badge/version-3.8.1-green)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 ![Platform](https://img.shields.io/badge/platform-Windows-lightblue)
 
-Speak a command, Peter listens and acts. Built for Alex's Windows laptop.
+Speak a command, Peter listens and acts. I am Peter, your personal voice assistant.
 
 ## Android (Termux) — Peter on your phone
 
@@ -18,13 +18,23 @@ safety checks, malware scans, and a home-screen shortcut via Termux:Widget.
 Full setup guide: [`android/README.md`](android/README.md).
 UPI is mobile-only — the laptop version cannot do it.
 
-## Peter knows Alex
+## Peter knows you
 
-Peter keeps Alex's safe profile in [`knowledge.json`](knowledge.json) —
-name, hometown, college, course, YouTube channel, bots, Student Ambassador
-GID, training — and answers questions about him: "mera naam kya hai",
-"main kahan padhta hoon", "mera goal kya hai", "who is Alex". He never
-invents facts: an unknown personal question gets an honest "I don't know".
+Your profile lives in your own local profile folder,
+`~/.peter/profile/` — `knowledge.json` (name, hometown, college,
+course, YouTube channel, bots) and `config.json` (your settings).
+Peter answers questions about you from it: "mera naam kya hai",
+"main kahan padhta hoon", "mera goal kya hai". He never invents
+facts: an unknown personal question gets an honest "I don't know".
+
+First run: copy `knowledge.example.json` to
+`~/.peter/profile/knowledge.json` and `config.example.json` to
+`~/.peter/profile/config.json`, then fill in your own details. The
+example files in the repo hold placeholders only ("Your Name",
+"Your College") — no one's personal data is ever in the repo. A
+`knowledge.json` / `config.json` next to the project files still
+works as a fallback for installs that already have one; both are
+gitignored and never pushed.
 
 Teach him more with **"remember that my favourite colour is blue"** —
 it goes into a local `memory.json` (never pushed). Ask
@@ -55,7 +65,12 @@ and **never** pushed to the repo.
 - **Real Android app (APK v3)** — native Kotlin app in `android-app/`: mic tap-to-talk, conversation list, Android TTS replies, language setting, connection status, plus a foreground service with a persistent notification, exact alarms that survive reboot, notifications, an opt-in on-device "Hey Peter" wake word (ONNX Runtime, off by default), a bank-SMS review screen (pending approval only), and camera OCR groundwork. Since v3.8.0 the APK also turns learned routines into proactive notification nudges and sends live low-battery alerts (4 notification channels). Talks to Peter over the local dashboard server — start Peter with `--dashboard` first. Delivered as a file for sideloading; see `android-app/README.md`
 - **Optional Piper voice** — `python main.py --tts piper` speaks with a natural Hindi voice (one-time ~63 MB voice download, see below); falls back to the normal voice when missing
 - **Optional speaker check (EXPERIMENTAL)** — "meri awaaz seekho" enrolls your voice; UPI, calls, SMS send and expense deletes then require the speaker to be you (WeSpeaker model, one-time ~26 MB download). Fails closed — model missing means the PIN gate instead, never auto-allow. The PIN remains the real protection
-- **Tested** — 873 tests pass, 3 skipped (`pytest`); every run is logged to `peter.log`
+- **Tested** — 893 tests pass, 3 skipped (`pytest`); every run is logged to `peter.log`
+
+## What's new in 3.8.1
+
+- **Privacy first — your profile is local-only.** The repo is public, so `knowledge.json` and `config.json` are now gitignored and never pushed. Your details live only in your own `~/.peter/profile/` folder; the repo ships only the `knowledge.example.json` / `config.example.json` templates with placeholders. Loaders check the local profile first, then a repo-local file, then the example template. Note: values pushed in earlier releases (up to v3.8.0) still exist in the repo's git history — sanitising the current files does not rewrite history.
+- Full suite: 893 passed, 3 skipped (was 873 passed, 3 skipped; +20 new profile/loader tests).
 
 ## What's new in 3.8.0
 
@@ -188,7 +203,7 @@ python main.py --text
 | "Meaning of serendipity" | Dictionary definition (dictionaryapi.dev, no key) |
 | "Motivate me" | A motivational quote |
 | "Samay kya hai?" / "Mausam kaisa hai?" | Hindi commands work too (samay, mausam, kholo, ...) |
-| "Mera naam kya hai?" / "Who is Alex?" | Answers from Alex's profile (knowledge.json) |
+| "Mera naam kya hai?" / "Who am I?" | Answers from your profile (`~/.peter/profile/knowledge.json`) |
 | "Remember that my favourite colour is blue" | Teaches Peter a fact (local memory.json) |
 | "What do you remember about me?" | Recalls what Peter was taught |
 | "What can you do?" | Lists every skill with an example |
@@ -241,7 +256,10 @@ python main.py --text
 
 ## Configuration
 
-Copy `config.example.json` to `config.json` and edit it, or set environment variables:
+Your settings live in your local profile: copy
+`config.example.json` to `~/.peter/profile/config.json` and edit it
+(or copy it to `config.json` next to the project files — also local-only).
+You can also set environment variables:
 
 | Setting | `config.json` key | Environment variable |
 |---|---|---|
@@ -418,7 +436,7 @@ peter-voice-assistant/
 │   ├── youtube_stats.py    # YouTube Data API v3 channel stats (v3.4.0)
 │   ├── gmail.py            # Gmail unread via IMAP, app password (v3.4.0)
 │   ├── conversation.py     # Multi-turn session context (v3.4.0)
-│   ├── knowledge.py        # knowledge.json loader + Alex Q&A
+│   ├── knowledge.py        # profile loader (local profile → repo file → example)
 │   ├── hud.py              # Tkinter HUD dashboard
 │   └── utils.py            # Pure helpers (calculator, topic parsing)
 ├── models/
@@ -434,7 +452,8 @@ peter-voice-assistant/
 │   ├── app/src/main/java/com/peter/voiceassistant/  # MainActivity, PeterClient, ChatAdapter
 │   ├── app/src/main/res-icons/  # Launcher icons as base64 text (decoded at build time)
 │   └── tools/build-manual.sh + decode-icons.sh  # Plain-tools APK build (Gradle does not run in this VM)
-├── knowledge.json          # Alex's safe profile facts
+├── knowledge.json          # Your local profile facts (gitignored, never pushed)
+├── knowledge.example.json  # Placeholder profile template (placeholders only)
 ├── quiz/                   # Quiz question banks: dbms, networks, python (v3.4.0)
 ├── my_train.example.json   # Copy to my_train.json, fill your real PNR (v3.4.0)
 ├── timetable.example.json  # Copy to timetable.json, fill your real classes
@@ -461,8 +480,8 @@ peter-voice-assistant/
 │   │                       #   routines, SMS parser, second brain, quiz)
 │   └── test_privacy.py     # v3.6.0 privacy tests (repo secret grep,
 │                           #   log scrubbing, 0600 modes, WAV deletion)
-├── config.json             # Your settings
-├── config.example.json     # Template settings
+├── config.json             # Your local settings (gitignored, never pushed)
+├── config.example.json     # Template settings (placeholders only)
 ├── requirements.txt        # Runtime dependencies
 ├── requirements-dev.txt    # + pytest and ruff
 ├── pyproject.toml          # Project metadata, pytest/ruff config
@@ -502,6 +521,8 @@ ruff check peter/ tests/    # lint
 ## Privacy
 
 Peter never sends your voice, notes or screenshots anywhere. Notes and screenshots stay in this folder on your laptop. The only internet calls are Google speech recognition, Wikipedia, wttr.in weather, api.ipify.org, Google News RSS, open.er-api.com (currency), dictionaryapi.dev, DuckDuckGo instant answers, Cricinfo RSS, MyMemory translation and the Cloudflare speed test — the services behind the commands you ask for. `memory.json`, `history.json`, `schedules.json`, `timetable.json`, `gemini_key.txt`, `peter-sync.json` and `my_info_private.json` are local-only and never pushed.
+
+**Your profile is local-only (v3.8.1).** The repo is public, so no personal data belongs in it: `knowledge.json` and `config.json` are gitignored and never pushed. Your details live only in your own `~/.peter/profile/` folder (or in a `knowledge.json` / `config.json` next to the project files); the repo ships only the `knowledge.example.json` / `config.example.json` templates with placeholders. Note: values pushed in earlier releases (up to v3.8.0) still exist in the repo's git history — sanitising the current files does not rewrite history.
 
 **Gemini AI fallback (optional, off by default).** Turned on only with `--gemini` or "gemini on", it sends only the question text to Google's Gemini API with your own key (stored only on your device, never logged). It never sees your screen. DuckDuckGo stays the default web fallback.
 

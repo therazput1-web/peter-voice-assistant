@@ -1,7 +1,16 @@
 """Configuration loading for Peter.
 
-Looks for ``config.json`` next to the project root, then applies
-``Peter_*`` environment variable overrides. Never put secrets in here.
+Resolution order (first file that exists wins):
+
+1. An explicit ``--config`` path, when given.
+2. ``~/.peter/profile/config.json`` — the user's own local profile
+   (``PETER_PROFILE_DIR`` overrides the location). Never in the repo.
+3. ``config.json`` next to the project root — a local file, kept for
+   backwards compatibility. Gitignored, never pushed.
+4. ``config.example.json`` — the shipped template (placeholders only).
+
+Then ``Peter_*`` environment variable overrides apply. Never put
+secrets in here.
 """
 
 from __future__ import annotations
@@ -9,6 +18,11 @@ from __future__ import annotations
 import json
 import os
 from dataclasses import dataclass
+
+from .knowledge import profile_dir
+
+CONFIG_FILENAME = "config.json"
+CONFIG_EXAMPLE_FILENAME = "config.example.json"
 
 DEFAULTS = {
     "user_name": "Alex",
@@ -70,11 +84,42 @@ class Config:
     # Second-brain folder ("": ~/peter-files/ on this device).
     peter_files_dir: str = ""
 
+    @staticmethod
+    def resolve_config_path(
+        explicit: str | None = None, project_root: str | None = None
+    ) -> str | None:
+        """First existing config file in the resolution order (None if none).
+
+        An explicit path wins even over the local profile; a missing
+        explicit path falls through to the profile, not to defaults.
+        """
+        if explicit and os.path.exists(explicit):
+            return explicit
+        profile_path = os.path.join(profile_dir(), CONFIG_FILENAME)
+        if os.path.exists(profile_path):
+            return profile_path
+        if project_root:
+            repo_path = os.path.join(project_root, CONFIG_FILENAME)
+            if os.path.exists(repo_path):
+                return repo_path
+            example_path = os.path.join(project_root, CONFIG_EXAMPLE_FILENAME)
+            if os.path.exists(example_path):
+                return example_path
+        return None
+
     @classmethod
-    def load(cls, path: str | None = None) -> "Config":
+    def load(cls, path: str | None = None, project_root: str | None = None) -> "Config":
+        """Load config: ``path`` if given, else the resolved profile path.
+
+        ``project_root`` is used only when ``path`` is None (or points
+        at a missing file) to find the repo ``config.json`` /
+        ``config.example.json`` fallback. Callers that pass an explicit
+        ``--config`` path keep the old behaviour exactly.
+        """
         data = dict(DEFAULTS)
-        if path and os.path.exists(path):
-            with open(path, "r", encoding="utf-8") as f:
+        resolved = path if path else cls.resolve_config_path(None, project_root)
+        if resolved and os.path.exists(resolved):
+            with open(resolved, "r", encoding="utf-8") as f:
                 data.update(json.load(f))
         for env_key, cfg_key in _ENV_MAP.items():
             if env_key in os.environ:
