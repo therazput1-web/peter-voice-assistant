@@ -1,1 +1,552 @@
-[{"answer":0,"explain":"DBMS is Database Management System.","options":["Database Management System","Data Backup Management Service","Database Machine System","Data Base Modern Software"],"q":"What does DBMS stand for?"},{"answer":0,"explain":"A primary key uniquely identifies every row in a table.","options":["A column that uniquely identifies each row","A column that stores images","A foreign key from another table","A password column"],"q":"Which of these is a primary key?"},{"answer":1,"explain":"Second normal form removes partial dependency on the primary key.","options":["First normal form","Second normal form","Third normal form","BCNF"],"q":"Which normal form removes partial dependency?"},{"answer":2,"explain":"SELECT fetches data from a table.","options":["GET","FETCH","SELECT","SHOW"],"q":"Which SQL command is used to fetch data from a table?"},{"answer":2,"explain":"CREATE is a Data Definition Language command.","options":["INSERT","UPDATE","CREATE","DELETE"],"q":"Which of these is a DDL command?"},{"answer":1,"explain":"A foreign key links a column to the primary key of another table.","options":["A key that locks the database","A column that links to the primary key of another table","A duplicate primary key","An encrypted key"],"q":"What is a foreign key?"},{"answer":1,"explain":"MySQL is a relational database.","options":["MongoDB","MySQL","Redis","Cassandra"],"q":"Which of these is a relational database?"},{"answer":0,"explain":"ACID is Atomicity, Consistency, Isolation, Durability.","options":["Atomicity, Consistency, Isolation, Durability","Accuracy, Consistency, Integrity, Data","Atomicity, Concurrency, Isolation, Data","Access, Control, Integrity, Durability"],"q":"What does ACID stand for in transactions?"},{"answer":2,"explain":"INNER JOIN returns only rows that match in both tables.","options":["LEFT JOIN","RIGHT JOIN","INNER JOIN","FULL JOIN"],"q":"Which join returns only matching rows from both tables?"},{"answer":1,"explain":"An index speeds up searching and retrieving rows.","options":["To store backup data","To speed up data retrieval","To encrypt the data","To delete duplicate rows"],"q":"What is the purpose of an index in a database?"}]
+[
+{
+"answer": 0,
+"explain": "DBMS is Database Management System.",
+"options": [
+"Database Management System",
+"Data Backup Management Service",
+"Database Machine System",
+"Data Base Modern Software"
+],
+"q": "What does DBMS stand for?"
+},
+{
+"answer": 0,
+"explain": "A primary key uniquely identifies every row in a table.",
+"options": [
+"A column that uniquely identifies each row",
+"A column that stores images",
+"A foreign key from another table",
+"A password column"
+],
+"q": "Which of these is a primary key?"
+},
+{
+"answer": 1,
+"explain": "Second normal form removes partial dependency on the primary key.",
+"options": [
+"First normal form",
+"Second normal form",
+"Third normal form",
+"BCNF"
+],
+"q": "Which normal form removes partial dependency?"
+},
+{
+"answer": 2,
+"explain": "SELECT fetches data from a table.",
+"options": [
+"GET",
+"FETCH",
+"SELECT",
+"SHOW"
+],
+"q": "Which SQL command is used to fetch data from a table?"
+},
+{
+"answer": 2,
+"explain": "CREATE is a Data Definition Language command.",
+"options": [
+"INSERT",
+"UPDATE",
+"CREATE",
+"DELETE"
+],
+"q": "Which of these is a DDL command?"
+},
+{
+"answer": 1,
+"explain": "A foreign key links a column to the primary key of another table.",
+"options": [
+"A key that locks the database",
+"A column that links to the primary key of another table",
+"A duplicate primary key",
+"An encrypted key"
+],
+"q": "What is a foreign key?"
+},
+{
+"answer": 1,
+"explain": "MySQL is a relational database.",
+"options": [
+"MongoDB",
+"MySQL",
+"Redis",
+"Cassandra"
+],
+"q": "Which of these is a relational database?"
+},
+{
+"answer": 0,
+"explain": "ACID is Atomicity, Consistency, Isolation, Durability.",
+"options": [
+"Atomicity, Consistency, Isolation, Durability",
+"Accuracy, Consistency, Integrity, Data",
+"Atomicity, Concurrency, Isolation, Data",
+"Access, Control, Integrity, Durability"
+],
+"q": "What does ACID stand for in transactions?"
+},
+{
+"answer": 2,
+"explain": "INNER JOIN returns only rows that match in both tables.",
+"options": [
+"LEFT JOIN",
+"RIGHT JOIN",
+"INNER JOIN",
+"FULL JOIN"
+],
+"q": "Which join returns only matching rows from both tables?"
+},
+{
+"answer": 1,
+"explain": "An index speeds up searching and retrieving rows.",
+"options": [
+"To store backup data",
+"To speed up data retrieval",
+"To encrypt the data",
+"To delete duplicate rows"
+],
+"q": "What is the purpose of an index in a database?"
+},
+{
+"q": "What is the purpose of normalization in a database?",
+"options": [
+"To increase redundancy",
+"To reduce redundancy and improve data integrity",
+"To delete tables",
+"To encrypt data"
+],
+"answer": 1,
+"explain": "Normalization organizes data to reduce redundancy and improve integrity."
+},
+{
+"q": "Which normal form removes transitive dependency?",
+"options": [
+"First normal form",
+"Second normal form",
+"Third normal form",
+"Fourth normal form"
+],
+"answer": 2,
+"explain": "Third normal form removes transitive dependency on the primary key."
+},
+{
+"q": "What is first normal form (1NF)?",
+"options": [
+"Every column holds atomic values only",
+"Every table has a foreign key",
+"Every table has an index",
+"Every column is numeric"
+],
+"answer": 0,
+"explain": "In 1NF every attribute holds only atomic, indivisible values."
+},
+{
+"q": "What is BCNF?",
+"options": [
+"A normal form where every determinant is a candidate key",
+"A type of index",
+"A backup method",
+"A join type"
+],
+"answer": 0,
+"explain": "In BCNF every determinant must be a candidate key."
+},
+{
+"q": "Which SQL language is used to insert, update and delete data?",
+"options": [
+"DDL",
+"DML",
+"DCL",
+"TCL"
+],
+"answer": 1,
+"explain": "DML (Data Manipulation Language) includes INSERT, UPDATE and DELETE."
+},
+{
+"q": "Which of these is a DCL command?",
+"options": [
+"SELECT",
+"GRANT",
+"CREATE",
+"INSERT"
+],
+"answer": 1,
+"explain": "GRANT and REVOKE are Data Control Language commands."
+},
+{
+"q": "Which command saves a transaction permanently?",
+"options": [
+"ROLLBACK",
+"SAVEPOINT",
+"COMMIT",
+"DELETE"
+],
+"answer": 2,
+"explain": "COMMIT saves all changes made in the transaction."
+},
+{
+"q": "Which command undoes the changes of a transaction?",
+"options": [
+"COMMIT",
+"ROLLBACK",
+"SAVEPOINT",
+"TRUNCATE"
+],
+"answer": 1,
+"explain": "ROLLBACK undoes all changes made in the current transaction."
+},
+{
+"q": "Which SQL command removes a whole table including its structure?",
+"options": [
+"DELETE",
+"TRUNCATE",
+"DROP",
+"REMOVE"
+],
+"answer": 2,
+"explain": "DROP TABLE removes the table and its structure completely."
+},
+{
+"q": "Which clause filters rows in a SELECT statement?",
+"options": [
+"GROUP BY",
+"ORDER BY",
+"WHERE",
+"HAVING"
+],
+"answer": 2,
+"explain": "WHERE filters rows before grouping or sorting."
+},
+{
+"q": "Which clause groups rows that have the same values?",
+"options": [
+"WHERE",
+"GROUP BY",
+"ORDER BY",
+"DISTINCT"
+],
+"answer": 1,
+"explain": "GROUP BY groups rows with the same values so aggregate functions can be applied."
+},
+{
+"q": "Which clause filters groups after GROUP BY?",
+"options": [
+"WHERE",
+"HAVING",
+"ORDER BY",
+"LIMIT"
+],
+"answer": 1,
+"explain": "HAVING filters groups, while WHERE filters individual rows."
+},
+{
+"q": "Which clause sorts the result of a query?",
+"options": [
+"SORT BY",
+"ORDER BY",
+"GROUP BY",
+"ARRANGE BY"
+],
+"answer": 1,
+"explain": "ORDER BY sorts query results, ascending by default."
+},
+{
+"q": "What does DISTINCT do in a SELECT query?",
+"options": [
+"Sorts the rows",
+"Removes duplicate rows",
+"Joins two tables",
+"Counts the rows"
+],
+"answer": 1,
+"explain": "DISTINCT removes duplicate rows from the result."
+},
+{
+"q": "What is a candidate key?",
+"options": [
+"A key that can uniquely identify a row and is minimal",
+"Any column in the table",
+"A foreign key only",
+"An encrypted key"
+],
+"answer": 0,
+"explain": "A candidate key is a minimal set of columns that uniquely identifies each row."
+},
+{
+"q": "What is a super key?",
+"options": [
+"A set of columns that uniquely identifies each row",
+"The fastest index",
+"A password for the database",
+"A backup key"
+],
+"answer": 0,
+"explain": "A super key is any set of columns that uniquely identifies each row."
+},
+{
+"q": "What is a weak entity in an ER model?",
+"options": [
+"An entity that cannot exist without another entity",
+"An entity with no attributes",
+"An entity with many primary keys",
+"A deleted entity"
+],
+"answer": 0,
+"explain": "A weak entity depends on a strong entity for its existence and has no primary key of its own."
+},
+{
+"q": "What does SQL stand for?",
+"options": [
+"Structured Query Language",
+"Simple Query Language",
+"Standard Question Language",
+"System Query Logic"
+],
+"answer": 0,
+"explain": "SQL stands for Structured Query Language."
+},
+{
+"q": "Which aggregate function returns the number of rows?",
+"options": [
+"SUM",
+"AVG",
+"COUNT",
+"MAX"
+],
+"answer": 2,
+"explain": "COUNT returns the number of rows that match the query."
+},
+{
+"q": "Which operator is used for pattern matching in SQL?",
+"options": [
+"BETWEEN",
+"LIKE",
+"IN",
+"IS"
+],
+"answer": 1,
+"explain": "LIKE matches patterns, using % for any characters and _ for one character."
+},
+{
+"q": "Which operator checks whether a value is within a range?",
+"options": [
+"LIKE",
+"IN",
+"BETWEEN",
+"EXISTS"
+],
+"answer": 2,
+"explain": "BETWEEN checks whether a value lies within a given range."
+},
+{
+"q": "How do you test for a missing value in SQL?",
+"options": [
+"= NULL",
+"IS NULL",
+"== NULL",
+"NULL = 0"
+],
+"answer": 1,
+"explain": "NULL means an unknown or missing value and is tested with IS NULL."
+},
+{
+"q": "What does UNION do?",
+"options": [
+"Joins two tables on a key",
+"Combines results of two queries and removes duplicates",
+"Deletes duplicate tables",
+"Sorts two tables"
+],
+"answer": 1,
+"explain": "UNION combines the results of two queries and removes duplicate rows."
+},
+{
+"q": "Which join returns all rows from the left table and matching rows from the right table?",
+"options": [
+"INNER JOIN",
+"RIGHT JOIN",
+"LEFT JOIN",
+"CROSS JOIN"
+],
+"answer": 2,
+"explain": "LEFT JOIN returns every row from the left table plus matching rows from the right."
+},
+{
+"q": "What is a view in a database?",
+"options": [
+"A physical table stored on disk",
+"A virtual table based on a query",
+"A backup of a table",
+"An index on a table"
+],
+"answer": 1,
+"explain": "A view is a virtual table defined by a query; it stores no data of its own."
+},
+{
+"q": "What is a trigger?",
+"options": [
+"A query that runs once a day",
+"Code that runs automatically when an event happens on a table",
+"A type of index",
+"A backup schedule"
+],
+"answer": 1,
+"explain": "A trigger runs automatically in response to INSERT, UPDATE or DELETE on a table."
+},
+{
+"q": "What is a transaction?",
+"options": [
+"A single SQL query",
+"A unit of work that must complete fully or not at all",
+"A backup file",
+"A user login"
+],
+"answer": 1,
+"explain": "A transaction is a unit of work that is atomic: it completes fully or not at all."
+},
+{
+"q": "What is a database schema?",
+"options": [
+"The data stored at one moment",
+"The design and structure of the database",
+"A backup file",
+"A user account"
+],
+"answer": 1,
+"explain": "A schema is the design of the database: tables, columns, keys and relationships."
+},
+{
+"q": "What is referential integrity?",
+"options": [
+"Every primary key is unique",
+"A foreign key must match a primary key value or be NULL",
+"Every table has an index",
+"Data is encrypted"
+],
+"answer": 1,
+"explain": "Referential integrity requires a foreign key to match an existing primary key or be NULL."
+},
+{
+"q": "Can a primary key column contain NULL?",
+"options": [
+"Yes, always",
+"No, never",
+"Yes, only one NULL",
+"Only in MySQL"
+],
+"answer": 1,
+"explain": "A primary key must be unique and NOT NULL."
+},
+{
+"q": "Which command changes the structure of an existing table?",
+"options": [
+"UPDATE",
+"MODIFY TABLE",
+"ALTER TABLE",
+"CHANGE"
+],
+"answer": 2,
+"explain": "ALTER TABLE adds, drops or modifies columns of an existing table."
+},
+{
+"q": "Which command adds a new row to a table?",
+"options": [
+"ADD ROW",
+"INSERT INTO",
+"CREATE ROW",
+"APPEND"
+],
+"answer": 1,
+"explain": "INSERT INTO adds a new row to a table."
+},
+{
+"q": "Which command changes existing rows in a table?",
+"options": [
+"MODIFY",
+"UPDATE",
+"ALTER",
+"CHANGE"
+],
+"answer": 1,
+"explain": "UPDATE changes the values of existing rows, usually with a WHERE clause."
+},
+{
+"q": "What is a subquery?",
+"options": [
+"A query inside another query",
+"A query on two databases",
+"A backup query",
+"A deleted query"
+],
+"answer": 0,
+"explain": "A subquery is a query nested inside another query."
+},
+{
+"q": "Who proposed the relational model?",
+"options": [
+"Charles Babbage",
+"E. F. Codd",
+"Alan Turing",
+"Bill Gates"
+],
+"answer": 1,
+"explain": "E. F. Codd proposed the relational model in 1970."
+},
+{
+"q": "Which of these is a NoSQL document database?",
+"options": [
+"MySQL",
+"PostgreSQL",
+"MongoDB",
+"Oracle"
+],
+"answer": 2,
+"explain": "MongoDB is a NoSQL database that stores data as documents."
+},
+{
+"q": "What is the three-schema architecture of a database?",
+"options": [
+"External, conceptual and internal levels",
+"Primary, foreign and candidate keys",
+"SELECT, INSERT and UPDATE",
+"Table, row and column"
+],
+"answer": 0,
+"explain": "The three-schema architecture has external, conceptual and internal levels."
+},
+{
+"q": "Which SQL function returns the average of a numeric column?",
+"options": [
+"SUM",
+"AVG",
+"COUNT",
+"TOTAL"
+],
+"answer": 1,
+"explain": "AVG returns the average value of a numeric column."
+},
+{
+"q": "What does the % wildcard mean in a LIKE pattern?",
+"options": [
+"Exactly one character",
+"Zero or more characters",
+"One digit only",
+"The end of the string"
+],
+"answer": 1,
+"explain": "% matches zero or more characters in a LIKE pattern."
+},
+{
+"q": "Which clause limits how many rows a query returns?",
+"options": [
+"TOP",
+"LIMIT",
+"MAX",
+"COUNT"
+],
+"answer": 1,
+"explain": "LIMIT restricts the number of rows returned by a query."
+}
+]

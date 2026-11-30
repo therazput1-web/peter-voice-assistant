@@ -94,9 +94,18 @@ class GmailClient:
         self._imap = None
 
     def connect(self) -> bool:
-        """Log in and select INBOX. False on any failure."""
+        """Log in and select INBOX. False on any failure.
+
+        The IMAP socket gets a 15 s timeout: without one a stalled
+        connection blocks forever (imaplib's default is no timeout)
+        and Peter would hang mid-command instead of saying Gmail is
+        unreachable. Injected factories (tests) take the plain call.
+        """
         try:
-            self._imap = self._factory(IMAP_HOST, IMAP_PORT)
+            if self._factory is imaplib.IMAP4_SSL:
+                self._imap = self._factory(IMAP_HOST, IMAP_PORT, timeout=15)
+            else:
+                self._imap = self._factory(IMAP_HOST, IMAP_PORT)
             self._imap.login(self.address, self.app_password)
             status, _ = self._imap.select("INBOX")
             return status == "OK"
@@ -137,14 +146,20 @@ class GmailClient:
                 return []
             out = []
             for message_id in reversed(ids[-count:]):
-                status, fetched = self._imap.fetch(
-                    message_id, "(BODY.PEEK[HEADER])"
-                )
-                if status != "OK" or not fetched:
+                try:
+                    status, fetched = self._imap.fetch(
+                        message_id, "(BODY.PEEK[HEADER])"
+                    )
+                    if status != "OK" or not fetched:
+                        continue
+                    first = fetched[0]
+                    raw = first[1] if isinstance(first, tuple) and len(first) > 1 else b""
+                    if raw:
+                        out.append(parse_message_headers(raw))
+                except Exception:
+                    # One bad message must not lose the whole list.
+                    log.warning("Gmail fetch failed for one message.")
                     continue
-                raw = fetched[0][1] if isinstance(fetched[0], tuple) else b""
-                if raw:
-                    out.append(parse_message_headers(raw))
             return out
         except Exception:
             log.warning("Gmail fetch failed.")

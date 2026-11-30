@@ -1,5 +1,5 @@
-"""APK smoke suite (v3.6.0, A14; extended for v3.7.0 APK v2) — pre-phone
-checks for the Peter APK.
+"""APK smoke suite (v3.6.0, A14; extended for v3.7.0 APK v2 and
+v3.8.0 APK v3) — pre-phone checks for the Peter APK.
 
 Runs against a built APK (default: ~/workspace/peter-apk/
 peter-v1-debug.apk) and asserts what the phone test (B1) starts
@@ -86,6 +86,13 @@ EXPECTED_CLASSES = (
     "com/peter/voiceassistant/SmsReviewActivity",
     "com/peter/voiceassistant/MlKitOcr",
     "com/peter/voiceassistant/VisionActivity",
+    # v3.8.0 APK v3 (routine nudges; no new receiver — nudges reuse
+    # AlarmReceiver, so NudgeReceiver must NOT be in the dex)
+    "com/peter/voiceassistant/RoutinePattern",
+    "com/peter/voiceassistant/RoutinePatterns",
+    "com/peter/voiceassistant/NudgeStore",
+    "com/peter/voiceassistant/NudgeScheduler",
+    "com/peter/voiceassistant/NudgeSync",
 )
 EXPECTED_MANIFEST_COMPONENTS = (
     "PeterListeningService",
@@ -190,6 +197,8 @@ def main(argv=None) -> int:
     check("manifest declares the v2 components",
           rc == 0 and not missing_components,
           f"(missing: {missing_components})" if missing_components else "")
+    check("no NudgeReceiver in manifest (v3.8.0 nudges reuse AlarmReceiver)",
+          rc == 0 and "NudgeReceiver" not in xmltree)
     check("listening service is microphone foreground type",
           # aapt2 renders the enum as a hex flag, not the word:
           # FOREGROUND_SERVICE_TYPE_MICROPHONE = 0x80.
@@ -215,6 +224,8 @@ def main(argv=None) -> int:
         missing = [c for c in EXPECTED_CLASSES if c not in classes]
         check("dex contains the Peter classes", not missing,
               f"(missing: {missing})" if missing else f"({len(classes)} classes)")
+        check("dex has NO NudgeReceiver (v3.8.0 nudges reuse AlarmReceiver)",
+              not any(c.endswith("NudgeReceiver") for c in classes))
         check("dex contains ONNX Runtime (wake word is real)",
               any(c.startswith("ai/onnxruntime/") for c in classes))
         check("dex does NOT contain ML Kit (manual APK, Gradle-only)",

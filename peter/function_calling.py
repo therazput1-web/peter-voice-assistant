@@ -47,6 +47,55 @@ The model is asked at temperature 0.0 (deterministic) with at most
 action-like request — ordinary questions never pay for a tool
 attempt. ``LocalLLM.ask_tool_call`` is the entry point; the
 Assistant wires it in ``_ask_llm``.
+
+v3.8.0 multi-tool re-probe (``~/workspace/peter-v38-scratch/
+probe_multitool_v38.py``, merged report
+``json-probe-v38-multitool.json`` — 120 attempts on the real
+Qwen2.5-1.5B at temp 0.0): the v3.7.0 failure mode is GONE — with
+concrete example values REMOVED from the system prompt (schema-only
+listing with ``<...>`` slots) the model never echoed the
+add_expense example again (0 wrong-action answers in 120
+attempts). What fails now is only free-text wording: the model
+writes ``"favourite_colour"`` for "favourite colour" and
+``"Call mom"`` for "call mom". Results per config (ship bar >= 90%
+value-exact on a >= 2-tool config):
+
+- A, all 8 tools, schema-only: 21/27 (78%), 27/27 constrained — no.
+- B, 3 tools (timer/alarm/expense): 18/18 (100%) — ships.
+- C, 2 tools (timer/expense): 12/12 (100%) — ships (subset of B).
+- D, 8 tools + GBNF grammar constraining the JSON shape + action
+  enum (``toolcall.gbnf`` in the scratch dir): 14/18 (78%), 18/18
+  constrained — no. The grammar guarantees structure (zero
+  malformed outputs) but cannot fix free-text wording.
+- E, 8 tools + "copy the user's own words" instruction: 21/27
+  (78%), 24/27 constrained — no. The instruction backfired: the
+  model emitted ``{"set_timer": {"minutes": 5}}`` (tool name as
+  key, no "action") 3/3 and Americanised the key to
+  "favorite_color" 3/3.
+- F, 6 tools (timer, alarm, expense, weather, notes search,
+  today's expenses): 18/18 (100%) — SHIPS, the broadest config
+  that cleared the bar. This is the shipped multi-tool prompt
+  (:data:`MULTI_TOOL_TOOLS`, :func:`build_multi_tool_prompt`).
+
+``remember`` and ``add_reminder`` stay single-tool-only
+(keyword-routed, as in v3.7.0): their free-text args are what the
+model gets wrong, and a wrong reminder text or memory key is
+exactly the kind of silent error this module must not ship.
+:func:`validate_tool_call` takes an ``allowed`` set so a
+multi-tool answer naming a tool outside the listed set is refused,
+and it normalises underscores to spaces in text args — the probe
+showed the model emitting "favourite_colour", and a stored
+underscore key can never be recalled (``answer_from_memory``
+matches ``key in query.lower()``), so the normalisation is a
+correctness fix, not cosmetics.
+
+Integration note: the shipped multi-tool prompt is built by
+:func:`build_multi_tool_prompt` and validated by
+:func:`validate_tool_call` with ``allowed=MULTI_TOOL_TOOLS``; the
+caller (``LocalLLM.ask_tool_call`` in ``peter/llm.py``) must pass
+that prompt instead of the single-tool one and must NOT also apply
+keyword routing for these six tools — the model chooses among
+them. That wiring is a coordinator step, not part of this module.
 """
 
 from __future__ import annotations
@@ -152,12 +201,68 @@ TOOL_PROMPTS: dict[str, str] = {
     ),
 }
 
+#: The shipped multi-tool schemas (v3.8.0, config F — 18/18
+#: value-exact on the real Qwen2.5-1.5B at temp 0.0). Schema-only:
+#: ``<...>`` slots, NO concrete example values. The v3.7.0
+#: multi-tool prompt gave one concrete example per tool and the
+#: model echoed the add_expense example for every request (3/27);
+#: removing the examples fixed the echo entirely (0 wrong-action
+#: answers in 120 v3.8.0 attempts). Do not add example values back
+#: without re-probing. Only the six tools below are listed:
+#: ``remember`` and ``add_reminder`` are excluded on purpose — their
+#: free-text args are what the model gets wrong ("favourite_colour",
+#: "Call mom"), so they stay single-tool-only (keyword-routed).
+MULTI_TOOL_SCHEMAS: dict[str, str] = {
+    "set_timer": '{"action": "set_timer", "minutes": <number 1 to 600>}',
+    "set_alarm": '{"action": "set_alarm", "time": "<HH:MM 24-hour>"}',
+    "add_expense": (
+        '{"action": "add_expense", "amount": <number>, "category": '
+        '"<one of: food, transport, shopping, bills, entertainment, '
+        'other>"}'
+    ),
+    "weather": '{"action": "weather", "city": "<city name>"}',
+    "search_notes": '{"action": "search_notes", "query": "<text>"}',
+    "get_expenses_today": '{"action": "get_expenses_today"}',
+}
+
+#: The tools the shipped multi-tool prompt lists, in probed order.
+MULTI_TOOL_TOOLS: tuple[str, ...] = (
+    "set_timer", "set_alarm", "add_expense", "weather",
+    "search_notes", "get_expenses_today",
+)
+
+
+def build_multi_tool_prompt(tool_names=None) -> str:
+    """The multi-tool system prompt, verbatim as probed in v3.8.0.
+
+    With no argument this is exactly the config-F prompt measured
+    at 18/18 value-exact (100%). Pass a subset to list fewer tools
+    (e.g. the config-B trio); the caller must validate answers with
+    the same subset as ``allowed`` — see
+    :func:`validate_tool_call`. ``remember`` / ``add_reminder`` are
+    refused here: they are not in the shipped set and the model
+    gets their free-text args wrong, so listing them would ship a
+    known-bad configuration.
+    """
+    names = tuple(tool_names) if tool_names is not None else MULTI_TOOL_TOOLS
+    for name in names:
+        if name not in MULTI_TOOL_SCHEMAS:
+            raise ValueError(f"not a shipped multi-tool: {name!r}")
+    lines = [
+        "You are Peter, a voice assistant. You have these tools. "
+        "Reply with ONLY one JSON object, no other text. Choose the "
+        "tool that fits the request and fill in its arguments."
+    ]
+    for name in names:
+        lines.append(f"- {name}: {MULTI_TOOL_SCHEMAS[name]}")
+    return "\n".join(lines)
+
+
 #: action -> (consequential?, {arg: (kind, constraint)}).
 #: kind: "int" | "number" | "time" | "category" | "text".
 #: A consequential tool writes a file or starts something; it needs
 #: the user's "yes" before it runs. A read-only tool runs at once.
-TOOLS: dict[str, dict] = {
-    "set_timer": {
+TOOLS: dict[str, dict] = {    "set_timer": {
         "consequential": True,
         "args": {"minutes": ("int", (1, 600))},
     },
@@ -332,18 +437,37 @@ def _clean_category(value) -> str | None:
     return word if word in EXPENSE_CATEGORIES else None
 
 
-def validate_tool_call(parsed: dict | None) -> tuple[str | None, dict | None, str]:
+def validate_tool_call(parsed: dict | None,
+                       allowed=None) -> tuple[str | None, dict | None, str]:
     """Validate a parsed tool call against the allowlist.
 
     Returns ``(action, cleaned_args, error)`` — on success
     ``(action, args, "")``; on failure ``(None, None, reason)``.
     Nothing unvalidated ever reaches execution.
+
+    ``allowed`` restricts the actions further than the module
+    allowlist: pass the tool set the prompt actually listed (e.g.
+    :data:`MULTI_TOOL_TOOLS` for the shipped multi-tool prompt).
+    A model answer naming a tool that was not listed is refused —
+    otherwise a 6-tool prompt could smuggle in a ``remember`` call
+    whose free-text args the model gets wrong. ``None`` (the
+    default) allows every tool in :data:`TOOLS`, which is what the
+    single-tool routed path uses.
+
+    Text args are normalised: underscores become spaces (the
+    v3.8.0 probe showed the model emitting "favourite_colour" for
+    "favourite colour", and a stored underscore key can never be
+    recalled — ``answer_from_memory`` matches ``key in
+    query.lower()`` — so this is a correctness fix, not cosmetics)
+    and runs of whitespace collapse to one space.
     """
     if not isinstance(parsed, dict):
         return None, None, "no JSON object"
     action = parsed.get("action")
     if not isinstance(action, str) or action not in TOOLS:
         return None, None, f"unknown tool: {action!r}"
+    if allowed is not None and action not in allowed:
+        return None, None, f"tool not listed: {action!r}"
     spec = TOOLS[action]
     cleaned: dict = {}
     for name, (kind, constraint) in spec["args"].items():
@@ -373,7 +497,7 @@ def validate_tool_call(parsed: dict | None) -> tuple[str | None, dict | None, st
         elif kind == "text":
             if not isinstance(value, str) or not value.strip():
                 return None, None, f"bad {name}: {value!r}"
-            text = " ".join(value.split())
+            text = " ".join(value.replace("_", " ").split())
             if len(text) > constraint:
                 return None, None, f"{name} too long"
             cleaned[name] = text

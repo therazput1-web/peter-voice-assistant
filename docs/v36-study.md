@@ -919,6 +919,10 @@ stable and Alex asks for it.
 ## 7. Open questions for Alex (do not guess these)
 
 1. Which RAM variant is his Galaxy A15 5G — 6 GB or 8 GB? (Decides the phone LLM budget.)
+   **ANSWERED 30 Nov 2026 ~14:46 IST (confirmed by Alex himself): 6 GB RAM.**
+   Consequence: Qwen2.5-1.5B (~1 GB) fits; a 7B model and a true
+   on-device VLM are not viable on 6 GB. The 1.5B *is* the big model
+   here — plan budgets around it.
 2. Is he willing to run the wake word with a persistent notification and the battery cost
    that comes with it, or should tap-to-talk stay the default?
 3. Bank-SMS parsing: opt in? Which banks/UPI apps does he actually use?

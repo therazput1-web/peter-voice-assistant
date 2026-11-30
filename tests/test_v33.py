@@ -389,6 +389,14 @@ def test_hotword_detector_without_model(tmp_path):
 def test_hotword_train_save_and_load(tmp_path):
     pytest.importorskip("openwakeword")
     pytest.importorskip("sklearn")
+    # save_hotword_onnx writes the model with the `onnx` package —
+    # without it the save step cannot run. A half-broken `onnx`
+    # install raises AttributeError on import (ml_dtypes ABI), not
+    # ImportError, so the gate skips on both.
+    try:
+        import onnx  # noqa: F401
+    except (ImportError, AttributeError):
+        pytest.skip("the 'onnx' package is missing or unusable here")
     positives = [_sine_clip(440.0), _sine_clip(523.0), _sine_clip(392.0)]
     negatives = [_sine_clip(120.0), _sine_clip(180.0), _sine_clip(90.0)]
     weights = train_hotword_model(positives, negatives)

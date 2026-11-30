@@ -349,13 +349,19 @@ def convert(ctx, query):
     if parsed is not None:
         value, src, dst = parsed
         result = convert_units(value, src, dst)
-        if result is None:
-            ctx.say(ctx.t("convert_cannot", src=src, dst=dst))
+        if result is not None:
+            ctx.say(ctx.t("convert_result", value=f"{value:g}", src=src, result=f"{result:,.2f}", dst=dst))
             return
-        ctx.say(ctx.t("convert_result", value=f"{value:g}", src=src, result=f"{result:,.2f}", dst=dst))
-        return
+        # The unit pattern is loose ("100 usd to inr" parses as
+        # units) — when the pair is not convertible, fall through
+        # to the currency path below instead of giving up here.
+        # When that fails too, the "cannot convert" reply is said
+        # there, so unknown units keep their old message.
     currency = parse_currency_command(query)
     if currency is None:
+        if parsed is not None:
+            ctx.say(ctx.t("convert_cannot", src=parsed[1], dst=parsed[2]))
+            return
         ctx.say(ctx.t("convert_how"))
         return
     amount, src, dst = currency
@@ -364,7 +370,11 @@ def convert(ctx, query):
             f"https://open.er-api.com/v6/latest/{src}", timeout=10
         ) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-        text = format_currency(amount, src, dst, data.get("rates", {}), ctx.lang)
+        # An error payload is a dict without "rates"; a non-dict
+        # payload is not usable either — both mean "no rate", not a
+        # crash (format_currency handles the shape from here).
+        rates = data.get("rates") if isinstance(data, dict) else None
+        text = format_currency(amount, src, dst, rates, ctx.lang)
     except Exception:
         ctx.say(ctx.t("convert_unreachable"))
         return
@@ -461,7 +471,14 @@ def show_history(ctx, query):
     if not entries:
         ctx.say(ctx.t("history_empty"))
         return
-    lines = [f"{entry['time']}: {entry['command']}" for entry in entries]
+    lines = [
+        f"{entry.get('time', '?')}: {entry.get('command', '')}"
+        for entry in entries
+        if isinstance(entry, dict)
+    ]
+    if not lines:
+        ctx.say(ctx.t("history_empty"))
+        return
     ctx.say(ctx.t("history_list", items="; ".join(lines)))
 
 
@@ -1038,6 +1055,37 @@ def play(ctx, query):
     ctx.say(ctx.t("play_youtube", song=song))
 
 
+def _wiki_summary(topic: str, sentences: int = 2, timeout: float = 15) -> str | None:
+    """``wikipedia.summary`` with a hard timeout.
+
+    The ``wikipedia`` package issues its HTTP requests with no
+    timeout of its own, so a stalled lookup would hang Peter's
+    command loop forever. The call runs in a worker thread and is
+    abandoned after ``timeout`` seconds — the daemon thread may
+    finish in the background, but Peter moves on to the web fallback.
+    Returns None on timeout, on any error, or on an empty summary.
+    """
+    import threading
+
+    import wikipedia
+
+    box: dict = {}
+
+    def _run() -> None:
+        try:
+            box["text"] = wikipedia.summary(topic, sentences=sentences)
+        except Exception as exc:  # noqa: BLE001 - surfaced to the caller
+            box["error"] = exc
+
+    worker = threading.Thread(target=_run, daemon=True)
+    worker.start()
+    worker.join(timeout=timeout)
+    if worker.is_alive() or "error" in box:
+        return None
+    text = (box.get("text") or "").strip()
+    return text or None
+
+
 @command(["wikipedia", "who is", "what is"], "Look something up on Wikipedia")
 def wiki(ctx, query):
     topic = extract_topic(query, "wikipedia", "who is", "what is")
@@ -1047,14 +1095,19 @@ def wiki(ctx, query):
         return
     _note(ctx, topic=topic)
     try:
-        import wikipedia
+        import wikipedia  # noqa: F401 - presence check; summary runs via _wiki_summary
 
-        ctx.say(wikipedia.summary(topic, sentences=2))
-    except Exception:
-        # Wikipedia is not installed or found nothing — ask the web instead.
-        if hasattr(ctx, "_ask_web") and ctx._ask_web(query):
+        summary = _wiki_summary(topic, sentences=2)
+        if summary:
+            ctx.say(summary)
             return
-        ctx.say(ctx.t("wiki_not_found", topic=topic))
+    except Exception:
+        pass
+    # Wikipedia is not installed, found nothing, or timed out — ask
+    # the web instead.
+    if hasattr(ctx, "_ask_web") and ctx._ask_web(query):
+        return
+    ctx.say(ctx.t("wiki_not_found", topic=topic))
 
 
 @command(["weather"], "Current weather for a city (no API key needed)")
@@ -1188,6 +1241,8 @@ def public_ip(ctx, query):
         import requests
 
         ip = requests.get("https://api.ipify.org", timeout=5).text.strip()
+        if not ip:
+            raise ValueError("empty IP reply")
         ctx.say(ctx.t("ip_is", ip=ip))
     except Exception:
         ctx.say(ctx.t("ip_fail"))
@@ -2409,3 +2464,10 @@ def _battery_saver_command(ctx, query):
     else:
         state = getattr(ctx, "battery_saver", False)
         ctx.say(ctx.t("battery_saver_status", state="on" if state else "off"))
+
+
+# ------------------------------------------------------------- v3.8.0 (Worker E)
+# Extra small skills live in peter/extras.py; importing it registers
+# them into COMMANDS above (priority ones at the front, the rest
+# appended). No existing handler is touched.
+from . import extras  # noqa: F401,E402

@@ -122,6 +122,15 @@
         android:layout_marginTop="4dp"
         android:text="“Hey Peter” OFF — tap to turn on" />
 
+    <!-- Routine nudges (v3.8.0, APK v3): sync the patterns Peter
+         learned on-device and schedule a weekly nudge for each. -->
+    <Button
+        android:id="@+id/syncNudgesButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="Sync routine nudges" />
+
     <!-- Quick reminder (v2, exact alarm, survives reboot) -->
     <LinearLayout
         android:layout_width="match_parent"

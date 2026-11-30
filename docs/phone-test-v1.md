@@ -1,5 +1,12 @@
 # Phone test v1 — Peter APK on the Galaxy A15 5G (B1)
 
+> **Note (v3.8.0):** this checklist was written for APK v1. The
+> current APK is v3 — steps 1–6 still apply as written (the token,
+> the connection check and tap-to-talk work the same way), step 7
+> now covers the opt-in on-device wake word added in APK v2, and
+> the permissions the smoke suite checks are the nine-permission
+> v3 set, not the two-permission v1 set (see "Before you start").
+
 First run of the real Peter APK (v1, `com.peter.voiceassistant`) on
 Alex's phone. Do this once, in order, and write down what happens —
 do not skip ahead when something fails; the failure *is* the result.
@@ -14,7 +21,10 @@ do not skip ahead when something fails; the failure *is* the result.
   dashboard token (see step 2).
 - The APK was pre-checked in the VM before delivery
   (`scripts/apk_smoke.py`): package, launcher activity, permissions
-  (INTERNET + RECORD_AUDIO only), signature, zipalign. If the smoke
+  (INTERNET, RECORD_AUDIO, FOREGROUND_SERVICE,
+  FOREGROUND_SERVICE_MICROPHONE, SCHEDULE_EXACT_ALARM,
+  RECEIVE_BOOT_COMPLETED, POST_NOTIFICATIONS, RECEIVE_SMS, CAMERA),
+  signature, zipalign. If the smoke
   suite failed, the APK would not have been sent.
 
 ## Steps
@@ -26,8 +36,11 @@ do not skip ahead when something fails; the failure *is* the result.
   / "App not installed". Note the exact message.
 
 ### 2. Start Peter's dashboard + copy the token
-- In Termux, start Peter with the dashboard:
-  `python main.py --dashboard` (or the usual start command + flag).
+- In Termux, start Peter with the dashboard (from the `android/`
+  folder — `main.py` is the laptop launcher, it does not run in
+  Termux):
+  `cd ~/peter-voice-assistant/android && python peter_android.py --dashboard`
+  (or the usual start command + flag).
 - On the FIRST dashboard start, Peter prints a dashboard token
   once in the console (a long hex string). Copy it.
   - The token is also saved at `~/.peter/dashboard_token` (0600).
@@ -92,7 +105,7 @@ do not skip ahead when something fails; the failure *is* the result.
 - Slow first reply the very first time (the on-device model loads
   once; later replies are faster).
 - Voice check / speaker verification being unreliable (experimental
-  in v3.3.0, still experimental in v3.6.0 — the PIN is the real
+  in v3.3.0, still experimental in v3.8.0 — the PIN is the real
   protection for sensitive actions).
 - The app looking plain — v1 is a face, not a finished product.
 

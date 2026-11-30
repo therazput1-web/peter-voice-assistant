@@ -96,7 +96,14 @@ object AlarmScheduler {
             } else {
                 alarm.copy(triggerAtMillis = nextOccurrence(alarm))
             }
-            schedule(context, next)
+            if (NudgeScheduler.isNudgeAlarm(next)) {
+                // Routine nudge (v3.8.0): re-register through
+                // NudgeScheduler so the firing keeps the nudge flag —
+                // the plain alarm intent would fire it as a reminder.
+                NudgeScheduler.schedule(context, next)
+            } else {
+                schedule(context, next)
+            }
             count++
         }
         return count

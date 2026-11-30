@@ -900,7 +900,7 @@ def test_new_quiz_banks_load_and_validate():
     quiz_dir = os.path.join(REPO_ROOT, "quiz")
     for name in ("os", "datastructures"):
         bank = load_bank(name, quiz_dir)
-        assert len(bank) == 10, name
+        assert len(bank) == 50, name
         for entry in bank:
             assert entry["q"].strip()
             assert len(entry["options"]) == 4

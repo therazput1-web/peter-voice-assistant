@@ -274,8 +274,12 @@ def save_hotword_onnx(weights: dict, out_path: str) -> bool:
     try:
         import onnx
         from onnx import helper, numpy_helper
-    except ImportError:
-        log.warning("The 'onnx' package is not installed — cannot write the model.")
+    except (ImportError, AttributeError):
+        # AttributeError: a half-broken `onnx` install (e.g. an
+        # ml_dtypes wheel built for a newer numpy) raises on import
+        # instead of ImportError — it degrades the same way as a
+        # missing package: log honestly, never crash the caller.
+        log.warning("The 'onnx' package is not installed or unusable — cannot write the model.")
         return False
     try:
         coefs = [np.asarray(c, dtype=np.float32) for c in weights["coefs"]]

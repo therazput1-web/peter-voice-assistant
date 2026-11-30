@@ -352,18 +352,33 @@ class LocalLLM:
         grounding: str | None = None,
         history: list[dict] | None = None,
     ) -> tuple[str, dict] | None:
-        """Ask the model for ONE tool call (v3.7.0, Priority #2).
+        """Ask the model for ONE tool call (v3.7.0 single-tool, v3.8.0 multi-tool).
 
-        The model is asked with the allowlisted tool prompt at
-        temperature 0.0 (deterministic). The reply is parsed and
-        validated by :mod:`peter.function_calling`; returns
-        ``(action, cleaned_args)`` or None when the model did not
-        produce a valid tool call. The caller must still confirm
+        Two paths, by intent (see :mod:`peter.function_calling`):
+        - The six multi-tool tools (``MULTI_TOOL_TOOLS``): the model
+          is asked with the shipped 6-tool prompt
+          (:func:`build_multi_tool_prompt`, config F — 18/18
+          value-exact on the real Qwen2.5-1.5B at temp 0.0) and
+          chooses among the six itself; keyword routing does NOT
+          pre-select one. The answer is validated with
+          ``allowed=MULTI_TOOL_TOOLS``.
+        - ``remember`` / ``add_reminder``: single-tool-only
+          (keyword-routed, as in v3.7.0) — their free-text args are
+          what the model gets wrong in multi-tool prompts, so they
+          are never listed there.
+
+        The model is asked at temperature 0.0 (deterministic). The
+        reply is parsed and validated by
+        :mod:`peter.function_calling`; returns ``(action,
+        cleaned_args)`` or None when the model did not produce a
+        valid tool call. The caller must still confirm
         consequential calls with the user before executing — a valid
         call is not yet an authorised one.
         """
         from .function_calling import (
+            MULTI_TOOL_TOOLS,
             TOOL_PROMPTS,
+            build_multi_tool_prompt,
             parse_tool_call,
             tool_for_intent,
             validate_tool_call,
@@ -374,6 +389,33 @@ class LocalLLM:
         action_hint = tool_for_intent(prompt)
         if action_hint is None:
             return None
+        if action_hint in MULTI_TOOL_TOOLS:
+            # Multi-tool path (v3.8.0): the model chooses among the
+            # six; the keyword hint only decided that this request
+            # is a six-tool request, not which tool it is.
+            text = self.ask(
+                prompt,
+                system=build_multi_tool_prompt(),
+                max_tokens=120,
+                temperature=0.0,
+                grounding=grounding,
+                history=history,
+                # Tool-call JSON is validated by function_calling, not
+                # by the personal-fact guard (which would replace the
+                # JSON with a refusal for personal wordings like
+                # "remember my favourite colour").
+                guard_personal=False,
+            )
+            if not text:
+                return None
+            parsed = parse_tool_call(text)
+            action, cleaned, _error = validate_tool_call(
+                parsed, allowed=MULTI_TOOL_TOOLS
+            )
+            if action is None:
+                return None
+            return action, cleaned
+        # Single-tool path (v3.7.0, unchanged): remember / add_reminder.
         text = self.ask(
             prompt,
             system=TOOL_PROMPTS[action_hint],

@@ -153,7 +153,13 @@ def parse_currency_command(text: str) -> tuple[float, str, str] | None:
     match = _CURRENCY_RE.search(text.lower())
     if not match:
         return None
-    amount = float(match.group(1)) if match.group(1) else 1.0
+    try:
+        amount = float(match.group(1)) if match.group(1) else 1.0
+    except ValueError:
+        # "1.2.3" matches [\d.]+ but is not a number — not a
+        # conversion, so the caller says how to ask instead of
+        # crashing on the float.
+        return None
     src = _CURRENCY_ALIASES.get(match.group(2), match.group(2)).upper()
     dst = _CURRENCY_ALIASES.get(match.group(3), match.group(3)).upper()
     return amount, src, dst
@@ -163,10 +169,14 @@ def format_currency(amount: float, src: str, dst: str, rates: dict, lang: str = 
     """Format a conversion from an open.er-api.com rates dict.
 
     ``rates`` maps currency codes to their rate against the base (``src``).
-    Returns None when the target currency is missing.
+    Returns None when the target currency is missing, the rates are not
+    a dict (error payload), or the rate is not a number.
     """
-    rate = rates.get(dst.upper())
-    if rate is None:
+    if not isinstance(rates, dict):
+        return None
+    try:
+        rate = float(rates.get(dst.upper()))
+    except (TypeError, ValueError):
         return None
     converted = amount * rate
     if lang == "hi":
@@ -782,20 +792,33 @@ def parse_duckduckgo_response(data) -> str | None:
     """Pick an answer from a DuckDuckGo instant-answer reply."""
     if not isinstance(data, dict):
         return None
-    abstract = (data.get("AbstractText") or "").strip()
+
+    def _text(value) -> str:
+        # A reply can carry a number where text is expected;
+        # ``(value or "").strip()`` raises on that.
+        return value.strip() if isinstance(value, str) else ""
+
+    abstract = _text(data.get("AbstractText"))
     if abstract:
         return abstract
     for topic in data.get("RelatedTopics") or []:
         if isinstance(topic, dict):
-            text = (topic.get("Text") or "").strip()
+            text = _text(topic.get("Text"))
             if text:
                 return text
-            for sub in topic.get("Topics") or []:
-                text = (sub.get("Text") or "").strip()
+            subtopics = topic.get("Topics") or []
+            if not isinstance(subtopics, list):
+                continue
+            for sub in subtopics:
+                if not isinstance(sub, dict):
+                    continue
+                text = _text(sub.get("Text"))
                 if text:
                     return text
     for result in data.get("Results") or []:
-        text = (result.get("Text") or "").strip()
+        if not isinstance(result, dict):
+            continue
+        text = _text(result.get("Text"))
         if text:
             return text
     return None

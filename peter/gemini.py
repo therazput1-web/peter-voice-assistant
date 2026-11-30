@@ -83,7 +83,11 @@ def ask_gemini(
     try:
         candidates = data.get("candidates") or []
         parts = candidates[0]["content"]["parts"]
-        text = "".join(part.get("text", "") for part in parts).strip()
+        text = "".join(
+            part.get("text", "")
+            for part in parts
+            if isinstance(part, dict)
+        ).strip()
         return text or None
-    except (IndexError, KeyError, TypeError):
+    except (AttributeError, IndexError, KeyError, TypeError):
         return None

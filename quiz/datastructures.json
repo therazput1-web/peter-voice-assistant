@@ -1,1 +1,552 @@
-[{"answer":0,"explain":"An array stores elements in contiguous memory, so any element is reached by index in constant time.","options":["An array","A linked list","A stack","A queue"],"q":"Which data structure gives O(1) access by index?"},{"answer":1,"explain":"A stack is Last In First Out: the last item pushed is the first one popped.","options":["First In First Out","Last In First Out","Random access","Sorted order"],"q":"A stack follows which order?"},{"answer":2,"explain":"A queue is First In First Out: the first item added is the first one removed.","options":["A stack","A tree","A queue","A graph"],"q":"Which data structure is First In First Out (FIFO)?"},{"answer":3,"explain":"A linked list node holds data plus a pointer to the next node; insertion needs no shifting.","options":["It uses contiguous memory","It wastes no memory at all","It is always sorted","Each node points to the next node"],"q":"How is a singly linked list organised?"},{"answer":1,"explain":"Binary search needs a sorted array; it halves the search range each step, so it is O(log n).","options":["O(n)","O(log n)","O(n log n)","O(n^2)"],"q":"What is the time complexity of binary search on a sorted array?"},{"answer":0,"explain":"In a binary search tree, the left subtree holds smaller keys and the right subtree larger keys.","options":["Left subtree has smaller keys than the node","Left subtree has larger keys than the node","Both subtrees hold equal keys","The tree is always balanced"],"q":"In a binary search tree, what is true about the left subtree?"},{"answer":2,"explain":"Inorder traversal of a BST visits keys in sorted (ascending) order.","options":["Preorder","Postorder","Inorder","Level order"],"q":"Which traversal of a binary search tree gives keys in sorted order?"},{"answer":1,"explain":"A hash table maps a key to a bucket with a hash function; collisions are handled by chaining or open addressing.","options":["Sorting the keys first","A hash function mapping keys to buckets","A binary search","A linked list only"],"q":"How does a hash table find a value from its key?"},{"answer":3,"explain":"Quick sort picks a pivot, partitions around it, and recurses; average case is O(n log n).","options":["O(n)","O(n^2) always","O(log n)","O(n log n) on average"],"q":"What is the average time complexity of quick sort?"},{"answer":0,"explain":"A graph is a set of vertices connected by edges; a tree is a special connected acyclic graph.","options":["A set of vertices connected by edges","A sorted array","A stack of frames","A hash table"],"q":"What is a graph in data structures?"}]
+[
+{
+"answer": 0,
+"explain": "An array stores elements in contiguous memory, so any element is reached by index in constant time.",
+"options": [
+"An array",
+"A linked list",
+"A stack",
+"A queue"
+],
+"q": "Which data structure gives O(1) access by index?"
+},
+{
+"answer": 1,
+"explain": "A stack is Last In First Out: the last item pushed is the first one popped.",
+"options": [
+"First In First Out",
+"Last In First Out",
+"Random access",
+"Sorted order"
+],
+"q": "A stack follows which order?"
+},
+{
+"answer": 2,
+"explain": "A queue is First In First Out: the first item added is the first one removed.",
+"options": [
+"A stack",
+"A tree",
+"A queue",
+"A graph"
+],
+"q": "Which data structure is First In First Out (FIFO)?"
+},
+{
+"answer": 3,
+"explain": "A linked list node holds data plus a pointer to the next node; insertion needs no shifting.",
+"options": [
+"It uses contiguous memory",
+"It wastes no memory at all",
+"It is always sorted",
+"Each node points to the next node"
+],
+"q": "How is a singly linked list organised?"
+},
+{
+"answer": 1,
+"explain": "Binary search needs a sorted array; it halves the search range each step, so it is O(log n).",
+"options": [
+"O(n)",
+"O(log n)",
+"O(n log n)",
+"O(n^2)"
+],
+"q": "What is the time complexity of binary search on a sorted array?"
+},
+{
+"answer": 0,
+"explain": "In a binary search tree, the left subtree holds smaller keys and the right subtree larger keys.",
+"options": [
+"Left subtree has smaller keys than the node",
+"Left subtree has larger keys than the node",
+"Both subtrees hold equal keys",
+"The tree is always balanced"
+],
+"q": "In a binary search tree, what is true about the left subtree?"
+},
+{
+"answer": 2,
+"explain": "Inorder traversal of a BST visits keys in sorted (ascending) order.",
+"options": [
+"Preorder",
+"Postorder",
+"Inorder",
+"Level order"
+],
+"q": "Which traversal of a binary search tree gives keys in sorted order?"
+},
+{
+"answer": 1,
+"explain": "A hash table maps a key to a bucket with a hash function; collisions are handled by chaining or open addressing.",
+"options": [
+"Sorting the keys first",
+"A hash function mapping keys to buckets",
+"A binary search",
+"A linked list only"
+],
+"q": "How does a hash table find a value from its key?"
+},
+{
+"answer": 3,
+"explain": "Quick sort picks a pivot, partitions around it, and recurses; average case is O(n log n).",
+"options": [
+"O(n)",
+"O(n^2) always",
+"O(log n)",
+"O(n log n) on average"
+],
+"q": "What is the average time complexity of quick sort?"
+},
+{
+"answer": 0,
+"explain": "A graph is a set of vertices connected by edges; a tree is a special connected acyclic graph.",
+"options": [
+"A set of vertices connected by edges",
+"A sorted array",
+"A stack of frames",
+"A hash table"
+],
+"q": "What is a graph in data structures?"
+},
+{
+"q": "What is the difference between a linear and a non-linear data structure?",
+"options": [
+"Linear stores data in a sequence, non-linear stores it hierarchically or in a network",
+"Linear is always faster",
+"Non-linear stores only numbers",
+"There is no difference"
+],
+"answer": 0,
+"explain": "Linear structures (array, list, stack, queue) store data in sequence; non-linear ones (tree, graph) store it hierarchically or as a network."
+},
+{
+"q": "What is the time complexity of inserting an element in the middle of an array?",
+"options": [
+"O(1)",
+"O(log n)",
+"O(n)",
+"O(n^2)"
+],
+"answer": 2,
+"explain": "Inserting in the middle of an array shifts later elements, so it takes O(n) time."
+},
+{
+"q": "What is a doubly linked list?",
+"options": [
+"A list where each node points only to the next node",
+"A list where each node has pointers to both the next and the previous node",
+"A list with two heads",
+"A list that is always sorted"
+],
+"answer": 1,
+"explain": "In a doubly linked list each node holds pointers to both its next and its previous node."
+},
+{
+"q": "What is a circular linked list?",
+"options": [
+"A list that is always sorted",
+"A list where the last node points back to the first node",
+"A list with no head",
+"A list of circles"
+],
+"answer": 1,
+"explain": "In a circular linked list the last node's next pointer points back to the first node."
+},
+{
+"q": "What are the main operations on a stack?",
+"options": [
+"Enqueue and dequeue",
+"Push and pop",
+"Insert and sort",
+"Add and search"
+],
+"answer": 1,
+"explain": "Push adds an element to the top of a stack and pop removes the top element."
+},
+{
+"q": "What is stack overflow?",
+"options": [
+"Trying to pop from an empty stack",
+"Trying to push onto a full stack",
+"Sorting a stack",
+"Deleting a stack"
+],
+"answer": 1,
+"explain": "Stack overflow happens when you try to push onto a stack that is already full."
+},
+{
+"q": "What is stack underflow?",
+"options": [
+"Trying to push onto a full stack",
+"Trying to pop from an empty stack",
+"A stack that is too slow",
+"A stack with one element"
+],
+"answer": 1,
+"explain": "Stack underflow happens when you try to pop from an empty stack."
+},
+{
+"q": "Which of these is a real use of a stack?",
+"options": [
+"Finding the shortest path",
+"Function call management and undo operations",
+"Sorting a database",
+"Storing images"
+],
+"answer": 1,
+"explain": "Stacks manage function calls and support undo, because the most recent item is handled first."
+},
+{
+"q": "What are the main operations on a queue?",
+"options": [
+"Push and pop",
+"Enqueue and dequeue",
+"Insert and delete at any position",
+"Sort and search"
+],
+"answer": 1,
+"explain": "Enqueue adds an element to the rear of a queue and dequeue removes from the front."
+},
+{
+"q": "What is a circular queue?",
+"options": [
+"A queue that is always full",
+"A queue where the rear wraps around to the front to reuse empty space",
+"A queue with no front",
+"A queue that sorts its elements"
+],
+"answer": 1,
+"explain": "A circular queue wraps the rear around to the front so freed space at the start can be reused."
+},
+{
+"q": "What is a priority queue?",
+"options": [
+"A queue where elements leave in arrival order",
+"A queue where the highest-priority element leaves first",
+"A queue that is always empty",
+"A queue with one element"
+],
+"answer": 1,
+"explain": "In a priority queue the element with the highest priority is removed first, not the oldest."
+},
+{
+"q": "What is a deque?",
+"options": [
+"A stack",
+"A double-ended queue where elements can be added or removed at both ends",
+"A tree",
+"A graph"
+],
+"answer": 1,
+"explain": "A deque allows insertion and deletion at both the front and the rear."
+},
+{
+"q": "In a tree, what is a leaf node?",
+"options": [
+"The top node",
+"A node with no children",
+"A node with two children",
+"The root's parent"
+],
+"answer": 1,
+"explain": "A leaf node is a node with no children."
+},
+{
+"q": "What is the root of a tree?",
+"options": [
+"The last node",
+"The topmost node with no parent",
+"A leaf node",
+"The deepest node"
+],
+"answer": 1,
+"explain": "The root is the topmost node of a tree; it has no parent."
+},
+{
+"q": "What is a binary tree?",
+"options": [
+"A tree where each node has at most two children",
+"A tree with exactly two nodes",
+"A tree that is always sorted",
+"A tree with no leaves"
+],
+"answer": 0,
+"explain": "In a binary tree each node has at most two children, left and right."
+},
+{
+"q": "What is the order of nodes visited in a preorder traversal?",
+"options": [
+"Left, root, right",
+"Root, left, right",
+"Left, right, root",
+"Right, left, root"
+],
+"answer": 1,
+"explain": "Preorder visits the root first, then the left subtree, then the right subtree."
+},
+{
+"q": "What is the order of nodes visited in a postorder traversal?",
+"options": [
+"Root, left, right",
+"Left, root, right",
+"Left, right, root",
+"Right, root, left"
+],
+"answer": 2,
+"explain": "Postorder visits the left subtree, then the right subtree, then the root."
+},
+{
+"q": "What is a level order traversal?",
+"options": [
+"Visiting nodes level by level from top to bottom",
+"Visiting nodes from leaves to root",
+"Visiting nodes in sorted order",
+"Visiting nodes right to left only"
+],
+"answer": 0,
+"explain": "Level order (breadth-first) visits nodes level by level, top to bottom."
+},
+{
+"q": "What is an AVL tree?",
+"options": [
+"A tree that is never balanced",
+"A self-balancing binary search tree where the height difference is at most 1",
+"A tree with no root",
+"A tree that stores only numbers"
+],
+"answer": 1,
+"explain": "An AVL tree is a self-balancing BST where the heights of the two subtrees of any node differ by at most 1."
+},
+{
+"q": "In a max heap, which element is at the root?",
+"options": [
+"The smallest element",
+"The largest element",
+"The middle element",
+"A random element"
+],
+"answer": 1,
+"explain": "In a max heap the largest element is always at the root."
+},
+{
+"q": "In a min heap, which element is at the root?",
+"options": [
+"The largest element",
+"The smallest element",
+"The last element",
+"The middle element"
+],
+"answer": 1,
+"explain": "In a min heap the smallest element is always at the root."
+},
+{
+"q": "What is a hash collision?",
+"options": [
+"Two different keys mapping to the same bucket",
+"A hash function with no output",
+"Two identical keys",
+"A full hash table"
+],
+"answer": 0,
+"explain": "A collision happens when two different keys hash to the same bucket."
+},
+{
+"q": "What is chaining in hashing?",
+"options": [
+"Sorting the keys",
+"Storing colliding keys in a linked list at the same bucket",
+"Deleting colliding keys",
+"Rehashing every key"
+],
+"answer": 1,
+"explain": "Chaining handles collisions by storing all keys that hash to a bucket in a linked list there."
+},
+{
+"q": "What is linear probing?",
+"options": [
+"Searching a sorted array",
+"On collision, checking the next free slot in order",
+"Sorting the hash table",
+"Deleting the colliding key"
+],
+"answer": 1,
+"explain": "Linear probing resolves a collision by checking the next slots in order until a free one is found."
+},
+{
+"q": "What is the difference between a directed and an undirected graph?",
+"options": [
+"Directed edges have a direction, undirected edges do not",
+"Directed graphs have no vertices",
+"Undirected graphs have no edges",
+"They are the same"
+],
+"answer": 0,
+"explain": "In a directed graph edges point one way; in an undirected graph edges go both ways."
+},
+{
+"q": "Which data structure does breadth-first search (BFS) use?",
+"options": [
+"A stack",
+"A queue",
+"A heap",
+"A linked list"
+],
+"answer": 1,
+"explain": "BFS uses a queue so nodes are visited level by level."
+},
+{
+"q": "Which data structure does depth-first search (DFS) use?",
+"options": [
+"A queue",
+"A stack",
+"A heap",
+"An array"
+],
+"answer": 1,
+"explain": "DFS uses a stack (or recursion) so it goes deep along one path before backtracking."
+},
+{
+"q": "What does BFS find in an unweighted graph?",
+"options": [
+"The longest path",
+"The shortest path from the start node",
+"The heaviest edge",
+"A cycle only"
+],
+"answer": 1,
+"explain": "BFS explores level by level, so the first time it reaches a node is by the shortest path."
+},
+{
+"q": "What is an adjacency matrix?",
+"options": [
+"A list of edges only",
+"A table where entry [i][j] shows whether there is an edge between vertices i and j",
+"A sorted list of vertices",
+"A tree"
+],
+"answer": 1,
+"explain": "An adjacency matrix is a table where entry [i][j] records whether vertices i and j are connected."
+},
+{
+"q": "What is a weighted graph?",
+"options": [
+"A graph with no edges",
+"A graph where each edge has a cost or weight",
+"A graph with one vertex",
+"A graph that is always a tree"
+],
+"answer": 1,
+"explain": "In a weighted graph every edge carries a weight, such as a distance or cost."
+},
+{
+"q": "What is the average time complexity of bubble sort?",
+"options": [
+"O(n)",
+"O(n log n)",
+"O(n^2)",
+"O(log n)"
+],
+"answer": 2,
+"explain": "Bubble sort compares adjacent elements and averages O(n^2) time."
+},
+{
+"q": "What is the time complexity of merge sort?",
+"options": [
+"O(n)",
+"O(n log n)",
+"O(n^2)",
+"O(log n)"
+],
+"answer": 1,
+"explain": "Merge sort divides the array in half and merges the sorted halves, giving O(n log n) in all cases."
+},
+{
+"q": "What is the time complexity of linear search?",
+"options": [
+"O(1)",
+"O(log n)",
+"O(n)",
+"O(n log n)"
+],
+"answer": 2,
+"explain": "Linear search checks elements one by one, so in the worst case it takes O(n) time."
+},
+{
+"q": "What is the worst-case time complexity of insertion sort?",
+"options": [
+"O(n)",
+"O(n log n)",
+"O(n^2)",
+"O(1)"
+],
+"answer": 2,
+"explain": "Insertion sort is O(n^2) in the worst case, though it is O(n) on an already sorted array."
+},
+{
+"q": "What is the base case in recursion?",
+"options": [
+"The largest input",
+"The condition that stops the recursion",
+"The first function call",
+"An error case"
+],
+"answer": 1,
+"explain": "The base case is the stopping condition; without it recursion would never end."
+},
+{
+"q": "What is an abstract data type (ADT)?",
+"options": [
+"A data type defined by its operations, not its implementation",
+"A built-in data type only",
+"A type with no operations",
+"A file format"
+],
+"answer": 0,
+"explain": "An ADT is defined by what operations it supports, not by how it is implemented."
+},
+{
+"q": "Which sorting algorithm is stable and uses divide and conquer?",
+"options": [
+"Quick sort",
+"Merge sort",
+"Heap sort",
+"Selection sort"
+],
+"answer": 1,
+"explain": "Merge sort is stable and divides the array into halves, sorts them and merges them."
+},
+{
+"q": "What is the space complexity of an algorithm?",
+"options": [
+"How long it takes to run",
+"How much extra memory it uses",
+"How many lines of code it has",
+"How many inputs it takes"
+],
+"answer": 1,
+"explain": "Space complexity measures the extra memory an algorithm needs as the input grows."
+},
+{
+"q": "What is a spanning tree of a graph?",
+"options": [
+"A tree that includes every vertex of the graph with no cycles",
+"A tree with one vertex",
+"A graph with a cycle",
+"A sorted tree"
+],
+"answer": 0,
+"explain": "A spanning tree connects all vertices of a graph with the minimum number of edges and no cycles."
+},
+{
+"q": "What is the time complexity of searching in a balanced binary search tree on average?",
+"options": [
+"O(n)",
+"O(log n)",
+"O(n log n)",
+"O(1)"
+],
+"answer": 1,
+"explain": "A balanced BST halves the search space at each step, so search averages O(log n)."
+}
+]

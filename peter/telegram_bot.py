@@ -101,40 +101,67 @@ class TelegramBridge:
             {"offset": self.offset, "timeout": timeout,
              "allowed_updates": ["message"]},
         )
-        if not result or not result.get("ok"):
+        if not isinstance(result, dict) or not result.get("ok"):
+            return 0
+        updates = result.get("result") or []
+        if not isinstance(updates, list):
             return 0
         handled = 0
-        for update in result.get("result") or []:
-            self.offset = int(update.get("update_id", 0)) + 1
-            message = update.get("message") or {}
-            chat = message.get("chat") or {}
-            chat_id = chat.get("id")
-            if chat_id is None:
-                continue
-            if "voice" in message or "audio" in message:
-                self.send_message(
-                    chat_id,
-                    "Voice notes abhi supported nahi hain — text likh ke bhejo.",
-                )
-                handled += 1
-                continue
-            text = (message.get("text") or "").strip()
-            if not text:
-                continue
+        for update in updates:
+            # One malformed update must never kill the polling loop:
+            # skip it and keep answering the rest.
             try:
-                reply = self.handler(text)
+                handled += self._handle_update(update)
             except Exception:
-                log.exception("Telegram handler failed.")
-                reply = None
-            if reply:
-                self.send_message(chat_id, reply)
-            handled += 1
+                log.exception("Telegram update failed; skipping it.")
         return handled
 
+    def _handle_update(self, update) -> int:
+        """Answer one update. Returns 1 when a message was handled."""
+        if not isinstance(update, dict):
+            return 0
+        self.offset = int(update.get("update_id", 0)) + 1
+        message = update.get("message") or {}
+        if not isinstance(message, dict):
+            return 0
+        chat = message.get("chat") or {}
+        chat_id = chat.get("id") if isinstance(chat, dict) else None
+        if chat_id is None:
+            return 0
+        if "voice" in message or "audio" in message:
+            self.send_message(
+                chat_id,
+                "Voice notes abhi supported nahi hain — text likh ke bhejo.",
+            )
+            return 1
+        text = (message.get("text") or "").strip()
+        if not text:
+            return 0
+        try:
+            reply = self.handler(text)
+        except Exception:
+            log.exception("Telegram handler failed.")
+            reply = None
+        if reply:
+            self.send_message(chat_id, reply)
+        return 1
+
     def run(self) -> None:
-        """Poll until :meth:`stop` is called."""
+        """Poll until :meth:`stop` is called.
+
+        A failed poll never kills the bridge: it waits briefly
+        (interruptible by :meth:`stop`) and polls again, instead of
+        spinning a tight loop that hammers Telegram while the
+        network is down.
+        """
         while not self._stop.is_set():
-            self.poll_once()
+            try:
+                handled = self.poll_once()
+            except Exception:
+                log.exception("Telegram poll failed; retrying.")
+                handled = 0
+            if handled == 0:
+                self._stop.wait(2)
 
     def stop(self) -> None:
         """Stop the polling loop."""

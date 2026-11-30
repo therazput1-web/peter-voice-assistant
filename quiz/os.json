@@ -1,1 +1,552 @@
-[{"answer":1,"explain":"The operating system manages hardware and provides services to programs.","options":["A web browser","System software that manages hardware and programs","A programming language","A database"],"q":"What is an operating system?"},{"answer":0,"explain":"The kernel is the core of the OS; it runs in privileged mode and controls hardware.","options":["The core of the operating system that controls hardware","A user application","A device driver for printers only","A file format"],"q":"What is the kernel?"},{"answer":2,"explain":"A process is a program in execution, with its own memory and state.","options":["A file on the disk","A folder in the system","A program in execution","A network cable"],"q":"What is a process?"},{"answer":1,"explain":"FCFS serves processes in the order they arrive; it is simple but can cause the convoy effect.","options":["Shortest Job First","First Come First Served","Round Robin","Priority scheduling"],"q":"Which CPU scheduling algorithm serves processes in arrival order?"},{"answer":3,"explain":"Deadlock needs mutual exclusion, hold and wait, no preemption, and circular wait — all four together.","options":["Mutual exclusion only","Hold and wait only","Circular wait only","All four conditions together"],"q":"Which conditions must ALL hold for a deadlock?"},{"answer":0,"explain":"Paging divides memory into fixed-size pages and frames; there is no external fragmentation.","options":["Paging","Segmentation","Swapping","Contiguous allocation"],"q":"Which memory scheme divides memory into fixed-size pages?"},{"answer":2,"explain":"A semaphore is a signalling variable used to control access to a shared resource.","options":["A type of file","A scheduling queue","A synchronisation variable for shared resources","A disk partition"],"q":"What is a semaphore used for?"},{"answer":1,"explain":"Thrashing is when the system spends more time paging than executing, and throughput collapses.","options":["A virus attack","Excessive paging that kills throughput","A disk crash","A full CPU cache"],"q":"What is thrashing?"},{"answer":0,"explain":"A system call is how a program asks the operating system kernel to do something, like open a file.","options":["A request from a program to the OS kernel","A phone call to support","A library function only","A boot command"],"q":"What is a system call?"},{"answer":2,"explain":"The banker’s algorithm checks whether granting a resource request leaves the system in a safe state.","options":["To format a disk","To schedule the CPU","To avoid deadlock by checking safe states","To compress files"],"q":"What does the banker’s algorithm do?"}]
+[
+{
+"answer": 1,
+"explain": "The operating system manages hardware and provides services to programs.",
+"options": [
+"A web browser",
+"System software that manages hardware and programs",
+"A programming language",
+"A database"
+],
+"q": "What is an operating system?"
+},
+{
+"answer": 0,
+"explain": "The kernel is the core of the OS; it runs in privileged mode and controls hardware.",
+"options": [
+"The core of the operating system that controls hardware",
+"A user application",
+"A device driver for printers only",
+"A file format"
+],
+"q": "What is the kernel?"
+},
+{
+"answer": 2,
+"explain": "A process is a program in execution, with its own memory and state.",
+"options": [
+"A file on the disk",
+"A folder in the system",
+"A program in execution",
+"A network cable"
+],
+"q": "What is a process?"
+},
+{
+"answer": 1,
+"explain": "FCFS serves processes in the order they arrive; it is simple but can cause the convoy effect.",
+"options": [
+"Shortest Job First",
+"First Come First Served",
+"Round Robin",
+"Priority scheduling"
+],
+"q": "Which CPU scheduling algorithm serves processes in arrival order?"
+},
+{
+"answer": 3,
+"explain": "Deadlock needs mutual exclusion, hold and wait, no preemption, and circular wait — all four together.",
+"options": [
+"Mutual exclusion only",
+"Hold and wait only",
+"Circular wait only",
+"All four conditions together"
+],
+"q": "Which conditions must ALL hold for a deadlock?"
+},
+{
+"answer": 0,
+"explain": "Paging divides memory into fixed-size pages and frames; there is no external fragmentation.",
+"options": [
+"Paging",
+"Segmentation",
+"Swapping",
+"Contiguous allocation"
+],
+"q": "Which memory scheme divides memory into fixed-size pages?"
+},
+{
+"answer": 2,
+"explain": "A semaphore is a signalling variable used to control access to a shared resource.",
+"options": [
+"A type of file",
+"A scheduling queue",
+"A synchronisation variable for shared resources",
+"A disk partition"
+],
+"q": "What is a semaphore used for?"
+},
+{
+"answer": 1,
+"explain": "Thrashing is when the system spends more time paging than executing, and throughput collapses.",
+"options": [
+"A virus attack",
+"Excessive paging that kills throughput",
+"A disk crash",
+"A full CPU cache"
+],
+"q": "What is thrashing?"
+},
+{
+"answer": 0,
+"explain": "A system call is how a program asks the operating system kernel to do something, like open a file.",
+"options": [
+"A request from a program to the OS kernel",
+"A phone call to support",
+"A library function only",
+"A boot command"
+],
+"q": "What is a system call?"
+},
+{
+"answer": 2,
+"explain": "The banker’s algorithm checks whether granting a resource request leaves the system in a safe state.",
+"options": [
+"To format a disk",
+"To schedule the CPU",
+"To avoid deadlock by checking safe states",
+"To compress files"
+],
+"q": "What does the banker’s algorithm do?"
+},
+{
+"q": "Which scheduling algorithm picks the shortest job first?",
+"options": [
+"FCFS",
+"Shortest Job First",
+"Round Robin",
+"Priority scheduling"
+],
+"answer": 1,
+"explain": "Shortest Job First picks the job with the smallest burst time, minimising average waiting time."
+},
+{
+"q": "Which scheduling algorithm gives each process a fixed time slice?",
+"options": [
+"FCFS",
+"SJF",
+"Round Robin",
+"Priority scheduling"
+],
+"answer": 2,
+"explain": "Round Robin gives each process a fixed time quantum in turn."
+},
+{
+"q": "What is preemptive scheduling?",
+"options": [
+"A process runs until it finishes",
+"The OS can interrupt a running process to give the CPU to another",
+"Only one process runs ever",
+"Scheduling is done by the user"
+],
+"answer": 1,
+"explain": "In preemptive scheduling the OS can take the CPU away from a running process."
+},
+{
+"q": "What is a context switch?",
+"options": [
+"Changing the user",
+"Saving one process state and loading another so the CPU can switch processes",
+"Rebooting the system",
+"Changing the file system"
+],
+"answer": 1,
+"explain": "A context switch saves the state of one process and loads another."
+},
+{
+"q": "How does a thread differ from a process?",
+"options": [
+"A thread has its own memory, a process does not",
+"A thread shares memory with other threads of the same process and is lighter",
+"Threads cannot run at all",
+"Processes share memory, threads do not"
+],
+"answer": 1,
+"explain": "Threads of one process share its memory and are lighter to create and switch than processes."
+},
+{
+"q": "What is starvation in scheduling?",
+"options": [
+"A process never gets the CPU because higher-priority processes keep arriving",
+"The CPU runs out of power",
+"A process uses too much memory",
+"The disk is full"
+],
+"answer": 0,
+"explain": "Starvation is when a low-priority process waits indefinitely because higher-priority work keeps arriving."
+},
+{
+"q": "What is a critical section?",
+"options": [
+"The boot code",
+"A part of a program that accesses shared resources and must run by one process at a time",
+"A corrupted file",
+"The kernel only"
+],
+"answer": 1,
+"explain": "A critical section accesses shared data, so only one process may be in it at a time."
+},
+{
+"q": "What is mutual exclusion?",
+"options": [
+"Only one process can be in its critical section at a time",
+"All processes run together",
+"Memory is shared freely",
+"Files are deleted"
+],
+"answer": 0,
+"explain": "Mutual exclusion means only one process at a time may enter a critical section."
+},
+{
+"q": "What is a race condition?",
+"options": [
+"Two processes racing to finish first",
+"The result depends on the order in which processes access shared data",
+"A fast CPU",
+"A disk error"
+],
+"answer": 1,
+"explain": "A race condition is when the outcome depends on the timing of processes sharing data."
+},
+{
+"q": "How does a mutex differ from a counting semaphore?",
+"options": [
+"A mutex is only for files",
+"A mutex allows only one holder at a time and is owned by a process",
+"A mutex allows many holders",
+"They are identical"
+],
+"answer": 1,
+"explain": "A mutex is a binary lock owned by the process holding it; a counting semaphore can allow several holders."
+},
+{
+"q": "What is virtual memory?",
+"options": [
+"RAM only",
+"Using disk space as an extension of RAM so programs can use more memory than is installed",
+"A virtual machine only",
+"Cache memory"
+],
+"answer": 1,
+"explain": "Virtual memory uses disk space to let programs use more memory than the physical RAM."
+},
+{
+"q": "What is a page fault?",
+"options": [
+"A corrupted page",
+"A program tries to access a page that is not in memory",
+"A disk failure",
+"A wrong file name"
+],
+"answer": 1,
+"explain": "A page fault occurs when a referenced page is not currently in main memory."
+},
+{
+"q": "What is demand paging?",
+"options": [
+"Loading all pages at start",
+"Loading a page into memory only when it is needed",
+"Deleting pages",
+"Copying pages to disk always"
+],
+"answer": 1,
+"explain": "Demand paging loads a page into memory only when it is referenced."
+},
+{
+"q": "Which page replacement algorithm replaces the least recently used page?",
+"options": [
+"FIFO",
+"LRU",
+"Optimal",
+"Random"
+],
+"answer": 1,
+"explain": "LRU replaces the page that has not been used for the longest time."
+},
+{
+"q": "What is Belady's anomaly?",
+"options": [
+"More frames always help",
+"With FIFO, giving more frames can increase page faults",
+"LRU always fails",
+"Pages are never replaced"
+],
+"answer": 1,
+"explain": "Belady's anomaly is when FIFO page replacement gives more page faults with more frames."
+},
+{
+"q": "What is internal fragmentation?",
+"options": [
+"Free memory scattered between blocks",
+"Wasted space inside an allocated block",
+"A corrupted disk",
+"A page fault"
+],
+"answer": 1,
+"explain": "Internal fragmentation is unused space inside an allocated block."
+},
+{
+"q": "What is external fragmentation?",
+"options": [
+"Wasted space inside a block",
+"Free memory split into small pieces between allocated blocks",
+"A virus",
+"A disk crash"
+],
+"answer": 1,
+"explain": "External fragmentation is free memory broken into small pieces scattered between allocated blocks."
+},
+{
+"q": "How does segmentation differ from paging?",
+"options": [
+"Segmentation uses fixed-size blocks, paging uses variable sizes",
+"Segmentation divides memory into variable-size logical units, paging into fixed-size pages",
+"They are the same",
+"Segmentation needs no memory"
+],
+"answer": 1,
+"explain": "Segmentation splits memory into variable-size logical segments; paging uses fixed-size pages."
+},
+{
+"q": "What is swapping?",
+"options": [
+"Changing the CPU",
+"Moving a whole process between main memory and disk",
+"Deleting a file",
+"Copying a folder"
+],
+"answer": 1,
+"explain": "Swapping moves a whole process out to disk and back to free main memory."
+},
+{
+"q": "What is a PCB?",
+"options": [
+"A printed circuit board",
+"A Process Control Block storing information about a process",
+"A file format",
+"A network cable"
+],
+"answer": 1,
+"explain": "The Process Control Block stores a process's state, registers, scheduling and memory information."
+},
+{
+"q": "Which of these is a process state?",
+"options": [
+"Ready",
+"Sleeping forever",
+"Deleted",
+"Hidden"
+],
+"answer": 0,
+"explain": "Process states include new, ready, running, waiting and terminated."
+},
+{
+"q": "What does fork() do in Unix?",
+"options": [
+"Deletes a process",
+"Creates a new child process",
+"Kills the parent",
+"Opens a file"
+],
+"answer": 1,
+"explain": "fork() creates a new child process that is a copy of the calling process."
+},
+{
+"q": "What is a zombie process?",
+"options": [
+"A process that never starts",
+"A terminated process whose parent has not yet collected its exit status",
+"A virus process",
+"A process with no memory"
+],
+"answer": 1,
+"explain": "A zombie has finished but its entry remains until the parent reads its exit status."
+},
+{
+"q": "What is an orphan process?",
+"options": [
+"A process with no parent because its parent terminated",
+"A process that never runs",
+"A process with no memory",
+"A zombie process"
+],
+"answer": 0,
+"explain": "An orphan process is one whose parent has terminated; it is usually adopted by init."
+},
+{
+"q": "What is the shell?",
+"options": [
+"The core of the OS",
+"The command interface between the user and the kernel",
+"A hardware part",
+"A file system"
+],
+"answer": 1,
+"explain": "The shell is the interface that lets the user run commands and programs on the kernel."
+},
+{
+"q": "What is an interrupt?",
+"options": [
+"A user error",
+"A signal that pauses the CPU to handle an event",
+"A virus",
+"A file deletion"
+],
+"answer": 1,
+"explain": "An interrupt is a signal that makes the CPU pause current work to handle an event."
+},
+{
+"q": "What does DMA do?",
+"options": [
+"Lets devices transfer data to memory without the CPU",
+"Deletes memory",
+"Speeds up the CPU clock",
+"Encrypts data"
+],
+"answer": 0,
+"explain": "Direct Memory Access lets a device move data to and from memory without constant CPU involvement."
+},
+{
+"q": "What is spooling?",
+"options": [
+"Deleting print jobs",
+"Holding jobs in a queue so a slow device can process them while the CPU does other work",
+"Formatting a disk",
+"Compressing files"
+],
+"answer": 1,
+"explain": "Spooling queues jobs (for example print jobs) so the CPU is not blocked waiting for a slow device."
+},
+{
+"q": "Which disk scheduling algorithm serves requests in arrival order?",
+"options": [
+"SSTF",
+"SCAN",
+"FCFS",
+"C-SCAN"
+],
+"answer": 2,
+"explain": "FCFS disk scheduling serves requests in the order they arrive."
+},
+{
+"q": "Which disk scheduling algorithm picks the request nearest the current head position?",
+"options": [
+"FCFS",
+"SSTF",
+"SCAN",
+"C-SCAN"
+],
+"answer": 1,
+"explain": "SSTF (Shortest Seek Time First) picks the pending request closest to the disk head."
+},
+{
+"q": "What is the purpose of a file system?",
+"options": [
+"To run programs faster",
+"To organise, store and retrieve files on disk",
+"To connect to the internet",
+"To manage the CPU"
+],
+"answer": 1,
+"explain": "A file system organises how files are stored, named and retrieved on disk."
+},
+{
+"q": "What is a bootstrap loader?",
+"options": [
+"A program that loads the OS when the computer starts",
+"A file manager",
+"A virus scanner",
+"A text editor"
+],
+"answer": 0,
+"explain": "The bootstrap loader runs at start-up and loads the operating system into memory."
+},
+{
+"q": "What is multiprogramming?",
+"options": [
+"Running one program at a time",
+"Keeping several programs in memory so the CPU stays busy",
+"Running programs on many computers",
+"Writing many programs"
+],
+"answer": 1,
+"explain": "Multiprogramming keeps several programs in memory so the CPU can switch to another when one waits."
+},
+{
+"q": "What is deadlock avoidance?",
+"options": [
+"Ignoring deadlock",
+"Granting resources only if the system stays in a safe state",
+"Killing all processes",
+"Restarting the computer"
+],
+"answer": 1,
+"explain": "Deadlock avoidance grants a request only when the resulting state is safe."
+},
+{
+"q": "What does aging do in scheduling?",
+"options": [
+"Slows the CPU",
+"Gradually raises the priority of a waiting process to prevent starvation",
+"Deletes old processes",
+"Lowers all priorities"
+],
+"answer": 1,
+"explain": "Aging slowly increases the priority of a process that has waited long, preventing starvation."
+},
+{
+"q": "Which of these is an example of a real-time operating system use?",
+"options": [
+"A word processor",
+"An airbag control system",
+"A video player",
+"A web browser"
+],
+"answer": 1,
+"explain": "Real-time systems such as airbag controllers must respond within strict time limits."
+},
+{
+"q": "What is the main job of the memory management unit?",
+"options": [
+"To store files",
+"To translate logical addresses to physical addresses",
+"To schedule the CPU",
+"To print documents"
+],
+"answer": 1,
+"explain": "The MMU translates the logical addresses a program uses into physical addresses in RAM."
+},
+{
+"q": "What is a system program?",
+"options": [
+"A user game",
+"A program that provides a convenient environment for program development and execution",
+"A virus",
+"A hardware driver only"
+],
+"answer": 1,
+"explain": "System programs provide services such as file manipulation and program loading."
+},
+{
+"q": "Which scheduling algorithm can cause the convoy effect?",
+"options": [
+"Round Robin",
+"FCFS",
+"SJF",
+"Priority"
+],
+"answer": 1,
+"explain": "In FCFS a long process at the front delays all short processes behind it — the convoy effect."
+},
+{
+"q": "What is a device driver?",
+"options": [
+"A user application",
+"Software that lets the OS communicate with a hardware device",
+"A file system",
+"A network protocol"
+],
+"answer": 1,
+"explain": "A device driver is software that lets the operating system control a specific hardware device."
+}
+]

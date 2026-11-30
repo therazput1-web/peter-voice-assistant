@@ -19,6 +19,17 @@ class AlarmReceiver : BroadcastReceiver() {
         val text = intent.getStringExtra(AlarmScheduler.EXTRA_ALARM_TEXT)
             ?: "Reminder"
         PeterNotifications.createChannels(context)
+        if (intent.getBooleanExtra(NudgeScheduler.EXTRA_NUDGE, false)) {
+            // Routine nudge (v3.8.0, APK v3): same alarm machinery,
+            // but a nudge on the nudges channel — not a reminder —
+            // and re-scheduled through NudgeScheduler so the next
+            // firing keeps the nudge flag.
+            PeterNotifications.postNudge(context, text)
+            val store = AlarmStore(context)
+            val alarm = store.all().firstOrNull { it.id == id }
+            if (alarm != null) NudgeScheduler.rescheduleAfterFire(context, alarm)
+            return
+        }
         PeterNotifications.postReminder(
             context, id.toInt(), "Peter reminder", text
         )

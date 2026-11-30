@@ -69,6 +69,10 @@ routine_learning.json
 # base64 text in app/src/main/res-icons/; the PNGs are rebuilt by
 # tools/decode-icons.sh (or the Gradle decodeIcons task).
 android-app/app/src/main/res/mipmap-*/ic_launcher*.png
+# v3.8.0 local-only files (bank-SMS autopilot opt-in flag).
+# sms_autopilot.json holds {"enabled": false} by default — the
+# autopilot never applies an expense unless the user opts in.
+sms_autopilot.json
 # v3.7.0 local-only files (APK v2): the decoded wake-word ONNX models
 # in app/src/main/assets/ are build artifacts — the shipped form is
 # the base64 text in app/src/main/assets-b64/ (decoded by

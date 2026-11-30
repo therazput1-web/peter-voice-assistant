@@ -1,1 +1,552 @@
-[{"answer":1,"explain":"Python assigns with x = 5; no type declaration is needed.","options":["int x = 5","x = 5","var x = 5","let x = 5"],"q":"What is the correct way to create a variable in Python?"},{"answer":2,"explain":"Lists are mutable; tuples, strings and ints are immutable.","options":["tuple","string","list","int"],"q":"Which of these is a mutable data type in Python?"},{"answer":0,"explain":"len() returns the number of items in a sequence.","options":["Returns the length of an object","Returns the largest value","Converts to lowercase","Sorts a list"],"q":"What does len() do?"},{"answer":2,"explain":"Functions are defined with def.","options":["func","function","def","define"],"q":"Which keyword defines a function in Python?"},{"answer":1,"explain":"** is the power operator: 2 to the power 3 is 8.","options":["6","8","5","9"],"q":"What is the output of print(2 ** 3)?"},{"answer":1,"explain":"# starts a single-line comment in Python.","options":["//","#","/*","<!--"],"q":"Which of these is used for a comment in Python?"},{"answer":1,"explain":"range(3) gives 0, 1, 2.","options":["1, 2, 3","0, 1, 2","0, 1, 2, 3","3, 2, 1"],"q":"What does the range(3) function produce?"},{"answer":3,"explain":"Curly braces with key-value pairs make a dictionary.","options":["list","tuple","set","dictionary"],"q":"Which data type is this: {'name': 'Alex'}?"},{"answer":2,"explain":"Dividing by zero raises ZeroDivisionError.","options":["ValueError","TypeError","ZeroDivisionError","IndexError"],"q":"What exception is raised when you divide by zero?"},{"answer":0,"explain":"Python uses try and except blocks to handle exceptions.","options":["try except","catch throw","handle error","if else"],"q":"Which keyword is used to handle exceptions?"}]
+[
+{
+"answer": 1,
+"explain": "Python assigns with x = 5; no type declaration is needed.",
+"options": [
+"int x = 5",
+"x = 5",
+"var x = 5",
+"let x = 5"
+],
+"q": "What is the correct way to create a variable in Python?"
+},
+{
+"answer": 2,
+"explain": "Lists are mutable; tuples, strings and ints are immutable.",
+"options": [
+"tuple",
+"string",
+"list",
+"int"
+],
+"q": "Which of these is a mutable data type in Python?"
+},
+{
+"answer": 0,
+"explain": "len() returns the number of items in a sequence.",
+"options": [
+"Returns the length of an object",
+"Returns the largest value",
+"Converts to lowercase",
+"Sorts a list"
+],
+"q": "What does len() do?"
+},
+{
+"answer": 2,
+"explain": "Functions are defined with def.",
+"options": [
+"func",
+"function",
+"def",
+"define"
+],
+"q": "Which keyword defines a function in Python?"
+},
+{
+"answer": 1,
+"explain": "** is the power operator: 2 to the power 3 is 8.",
+"options": [
+"6",
+"8",
+"5",
+"9"
+],
+"q": "What is the output of print(2 ** 3)?"
+},
+{
+"answer": 1,
+"explain": "# (hash) starts a single-line comment in Python.",
+"options": [
+"// (double slash)",
+"# (hash)",
+"/* (slash star)",
+"<!-- (HTML comment)"
+],
+"q": "Which of these is used for a comment in Python?"
+},
+{
+"answer": 1,
+"explain": "range(3) gives 0, 1, 2.",
+"options": [
+"1, 2, 3",
+"0, 1, 2",
+"0, 1, 2, 3",
+"3, 2, 1"
+],
+"q": "What does the range(3) function produce?"
+},
+{
+"answer": 3,
+"explain": "Curly braces with key-value pairs make a dictionary.",
+"options": [
+"list",
+"tuple",
+"set",
+"dictionary"
+],
+"q": "Which data type is this: {'name': 'Alex'}?"
+},
+{
+"answer": 2,
+"explain": "Dividing by zero raises ZeroDivisionError.",
+"options": [
+"ValueError",
+"TypeError",
+"ZeroDivisionError",
+"IndexError"
+],
+"q": "What exception is raised when you divide by zero?"
+},
+{
+"answer": 0,
+"explain": "Python uses try and except blocks to handle exceptions.",
+"options": [
+"try except",
+"catch throw",
+"handle error",
+"if else"
+],
+"q": "Which keyword is used to handle exceptions?"
+},
+{
+"q": "What does the print() function do?",
+"options": [
+"Reads input from the user",
+"Displays output on the screen",
+"Saves a file",
+"Defines a function"
+],
+"answer": 1,
+"explain": "print() displays its arguments as output on the screen."
+},
+{
+"q": "What does the input() function return?",
+"options": [
+"An integer",
+"A string",
+"A list",
+"A boolean"
+],
+"answer": 1,
+"explain": "input() always returns what the user typed as a string."
+},
+{
+"q": "Which function converts a value to an integer?",
+"options": [
+"str()",
+"float()",
+"int()",
+"len()"
+],
+"answer": 2,
+"explain": "int() converts a value to an integer."
+},
+{
+"q": "What is the output of print(7 // 2)?",
+"options": [
+"3.5",
+"3",
+"4",
+"2"
+],
+"answer": 1,
+"explain": "// is floor division: 7 // 2 is 3."
+},
+{
+"q": "What is the output of print(7 % 2)?",
+"options": [
+"3",
+"3.5",
+"1",
+"0"
+],
+"answer": 2,
+"explain": "% gives the remainder: 7 % 2 is 1."
+},
+{
+"q": "What is the difference between = and == in Python?",
+"options": [
+"They are the same",
+"= assigns a value, == compares for equality",
+"== assigns a value, = compares",
+"= is only for strings"
+],
+"answer": 1,
+"explain": "= assigns a value to a variable; == tests whether two values are equal."
+},
+{
+"q": "Which keyword starts a conditional branch after if?",
+"options": [
+"else if",
+"elif",
+"elseif",
+"then"
+],
+"answer": 1,
+"explain": "elif is used for additional conditions after if."
+},
+{
+"q": "Which loop repeats while a condition is true?",
+"options": [
+"for",
+"while",
+"do",
+"repeat"
+],
+"answer": 1,
+"explain": "A while loop repeats as long as its condition is true."
+},
+{
+"q": "What does break do inside a loop?",
+"options": [
+"Skips one iteration",
+"Stops the loop immediately",
+"Restarts the loop",
+"Pauses the program"
+],
+"answer": 1,
+"explain": "break exits the loop immediately."
+},
+{
+"q": "What does continue do inside a loop?",
+"options": [
+"Stops the loop",
+"Skips the rest of the current iteration and goes to the next one",
+"Restarts the program",
+"Exits the function"
+],
+"answer": 1,
+"explain": "continue skips the rest of the current iteration and starts the next one."
+},
+{
+"q": "What is the index of the first element of a Python list?",
+"options": [
+"1",
+"0",
+"-1",
+"None"
+],
+"answer": 1,
+"explain": "Python lists are zero-indexed, so the first element is at index 0."
+},
+{
+"q": "What does my_list[-1] give?",
+"options": [
+"The first element",
+"The last element",
+"An error",
+"The list length"
+],
+"answer": 1,
+"explain": "A negative index counts from the end, so -1 is the last element."
+},
+{
+"q": "Which list method adds an element to the end of a list?",
+"options": [
+"add()",
+"append()",
+"insert()",
+"push()"
+],
+"answer": 1,
+"explain": "append() adds one element to the end of a list."
+},
+{
+"q": "Which list method removes and returns the last element?",
+"options": [
+"remove()",
+"delete()",
+"pop()",
+"clear()"
+],
+"answer": 2,
+"explain": "pop() removes and returns the last element by default."
+},
+{
+"q": "Which of these is an immutable sequence in Python?",
+"options": [
+"list",
+"dict",
+"tuple",
+"set"
+],
+"answer": 2,
+"explain": "A tuple cannot be changed after it is created."
+},
+{
+"q": "What is a Python set?",
+"options": [
+"An ordered list of values",
+"An unordered collection of unique values",
+"A key-value store",
+"A fixed-size array"
+],
+"answer": 1,
+"explain": "A set is an unordered collection of unique values."
+},
+{
+"q": "How do you get the value for a key in a dictionary?",
+"options": [
+"my_dict[0]",
+"my_dict['key']",
+"my_dict.key",
+"my_dict(key)"
+],
+"answer": 1,
+"explain": "Dictionary values are accessed with square brackets and the key."
+},
+{
+"q": "What does 'hello'[1:3] give?",
+"options": [
+"'he'",
+"'el'",
+"'ell'",
+"'llo'"
+],
+"answer": 1,
+"explain": "Slicing [1:3] takes characters at index 1 and 2, which are 'e' and 'l'."
+},
+{
+"q": "What is the output of print(len('hello'))?",
+"options": [
+"4",
+"5",
+"6",
+"0"
+],
+"answer": 1,
+"explain": "len('hello') is 5 because the word has five characters."
+},
+{
+"q": "What is an f-string used for?",
+"options": [
+"Reading files",
+"Formatting strings with values inside them",
+"Defining functions",
+"Importing modules"
+],
+"answer": 1,
+"explain": "An f-string like f'Hi {name}' inserts values directly into a string."
+},
+{
+"q": "Which keyword returns a value from a function?",
+"options": [
+"give",
+"return",
+"yield only",
+"output"
+],
+"answer": 1,
+"explain": "return sends a value back from a function to its caller."
+},
+{
+"q": "What is a lambda in Python?",
+"options": [
+"A named function",
+"A small anonymous function",
+"A loop",
+"A class"
+],
+"answer": 1,
+"explain": "A lambda is a small anonymous function written in one expression."
+},
+{
+"q": "Which keyword imports a module?",
+"options": [
+"include",
+"import",
+"require",
+"using"
+],
+"answer": 1,
+"explain": "import loads a module so its functions can be used."
+},
+{
+"q": "Which mode opens a file for reading?",
+"options": [
+"'w'",
+"'a'",
+"'r'",
+"'x'"
+],
+"answer": 2,
+"explain": "open('file.txt', 'r') opens a file for reading."
+},
+{
+"q": "What does the with statement do when opening a file?",
+"options": [
+"Deletes the file",
+"Closes the file automatically when the block ends",
+"Reads the whole file at once",
+"Creates a copy"
+],
+"answer": 1,
+"explain": "with closes the file automatically when its block finishes, even on error."
+},
+{
+"q": "Which keyword defines a class in Python?",
+"options": [
+"def",
+"class",
+"object",
+"struct"
+],
+"answer": 1,
+"explain": "class defines a new class."
+},
+{
+"q": "What is the __init__ method used for?",
+"options": [
+"Deleting an object",
+"Initialising a new object when it is created",
+"Printing an object",
+"Copying an object"
+],
+"answer": 1,
+"explain": "__init__ runs when an object is created and sets up its attributes."
+},
+{
+"q": "What is inheritance in Python?",
+"options": [
+"A class getting attributes and methods from a parent class",
+"Copying a file",
+"Importing a module",
+"Calling a function"
+],
+"answer": 0,
+"explain": "Inheritance lets a child class reuse attributes and methods of a parent class."
+},
+{
+"q": "What does [x * x for x in range(3)] produce?",
+"options": [
+"[0, 1, 4]",
+"[1, 4, 9]",
+"[0, 1, 2]",
+"[1, 2, 3]"
+],
+"answer": 0,
+"explain": "The list comprehension squares 0, 1 and 2, giving [0, 1, 4]."
+},
+{
+"q": "What is None in Python?",
+"options": [
+"The number zero",
+"An empty string",
+"A special value meaning no value",
+"A false boolean"
+],
+"answer": 2,
+"explain": "None is a special value that means the absence of a value."
+},
+{
+"q": "What does type(5) return?",
+"options": [
+"<class 'int'>",
+"<class 'str'>",
+"<class 'float'>",
+"<class 'list'>"
+],
+"answer": 0,
+"explain": "type(5) returns <class 'int'> because 5 is an integer."
+},
+{
+"q": "How does Python mark a block of code?",
+"options": [
+"Curly braces {}",
+"Indentation",
+"Parentheses ()",
+"Semicolons"
+],
+"answer": 1,
+"explain": "Python uses indentation to mark blocks of code, not braces."
+},
+{
+"q": "What does the finally block do in exception handling?",
+"options": [
+"Runs only when there is no error",
+"Always runs, whether or not an error occurred",
+"Catches the error",
+"Raises a new error"
+],
+"answer": 1,
+"explain": "finally always runs after try/except, whether or not an exception occurred."
+},
+{
+"q": "Which keyword raises an exception?",
+"options": [
+"throw",
+"raise",
+"except",
+"error"
+],
+"answer": 1,
+"explain": "raise creates and raises an exception."
+},
+{
+"q": "What does 'a' in 'apple' evaluate to?",
+"options": [
+"True",
+"False",
+"Error",
+"None"
+],
+"answer": 0,
+"explain": "in tests membership: 'a' is in 'apple', so the result is True."
+},
+{
+"q": "What does sorted([3, 1, 2]) return?",
+"options": [
+"[3, 1, 2]",
+"[1, 2, 3]",
+"[3, 2, 1]",
+"None"
+],
+"answer": 1,
+"explain": "sorted() returns a new sorted list [1, 2, 3] without changing the original."
+},
+{
+"q": "What does 'a,b,c'.split(',') return?",
+"options": [
+"'a,b,c'",
+"['a', 'b', 'c']",
+"['a,b,c']",
+"('a', 'b', 'c')"
+],
+"answer": 1,
+"explain": "split(',') splits the string at each comma into ['a', 'b', 'c']."
+},
+{
+"q": "What does bool(0) return?",
+"options": [
+"True",
+"False",
+"0",
+"None"
+],
+"answer": 1,
+"explain": "bool(0) is False; zero is falsy in Python."
+},
+{
+"q": "What is recursion?",
+"options": [
+"A loop over a list",
+"A function that calls itself",
+"A type of sorting",
+"An error handler"
+],
+"answer": 1,
+"explain": "Recursion is when a function calls itself to solve smaller parts of a problem."
+},
+{
+"q": "Which tool installs Python packages?",
+"options": [
+"pip",
+"npm",
+"apt-get only",
+"import"
+],
+"answer": 0,
+"explain": "pip is the standard package installer for Python."
+}
+]

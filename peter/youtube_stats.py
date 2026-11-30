@@ -61,11 +61,15 @@ def parse_channel_stats(data: dict) -> dict | None:
     if not isinstance(data, dict):
         return None
     items = data.get("items") or []
-    if not items or not isinstance(items[0], dict):
+    if not isinstance(items, list) or not items or not isinstance(items[0], dict):
         return None
     item = items[0]
-    statistics = item.get("statistics") or {}
-    snippet = item.get("snippet") or {}
+    # The API sometimes returns a string where an object is expected;
+    # ``.get`` on that used to raise AttributeError out of the skill.
+    statistics = item.get("statistics")
+    statistics = statistics if isinstance(statistics, dict) else {}
+    snippet = item.get("snippet")
+    snippet = snippet if isinstance(snippet, dict) else {}
     return {
         "title": str(snippet.get("title") or ""),
         "subscribers": _parse_int(statistics.get("subscriberCount")),

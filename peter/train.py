@@ -90,6 +90,13 @@ def save_my_train(project_root: str, pnr: str | None = None,
     return current
 
 
+def _as_dict(value) -> dict:
+    """``value`` when it is a dict, else {} — API payloads sometimes
+    carry a string where an object is expected, and ``.get`` on that
+    string used to raise AttributeError out of the skill."""
+    return value if isinstance(value, dict) else {}
+
+
 def parse_pnr_status(data: dict) -> dict | None:
     """Normalise a RailwayAPI v2 PNR response.
 
@@ -108,9 +115,9 @@ def parse_pnr_status(data: dict) -> dict | None:
     pnr = str(data.get("pnr") or "")
     if not PNR_RE.fullmatch(pnr):
         return None
-    train = data.get("train") or {}
-    from_station = data.get("from_station") or {}
-    to_station = data.get("to_station") or {}
+    train = _as_dict(data.get("train"))
+    from_station = _as_dict(data.get("from_station"))
+    to_station = _as_dict(data.get("to_station"))
     passengers = []
     for entry in data.get("passengers") or []:
         if not isinstance(entry, dict):
@@ -144,12 +151,12 @@ def parse_live_status(data: dict) -> dict | None:
     if data.get("response_code") not in (200, "200", None):
         if data.get("response_code") is not None:
             return None
-    train = data.get("train") or {}
+    train = _as_dict(data.get("train"))
     train_no = str(train.get("number") or data.get("train_number") or "")
     if not train_no:
         return None
     position = str(data.get("position") or "")
-    current = data.get("current_station") or {}
+    current = _as_dict(data.get("current_station"))
     return {
         "train_name": str(train.get("name") or ""),
         "train_no": train_no,

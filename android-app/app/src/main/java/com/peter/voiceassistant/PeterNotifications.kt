@@ -110,11 +110,17 @@ object PeterNotifications {
     }
 
     fun lowBatteryNotification(context: Context, percent: Int): Notification {
+        // ACTION_BATTERY_LOW fires around 15% (system-defined); the
+        // text says what Peter did, not a threshold the broadcast
+        // does not use — the old wording named one wrongly. When the
+        // level could not be read (-1) the title says so by omitting
+        // the number instead of printing "-1%".
+        val title = if (percent >= 0) "Battery low — $percent%" else "Battery low"
         return Notification.Builder(context, CHANNEL_BATTERY)
-            .setContentTitle("Battery low — $percent%")
+            .setContentTitle(title)
             .setContentText(
-                "Peter will stop listening for \"Hey Peter\" below 10% " +
-                    "unless the phone is charging."
+                "Peter stopped listening for \"Hey Peter\" to save battery. " +
+                    "Turn it on again from the app when the phone is charging."
             )
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setContentIntent(openAppIntent(context))
@@ -149,6 +155,13 @@ object PeterNotifications {
         val manager =
             context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.notify(NOTIF_BATTERY_LOW, lowBatteryNotification(context, percent))
+    }
+
+    /** Clear a stale low-battery notice once the phone is fine again. */
+    fun cancelLowBattery(context: Context) {
+        val manager =
+            context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.cancel(NOTIF_BATTERY_LOW)
     }
 
     /** A bank SMS arrived and is waiting for review (never auto-saved). */

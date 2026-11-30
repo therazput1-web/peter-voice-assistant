@@ -215,6 +215,23 @@ class Assistant:
         if self.speaker is not None:
             self.speaker.speak(text)
 
+    def say_private(self, text: str) -> None:
+        """Say ``text`` without writing it to the log or the context.
+
+        Prints and speaks like :meth:`say`, but the text never reaches
+        ``peter.log`` and is not added to the conversation context (so
+        the on-device LLM never sees it as grounding either). Used only
+        for a generated password, which is shown once and never stored.
+        Deliberately skips the battery-saver shortening too: cutting a
+        password to its first sentence would corrupt it.
+        """
+        text = (text or "").strip()
+        if not text:
+            return
+        print(f"{self.config.assistant_name}: {text}")
+        if self.speaker is not None:
+            self.speaker.speak(text)
+
     def listen(self) -> str:
         if self.text_mode:
             return input("You: ").strip().lower()
@@ -702,6 +719,21 @@ class Assistant:
             query = translate_bhojpuri(query)
         _route_start = time.monotonic()
         if "calculate" in query or self._is_arithmetic(query):
+            # v3.8.0 (Worker E): "calculate <thing>" that belongs to an
+            # extras skill (tip, EMI, BMI, ...) is routed there first —
+            # the arithmetic branch below would try to eval it and fail.
+            from . import extras
+
+            extras_handler = extras.find_handler(query)
+            if extras_handler is not None:
+                try:
+                    extras_handler(self, query)
+                except skills.StopAssistant:
+                    raise
+                except Exception:
+                    log.exception("Handler failed for query: %s", query)
+                    self.say(self.t("went_wrong"))
+                return
             self._calculate(query)
             return
         # Taught memory answers before the skill registry ("what is my
@@ -854,9 +886,15 @@ class Assistant:
             )
 
             if is_tool_intent(query):
-                tool = llm.ask_tool_call(
-                    query, grounding=grounding, history=history
-                )
+                try:
+                    tool = llm.ask_tool_call(
+                        query, grounding=grounding, history=history
+                    )
+                except Exception:
+                    # A broken tool-call probe must never kill the
+                    # answer: fall through to the normal chat path.
+                    log.exception("LLM tool-call probe failed.")
+                    tool = None
                 if tool is not None:
                     action, args = tool
                     if is_consequential(action):
@@ -908,9 +946,16 @@ class Assistant:
                 # rakhna" can refer back to this question (v3.4.0).
                 self.context.note_topic(query)
                 return True
-        answer = llm.ask(
-            query, max_tokens=150, grounding=grounding, history=history
-        )
+        try:
+            answer = llm.ask(
+                query, max_tokens=150, grounding=grounding, history=history
+            )
+        except Exception:
+            # llm.ask guards its own inference, but the personal-fact
+            # guard runs outside that guard — a failure here must
+            # fall back to Gemini / "don't know", never crash the loop.
+            log.exception("On-device LLM answer failed.")
+            return False
         self._last_llm_ms = (time.monotonic() - started) * 1000.0
         if not answer:
             return False
@@ -1002,7 +1047,10 @@ class Assistant:
             expr = self.ask(self.t("calculate_what"))
         try:
             self.say(self.t("answer_is", answer=safe_calculate(expr)))
-        except ValueError:
+        except (ValueError, ZeroDivisionError, OverflowError):
+            # safe_calculate normalises these to ValueError, but this
+            # runs outside the skill-handler try/except, so the catch
+            # stays wide: a bad sum must never kill the main loop.
             self.say(self.t("cannot_calculate"))
 
     # -- main loop --------------------------------------------------------

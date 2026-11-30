@@ -1,1 +1,552 @@
-[{"answer":0,"explain":"IP is Internet Protocol.","options":["Internet Protocol","Internal Program","Internet Provider","Interface Protocol"],"q":"What does IP stand for?"},{"answer":2,"explain":"The network layer routes packets between networks.","options":["Physical layer","Data link layer","Network layer","Transport layer"],"q":"Which layer of the OSI model handles routing?"},{"answer":2,"explain":"HTTP uses port 80; HTTPS uses 443.","options":["21","25","80","443"],"q":"What is the default port of HTTP?"},{"answer":1,"explain":"SMTP sends email; POP3 and IMAP receive it.","options":["FTP","SMTP","HTTP","SNMP"],"q":"Which protocol is used to send email?"},{"answer":1,"explain":"DNS maps domain names like google.com to IP addresses.","options":["Encrypts web traffic","Translates domain names to IP addresses","Blocks spam emails","Compresses web pages"],"q":"What does DNS do?"},{"answer":1,"explain":"192.168.0.0 to 192.168.255.255 is a private range.","options":["8.8.8.8","192.168.1.1","1.1.1.1","203.0.113.5"],"q":"Which of these is a private IP address range?"},{"answer":1,"explain":"TCP guarantees reliable, in-order delivery; UDP is faster but unreliable.","options":["Faster delivery","Reliable, ordered delivery","Broadcast support","Lower overhead"],"q":"What does TCP guarantee that UDP does not?"},{"answer":2,"explain":"The OSI model has 7 layers.","options":["4","5","7","3"],"q":"How many layers does the OSI model have?"},{"answer":1,"explain":"LAN is Local Area Network.","options":["Large Area Network","Local Area Network","Linked Area Network","Long Area Network"],"q":"What is the full form of LAN?"},{"answer":2,"explain":"A router forwards packets between different networks.","options":["Hub","Switch","Router","Repeater"],"q":"Which device connects two different networks?"}]
+[
+{
+"answer": 0,
+"explain": "IP is Internet Protocol.",
+"options": [
+"Internet Protocol",
+"Internal Program",
+"Internet Provider",
+"Interface Protocol"
+],
+"q": "What does IP stand for?"
+},
+{
+"answer": 2,
+"explain": "The network layer routes packets between networks.",
+"options": [
+"Physical layer",
+"Data link layer",
+"Network layer",
+"Transport layer"
+],
+"q": "Which layer of the OSI model handles routing?"
+},
+{
+"answer": 2,
+"explain": "HTTP uses port 80; HTTPS uses 443.",
+"options": [
+"21",
+"25",
+"80",
+"443"
+],
+"q": "What is the default port of HTTP?"
+},
+{
+"answer": 1,
+"explain": "SMTP sends email; POP3 and IMAP receive it.",
+"options": [
+"FTP",
+"SMTP",
+"HTTP",
+"SNMP"
+],
+"q": "Which protocol is used to send email?"
+},
+{
+"answer": 1,
+"explain": "DNS maps domain names like google.com to IP addresses.",
+"options": [
+"Encrypts web traffic",
+"Translates domain names to IP addresses",
+"Blocks spam emails",
+"Compresses web pages"
+],
+"q": "What does DNS do?"
+},
+{
+"answer": 1,
+"explain": "192.168.0.0 to 192.168.255.255 is a private range.",
+"options": [
+"8.8.8.8",
+"192.168.1.1",
+"1.1.1.1",
+"203.0.113.5"
+],
+"q": "Which of these is a private IP address range?"
+},
+{
+"answer": 1,
+"explain": "TCP guarantees reliable, in-order delivery; UDP is faster but unreliable.",
+"options": [
+"Faster delivery",
+"Reliable, ordered delivery",
+"Broadcast support",
+"Lower overhead"
+],
+"q": "What does TCP guarantee that UDP does not?"
+},
+{
+"answer": 2,
+"explain": "The OSI model has 7 layers.",
+"options": [
+"4",
+"5",
+"7",
+"3"
+],
+"q": "How many layers does the OSI model have?"
+},
+{
+"answer": 1,
+"explain": "LAN is Local Area Network.",
+"options": [
+"Large Area Network",
+"Local Area Network",
+"Linked Area Network",
+"Long Area Network"
+],
+"q": "What is the full form of LAN?"
+},
+{
+"answer": 2,
+"explain": "A router forwards packets between different networks.",
+"options": [
+"Hub",
+"Switch",
+"Router",
+"Repeater"
+],
+"q": "Which device connects two different networks?"
+},
+{
+"q": "How many layers does the TCP/IP model have?",
+"options": [
+"7",
+"5",
+"4",
+"3"
+],
+"answer": 2,
+"explain": "The TCP/IP model has 4 layers: link, internet, transport and application."
+},
+{
+"q": "Which OSI layer deals with bits and cables?",
+"options": [
+"Network layer",
+"Data link layer",
+"Physical layer",
+"Transport layer"
+],
+"answer": 2,
+"explain": "The physical layer transmits raw bits over cables or radio."
+},
+{
+"q": "Which OSI layer uses MAC addresses and frames?",
+"options": [
+"Physical layer",
+"Data link layer",
+"Network layer",
+"Session layer"
+],
+"answer": 1,
+"explain": "The data link layer frames data and uses MAC addresses."
+},
+{
+"q": "Which OSI layer provides reliable end-to-end delivery with ports?",
+"options": [
+"Network layer",
+"Session layer",
+"Transport layer",
+"Application layer"
+],
+"answer": 2,
+"explain": "The transport layer (TCP/UDP) provides end-to-end delivery using port numbers."
+},
+{
+"q": "Which protocol is connectionless and does not guarantee delivery?",
+"options": [
+"TCP",
+"UDP",
+"HTTP",
+"FTP"
+],
+"answer": 1,
+"explain": "UDP is connectionless and does not guarantee delivery or order."
+},
+{
+"q": "What is the default port of HTTPS?",
+"options": [
+"80",
+"21",
+"25",
+"443"
+],
+"answer": 3,
+"explain": "HTTPS uses port 443; HTTP uses port 80."
+},
+{
+"q": "What is the default port of FTP?",
+"options": [
+"21",
+"22",
+"25",
+"53"
+],
+"answer": 0,
+"explain": "FTP uses port 21 for control."
+},
+{
+"q": "What is the default port of SMTP?",
+"options": [
+"80",
+"110",
+"25",
+"143"
+],
+"answer": 2,
+"explain": "SMTP uses port 25 to send email."
+},
+{
+"q": "What is the default port of DNS?",
+"options": [
+"53",
+"80",
+"443",
+"23"
+],
+"answer": 0,
+"explain": "DNS uses port 53."
+},
+{
+"q": "What is the default port of SSH?",
+"options": [
+"21",
+"22",
+"23",
+"80"
+],
+"answer": 1,
+"explain": "SSH uses port 22 for secure remote login."
+},
+{
+"q": "How many bits is an IPv4 address?",
+"options": [
+"16 bits",
+"32 bits",
+"64 bits",
+"128 bits"
+],
+"answer": 1,
+"explain": "An IPv4 address is 32 bits long."
+},
+{
+"q": "How many bits is an IPv6 address?",
+"options": [
+"32 bits",
+"64 bits",
+"128 bits",
+"256 bits"
+],
+"answer": 2,
+"explain": "An IPv6 address is 128 bits long."
+},
+{
+"q": "What does a subnet mask do?",
+"options": [
+"Encrypts data",
+"Separates the network part from the host part of an IP address",
+"Assigns domain names",
+"Blocks viruses"
+],
+"answer": 1,
+"explain": "A subnet mask separates the network portion from the host portion of an IP address."
+},
+{
+"q": "How many bits is a MAC address?",
+"options": [
+"32 bits",
+"48 bits",
+"64 bits",
+"128 bits"
+],
+"answer": 1,
+"explain": "A MAC address is 48 bits, usually written as six pairs of hex digits."
+},
+{
+"q": "What is the difference between a switch and a hub?",
+"options": [
+"A hub forwards to a specific port, a switch broadcasts",
+"A switch forwards to a specific port, a hub broadcasts to all ports",
+"They are identical",
+"A hub works at the network layer"
+],
+"answer": 1,
+"explain": "A switch forwards a frame only to the destination port; a hub broadcasts to all ports."
+},
+{
+"q": "What does a firewall do?",
+"options": [
+"Speeds up the network",
+"Blocks unauthorized access to a network",
+"Assigns IP addresses",
+"Translates domain names"
+],
+"answer": 1,
+"explain": "A firewall filters traffic and blocks unauthorized access."
+},
+{
+"q": "What does a VPN provide?",
+"options": [
+"A faster cable",
+"An encrypted tunnel over a public network",
+"A new IP address class",
+"Free internet"
+],
+"answer": 1,
+"explain": "A VPN creates an encrypted tunnel so traffic over a public network stays private."
+},
+{
+"q": "Which standard is used by Wi-Fi?",
+"options": [
+"802.3",
+"802.11",
+"802.15",
+"802.16"
+],
+"answer": 1,
+"explain": "Wi-Fi is based on the IEEE 802.11 standard."
+},
+{
+"q": "What does WAN stand for?",
+"options": [
+"Wide Area Network",
+"Wireless Area Network",
+"World Access Network",
+"Wired Area Network"
+],
+"answer": 0,
+"explain": "WAN stands for Wide Area Network, covering a large geographic area."
+},
+{
+"q": "In a star topology, what connects all devices?",
+"options": [
+"A single shared cable",
+"A central switch or hub",
+"A ring of cables",
+"A satellite only"
+],
+"answer": 1,
+"explain": "In a star topology every device connects to a central switch or hub."
+},
+{
+"q": "Which topology uses a single shared cable for all devices?",
+"options": [
+"Star",
+"Mesh",
+"Bus",
+"Ring"
+],
+"answer": 2,
+"explain": "In a bus topology all devices share one cable."
+},
+{
+"q": "In which topology is every device connected to every other device?",
+"options": [
+"Star",
+"Bus",
+"Ring",
+"Mesh"
+],
+"answer": 3,
+"explain": "In a mesh topology every device has a direct link to every other device."
+},
+{
+"q": "Which protocol does ping use?",
+"options": [
+"TCP",
+"UDP",
+"ICMP",
+"HTTP"
+],
+"answer": 2,
+"explain": "Ping uses ICMP echo request and echo reply messages."
+},
+{
+"q": "What does DHCP do?",
+"options": [
+"Translates domain names",
+"Assigns IP addresses automatically",
+"Encrypts email",
+"Routes packets"
+],
+"answer": 1,
+"explain": "DHCP automatically assigns IP addresses and network settings to devices."
+},
+{
+"q": "What does NAT do?",
+"options": [
+"Translates private IP addresses to a public IP address",
+"Encrypts passwords",
+"Blocks spam",
+"Compresses web pages"
+],
+"answer": 0,
+"explain": "NAT translates private addresses to a public address so many devices can share one public IP."
+},
+{
+"q": "What is the default gateway?",
+"options": [
+"The fastest server on the internet",
+"The router a device uses to reach other networks",
+"The DNS server",
+"The firewall"
+],
+"answer": 1,
+"explain": "The default gateway is the router a device sends traffic to when the destination is on another network."
+},
+{
+"q": "What does ARP do?",
+"options": [
+"Maps an IP address to a MAC address",
+"Maps a domain name to an IP address",
+"Assigns IP addresses",
+"Encrypts traffic"
+],
+"answer": 0,
+"explain": "ARP maps an IP address to the MAC address of the device on the local network."
+},
+{
+"q": "What is the default port of POP3?",
+"options": [
+"25",
+"110",
+"143",
+"993"
+],
+"answer": 1,
+"explain": "POP3 uses port 110 to download email."
+},
+{
+"q": "What is the default port of IMAP?",
+"options": [
+"25",
+"110",
+"143",
+"80"
+],
+"answer": 2,
+"explain": "IMAP uses port 143 to access email on the server."
+},
+{
+"q": "What does SNMP do?",
+"options": [
+"Sends email",
+"Manages and monitors network devices",
+"Transfers files",
+"Encrypts web traffic"
+],
+"answer": 1,
+"explain": "SNMP is used to manage and monitor network devices."
+},
+{
+"q": "Which type of switching does the internet use?",
+"options": [
+"Circuit switching",
+"Packet switching",
+"Message switching only",
+"No switching"
+],
+"answer": 1,
+"explain": "The internet uses packet switching: data is split into packets that travel independently."
+},
+{
+"q": "What is bandwidth?",
+"options": [
+"The delay of a signal",
+"The maximum data rate of a connection",
+"The number of devices on a network",
+"The length of a cable"
+],
+"answer": 1,
+"explain": "Bandwidth is the maximum rate at which data can be transferred, usually in bits per second."
+},
+{
+"q": "What is latency?",
+"options": [
+"The maximum data rate",
+"The delay before data starts arriving",
+"The number of packets lost",
+"The cable length"
+],
+"answer": 1,
+"explain": "Latency is the delay between sending data and it starting to arrive."
+},
+{
+"q": "What is full duplex communication?",
+"options": [
+"Data flows in one direction only",
+"Data can flow in both directions at the same time",
+"Data flows in turns only",
+"No data flows"
+],
+"answer": 1,
+"explain": "In full duplex, data can flow in both directions simultaneously."
+},
+{
+"q": "What does a modem do?",
+"options": [
+"Routes packets between networks",
+"Converts digital signals to analog and back",
+"Assigns IP addresses",
+"Blocks viruses"
+],
+"answer": 1,
+"explain": "A modem modulates digital data into analog signals and demodulates them back."
+},
+{
+"q": "What does a repeater do?",
+"options": [
+"Encrypts traffic",
+"Regenerates a weakened signal so it travels further",
+"Assigns IP addresses",
+"Translates domain names"
+],
+"answer": 1,
+"explain": "A repeater regenerates a weakened signal so it can travel further."
+},
+{
+"q": "What is a bridge in networking?",
+"options": [
+"A device that connects LAN segments and filters by MAC address",
+"A type of cable",
+"A wireless router",
+"A firewall rule"
+],
+"answer": 0,
+"explain": "A bridge connects LAN segments and forwards frames based on MAC addresses."
+},
+{
+"q": "Which layer of the OSI model is closest to the user?",
+"options": [
+"Physical layer",
+"Network layer",
+"Transport layer",
+"Application layer"
+],
+"answer": 3,
+"explain": "The application layer is the top layer, closest to the user and their software."
+},
+{
+"q": "What is a client-server model?",
+"options": [
+"Every device is equal",
+"Clients request services and servers provide them",
+"No server is needed",
+"Only one computer is used"
+],
+"answer": 1,
+"explain": "In the client-server model, clients request services and servers provide them."
+},
+{
+"q": "Which protocol is used to transfer files between computers?",
+"options": [
+"SMTP",
+"FTP",
+"DNS",
+"SNMP"
+],
+"answer": 1,
+"explain": "FTP (File Transfer Protocol) transfers files between computers."
+}
+]

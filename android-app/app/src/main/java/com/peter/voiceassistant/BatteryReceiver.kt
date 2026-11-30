@@ -21,6 +21,9 @@ import android.os.BatteryManager
 class BatteryReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BATTERY_LOW) return
+        // Plugged in already: low battery is not a problem — keep
+        // listening, and do not nag about a charger that is connected.
+        if (isCharging(context)) return
         val percent = batteryPercent(context)
         PeterNotifications.createChannels(context)
         PeterNotifications.postLowBattery(context, percent)

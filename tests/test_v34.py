@@ -292,11 +292,18 @@ def test_train_handler_fetch_with_mock(monkeypatch, tmp_path):
 
 def test_quiz_banks_ship():
     subjects = list_subjects(QUIZ_DIR)
-    # v3.6.0 added the OS + Data Structures banks (A15).
-    assert subjects == ["datastructures", "dbms", "networks", "os", "python"]
+    # v3.8.0: 18 banks × 50 questions (5 original + 13 new).
+    assert subjects == [
+        "artificialintelligence", "businessmathematicsstatistics",
+        "cloudcomputing", "communicationskills", "computerarchitecture",
+        "cprogramming", "cybersecurityfundamentals", "datastructures",
+        "dbms", "digitalelectronics", "discretemathematics",
+        "environmentalscience", "java", "networks", "os", "python",
+        "softwareengineering", "webtechnologies",
+    ]
     for subject in subjects:
         bank = load_bank(subject, QUIZ_DIR)
-        assert len(bank) == 10
+        assert len(bank) == 50
         for question in bank:
             assert question["q"] and len(question["options"]) == 4
             assert 0 <= question["answer"] < 4
@@ -345,14 +352,14 @@ def test_quiz_handler_full_run():
     answers = [letters[q["answer"]] for q in bank]
     ctx = _Ctx(project_root=REPO_ROOT, answers=answers)
     skills.quiz_mode(ctx, "mujhse dbms ke sawal poocho")
-    assert any("10 out of 10" in line for line in ctx.said)
+    assert any("50 out of 50" in line for line in ctx.said)
 
 
 def test_quiz_handler_wrong_answer():
-    ctx = _Ctx(project_root=REPO_ROOT, answers=["qqq zzz"] * 10)
+    ctx = _Ctx(project_root=REPO_ROOT, answers=["qqq zzz"] * 50)
     skills.quiz_mode(ctx, "quiz dbms")
     assert any("Wrong" in line for line in ctx.said)
-    assert any("0 out of 10" in line for line in ctx.said)
+    assert any("0 out of 50" in line for line in ctx.said)
 
 
 def test_quiz_handler_unknown_subject():

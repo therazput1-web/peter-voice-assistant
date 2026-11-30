@@ -195,6 +195,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         findViewById<Button>(R.id.setReminderButton).setOnClickListener {
             onSetReminderTapped()
         }
+        findViewById<Button>(R.id.syncNudgesButton).setOnClickListener {
+            onSyncNudgesTapped()
+        }
         updateWakeWordButton()
         if (intent?.getBooleanExtra(PeterListeningService.ACTION_WAKE, false) == true) {
             onMicTapped()
@@ -234,6 +237,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onResume() {
         super.onResume()
+        // A low-battery notice from earlier is stale once the phone
+        // is charging or back above 20% — clear it, do not leave it
+        // sitting there after the problem is gone.
+        if (BatteryReceiver.isCharging(this) ||
+            BatteryReceiver.batteryPercent(this) >= 20
+        ) {
+            PeterNotifications.cancelLowBattery(this)
+        }
         handler.post(statusChecker)
         registerReceiver(
             micStateReceiver,
@@ -393,6 +404,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             ).show()
             return
         }
+        if (WakeWordSettings.isBatteryLow(this)) {
+            Toast.makeText(
+                this,
+                "Battery low hai — pehle phone charge karo, phir " +
+                    "“Hey Peter” on karna.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
         WakeWordSettings.setEnabled(this, true)
         PeterListeningService.start(this)
         updateWakeWordButton()
@@ -460,6 +480,50 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 Toast.LENGTH_LONG
             ).show()
         }
+    }
+
+    // -- Routine nudges (v3.8.0, APK v3) --------------------------------
+    //
+    // Ask Peter for the routine patterns he learned on-device and
+    // schedule a weekly nudge for each (5 min before the pattern
+    // hour, nudges channel). Nothing is scheduled when Peter has no
+    // patterns — learning is opt-in, "learn my routine" turns it on.
+
+    private fun onSyncNudgesTapped() {
+        // No `connected` gate here on purpose: that flag is only as
+        // fresh as the last 10-second status check, so it can say
+        // "not connected" about a Peter that just started. The sync
+        // itself reports NOT_CONNECTED when Peter really is not
+        // there — the outcome is the source of truth, not the flag.
+        Toast.makeText(this, "Routine sync ho rahi hai…", Toast.LENGTH_SHORT).show()
+        val url = serverUrl()
+        val token = dashboardToken()
+        val appContext = applicationContext
+        Thread {
+            val outcome = NudgeSync.syncNow(appContext, url, token)
+            runOnUiThread {
+                // The activity may be gone by the time the network
+                // answers; toasting into a dead activity crashes.
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val msg = when (outcome.kind) {
+                    NudgeSync.Kind.SYNCED -> if (outcome.count == 1) {
+                        "1 routine nudge set — Peter will remind you before your usual time."
+                    } else {
+                        "${outcome.count} routine nudges set — Peter will remind you before your usual times."
+                    }
+                    NudgeSync.Kind.NONE ->
+                        "Peter ne abhi koi routine nahi seekhi — " +
+                            "pehle usse kaho 'learn my routine'."
+                    NudgeSync.Kind.NOT_CONNECTED ->
+                        "Peter se connection nahi hai — pehle Peter ko " +
+                            "--dashboard ke saath chalao."
+                    NudgeSync.Kind.UNAUTHORISED ->
+                        "Token galat hai ya khaali hai — Peter ke dashboard " +
+                            "token ko neeche paste karo aur Save dabao."
+                }
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+            }
+        }.start()
     }
 
     // -- Tap-to-talk ---------------------------------------------------------

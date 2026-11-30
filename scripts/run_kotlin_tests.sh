@@ -38,8 +38,10 @@ echo "== compile pure Kotlin sources + JVM tests"
 "$KOTLINC" \
     "$SRC/SmsExpenseParser.kt" \
     "$SRC/WakeWordFramer.kt" \
+    "$SRC/RoutinePattern.kt" \
     "$REPO/tests/kotlin/SmsExpenseParserTest.kt" \
     "$REPO/tests/kotlin/WakeWordFramerTest.kt" \
+    "$REPO/tests/kotlin/RoutinePatternTest.kt" \
     -d "$WORK/classes"
 
 echo "== run SmsExpenseParserTest"
@@ -49,5 +51,9 @@ java -cp "$WORK/classes:$KOTLINC_HOME/lib/kotlin-stdlib.jar" \
 echo "== run WakeWordFramerTest"
 java -cp "$WORK/classes:$KOTLINC_HOME/lib/kotlin-stdlib.jar" \
     com.peter.voiceassistant.WakeWordFramerTestKt
+
+echo "== run RoutinePatternTest (v3.8.0, APK v3 nudges)"
+java -cp "$WORK/classes:$KOTLINC_HOME/lib/kotlin-stdlib.jar" \
+    com.peter.voiceassistant.RoutinePatternTestKt
 
 echo "KOTLIN TESTS PASSED"
