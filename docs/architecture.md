@@ -8,7 +8,7 @@ voice / text ──> Assistant.handle() ──> Hinglish normalize (peter/hingli
       │                         arithmetic? ──> safe_calculate (peter/core.py)
       │                         taught memory? ──> answer_from_memory
       │                         reference? ──> peter/reference.py (recent state)
-      │                         confidence router ──> peter/tools/* (43 tools)
+      │                         confidence router ──> peter/tools/* (50 tools)
       │                         legacy keyword router ──> peter/skills.py
       │                         no match ──> DuckDuckGo ──> Brain ──> local LLM ──> Gemini (opt-in)
       │
@@ -137,9 +137,10 @@ through the browser route (the snapshot push cannot write `.github/`).
   into `~/.peter/models/embeddings/`; when it is not on disk, the
   llama-cpp Qwen fallback is used instead.
 - Function calling ships for 6 tools only (config F, 18/18 value-exact on
-  the real 1.5B model). The registry has 43 tools, but a bigger multi-tool
+  the real 1.5B model). The registry has 50 tools, but a bigger multi-tool
   set ships only if it clears the ≥90% value-exact bar on the real model
-  (Phase 2 probe, `scripts/probe_tools_v40.py`).
+  (Phase 2 probe, `scripts/probe_tools_v40.py`; Phase 3 computer-tool
+  probe, `scripts/probe_computer_tools.py`).
 - The cloud brain is off by default: it needs the user's explicit opt-in
   AND his own key. `main.py brain status` shows the gate state.
 - The Kotlin APK is a thin client; the Termux script is still required

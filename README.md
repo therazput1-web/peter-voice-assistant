@@ -18,9 +18,18 @@ Version history: [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
 - **Agent loop** — Peter plans, acts, observes and verifies over up to 5
   steps (`main.py agent "query"`); write actions are only proposed until
   you confirm them.
-- **43 tools** (was 9) — timers, alarms, news, converters, dictionary,
+- **50 tools** (was 9) — timers, alarms, news, converters, dictionary,
   quotes, reminders, directions, cricket, expenses, deadlines, habits,
   diary, quiz, calls and more, all over one tool layer.
+- **Computer automation (Phase 3)** — desktop control (windows,
+  keyboard/mouse, launch apps, processes), visual understanding
+  (screenshot → description → proposed actions), real headless
+  browser automation (Playwright/Chromium, optional), file
+  intelligence (search, summaries, duplicates, persistent ranked
+  index), coding agent (generate/patch files, run tests), task
+  automation builder (record → replay with per-step confirmation),
+  and self-verification (every computer step is checked against
+  real state before Peter claims success).
 - **Real AI brain** — a real embedding model for long-term memory (with an
   honest offline fallback), Hinglish understanding, reference resolution
   ("usko call karo"), 10 specialised agents, and a coding agent (HTML/CSS,

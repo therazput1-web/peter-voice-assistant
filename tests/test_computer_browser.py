@@ -116,10 +116,19 @@ def test_close_marks_driver_closed(browser, driver):
     assert browser.click("#save")["ok"] is False
 
 
-def test_real_driver_factories_report_unavailable():
-    # Neither Playwright nor Selenium is installed in this VM.
-    with pytest.raises(BrowserUnavailableError, match="not installed"):
-        create_playwright_driver()
+def test_real_driver_factories():
+    # Phase 3 (3B.8): the Playwright factory returns a real driver
+    # when the package is installed, and reports "not installed"
+    # when it is not. Selenium is still not wired up.
+    import importlib.util
+
+    if importlib.util.find_spec("playwright") is None:
+        with pytest.raises(BrowserUnavailableError, match="not installed"):
+            create_playwright_driver()
+    else:
+        from peter.computer.browser import PlaywrightDriver
+
+        assert isinstance(create_playwright_driver(), PlaywrightDriver)
     with pytest.raises(BrowserUnavailableError, match="not installed"):
         create_selenium_driver()
 

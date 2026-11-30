@@ -2,6 +2,74 @@
 
 All notable changes to Peter are documented here.
 
+## Unreleased — Phase 3 Computer Automation (1 Dec 2026)
+
+Tool registry 43 → **50 tools**. Full suite: **1,445 passed, 13
+skipped, 0 failed** (baseline 1,375 passed + 1 failed + 9 skipped;
+the 1 failure was the stale `3.8.1` pin in `tests/test_plugins.py`,
+fixed by the program coordinator). The 13 skips are the 9 baseline
+optional-dependency skips + 4 Playwright tests (see below). Ruff
+clean. Computer-tool probe on the real Qwen2.5-1.5B
+(`scripts/probe_computer_tools.py`, 14 prompts, report
+`evals/reports/computer-tools-2026-11-30.json`): **11/14 value-exact
+(79%), 11/14 action-correct — does NOT ship** (below the ≥90% bar;
+the shipped multi-tool set stays the 6 tools from Phase 2). The
+model systematically confuses `desktop` with `desktop_control`
+("list windows" → `desktop_control`) and sent "propose actions"
+to `automation`; the deterministic router routes all three
+correctly, so voice routing is unaffected.
+
+- **Desktop control (3B.6)** — `peter/computer/desktop.py` gained
+  `launch_app` (PATH-resolved, no shell, detached),
+  `list_processes` (read-only, psutil) and `kill_process`
+  (confirm-gated, refuses to kill Peter itself). Tools `desktop`
+  (read) + `desktop_control` (write, confirmation-gated; close/kill
+  need "confirm" again in-handler). Headless: clean "not available"
+  results. Real-desktop verification is the user's job.
+- **Visual understanding (3B.7)** — new `peter/computer/vision.py`
+  (`describe_screen` with optional Tesseract OCR,
+  `propose_actions`); tool `vision`. Limits stated in every result:
+  window titles only, secure windows never read, never proposes
+  close/kill/password.
+- **Browser automation (3B.8)** — real `PlaywrightDriver` behind
+  the `BrowserDriver` protocol (full CSS/XPath selectors, waits);
+  tool `browser_automation` (write + network, one process-wide
+  driver). Playwright is an optional dependency
+  (`requirements.txt`); the Chromium binary is a one-time
+  `python -m playwright install chromium`. **That download failed
+  twice in this VM** (Playwright 1.65.2, Chrome for Testing
+  159.0.8154.6, "Download failure, code=1"), so the 4 headless
+  tests against a local page skip here until the binary lands on a
+  real machine. No live browsing of real sites anywhere.
+- **File intelligence (3B.9)** — tool `file_intelligence` wired
+  from the prep module, plus a persistent ranked index
+  (`build_index`/`load_index`/`ranked_content_search`, term
+  frequencies + filename bonus, `~/.peter/file-index.json`).
+- **Coding agent (3B.10)** — multi-file
+  `generate_project_from_spec` (all names validated before any
+  write) + `apply_patch` (exact-once, ambiguous/missing refused);
+  tool `coding_agent`.
+- **Task automation builder (3B.11)** — new
+  `peter/computer/automation.py` (record/list/get/delete/replay;
+  write steps need per-step confirmation; same run id never
+  re-runs); tool `automation`; tasks in `~/.peter/automations.json`.
+- **Self-verification (3B.12)** — new `peter/computer/verify.py`
+  (file/window/process state checks; a check that cannot run fails,
+  never passes), installed as the agent loop's default verifiers
+  (retry once, then clarify). Agent-loop error phrases extended
+  with "can't" + "not available in this environment", so an honest
+  "I can't list windows" does not verify as done.
+- **Router fix** — tie-break: a multi-word phrase match beats a
+  bare single-word match ("generate file hello.py" no longer ties
+  with the `hello` tool); two phrase matches stay ambiguous.
+- **Agents** — `system` gained `desktop`/`desktop_control`/
+  `vision`; `browser` gained `browser_automation`; `files` +
+  `research` gained `file_intelligence`; `coding` gained
+  `coding_agent` + `coding`; `planning` gained `automation`.
+- **Docs** — `docs/computer-automation.md` rewritten for Phase 3,
+  `docs/commands.md` gained the Phase 3 voice commands, README /
+  `docs/architecture.md` updated to 50 tools.
+
 ## 4.0.0 — 30 Nov 2026 (Phase 1 Foundation + Phase 2 AI Brain)
 
 4.0.0 ships Phase 1 (foundation) + Phase 2 (AI Brain). Full suite:

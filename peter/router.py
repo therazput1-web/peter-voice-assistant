@@ -129,6 +129,18 @@ def route(query: str, tools: list[Tool] | None = None) -> RouteResult:
         # Rounded: float 1.0 - 0.9 is 0.0999…, not 0.1.
         and round(best_score - scored[1][1], 2) < AMBIGUITY_MARGIN
     )
+    if ambiguous:
+        # Tie-break (Phase 3): a tool that matched an exact
+        # multi-word phrase ("generate file") beats one that only
+        # matched a bare single word ("hello" inside "hello.py").
+        # Two phrase matches stay ambiguous — the router must not
+        # guess between them ("what is my name").
+        def _has_phrase(name: str) -> bool:
+            return any(" " in kw for kw in matched.get(name, []))
+
+        if _has_phrase(best_tool.name) and not _has_phrase(
+                scored[1][0].name):
+            ambiguous = False
     if best_score < CONFIDENCE_THRESHOLD:
         return RouteResult(None, best_score, ambiguous, tuple(scored))
     return RouteResult(

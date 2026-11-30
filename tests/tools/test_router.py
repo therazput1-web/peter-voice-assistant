@@ -52,6 +52,15 @@ def test_route_ambiguous_falls_back_to_legacy():
     assert result.tool is None
 
 
+def test_route_phrase_match_beats_single_word_tie():
+    # Phase 3: "generate file hello.py" — coding_agent matched the
+    # phrase "generate file", hello matched the bare word "hello"
+    # inside the filename. The phrase wins; it is not ambiguous.
+    result = route("generate file hello.py")
+    assert not result.ambiguous
+    assert result.tool is not None and result.tool.name == "coding_agent"
+
+
 def test_route_empty_query():
     assert route("").tool is None
     assert route("   ").tool is None

@@ -43,3 +43,8 @@ pygetwindow==0.0.9
 # Optional: Argon2id PIN hashing (Phase 1, S5.4). Without it Peter uses
 # the stdlib scrypt KDF instead — still salted and memory-hard:
 # argon2-cffi>=23.1.0
+# Optional: real browser automation (Phase 3, 3B.8). Without it the
+# browser tool uses the in-memory mock driver (tests and dry-runs
+# only). With it, install the Chromium binary once with
+# `python -m playwright install chromium`:
+# playwright

@@ -1,0 +1,277 @@
+{
+  "config": "computer7",
+  "tools": [
+    "desktop",
+    "desktop_control",
+    "browser_automation",
+    "file_intelligence",
+    "coding_agent",
+    "vision",
+    "automation"
+  ],
+  "total": 14,
+  "value_exact": 11,
+  "action_correct": 11,
+  "value_exact_rate": 0.786,
+  "action_rate": 0.786,
+  "ship_bar": 0.9,
+  "ships": false,
+  "rows": [
+    {
+      "prompt": "list windows",
+      "expected": {
+        "action": "desktop",
+        "args": {}
+      },
+      "raw": "{\n  \"action\": \"desktop_control\",\n  \"operation\": \"list_windows\"\n}",
+      "parsed": {
+        "action": "desktop_control",
+        "operation": "list_windows"
+      },
+      "value_exact": false,
+      "action_correct": false,
+      "latency_ms": 20812.0
+    },
+    {
+      "prompt": "what windows are open",
+      "expected": {
+        "action": "desktop",
+        "args": {}
+      },
+      "raw": "{\n  \"action\": \"desktop_control\",\n  \"operation\": \"launch\",\n  \"title\": \"Windows\",\n  \"app\": \"Windows\"\n}",
+      "parsed": {
+        "action": "desktop_control",
+        "operation": "launch",
+        "title": "Windows",
+        "app": "Windows"
+      },
+      "value_exact": false,
+      "action_correct": false,
+      "latency_ms": 8382.7
+    },
+    {
+      "prompt": "focus window notes",
+      "expected": {
+        "action": "desktop_control",
+        "args": {
+          "operation": "focus_window",
+          "title": "notes"
+        }
+      },
+      "raw": "{\n  \"action\": \"desktop_control\",\n  \"operation\": \"focus_window\",\n  \"title\": \"Notes\"\n}",
+      "parsed": {
+        "action": "desktop_control",
+        "operation": "focus_window",
+        "title": "Notes"
+      },
+      "value_exact": true,
+      "action_correct": true,
+      "latency_ms": 8322.0
+    },
+    {
+      "prompt": "launch firefox",
+      "expected": {
+        "action": "desktop_control",
+        "args": {
+          "operation": "launch",
+          "app": "firefox"
+        }
+      },
+      "raw": "{\n  \"action\": \"desktop_control\",\n  \"operation\": \"launch\",\n  \"title\": \"Firefox\",\n  \"app\": \"firefox\"\n}",
+      "parsed": {
+        "action": "desktop_control",
+        "operation": "launch",
+        "title": "Firefox",
+        "app": "firefox"
+      },
+      "value_exact": true,
+      "action_correct": true,
+      "latency_ms": 7994.3
+    },
+    {
+      "prompt": "browser open example.com",
+      "expected": {
+        "action": "browser_automation",
+        "args": {
+          "operation": "open",
+          "url": "example.com"
+        }
+      },
+      "raw": "{\n  \"action\": \"browser_automation\",\n  \"operation\": \"open\",\n  \"url\": \"http://example.com\"\n}",
+      "parsed": {
+        "action": "browser_automation",
+        "operation": "open",
+        "url": "http://example.com"
+      },
+      "value_exact": true,
+      "action_correct": true,
+      "latency_ms": 7386.4
+    },
+    {
+      "prompt": "browser read",
+      "expected": {
+        "action": "browser_automation",
+        "args": {
+          "operation": "read"
+        }
+      },
+      "raw": "{\n  \"action\": \"browser_automation\",\n  \"operation\": \"read\",\n  \"url\": \"https://www.example.com\"\n}",
+      "parsed": {
+        "action": "browser_automation",
+        "operation": "read",
+        "url": "https://www.example.com"
+      },
+      "value_exact": true,
+      "action_correct": true,
+      "latency_ms": 7817.5
+    },
+    {
+      "prompt": "search files for notes",
+      "expected": {
+        "action": "file_intelligence",
+        "args": {
+          "operation": "search_files",
+          "query": "notes"
+        }
+      },
+      "raw": "{\n  \"action\": \"file_intelligence\",\n  \"operation\": \"search_files\",\n  \"query\": \"notes\"\n}",
+      "parsed": {
+        "action": "file_intelligence",
+        "operation": "search_files",
+        "query": "notes"
+      },
+      "value_exact": true,
+      "action_correct": true,
+      "latency_ms": 7778.6
+    },
+    {
+      "prompt": "find duplicates",
+      "expected": {
+        "action": "file_intelligence",
+        "args": {
+          "operation": "find_duplicates"
+        }
+      },
+      "raw": "{\n  \"action\": \"file_intelligence\",\n  \"operation\": \"find_duplicates\",\n  \"query\": \"find duplicates\"\n}",
+      "parsed": {
+        "action": "file_intelligence",
+        "operation": "find_duplicates",
+        "query": "find duplicates"
+      },
+      "value_exact": true,
+      "action_correct": true,
+      "latency_ms": 5999.5
+    },
+    {
+      "prompt": "generate file hello.py",
+      "expected": {
+        "action": "coding_agent",
+        "args": {
+          "operation": "generate_file",
+          "name": "hello.py"
+        }
+      },
+      "raw": "{\n  \"coding_agent\": {\n    \"action\": \"coding_agent\",\n    \"operation\": \"generate_file\",\n    \"name\": \"hello.py\"\n  }\n}",
+      "parsed": {
+        "action": "coding_agent",
+        "operation": "generate_file",
+        "name": "hello.py"
+      },
+      "value_exact": true,
+      "action_correct": true,
+      "latency_ms": 7517.8
+    },
+    {
+      "prompt": "run tests",
+      "expected": {
+        "action": "coding_agent",
+        "args": {
+          "operation": "run_tests"
+        }
+      },
+      "raw": "{\n  \"action\": \"coding_agent\",\n  \"operation\": \"run_tests\",\n  \"name\": \"<filename>\"\n}",
+      "parsed": {
+        "action": "coding_agent",
+        "operation": "run_tests",
+        "name": "<filename>"
+      },
+      "value_exact": true,
+      "action_correct": true,
+      "latency_ms": 6016.4
+    },
+    {
+      "prompt": "describe screen",
+      "expected": {
+        "action": "vision",
+        "args": {
+          "operation": "describe_screen"
+        }
+      },
+      "raw": "{\n  \"action\": \"vision\",\n  \"operation\": \"describe_screen\",\n  \"goal\": \"The screen is currently displaying a desktop with a focus window.\"\n}",
+      "parsed": {
+        "action": "vision",
+        "operation": "describe_screen",
+        "goal": "The screen is currently displaying a desktop with a focus window."
+      },
+      "value_exact": true,
+      "action_correct": true,
+      "latency_ms": 8391.3
+    },
+    {
+      "prompt": "propose actions for open my notes",
+      "expected": {
+        "action": "vision",
+        "args": {
+          "operation": "propose_actions",
+          "goal": "open my notes"
+        }
+      },
+      "raw": "{\n  \"action\": \"automation\",\n  \"operation\": \"propose_actions\",\n  \"name\": \"open_notes\"\n}",
+      "parsed": {
+        "action": "automation",
+        "operation": "propose_actions",
+        "name": "open_notes"
+      },
+      "value_exact": false,
+      "action_correct": false,
+      "latency_ms": 7277.6
+    },
+    {
+      "prompt": "list tasks",
+      "expected": {
+        "action": "automation",
+        "args": {
+          "operation": "list_tasks"
+        }
+      },
+      "raw": "{\n  \"action\": \"automation\",\n  \"operation\": \"list_tasks\",\n  \"name\": \"\"\n}",
+      "parsed": {
+        "action": "automation",
+        "operation": "list_tasks",
+        "name": ""
+      },
+      "value_exact": true,
+      "action_correct": true,
+      "latency_ms": 4925.3
+    },
+    {
+      "prompt": "replay task morning",
+      "expected": {
+        "action": "automation",
+        "args": {
+          "operation": "replay_task",
+          "name": "morning"
+        }
+      },
+      "raw": "{\n  \"action\": \"automation\",\n  \"operation\": \"replay_task\",\n  \"name\": \"morning\"\n}",
+      "parsed": {
+        "action": "automation",
+        "operation": "replay_task",
+        "name": "morning"
+      },
+      "value_exact": true,
+      "action_correct": true,
+      "latency_ms": 7171.3
+    }
+  ]
+}

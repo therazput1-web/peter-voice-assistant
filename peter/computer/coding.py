@@ -1,4 +1,4 @@
-"""Coding-agent scaffolding (PETER 4.0, Phase 3 prep, items 3B.8-3B.12).
+"""Coding-agent scaffolding (PETER 4.0, Phase 3, items 3B.10-3B.12).
 
 What this module does — and does not do:
 
@@ -33,7 +33,7 @@ import shutil
 import subprocess
 import sys
 
-from .files import FileSandbox, peter_files_dir
+from .files import MAX_READ_BYTES, FileSandbox, peter_files_dir
 
 #: Extensions a generated file may have.
 GENERATED_EXTENSIONS = frozenset({
@@ -225,6 +225,95 @@ def run_test_command(program: str, args: list[str] | None = None,
         "stdout": (result.stdout or "")[:TEST_OUTPUT_CAP],
         "stderr": (result.stderr or "")[:TEST_OUTPUT_CAP],
     }
+
+
+def generate_project_from_spec(spec: dict, root: str | None = None) -> dict:
+    """Generate several files from one spec (multi-file, 3B.10).
+
+    Spec shape::
+
+        {"files": [{"kind": ..., "name": ..., "title": ...,
+                    "content": ... | "sections": [...]}, ...]}
+
+    Every file name is validated *before* anything is written, so
+    a bad name fails the whole project instead of leaving a half
+    written one. Files are then written one by one with
+    :func:`generate_file_from_spec`; a write error stops the run
+    and reports which files already landed.
+    """
+    if not isinstance(spec, dict):
+        return {"ok": False, "error": "spec must be a dict"}
+    files = spec.get("files")
+    if not isinstance(files, list) or not files:
+        return {"ok": False,
+                "error": "spec needs a non-empty \"files\" list"}
+    for entry in files:
+        if not isinstance(entry, dict) or not entry.get("name"):
+            return {"ok": False,
+                    "error": "each file needs a name"}
+        try:
+            _safe_filename(str(entry["name"]))
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}
+    written: list[dict] = []
+    for entry in files:
+        result = generate_file_from_spec(entry, root=root)
+        if not result.get("ok"):
+            return {"ok": False, "error": result.get("error"),
+                    "written": written}
+        written.append({"path": result["path"], "kind": result["kind"]})
+    return {"ok": True, "files": written, "count": len(written)}
+
+
+def apply_patch(path: str, old_text: str, new_text: str,
+                root: str | None = None) -> dict:
+    """Patch-style edit: replace one exact block in a text file.
+
+    ``path`` must be inside the files dir (sandbox guard) and the
+    file must be a text file. ``old_text`` must occur **exactly
+    once** — zero matches and ambiguous (2+) matches are both
+    refused with an explanation, so a patch can never silently
+    edit the wrong occurrence. Returns ``{"ok", "path",
+    "lines_changed"}``; the file is rewritten in place.
+    """
+    if not old_text:
+        return {"ok": False, "error": "the text to replace is required"}
+    if new_text is None:
+        return {"ok": False, "error": "replacement text is required"}
+    sandbox = FileSandbox(root or peter_files_dir())
+    try:
+        resolved = sandbox.resolve(path)
+    except PermissionError as exc:
+        return {"ok": False, "error": str(exc)}
+    if not os.path.isfile(resolved):
+        return {"ok": False, "error": f"no such file: {path}"}
+    if not resolved.lower().endswith(tuple(
+            e for e in (".txt", ".md", ".py", ".json", ".csv", ".html",
+                       ".htm", ".css", ".js", ".yaml", ".yml", ".toml",
+                       ".ini", ".log", ".rst"))):
+        return {"ok": False,
+                "error": "only text files can be patched"}
+    try:
+        with open(resolved, encoding="utf-8") as handle:
+            content = handle.read(MAX_READ_BYTES + 1)
+    except OSError as exc:
+        return {"ok": False, "error": str(exc)}
+    count = content.count(old_text)
+    if count == 0:
+        return {"ok": False,
+                "error": "the text to replace was not found in the file"}
+    if count > 1:
+        return {"ok": False,
+                "error": f"the text to replace occurs {count} times — "
+                         "give a longer, unique block"}
+    updated = content.replace(old_text, new_text, 1)
+    try:
+        with open(resolved, "w", encoding="utf-8") as handle:
+            handle.write(updated)
+    except OSError as exc:
+        return {"ok": False, "error": str(exc)}
+    changed = abs(updated.count("\n") - content.count("\n")) or 1
+    return {"ok": True, "path": resolved, "lines_changed": changed}
 
 
 def create_html_page(title: str, body: str = "", filename: str | None = None,

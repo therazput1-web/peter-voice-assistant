@@ -1,18 +1,18 @@
-"""Browser automation interface (PETER 4.0, Phase 3 prep, item 3B.7).
+"""Browser automation interface (PETER 4.0, Phase 3, item 3B.8).
 
 Driver-agnostic: the automation speaks to a :class:`BrowserDriver`
-protocol (open URL, find element, click, fill, read text). The only
-driver shipped and tested here is :class:`MockBrowserDriver`, an
-in-memory driver for tests and for dry-runs. A real driver
-(Playwright/Selenium) is an optional backend, not required — the
-factory functions raise :class:`BrowserUnavailableError` with a clear
-message when the library is not installed, and no live browser is
-used in this VM.
-
+protocol (open URL, find element, click, fill, read text). Two
+drivers ship: :class:`MockBrowserDriver`, an in-memory driver for
+tests and dry-runs, and :class:`PlaywrightDriver`, a real headless
+Chromium driver (Playwright is an optional dependency — when it is
+not installed the factory raises :class:`BrowserUnavailableError`
+with the install hint). A Selenium driver is not wired up; its
+factory raises the same error.
 URLs are restricted to ``http``/``https``. Selectors in the mock are
 simple: ``#id`` matches an element id, anything else matches an
 element whose visible text contains the selector (case-insensitive).
-Real drivers will support full CSS/XPath selectors in Phase 3.
+The Playwright driver supports full CSS/XPath selectors and waits
+for elements to become visible before clicking/filling.
 """
 
 from __future__ import annotations
@@ -224,29 +224,210 @@ def _driver_library_missing(name: str) -> BrowserUnavailableError:
     )
 
 
-def create_playwright_driver() -> BrowserDriver:
-    """Build a Playwright-backed driver.
+class PlaywrightDriver:
+    """A real headless browser driver, via Playwright (Phase 3, 3B.8).
 
-    Not implemented in this prep step: Playwright is not installed
-    in this VM, and no live browser is used here. Raises
-    :class:`BrowserUnavailableError` until a Phase 3 follow-up wires
-    a real Playwright driver behind this same protocol.
+    Implements the same :class:`BrowserDriver` protocol as
+    :class:`MockBrowserDriver`, so automation code does not care
+    which driver it has. The browser starts lazily on first use
+    (``sync_playwright`` + Chromium, headless by default) and only
+    ever navigates to ``http``/``https`` URLs.
+
+    Selectors are full Playwright selectors: CSS (``#id``,
+    ``.class``, ``button.submit``) and XPath (``//button[text()=
+    'Save']`` or ``xpath=//...``). Clicks and fills wait for the
+    element to become visible first (``wait_for_selector``,
+    ``timeout_ms``), instead of failing on a page that is still
+    loading. ``read_text`` returns the page's visible text.
+
+    Requires the ``playwright`` package **and** a downloaded
+    Chromium (``python -m playwright install chromium``). When
+    either is missing, the first use raises
+    :class:`BrowserUnavailableError` with the install hint — it
+    never pretends a page loaded.
+    """
+
+    def __init__(self, headless: bool = True, timeout_ms: int = 10000) -> None:
+        self.headless = headless
+        self.timeout_ms = timeout_ms
+        self._playwright = None
+        self._browser = None
+        self._page = None
+        self._closed = False
+
+    def _ensure_page(self):
+        """Start Playwright + Chromium on first use, or raise."""
+        if self._closed:
+            raise BrowserUnavailableError("driver is closed")
+        if self._page is not None:
+            return self._page
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError as exc:
+            raise _driver_library_missing("playwright") from exc
+        try:
+            self._playwright = sync_playwright().start()
+            self._browser = self._playwright.chromium.launch(
+                headless=self.headless)
+            self._page = self._browser.new_page()
+        except Exception as exc:  # noqa: BLE001 — launch failures
+            # (no browser binary, missing system libs) are results.
+            self.close()
+            raise BrowserUnavailableError(
+                "could not start a headless Chromium: "
+                f"{exc}. Run: python -m playwright install chromium"
+            ) from exc
+        return self._page
+
+    def _wait(self, selector: str):
+        """The element for ``selector``, waiting until visible."""
+        page = self._ensure_page()
+        try:
+            return page.wait_for_selector(
+                selector, state="visible", timeout=self.timeout_ms)
+        except Exception:
+            return None
+
+    def open_url(self, url: str) -> dict:
+        try:
+            url = validate_url(url)
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}
+        try:
+            page = self._ensure_page()
+            page.goto(url, wait_until="domcontentloaded",
+                      timeout=self.timeout_ms)
+            text = page.inner_text("body")
+        except BrowserUnavailableError as exc:
+            return {"ok": False, "error": str(exc)}
+        except Exception as exc:  # noqa: BLE001 — nav failures are results
+            return {"ok": False, "error": f"could not open {url}: {exc}"}
+        return {"ok": True, "url": page.url, "known_page": True,
+                "text": text}
+
+    def find_element(self, selector: str) -> dict | None:
+        if not selector or not selector.strip():
+            return None
+        try:
+            element = self._wait(selector.strip())
+        except BrowserUnavailableError:
+            return None
+        if element is None:
+            return None
+        try:
+            text = element.inner_text()
+            tag = element.evaluate("el => el.tagName.toLowerCase()")
+            try:
+                value = element.input_value()
+            except Exception:  # noqa: BLE001 — not an input element
+                value = ""
+        except Exception:  # noqa: BLE001 — detached element, etc.
+            return None
+        return {"selector": selector, "text": text, "value": value,
+                "tag": tag}
+
+    def click(self, selector: str) -> dict:
+        if not selector or not selector.strip():
+            return {"ok": False, "error": "a selector is required"}
+        try:
+            element = self._wait(selector.strip())
+        except BrowserUnavailableError as exc:
+            return {"ok": False, "error": str(exc)}
+        if element is None:
+            return {"ok": False,
+                    "error": f"no element matching {selector!r}"}
+        try:
+            element.click(timeout=self.timeout_ms)
+        except Exception as exc:  # noqa: BLE001 — click failures are results
+            return {"ok": False, "error": f"could not click {selector!r}: {exc}"}
+        return {"ok": True, "selector": selector}
+
+    def fill(self, selector: str, text: str) -> dict:
+        if not selector or not selector.strip():
+            return {"ok": False, "error": "a selector is required"}
+        try:
+            element = self._wait(selector.strip())
+        except BrowserUnavailableError as exc:
+            return {"ok": False, "error": str(exc)}
+        if element is None:
+            return {"ok": False,
+                    "error": f"no element matching {selector!r}"}
+        try:
+            element.fill(text, timeout=self.timeout_ms)
+            value = element.input_value()
+        except Exception as exc:  # noqa: BLE001 — fill failures are results
+            return {"ok": False, "error": f"could not fill {selector!r}: {exc}"}
+        return {"ok": True, "selector": selector, "value": value}
+
+    def read_text(self, selector: str | None = None) -> dict:
+        try:
+            page = self._ensure_page()
+        except BrowserUnavailableError as exc:
+            return {"ok": False, "error": str(exc)}
+        if not page.url:
+            return {"ok": False, "error": "no page is open"}
+        try:
+            if selector is None:
+                return {"ok": True, "url": page.url,
+                        "text": page.inner_text("body")}
+            element = self._wait(selector.strip())
+            if element is None:
+                return {"ok": False,
+                        "error": f"no element matching {selector!r}"}
+            return {"ok": True, "url": page.url,
+                    "text": element.inner_text()}
+        except Exception as exc:  # noqa: BLE001 — read failures are results
+            return {"ok": False, "error": str(exc)}
+
+    def current_url(self) -> str:
+        if self._page is None:
+            return ""
+        try:
+            return self._page.url
+        except Exception:  # noqa: BLE001 — closed page, etc.
+            return ""
+
+    def close(self) -> dict:
+        self._closed = True
+        for handle, method in (
+                (self._page, "close"),
+                (self._browser, "close"),
+                (self._playwright, "stop")):
+            if handle is None:
+                continue
+            try:
+                getattr(handle, method)()
+            except Exception:  # noqa: BLE001 — close must not raise
+                pass
+        self._page = None
+        self._browser = None
+        self._playwright = None
+        return {"ok": True}
+
+
+def create_playwright_driver(headless: bool = True,
+                             timeout_ms: int = 10000) -> BrowserDriver:
+    """Build a real Playwright-backed driver (Phase 3, 3B.8).
+
+    Raises :class:`BrowserUnavailableError` when the ``playwright``
+    package is not installed. The Chromium binary is only needed on
+    first use (``python -m playwright install chromium``) — a
+    missing binary raises the same error from the first call, with
+    the install hint.
     """
     if importlib.util.find_spec("playwright") is None:
         raise _driver_library_missing("playwright")
-    raise BrowserUnavailableError(
-        "Playwright is installed but the real driver is not wired up "
-        "yet (Phase 3 follow-up); use MockBrowserDriver for now"
-    )
+    return PlaywrightDriver(headless=headless, timeout_ms=timeout_ms)
 
 
 def create_selenium_driver() -> BrowserDriver:
-    """Build a Selenium-backed driver (same status as Playwright)."""
+    """Build a Selenium-backed driver (not wired up in Phase 3)."""
     if importlib.util.find_spec("selenium") is None:
         raise _driver_library_missing("selenium")
     raise BrowserUnavailableError(
         "Selenium is installed but the real driver is not wired up "
-        "yet (Phase 3 follow-up); use MockBrowserDriver for now"
+        "(Phase 3 ships the Playwright driver); use "
+        "MockBrowserDriver for tests and dry-runs"
     )
 
 

@@ -39,6 +39,16 @@ Every voice command Peter understands (laptop). Phone-only commands are in [andr
 | "Check my internet speed" | Download speed + ping (no key) |
 | "Brightness 70%" / "Brightness up" | Screen brightness (Windows only) |
 | "Minimise window" / "Switch to Chrome" / "Close window" | Window management (Windows only) |
+| "List windows" / "Desktop status" | Lists open windows / reports what desktop control can do here (Phase 3) |
+| "Focus window notes" / "Launch firefox" / "List processes" | Desktop control — needs your confirmation first; headless machines report "not available" honestly (Phase 3) |
+| "Close window notes confirm" / "Kill process 1234 confirm" | Destructive desktop actions — only with "confirm" (Phase 3) |
+| "Describe screen" / "Propose actions for open my notes" | Visual understanding: window titles + screenshot description; never reads secure windows, never proposes close/kill/password (Phase 3) |
+| "Browser open example.com" / "Browser read" / "Browser find #heading" | Browser automation — real headless Chromium when Playwright is installed, else the mock driver (Phase 3) |
+| "Browser click #save" / "Browser fill #name with Alex" | Browser automation — needs your confirmation first (Phase 3) |
+| "Search files for notes" / "Content search mango" / "Ranked search mango" | File intelligence in `~/peter-files/` — ranked search uses the persistent index (Phase 3) |
+| "Summarise file notes/todo.txt" / "Find duplicates" / "Index my files" | File summaries, duplicate detection, persistent index (Phase 3) |
+| "Generate file hello.py" / "Patch file notes.txt replace old with new" / "Run tests" | Coding agent — writes/patches inside `~/peter-files/` only, tests via the allow-listed runner (Phase 3) |
+| "Record task morning with time: what is the time" / "Replay task morning" / "List tasks" | Task automation — replay asks per write step; say "replay task morning confirm" to allow them (Phase 3) |
 | "Directions to Delhi" | Opens Google Maps directions |
 | "Translate hello to Hindi" | Translation (MyMemory, no key) |
 | "Cricket score" | Live scores (Cricinfo RSS, no key) |

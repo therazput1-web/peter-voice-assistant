@@ -1,4 +1,4 @@
-"""File intelligence, scoped to the sandbox (PETER 4.0, Phase 3 prep).
+"""File intelligence, scoped to the sandbox (PETER 4.0, Phase 3).
 
 Search, index, summarise and duplicate-detect files under the user's
 files dir (``~/peter-files/``, overridable with ``PETER_FILES_DIR``
@@ -21,7 +21,11 @@ Rules, mirroring the Phase 1 sandbox concept:
 from __future__ import annotations
 
 import hashlib
+import json
 import os
+import re
+import time
+from collections import Counter
 
 #: Default files-dir name under the user's home directory.
 PETER_FILES_DIRNAME = "peter-files"
@@ -42,6 +46,27 @@ def peter_files_dir() -> str:
     if override:
         return os.path.expanduser(override)
     return os.path.join(os.path.expanduser("~"), PETER_FILES_DIRNAME)
+
+
+#: Largest text file (bytes) whose term frequencies are stored in
+#: the persistent index. Bigger files are indexed by metadata only.
+INDEX_MAX_TEXT_BYTES = 100_000
+
+#: Words are ``[a-z0-9]+`` tokens, lowercased.
+_TOKEN_RE = re.compile(r"[a-z0-9]+")
+
+
+def default_index_path() -> str:
+    """``~/.peter/file-index.json`` (env override for tests)."""
+    override = os.environ.get("PETER_FILE_INDEX_PATH")
+    if override:
+        return os.path.expanduser(override)
+    return os.path.join(os.path.expanduser("~"), ".peter",
+                        "file-index.json")
+
+
+def _tokens(text: str) -> list[str]:
+    return _TOKEN_RE.findall(text.lower())
 
 
 class FileSandbox:
@@ -225,6 +250,148 @@ class FileIntelligence:
             "preview": lines[:5],
         })
         return summary
+
+    # -- persistent ranked index ------------------------------
+
+    def build_index(self, path: str | None = None) -> dict:
+        """Build and save the persistent index (metadata + terms).
+
+        For every file: name, size, mtime, suffix, ``is_text``. For
+        text files up to :data:`INDEX_MAX_TEXT_BYTES`, the term
+        frequencies of the content are stored too, so a ranked
+        search can score without re-reading every file. Hidden
+        files/dirs (``.foo``) are skipped. The index lives outside
+        the files dir by default (``~/.peter/file-index.json``) so
+        it never shows up in the user's own file listing.
+        """
+        index_path = path or default_index_path()
+        entries: list[dict] = []
+        if os.path.isdir(self.root):
+            for dirpath, dirnames, filenames in os.walk(self.root):
+                dirnames[:] = sorted(
+                    d for d in dirnames if not d.startswith("."))
+                for filename in sorted(filenames):
+                    if filename.startswith("."):
+                        continue
+                    full = os.path.join(dirpath, filename)
+                    try:
+                        stat = os.stat(full)
+                    except OSError:
+                        continue
+                    entry: dict = {
+                        "relative": os.path.relpath(full, self.root),
+                        "size_bytes": stat.st_size,
+                        "modified": stat.st_mtime,
+                        "suffix": os.path.splitext(filename)[1].lower(),
+                        "is_text": _is_text(full),
+                    }
+                    if entry["is_text"] and stat.st_size <= INDEX_MAX_TEXT_BYTES:
+                        try:
+                            text = _read_text_capped(full)
+                        except OSError:
+                            text = ""
+                        entry["terms"] = dict(Counter(_tokens(text)))
+                        entry["words"] = len(text.split())
+                    entries.append(entry)
+        payload = {"root": self.root, "indexed_at": time.time(),
+                   "files": entries}
+        try:
+            os.makedirs(os.path.dirname(index_path), exist_ok=True)
+            tmp = f"{index_path}.tmp"
+            with open(tmp, "w", encoding="utf-8") as handle:
+                json.dump(payload, handle, sort_keys=True)
+            os.replace(tmp, index_path)
+        except OSError as exc:
+            return {"ok": False, "error": str(exc)}
+        return {"ok": True, "root": self.root,
+                "files_indexed": len(entries), "path": index_path}
+
+    def load_index(self, path: str | None = None) -> dict:
+        """Load the saved index and say whether it is still fresh.
+
+        Fresh means: the index is for this root, and the live
+        ``(relative, size, mtime)`` set matches the saved one
+        exactly — a changed, added or deleted file makes it stale,
+        and a stale index is rebuilt by the caller, never trusted.
+        """
+        index_path = path or default_index_path()
+        if not os.path.isfile(index_path):
+            return {"ok": False, "fresh": False,
+                    "error": "no saved index — run build_index first"}
+        try:
+            with open(index_path, encoding="utf-8") as handle:
+                payload = json.load(handle)
+        except (OSError, ValueError) as exc:
+            return {"ok": False, "fresh": False, "error": str(exc)}
+        if payload.get("root") != self.root:
+            return {"ok": False, "fresh": False,
+                    "error": "saved index is for a different files dir"}
+        live = self.index_files()
+        live_keys = {
+            (f["relative"], f["size_bytes"], f["modified"])
+            for f in live["files"]
+            if not any(part.startswith(".")
+                       for part in f["relative"].split(os.sep))
+        }
+        saved_keys = {(f["relative"], f["size_bytes"], f["modified"])
+                      for f in payload.get("files", [])}
+        fresh = live_keys == saved_keys
+        return {"ok": True, "fresh": fresh,
+                "files": payload.get("files", []),
+                "indexed_at": payload.get("indexed_at")}
+
+    def ranked_content_search(self, query: str, max_results: int = 10,
+                              path: str | None = None) -> dict:
+        """Ranked content search over the persistent index.
+
+        Scores each text file by term frequency of the query terms
+        (plus a filename bonus), highest first. A missing or stale
+        index is rebuilt first; only the top matches are re-read
+        for matching line numbers. Returns ``{"ok", "query",
+        "files": [{"relative", "score", "lines", "match_count"}]}``.
+        """
+        if not query or not query.strip():
+            return {"ok": False, "error": "a search query is required"}
+        if max_results <= 0:
+            return {"ok": False, "error": "max_results must be positive"}
+        loaded = self.load_index(path)
+        if not loaded.get("ok") or not loaded.get("fresh"):
+            built = self.build_index(path)
+            if not built.get("ok"):
+                return {"ok": False, "error": built.get("error", "index failed")}
+            loaded = self.load_index(path)
+        terms = _tokens(query)
+        if not terms:
+            return {"ok": False, "error": "a search query is required"}
+        scored: list[dict] = []
+        for entry in loaded.get("files", []):
+            if not entry.get("is_text"):
+                continue
+            freqs = entry.get("terms") or {}
+            score = sum(freqs.get(term, 0) for term in terms)
+            name_lower = entry["relative"].lower()
+            if any(term in name_lower for term in terms):
+                score += 20
+            if score > 0:
+                scored.append({**entry, "score": score})
+        scored.sort(key=lambda e: (-e["score"], e["relative"]))
+        results: list[dict] = []
+        for entry in scored[:max_results]:
+            full = os.path.join(self.root, entry["relative"])
+            try:
+                text = _read_text_capped(full)
+            except OSError:
+                text = ""
+            lines = [n + 1 for n, line in enumerate(text.splitlines())
+                     if any(term in line.lower() for term in terms)]
+            results.append({
+                "relative": entry["relative"],
+                "path": full,
+                "score": entry["score"],
+                "lines": lines[:10],
+                "match_count": len(lines),
+            })
+        return {"ok": True, "query": query, "files": results}
 
     # -- duplicates -----------------------------------------------
 

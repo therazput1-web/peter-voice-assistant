@@ -54,8 +54,9 @@ MAX_STEPS = 5
 DEFAULT_STEP_TIMEOUT_S = 30.0
 #: Phrases that mean the handler failed, even though it spoke.
 _ERROR_PHRASES = (
-    "went wrong", "could not", "couldn't", "sorry", "didn't understand",
-    "i don't know", "not found", "failed",
+    "went wrong", "could not", "couldn't", "can't", "sorry",
+    "didn't understand", "i don't know", "not found", "failed",
+    "not available in this environment",
 )
 
 #: Reference actions the resolver can return, mapped to the tool
@@ -158,6 +159,17 @@ class AgentLoop:
         self.step_timeout_s = step_timeout_s
         self.tracer = tracer
         self.confirm_manager = confirm_manager
+        if verifiers is None:
+            # Phase 3 (3B.12): computer tools verify against real
+            # state by default (file exists, window open, ...). A
+            # failed import leaves the loop with no verifiers rather
+            # than breaking it.
+            try:
+                from .computer.verify import computer_verifiers
+
+                verifiers = computer_verifiers()
+            except Exception:  # noqa: BLE001 — verifiers are optional
+                verifiers = {}
         self.verifiers = dict(verifiers or {})
         self.auto_confirm = auto_confirm
         self._cancelled = False
@@ -251,6 +263,10 @@ class AgentLoop:
     def _run_step(self, tool, query: str) -> AgentStep:
         """Execute one step under the per-step timeout (G4)."""
         capturing = _CapturingCtx(self.ctx)
+        # Phase 3 (3B.6): a step running here has already passed the
+        # loop's confirmation gate (or auto_confirm, in tests) — the
+        # handler may read this to allow its own destructive actions.
+        capturing.agent_confirmed = bool(self.auto_confirm)
         started = time.monotonic()
         status = "done"
         detail = ""

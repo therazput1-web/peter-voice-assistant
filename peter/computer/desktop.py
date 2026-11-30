@@ -1,4 +1,4 @@
-"""Desktop control interface (PETER 4.0, Phase 3 prep, item 3B.6).
+"""Desktop control interface (PETER 4.0, Phase 3, item 3B.6).
 
 Window listing/focus and keyboard/mouse actions, through platform
 backends that are imported only if they are installed. This VM is
@@ -26,6 +26,8 @@ from __future__ import annotations
 import importlib.util
 import os
 import platform
+import shutil
+import subprocess
 import sys
 
 #: Result returned when no desktop backend can run here.
@@ -319,3 +321,95 @@ def screenshot(path: str | None = None) -> dict:
 def python_version() -> str:
     """Python version, for diagnostics (always available)."""
     return sys.version.split()[0]
+
+
+def launch_app(name: str) -> dict:
+    """Launch an application by executable name (Phase 3, 3B.6/G20).
+
+    ``name`` must be an executable on ``PATH`` (e.g. ``"notepad"``,
+    ``"code"``, ``"firefox"``) — it is resolved with
+    :func:`shutil.which` and started with :func:`subprocess.Popen`
+    and no shell, so no shell metacharacters can smuggle a command
+    in. The process is detached (``start_new_session=True``) so it
+    outlives Peter. Returns the PID on success.
+    """
+    if not name or not name.strip():
+        return {"ok": False, "available": True, "action": "launch_app",
+                "error": "an application name is required"}
+    target = shutil.which(name.strip())
+    if target is None:
+        return {"ok": False, "available": True, "action": "launch_app",
+                "error": f"no application named {name.strip()!r} on PATH"}
+    try:
+        proc = subprocess.Popen([target],  # noqa: S603 — resolved path, no shell
+                                stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL,
+                                start_new_session=True)
+    except OSError as exc:
+        return {"ok": False, "available": True, "action": "launch_app",
+                "error": f"could not launch {name.strip()!r}: {exc}"}
+    return {"ok": True, "available": True, "app": name.strip(),
+            "path": target, "pid": proc.pid}
+
+
+def list_processes() -> dict:
+    """List running processes (name + PID) via ``psutil``.
+
+    Always available when ``psutil`` is installed (it is a shipped
+    dependency); otherwise an honest unavailable result. No process
+    is touched — this is read-only.
+    """
+    try:
+        import psutil
+    except ImportError:
+        return {"ok": False, "available": False, "action": "list_processes",
+                "error": "psutil is not installed"}
+    processes = []
+    for proc in psutil.process_iter(["pid", "name"]):
+        try:
+            info = proc.info
+        except Exception:  # noqa: BLE001 — a process may exit mid-scan
+            continue
+        processes.append({"pid": info["pid"], "name": info.get("name") or ""})
+    processes.sort(key=lambda p: (p["name"].lower(), p["pid"]))
+    return {"ok": True, "available": True, "processes": processes}
+
+
+def kill_process(pid: int, confirm: bool = False) -> dict:
+    """Terminate a process by PID (Phase 3, 3B.6; destructive).
+
+    Refuses without an explicit ``confirm=True`` — same gate as
+    :func:`close_window`. ``pid`` must be a positive integer, and
+    Peter never kills its own process. Returns ``ok: False`` (not a
+    crash) when the PID does not exist.
+    """
+    if not confirm:
+        return {"ok": False, "available": True, "action": "kill_process",
+                "error": "confirmation required: pass confirm=True to "
+                f"terminate process {pid}"}
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
+        return {"ok": False, "available": True, "action": "kill_process",
+                "error": "pid must be a positive integer"}
+    if pid == os.getpid():
+        return {"ok": False, "available": True, "action": "kill_process",
+                "error": "refusing to terminate Peter itself"}
+    try:
+        import psutil
+    except ImportError:
+        return {"ok": False, "available": False, "action": "kill_process",
+                "error": "psutil is not installed"}
+    try:
+        proc = psutil.Process(pid)
+        name = proc.name()
+        proc.terminate()
+        proc.wait(timeout=5)
+    except psutil.NoSuchProcess:
+        return {"ok": False, "available": True, "action": "kill_process",
+                "error": f"no process with pid {pid}"}
+    except psutil.TimeoutExpired:
+        return {"ok": False, "available": True, "action": "kill_process",
+                "error": f"process {pid} did not terminate in time"}
+    except psutil.AccessDenied:
+        return {"ok": False, "available": True, "action": "kill_process",
+                "error": f"permission denied terminating process {pid}"}
+    return {"ok": True, "available": True, "pid": pid, "name": name}
