@@ -13,6 +13,7 @@ No screen-vision, no key in code, no key in any repo file.
 
 from __future__ import annotations
 
+import http.client
 import json
 import logging
 import os
@@ -77,7 +78,7 @@ def ask_gemini(
     try:
         with open_url(req, timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-    except Exception:
+    except (OSError, ValueError, AttributeError, TypeError, http.client.HTTPException):
         log.warning("Gemini request failed.")
         return None
     try:

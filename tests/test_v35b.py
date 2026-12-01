@@ -71,14 +71,14 @@ def _get(url):
 # -- request parsing -------------------------------------------------------
 
 @pytest.mark.parametrize("module", [dashboard, ja])
-def test_parse_command_body_ok(module):
+def test_parse_command_body_ok(module) -> None:
     assert module.parse_command_body(b'{"text": "  what is the time  "}') == (
         "what is the time"
     )
 
 
 @pytest.mark.parametrize("module", [dashboard, ja])
-def test_parse_command_body_rejects_bad_input(module):
+def test_parse_command_body_rejects_bad_input(module) -> None:
     with pytest.raises(ValueError):
         module.parse_command_body(b"not json")
     with pytest.raises(ValueError):
@@ -113,13 +113,13 @@ def laptop_server():
     server.server_close()
 
 
-def test_laptop_command_returns_reply(laptop_server):
+def test_laptop_command_returns_reply(laptop_server) -> None:
     status, body = _post(laptop_server + "command", {"text": "hello peter"})
     assert status == 200
     assert body == {"reply": "echo: hello peter"}
 
 
-def test_laptop_command_bad_requests(laptop_server):
+def test_laptop_command_bad_requests(laptop_server) -> None:
     status, body = _post(laptop_server + "command", {}, raw=b"{bad json")
     assert status == 400
     assert "error" in body
@@ -131,7 +131,7 @@ def test_laptop_command_bad_requests(laptop_server):
     assert status == 400
 
 
-def test_laptop_command_unknown_path_and_get_still_work(laptop_server):
+def test_laptop_command_unknown_path_and_get_still_work(laptop_server) -> None:
     status, _body = _post(laptop_server + "other", {"text": "hi"})
     assert status == 404
     status, page = _get(laptop_server)
@@ -141,7 +141,7 @@ def test_laptop_command_unknown_path_and_get_still_work(laptop_server):
     assert status == 404
 
 
-def test_laptop_command_disabled_without_handler():
+def test_laptop_command_disabled_without_handler() -> None:
     server, url = dashboard.serve_in_background(_getter, port=0)
     try:
         status, body = _post(url + "command", {"text": "hi"})
@@ -152,7 +152,7 @@ def test_laptop_command_disabled_without_handler():
         server.server_close()
 
 
-def test_laptop_command_handler_error_is_500():
+def test_laptop_command_handler_error_is_500() -> None:
     def _boom(_text):
         raise RuntimeError("boom")
 
@@ -168,7 +168,7 @@ def test_laptop_command_handler_error_is_500():
         server.server_close()
 
 
-def test_laptop_dashboard_binds_localhost_only():
+def test_laptop_dashboard_binds_localhost_only() -> None:
     server, url = dashboard.serve_in_background(_getter, port=0)
     try:
         assert server.server_address[0] == "127.0.0.1"
@@ -178,7 +178,7 @@ def test_laptop_dashboard_binds_localhost_only():
         server.server_close()
 
 
-def test_laptop_real_assistant_command(tmp_path):
+def test_laptop_real_assistant_command(tmp_path) -> None:
     """Smoke test: a real laptop Assistant in --text mode answers
     POST /command through its own start_web_dashboard()."""
     assistant = Assistant(Config.load(None), str(tmp_path), text_mode=True)
@@ -216,13 +216,13 @@ def phone_server():
     server.server_close()
 
 
-def test_phone_command_returns_reply(phone_server):
+def test_phone_command_returns_reply(phone_server) -> None:
     status, body = _post(phone_server + "command", {"text": "hello peter"})
     assert status == 200
     assert body == {"reply": "echo: hello peter"}
 
 
-def test_phone_command_bad_requests_and_disabled(phone_server):
+def test_phone_command_bad_requests_and_disabled(phone_server) -> None:
     status, body = _post(phone_server + "command", {"text": ""})
     assert status == 400
     assert "error" in body
@@ -235,13 +235,13 @@ def test_phone_command_bad_requests_and_disabled(phone_server):
         server.server_close()
 
 
-def test_phone_dashboard_binds_localhost_only(phone_server):
+def test_phone_dashboard_binds_localhost_only(phone_server) -> None:
     status, page = _get(phone_server)
     assert status == 200
     assert "Peter" in page
 
 
-def test_phone_real_assistant_command():
+def test_phone_real_assistant_command() -> None:
     """Smoke test: a real phone Assistant in text mode answers
     POST /command through its own start_web_dashboard()."""
     assistant = ja.AndroidAssistant(text_mode=True, lang="en")
@@ -264,7 +264,7 @@ def test_phone_real_assistant_command():
 
 
 # -- S5.6: fail-closed tokens, ephemeral tokens, rotation, TLS -------------
-def test_laptop_command_fails_closed_without_token():
+def test_laptop_command_fails_closed_without_token() -> None:
     """S-03: a server with no token answers 401, not an open endpoint."""
     server, url = dashboard.serve_in_background(
         _getter, port=0, command_handler=lambda text: f"echo: {text}"
@@ -280,7 +280,7 @@ def test_laptop_command_fails_closed_without_token():
         server.server_close()
 
 
-def test_laptop_ephemeral_token_accepted_then_expires():
+def test_laptop_ephemeral_token_accepted_then_expires() -> None:
     import time as _time
 
     tokens = {}
@@ -307,7 +307,7 @@ def test_laptop_ephemeral_token_accepted_then_expires():
         server.server_close()
 
 
-def test_rotate_token_writes_new_token(tmp_path):
+def test_rotate_token_writes_new_token(tmp_path) -> None:
     path = tmp_path / "dashboard_token"
     first, _ = dashboard.load_or_create_token(str(path))
     second, written = dashboard.rotate_token(str(path))
@@ -319,13 +319,13 @@ def test_rotate_token_writes_new_token(tmp_path):
     assert created is False
 
 
-def test_tls_missing_files_raise(tmp_path):
+def test_tls_missing_files_raise(tmp_path) -> None:
     with pytest.raises(FileNotFoundError):
         dashboard.make_tls_context(str(tmp_path / "nope.crt"),
                                    str(tmp_path / "nope.key"))
 
 
-def test_tls_dashboard_serves_https(tmp_path):
+def test_tls_dashboard_serves_https(tmp_path) -> None:
     """S5.6: with a cert+key the dashboard serves https (LAN TLS)."""
     import shutil
     import ssl

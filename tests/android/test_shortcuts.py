@@ -36,7 +36,7 @@ def _run_install(home: str) -> subprocess.CompletedProcess:
     )
 
 
-def test_install_shortcuts(tmp_path):
+def test_install_shortcuts(tmp_path) -> None:
     """One run installs scripts + icons with the right names and perms."""
     home = tmp_path / "home"
     home.mkdir()
@@ -64,7 +64,7 @@ def test_install_shortcuts(tmp_path):
     assert stat.S_IMODE(icons.stat().st_mode) == 0o700
 
 
-def test_install_shortcuts_idempotent(tmp_path):
+def test_install_shortcuts_idempotent(tmp_path) -> None:
     """Running the installer twice keeps the same layout (safe re-runs)."""
     home = tmp_path / "home"
     home.mkdir()
@@ -81,7 +81,7 @@ def test_install_shortcuts_idempotent(tmp_path):
     assert first == second
 
 
-def test_shortcut_scripts_unchanged_invocation():
+def test_shortcut_scripts_unchanged_invocation() -> None:
     """v3.2.0 must not break the existing widget shortcuts.
 
     Same script names, same paths, same flags: peter.sh runs voice mode,

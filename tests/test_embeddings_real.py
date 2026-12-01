@@ -61,7 +61,7 @@ def _add_memory(store, text, category="general"):
     return memory_id
 
 
-def test_real_embedder_unavailable_without_backends(monkeypatch):
+def test_real_embedder_unavailable_without_backends(monkeypatch) -> None:
     """No sentence-transformers, no llama-cpp model -> unavailable."""
     import sys
 
@@ -74,7 +74,7 @@ def test_real_embedder_unavailable_without_backends(monkeypatch):
     assert embedder.embed_one("hello") is None
 
 
-def test_real_embedder_reports_model_name_and_dim():
+def test_real_embedder_reports_model_name_and_dim() -> None:
     embedder = RealEmbedder()
     assert embedder.model_name == REAL_MODEL_NAME
     assert embedder.dim == REAL_MODEL_DIM
@@ -111,7 +111,7 @@ def _llama_embedder(monkeypatch, tmp_path, cls):
     return embedder
 
 
-def test_embed_one_mean_pools_llama_cpp_token_vectors(monkeypatch, tmp_path):
+def test_embed_one_mean_pools_llama_cpp_token_vectors(monkeypatch, tmp_path) -> None:
     """Regression: the first measurement run crashed with TypeError
     (float() on a list) because embed_one read the token-vector list
     as the vector. Two tokens mean-pool to [0, 1.5, 2.0], then L2 to
@@ -124,12 +124,12 @@ def test_embed_one_mean_pools_llama_cpp_token_vectors(monkeypatch, tmp_path):
     ]
 
 
-def test_embed_one_uses_pooled_llama_cpp_vector_as_is(monkeypatch, tmp_path):
+def test_embed_one_uses_pooled_llama_cpp_vector_as_is(monkeypatch, tmp_path) -> None:
     embedder = _llama_embedder(monkeypatch, tmp_path, _FakeLlamaEmbedPooled)
     assert embedder.embed_one("hello") == pytest.approx([0.0, 0.6, 0.8])
 
 
-def test_vector_memory_search_finds_synonym_topic(store):
+def test_vector_memory_search_finds_synonym_topic(store) -> None:
     """'canine' finds the dog memory — the hashed baseline cannot."""
     dog_id = _add_memory(store, "my dog likes long walks")
     _add_memory(store, "my cat sleeps all day")
@@ -144,7 +144,7 @@ def test_vector_memory_search_finds_synonym_topic(store):
     assert cosine(embed("canine"), embed("my dog likes long walks")) == 0.0
 
 
-def test_vector_memory_index_all_is_incremental(store):
+def test_vector_memory_index_all_is_incremental(store) -> None:
     dog_id = _add_memory(store, "my dog likes long walks")
     vm = VectorMemory(store, embedder=_FakeEmbedder())
     assert vm.index_all() == 1
@@ -167,7 +167,7 @@ class _NoModelEmbedder:
         return [None] * len(texts)
 
 
-def test_vector_memory_search_empty_without_model(store):
+def test_vector_memory_search_empty_without_model(store) -> None:
     _add_memory(store, "my dog likes long walks")
     vm = VectorMemory(store, embedder=_NoModelEmbedder())
     # No model: search returns [] instead of pretending to search.
@@ -175,7 +175,7 @@ def test_vector_memory_search_empty_without_model(store):
     assert vm.index_all() == 0
 
 
-def test_vector_memory_ignores_superseded(store):
+def test_vector_memory_ignores_superseded(store) -> None:
     dog_id = _add_memory(store, "my dog likes long walks")
     replacement_id = _add_memory(store, "my dog prefers short walks")
     store.supersede_memory(dog_id, replacement_id)
@@ -184,7 +184,7 @@ def test_vector_memory_ignores_superseded(store):
     assert all(r["id"] != dog_id for r in results)
 
 
-def test_hybrid_search_still_works():
+def test_hybrid_search_still_works() -> None:
     notes = [
         {"path": "a.md", "title": "DBMS notes", "snippet": "normalisation",
          "score": 0.0},
@@ -198,5 +198,5 @@ def test_hybrid_search_still_works():
 @pytest.mark.skipif(
     True, reason="real-model retrieval benchmark runs via "
     "scripts/measure_embeddings.py (needs the MiniLM download)")
-def test_real_model_retrieval_quality():
+def test_real_model_retrieval_quality() -> None:
     pass

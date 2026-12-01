@@ -106,7 +106,8 @@ def measure_battery_during(work) -> dict:
     try:
         info = read_battery()
         before = info.percent if info is not None else None
-    except Exception:  # noqa: BLE001 — a failed read is "no sensor"
+    except (OSError, ValueError, AttributeError, TypeError, RuntimeError):
+        # A failed read is "no sensor".
         before = None
     started = time.monotonic()
     work()
@@ -114,7 +115,8 @@ def measure_battery_during(work) -> dict:
     try:
         info = read_battery()
         after = info.percent if info is not None else None
-    except Exception:  # noqa: BLE001 — a failed read is "no sensor"
+    except (OSError, ValueError, AttributeError, TypeError, RuntimeError):
+        # A failed read is "no sensor".
         after = None
     if before is None or after is None:
         return {

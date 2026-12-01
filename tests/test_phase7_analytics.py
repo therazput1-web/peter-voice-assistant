@@ -30,7 +30,7 @@ def _entry(tool, total, route=10.0, llm=None, grounding="local", tokens=None):
     return entry
 
 
-def test_empty_log_reports_zero_turns(tmp_path):
+def test_empty_log_reports_zero_turns(tmp_path) -> None:
     path = _write_trace(tmp_path, [])
     payload = analytics(path)
     assert payload["turns"] == 0
@@ -39,7 +39,7 @@ def test_empty_log_reports_zero_turns(tmp_path):
     assert "no turns recorded token counts" in format_analytics(payload)
 
 
-def test_latency_and_tool_counts(tmp_path):
+def test_latency_and_tool_counts(tmp_path) -> None:
     entries = [
         _entry("time", 100.0),
         _entry("time", 200.0),
@@ -57,7 +57,7 @@ def test_latency_and_tool_counts(tmp_path):
     assert payload["latency_ms"]["llm"]["count"] == 1
 
 
-def test_tokens_summed_only_when_recorded(tmp_path):
+def test_tokens_summed_only_when_recorded(tmp_path) -> None:
     entries = [
         _entry("time", 100.0),
         _entry("weather", 200.0, grounding="llm",
@@ -70,12 +70,12 @@ def test_tokens_summed_only_when_recorded(tmp_path):
     assert "65 total" in text
 
 
-def test_malformed_lines_skipped(tmp_path):
+def test_malformed_lines_skipped(tmp_path) -> None:
     path = tmp_path / "traces.jsonl"
     path.write_text('{"query": "ok"}\nnot json\n{"query": "ok2"}\n',
                     encoding="utf-8")
     assert analytics(path)["turns"] == 2
 
 
-def test_missing_log_is_empty():
+def test_missing_log_is_empty() -> None:
     assert summarize([])["turns"] == 0

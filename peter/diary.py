@@ -9,6 +9,7 @@ from local-only files on this device — nothing is uploaded anywhere.
 from __future__ import annotations
 
 import datetime
+import sqlite3
 
 from .deadlines import upcoming_deadlines
 from .expenses import EXPENSES_FILE, expenses_on, total
@@ -27,7 +28,7 @@ def _reminders_fired_from_store(store, today: datetime.date) -> int:
         rows = store.conn.execute(
             "SELECT last_run FROM jobs WHERE status = 'done'"
         ).fetchall()
-    except Exception:
+    except (sqlite3.Error, AttributeError, TypeError, ValueError):
         return 0
     return sum(
         1 for row in rows

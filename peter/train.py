@@ -20,6 +20,7 @@ an obvious placeholder PNR (1234567890) — never the user's real PNR.
 
 from __future__ import annotations
 
+import http.client
 import json
 import logging
 import os
@@ -171,7 +172,7 @@ def _fetch_json(url: str, opener=None) -> dict | None:
         req = urllib.request.Request(url, headers={"User-Agent": "Peter/3.4"})
         with open_url(req, timeout=15) as resp:
             return json.loads(resp.read().decode("utf-8"))
-    except Exception:
+    except (OSError, ValueError, AttributeError, TypeError, http.client.HTTPException):
         log.warning("Train API request failed.")
         return None
 

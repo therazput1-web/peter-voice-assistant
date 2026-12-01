@@ -21,7 +21,7 @@ def _store(tmp_path):
     return PeterStore(str(tmp_path / "peter.db"))
 
 
-def test_chain_verifies_after_appends(tmp_path):
+def test_chain_verifies_after_appends(tmp_path) -> None:
     store = _store(tmp_path)
     store.audit("expense.add", target="chai", detail="100")
     store.audit("tool_call.execute", target="add_expense", detail="ok")
@@ -40,7 +40,7 @@ def test_chain_verifies_after_appends(tmp_path):
     store.close()
 
 
-def test_chain_detects_tampered_content(tmp_path):
+def test_chain_detects_tampered_content(tmp_path) -> None:
     store = _store(tmp_path)
     store.audit("expense.add", target="chai", detail="100")
     store.audit("expense.add", target="bus", detail="50")
@@ -57,7 +57,7 @@ def test_chain_detects_tampered_content(tmp_path):
     store.close()
 
 
-def test_chain_detects_deleted_middle_row(tmp_path):
+def test_chain_detects_deleted_middle_row(tmp_path) -> None:
     store = _store(tmp_path)
     store.audit("expense.add", target="chai", detail="100")
     store.audit("expense.add", target="bus", detail="50")
@@ -70,7 +70,7 @@ def test_chain_detects_deleted_middle_row(tmp_path):
     store.close()
 
 
-def test_chain_detects_rewritten_link(tmp_path):
+def test_chain_detects_rewritten_link(tmp_path) -> None:
     store = _store(tmp_path)
     store.audit("expense.add", target="chai", detail="100")
     store.audit("expense.add", target="bus", detail="50")
@@ -83,7 +83,7 @@ def test_chain_detects_rewritten_link(tmp_path):
     store.close()
 
 
-def test_legacy_rows_are_counted_not_rewritten(tmp_path):
+def test_legacy_rows_are_counted_not_rewritten(tmp_path) -> None:
     store = _store(tmp_path)
     # Simulate rows written before the chain existed (item 49
     # shipped): plain inserts with empty chain links.
@@ -110,7 +110,7 @@ def test_legacy_rows_are_counted_not_rewritten(tmp_path):
     store.close()
 
 
-def test_empty_log_verifies(tmp_path):
+def test_empty_log_verifies(tmp_path) -> None:
     store = _store(tmp_path)
     report = verify_audit_chain(store)
     assert report == {
@@ -123,7 +123,7 @@ def test_empty_log_verifies(tmp_path):
     store.close()
 
 
-def test_undo_flag_does_not_break_chain(tmp_path):
+def test_undo_flag_does_not_break_chain(tmp_path) -> None:
     store = _store(tmp_path)
     store.audit("tool_call.execute", target="add_expense", detail="ok")
     store.audit("expense.add", target="chai", detail="100")
@@ -136,7 +136,7 @@ def test_undo_flag_does_not_break_chain(tmp_path):
     store.close()
 
 
-def test_chain_columns_exist_on_old_database(tmp_path):
+def test_chain_columns_exist_on_old_database(tmp_path) -> None:
     # A database created with the old schema (no chain columns)
     # gains them when opened — the migration in _migrate_schema.
     import sqlite3

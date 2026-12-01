@@ -30,7 +30,7 @@ def root(tmp_path, monkeypatch):
     return files
 
 
-def test_build_and_load_index_is_fresh(root):
+def test_build_and_load_index_is_fresh(root) -> None:
     intel = FileIntelligence(str(root))
     built = intel.build_index()
     assert built["ok"] is True
@@ -44,7 +44,7 @@ def test_build_and_load_index_is_fresh(root):
     assert notes["terms"]["mangoes"] == 3
 
 
-def test_index_goes_stale_after_a_change(root):
+def test_index_goes_stale_after_a_change(root) -> None:
     intel = FileIntelligence(str(root))
     intel.build_index()
     time.sleep(0.01)
@@ -55,7 +55,7 @@ def test_index_goes_stale_after_a_change(root):
     assert loaded["fresh"] is False
 
 
-def test_ranked_search_orders_by_term_frequency(root):
+def test_ranked_search_orders_by_term_frequency(root) -> None:
     intel = FileIntelligence(str(root))
     result = intel.ranked_content_search("mangoes")
     assert result["ok"] is True
@@ -67,7 +67,7 @@ def test_ranked_search_orders_by_term_frequency(root):
     assert files[0]["lines"]
 
 
-def test_ranked_search_filename_bonus(root):
+def test_ranked_search_filename_bonus(root) -> None:
     intel = FileIntelligence(str(root))
     result = intel.ranked_content_search("mango recipe")
     assert result["ok"] is True
@@ -76,14 +76,14 @@ def test_ranked_search_filename_bonus(root):
     assert result["files"][0]["relative"] == "mango-recipe.md"
 
 
-def test_ranked_search_rebuilds_when_no_index_exists(root):
+def test_ranked_search_rebuilds_when_no_index_exists(root) -> None:
     intel = FileIntelligence(str(root))
     result = intel.ranked_content_search("mangoes")
     assert result["ok"] is True
     assert result["files"][0]["relative"] == "notes.txt"
 
 
-def test_ranked_search_validates_input(root):
+def test_ranked_search_validates_input(root) -> None:
     intel = FileIntelligence(str(root))
     assert intel.ranked_content_search("  ")["ok"] is False
     assert intel.ranked_content_search("mango", max_results=0)["ok"] is False

@@ -6,9 +6,9 @@ Version 4.1.0 (audit baseline: 1 Dec 2026). Progress: P0 complete (remote head
 `75faaddf`; 1,921 tests passing, 9 skipped, 0 failed), P3 complete and pushed
 (remote head `89e5b1f6`; 2,050 tests passing, 9 skipped, 0 failed), P4 complete
 and pushed (remote head `8a81f496`; 2,150 tests passing, 9 skipped, 0 failed),
-P5 complete (2,308 tests passing, 9 skipped, 0 failed; push pending — remote
-head now `6b079fac`: CI workflow landed via the browser route on top of
-`8a81f496`). Audit: `PETER_41_AUDIT.md`. Tracker:
+P5 complete and pushed (remote head `48a5b178`; 2,308 tests passing, 9 skipped,
+0 failed). CI live on main (`6b079fa`, browser route); first CI run failed on
+lint (22 pre-existing F401s — P6 to fix). Audit: `PETER_41_AUDIT.md`. Tracker:
 `docs/v41-tracker.md` (190 items). Test report: `PETER_41_TEST_REPORT.md`.
 Changelog: `PETER_41_CHANGELOG.md`.
 `docs/v41-tracker.md` (190 items). Test report: `PETER_41_TEST_REPORT.md`.
@@ -165,7 +165,9 @@ Build now (code, no device needed):
 
 Everything in P5 stays NOT-VERIFIED until item 128 happens (blocked: real phone).
 
-## P6 — Code Quality and Engineering (19 items: 2 verified, 12 partial, 5 missing, 0 blocked)
+## P6 — Code Quality and Engineering (19 items: 5 verified, 13 partial, 1 missing, 0 blocked — P6 BUILD COMPLETE 1 Dec 2026; full suite 2,339 passed, 9 skipped, 0 failed)
+
+**Status (1 Dec 2026):** P6 build complete. Exceptions narrowed (`peter/` 220 → 102; 50 deliberate keeps documented), error contracts joined (`ChannelError`/`GoogleApiError`/`BrowserUnavailableError` under `PeterError`), ruff clean, tests/ return annotations 1.4% → 74.1%, mypy configured (150 errors, report-only), coverage baseline 76.98% with `fail_under = 76`, pip-audit 4 findings (setuptools fix blocked by the `setuptools<81` cap; pytest fix needs a major upgrade), `peter_android.py` 9,887 → 8,061 and `skills.py` 2,496 → 2,222 by pure moves, `tests/voice/` created, WAL `integrity_check`/`checkpoint` verified, profiling baseline recorded, 11 ADRs, architecture figures corrected. Item 138 stays MISSING (no Kotlin/Gradle CI step — kotlinc harness verified 201/0, step text reported for the browser route). Triage in the same push: item 80 MiniLM VERIFIED, item 12 credential rotation RESOLVED, item 154 website built (PARTIAL). See `docs/v41-tracker.md` P6 close-out and `PETER_41_TEST_REPORT.md`.
 
 Build now:
 - Replace the 257 broad `except Exception` blocks with typed exceptions (item 132),

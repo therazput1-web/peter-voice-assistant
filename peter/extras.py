@@ -672,7 +672,7 @@ def time_in_city_cmd(ctx, query):
         return
     try:
         moment = time_in_city(city)
-    except Exception:
+    except (KeyError, OSError, ValueError, AttributeError, TypeError):
         # ZoneInfoNotFoundError (or a broken tz database): no data on
         # this device — say so plainly instead of guessing an offset.
         ctx.say(ctx.t("time_zone_unavailable"))

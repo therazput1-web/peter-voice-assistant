@@ -44,7 +44,7 @@ def _seed(ctx):
     store.conn.commit()
 
 
-def test_registry_has_76_tools_with_new_phase6_tools():
+def test_registry_has_76_tools_with_new_phase6_tools() -> None:
     assert len(all_tools()) == 77
     for name in ("day_plan", "smart_reminder", "routines_learn",
                  "suggestions", "knowledge_ask", "goal_track",
@@ -52,7 +52,7 @@ def test_registry_has_76_tools_with_new_phase6_tools():
         assert get_tool(name) is not None
 
 
-def test_day_plan_tool(tmp_path):
+def test_day_plan_tool(tmp_path) -> None:
     ctx = _ctx(tmp_path)
     _seed(ctx)
     get_tool("day_plan").handler(ctx, "plan my day")
@@ -62,7 +62,7 @@ def test_day_plan_tool(tmp_path):
     ctx.store.close()
 
 
-def test_study_plan_tool(tmp_path):
+def test_study_plan_tool(tmp_path) -> None:
     ctx = _ctx(tmp_path)
     _seed(ctx)
     get_tool("day_plan").handler(ctx, "study plan")
@@ -70,7 +70,7 @@ def test_study_plan_tool(tmp_path):
     ctx.store.close()
 
 
-def test_smart_reminder_add_list_snooze_done(tmp_path):
+def test_smart_reminder_add_list_snooze_done(tmp_path) -> None:
     ctx = _ctx(tmp_path)
     tool = get_tool("smart_reminder")
     tool.handler(ctx, "remind me to call Alex tomorrow at 17:00")
@@ -87,28 +87,28 @@ def test_smart_reminder_add_list_snooze_done(tmp_path):
     ctx.store.close()
 
 
-def test_smart_reminder_needs_a_title(tmp_path):
+def test_smart_reminder_needs_a_title(tmp_path) -> None:
     ctx = _ctx(tmp_path)
     get_tool("smart_reminder").handler(ctx, "remind me")
     assert "Tell me what to remind" in ctx.said[-1]
     ctx.store.close()
 
 
-def test_routines_tool_empty_is_honest(tmp_path):
+def test_routines_tool_empty_is_honest(tmp_path) -> None:
     ctx = _ctx(tmp_path)
     get_tool("routines_learn").handler(ctx, "what are my routines")
     assert "No routine records to learn from" in ctx.said[-1]
     ctx.store.close()
 
 
-def test_suggestions_tool_empty_is_honest(tmp_path):
+def test_suggestions_tool_empty_is_honest(tmp_path) -> None:
     ctx = _ctx(tmp_path)
     get_tool("suggestions").handler(ctx, "what should i do next")
     assert "Nothing to suggest" in ctx.said[-1]
     ctx.store.close()
 
 
-def test_suggestions_tool_cites_source(tmp_path):
+def test_suggestions_tool_cites_source(tmp_path) -> None:
     ctx = _ctx(tmp_path)
     today = dt.date.today().isoformat()
     ctx.store.conn.execute(
@@ -153,7 +153,7 @@ def test_knowledge_tool_no_match_is_honest(tmp_path, monkeypatch):
     ctx.store.close()
 
 
-def test_goal_tool_add_progress_report(tmp_path):
+def test_goal_tool_add_progress_report(tmp_path) -> None:
     ctx = _ctx(tmp_path)
     tool = get_tool("goal_track")
     tool.handler(ctx, "add a goal read 12 books target 12 books")
@@ -167,7 +167,7 @@ def test_goal_tool_add_progress_report(tmp_path):
     ctx.store.close()
 
 
-def test_productivity_tool(tmp_path):
+def test_productivity_tool(tmp_path) -> None:
     ctx = _ctx(tmp_path)
     get_tool("productivity_report").handler(ctx, "productivity report")
     assert "Productivity" in ctx.said[-1]
@@ -175,7 +175,7 @@ def test_productivity_tool(tmp_path):
     ctx.store.close()
 
 
-def test_router_routes_phase6_phrases():
+def test_router_routes_phase6_phrases() -> None:
     assert route("plan my day").tool.name == "day_plan"
     assert route("what should i do next").tool.name == "suggestions"
     assert route("productivity report").tool.name == "productivity_report"

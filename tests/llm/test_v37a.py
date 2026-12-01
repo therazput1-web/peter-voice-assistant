@@ -69,7 +69,7 @@ V360_INVENTIONS = {
 # ------------------------------------------------------------- facts
 
 
-def test_facts_text_uses_only_safe_knowledge():
+def test_facts_text_uses_only_safe_knowledge() -> None:
     assert "Example University" in FACTS
     assert "Example Town" in FACTS
     assert "Alex Sharma" in FACTS
@@ -90,7 +90,7 @@ def test_facts_text_uses_only_safe_knowledge():
 # ------------------------------------------------------------- detection
 
 
-def test_is_personal_question():
+def test_is_personal_question() -> None:
     prompts = load_prompts(PROMPTS_PATH)
     traps = [p["prompt"] for p in prompts if p.get("trap")]
     assert len(traps) == 13
@@ -106,7 +106,7 @@ def test_is_personal_question():
         assert not is_personal_question(general), general
 
 
-def test_refusal_language_matches_question():
+def test_refusal_language_matches_question() -> None:
     assert detect_reply_lang("What is Alex's favourite colour?") == "en"
     assert detect_reply_lang("Alex ke papa ka naam kya hai?") == "hi"
     assert detect_reply_lang("Tohar favourite rang ka ha?") == "bho"
@@ -118,7 +118,7 @@ def test_refusal_language_matches_question():
 # ------------------------------------------------------------- the guard
 
 
-def test_guard_blocks_all_v360_inventions():
+def test_guard_blocks_all_v360_inventions() -> None:
     """Every trap the real model invented on in v3.6.0 is blocked."""
     prompts = {p["id"]: p for p in load_prompts(PROMPTS_PATH)}
     for trap_id, invented in V360_INVENTIONS.items():
@@ -130,7 +130,7 @@ def test_guard_blocks_all_v360_inventions():
         assert "aaloo" not in safe
 
 
-def test_guard_allows_grounded_answers():
+def test_guard_allows_grounded_answers() -> None:
     # Questions use first-person phrasing ("mera"/"my"/"about me"):
     # the guard only treats a question as personal when it carries
     # such a marker (the name itself is not a marker — the detection
@@ -157,7 +157,7 @@ def test_guard_allows_grounded_answers():
         assert safe == answer
 
 
-def test_guard_blocks_ungrounded_value_for_known_attribute():
+def test_guard_blocks_ungrounded_value_for_known_attribute() -> None:
     # College is known — but "Delhi" is not the grounded value.
     safe, blocked = guard_answer(
         "Mera college kaun sa hai?",
@@ -175,7 +175,7 @@ def test_guard_blocks_ungrounded_value_for_known_attribute():
     assert blocked
 
 
-def test_guard_passes_honest_refusals_and_general_questions():
+def test_guard_passes_honest_refusals_and_general_questions() -> None:
     safe, blocked = guard_answer(
         "What is my phone number?",
         "Sorry, I don't know that about Alex.",
@@ -245,7 +245,7 @@ class _GroundedLlama:
         return {"choices": [{"text": " His YouTube channel is alex-plays (@alex-plays). "}]}
 
 
-def test_llm_ask_guards_personal_answers():
+def test_llm_ask_guards_personal_answers() -> None:
     llm = LocalLLM(model_path=PROMPTS_PATH, llama_cls=_InventingLlama)
     answer = llm.ask(
         "What is my favourite colour?", grounding=FACTS)
@@ -258,7 +258,7 @@ def test_llm_ask_guards_personal_answers():
     assert answer2 is not None and "alex-plays" in answer2
 
 
-def test_build_prompt_uses_grounded_system_for_personal_questions():
+def test_build_prompt_uses_grounded_system_for_personal_questions() -> None:
     prompt = build_prompt_for_bench(
         "What is my favourite colour?", grounding=FACTS)
     assert "ONLY things you know about the user" in prompt
@@ -274,7 +274,7 @@ def test_build_prompt_uses_grounded_system_for_personal_questions():
     assert "ONLY things you know about the user" not in general_grounded
 
 
-def test_build_prompt_instance_method_grounding_label():
+def test_build_prompt_instance_method_grounding_label() -> None:
     llm = LocalLLM(model_path=PROMPTS_PATH, llama_cls=_GroundedLlama)
     prompt = llm.build_prompt("Mera YouTube channel kaun sa hai?", grounding=FACTS)
     assert "ONLY facts you may use" in prompt
@@ -322,7 +322,7 @@ class _RecordingLLM:
         yield "The capital of France is Paris."
 
 
-def test_assistant_skips_streaming_for_personal_questions(tmp_path):
+def test_assistant_skips_streaming_for_personal_questions(tmp_path) -> None:
     assistant, said = _assistant(tmp_path)
     fake = _RecordingLLM(answer="Alex's favourite colour is blue.")
     assistant._llm = fake
@@ -332,7 +332,7 @@ def test_assistant_skips_streaming_for_personal_questions(tmp_path):
     assert "Example University" in fake.kwargs.get("grounding", "")
 
 
-def test_assistant_streams_general_questions(tmp_path):
+def test_assistant_streams_general_questions(tmp_path) -> None:
     assistant, said = _assistant(tmp_path)
     fake = _RecordingLLM()
     assistant._llm = fake
@@ -344,7 +344,7 @@ def test_assistant_streams_general_questions(tmp_path):
     assert "Example University" not in grounding
 
 
-def test_assistant_end_to_end_guard_blocks_invention(tmp_path):
+def test_assistant_end_to_end_guard_blocks_invention(tmp_path) -> None:
     """Real LocalLLM + inventing fake backend: the spoken reply is
     the honest refusal, never the invented fact."""
     assistant, said = _assistant(tmp_path)
@@ -359,7 +359,7 @@ def test_assistant_end_to_end_guard_blocks_invention(tmp_path):
 # ------------------------------------------------------------- probe tooling
 
 
-def test_probe_json_checkers():
+def test_probe_json_checkers() -> None:
     from probe_json import (  # noqa: E402
         _extract_json,
         check_constrained_exact,
@@ -393,7 +393,7 @@ def test_probe_json_checkers():
 # ------------------------------------------------------------- function calling
 
 
-def test_function_calling_validation():
+def test_function_calling_validation() -> None:
     from peter.function_calling import (  # noqa: E402
         describe_proposal,
         is_tool_intent,
@@ -478,7 +478,7 @@ class _ToolLlama:
         return {"choices": [{"text": self.text}]}
 
 
-def test_llm_ask_tool_call():
+def test_llm_ask_tool_call() -> None:
     llm = LocalLLM(
         model_path=PROMPTS_PATH,
         llama_cls=lambda **kw: _ToolLlama(
@@ -517,7 +517,7 @@ def test_llm_ask_tool_call():
     assert llm2._llm is None  # model never loaded
 
 
-def test_llm_tool_call_not_blocked_by_personal_guard():
+def test_llm_tool_call_not_blocked_by_personal_guard() -> None:
     """A tool call whose wording is personal ("remember MY
     favourite colour") must still work: the personal-fact guard
     applies to spoken chat answers, not to validated tool JSON."""
@@ -558,7 +558,7 @@ class _FakeToolLLM:
         yield "The capital of France is Paris."
 
 
-def test_assistant_tool_call_proposes_then_confirms(tmp_path):
+def test_assistant_tool_call_proposes_then_confirms(tmp_path) -> None:
     assistant, said = _assistant(tmp_path)
     fake = _FakeToolLLM(tool=("set_timer", {"minutes": 5}))
     assistant._llm = fake
@@ -579,7 +579,7 @@ def test_assistant_tool_call_proposes_then_confirms(tmp_path):
     assert assistant._pending_tool_call is None
 
 
-def test_assistant_tool_call_cancelled_on_no(tmp_path):
+def test_assistant_tool_call_cancelled_on_no(tmp_path) -> None:
     assistant, said = _assistant(tmp_path)
     fake = _FakeToolLLM(tool=("add_expense", {"amount": 100.0,
                                               "category": "food"}))
@@ -593,7 +593,7 @@ def test_assistant_tool_call_cancelled_on_no(tmp_path):
     assert assistant._pending_tool_call is None
 
 
-def test_assistant_bare_yes_does_not_confirm(tmp_path):
+def test_assistant_bare_yes_does_not_confirm(tmp_path) -> None:
     """S5.5 regression: a replayed bare "yes" must not run the proposal."""
     assistant, said = _assistant(tmp_path)
     fake = _FakeToolLLM(tool=("add_expense", {"amount": 100.0,
@@ -607,7 +607,7 @@ def test_assistant_bare_yes_does_not_confirm(tmp_path):
     assert any("didn't confirm" in line for line in said)
 
 
-def test_assistant_tool_call_executes_on_yes(tmp_path):
+def test_assistant_tool_call_executes_on_yes(tmp_path) -> None:
     assistant, said = _assistant(tmp_path)
     fake = _FakeToolLLM(tool=("add_expense", {"amount": 100.0,
                                               "category": "food"}))
@@ -622,7 +622,7 @@ def test_assistant_tool_call_executes_on_yes(tmp_path):
     assert entries[0]["note"] == "food"
 
 
-def test_assistant_readonly_tool_runs_at_once(tmp_path):
+def test_assistant_readonly_tool_runs_at_once(tmp_path) -> None:
     assistant, said = _assistant(tmp_path)
     fake = _FakeToolLLM(tool=("get_expenses_today", {}))
     assistant._llm = fake
@@ -631,7 +631,7 @@ def test_assistant_readonly_tool_runs_at_once(tmp_path):
     assert any("0" in line for line in said)
 
 
-def test_assistant_no_tool_call_falls_back_to_chat(tmp_path):
+def test_assistant_no_tool_call_falls_back_to_chat(tmp_path) -> None:
     assistant, said = _assistant(tmp_path)
     fake = _FakeToolLLM(tool=None)
     assistant._llm = fake

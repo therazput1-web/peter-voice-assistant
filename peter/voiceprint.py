@@ -189,7 +189,7 @@ class Voiceprint:
                 self.model_path, providers=["CPUExecutionProvider"]
             )
             self.backend = "wespeaker"
-        except Exception as exc:  # noqa: BLE001 - missing package or bad model
+        except Exception as exc:  # noqa: BLE001 - DELIBERATE broad (verified by probe): onnxruntime raises pybind11 errors (NoSuchFile, InvalidArgument, ...) that subclass Exception directly with no common base, and none is reachable as ort.<Name>
             log.warning("Could not load the speaker model (%s).", exc)
             self._session = None
 
@@ -203,7 +203,7 @@ class Voiceprint:
             try:
                 result = self._embed_fn(pcm)
                 return [float(v) for v in result] if result is not None else None
-            except Exception:
+            except Exception:  # noqa: BLE001 - DELIBERATE broad: the embed fn is injected; ANY stub failure means "no embedding"
                 log.exception("Stub embedding failed.")
                 return None
         if self._session is None or not pcm:
@@ -220,7 +220,7 @@ class Voiceprint:
             if norm == 0:
                 return None
             return (embedding / norm).tolist()
-        except Exception:
+        except Exception:  # noqa: BLE001 - DELIBERATE broad (verified by probe): onnxruntime session.run raises pybind11 errors (RuntimeException, InvalidArgument, ...) with no common typed base
             log.exception("Speaker embedding failed.")
             return None
 

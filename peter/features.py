@@ -614,7 +614,7 @@ def open_file(path: str) -> bool:
 
             subprocess.Popen(["xdg-open", path])
         return True
-    except Exception:
+    except (OSError, ValueError, RuntimeError):
         return False
 
 

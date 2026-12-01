@@ -1,7 +1,7 @@
 """Typed errors + the per-tool error contract (Phase 1, F1.12).
 
-The codebase has 150+ bare ``except Exception`` handlers (roadmap
-S-13): every bug becomes "something went wrong" and the real cause
+The codebase has 102 bare ``except Exception`` handlers in ``peter/``
+(1 Dec 2026, P6 close-out; down from 220 at the start of P6): every bug becomes "something went wrong" and the real cause
 is hidden. New code raises these typed errors instead, and handlers
 catch the narrowest type they can handle:
 

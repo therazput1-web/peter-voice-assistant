@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Peter — Free, open-source, local-first voice assistant</title>
+<meta name="description" content="Peter is a free, open-source, local-first voice assistant for Windows laptops and Android phones. Speak a command — Peter listens and acts. Your data stays on your device.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site-header">
+  <nav class="nav">
+    <a class="brand" href="index.html"><img src="peter-logo.svg" alt="Peter logo" width="32" height="32"> Peter</a>
+    <span class="nav-links">
+      <a href="#features">Features</a>
+      <a href="#install">Install</a>
+      <a href="#faq">FAQ</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#honest-limits">Honest limits</a>
+      <a href="https://github.com/therazput1-web/peter-voice-assistant">GitHub</a>
+    </span>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <img src="peter-logo.svg" alt="Peter logo" width="120" height="120">
+    <h1>Peter</h1>
+    <p class="tagline">Think intelligently. Remember context. Plan independently. Execute safely. Verify everything.</p>
+    <p>Peter is a free, open-source, local-first voice assistant for Windows
+    laptops and Android phones. Speak a command — Peter listens and acts.
+    Your profile, memories, expenses and notes live on your device, never
+    uploaded.</p>
+    <p class="cta">
+      <a class="button" href="#install">Get Peter</a>
+      <a class="button secondary" href="#faq">Read the docs</a>
+      <a class="button secondary" href="https://github.com/therazput1-web/peter-voice-assistant">GitHub</a>
+    </p>
+    <p class="version">Current version: 4.0.0 (Phases 0–8 complete).</p>
+  </section>
+
+  <section id="features">
+    <h2>Features — available now (4.0.0)</h2>
+
+    <h3>Voice in, voice out</h3>
+    <p>Speak, or type with <code>--text</code> if you have no microphone. Say
+    “Hey Peter” with the optional wake word (off by default), or just run
+    Peter and talk. Continuous listening uses on-device voice-activity
+    detection.</p>
+
+    <h3>Three languages</h3>
+    <p>English, Hindi and Bhojpuri (<code>--lang en</code> /
+    <code>--lang hi</code> / <code>--lang bho</code>). Replies, commands and
+    jokes all switch language. Bhojpuri replies are Roman script read by the
+    Hindi voice — there is no native Bhojpuri voice yet (see
+    <a href="#honest-limits">Honest limits</a>).</p>
+
+    <h3>124 laptop commands, 132 on the phone</h3>
+    <p>Time, date, weather, Wikipedia, jokes, calculator, notes, screenshots,
+    volume, lock, system status, timers, alarms, news, converters, quiz,
+    expenses, study mode, deadlines, habits, diary, reminders, train/PNR
+    status, Gmail, YouTube stats and Telegram. Full list:
+    <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/docs/commands.md">docs/commands.md</a>
+    (laptop) and
+    <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/android/README.md">android/README.md</a>
+    (phone).</p>
+
+    <h3>It remembers — on your device</h3>
+    <p>Say “remember that my favourite colour is blue” and Peter stores it in
+    a local SQLite database (<code>~/.peter/profile/peter.db</code>). Ask “what
+    do you remember about me?” to hear it back. Memories have a source,
+    confidence, categories and duplicate detection, and can be listed,
+    exported, imported, edited and deleted from the command line
+    (<code>python main.py memory list | export | import | delete | edit</code>).</p>
+
+    <h3>Your own notes, searchable — the second brain</h3>
+    <p>Put <code>.txt</code>, <code>.md</code> or <code>.pdf</code> files in
+    <code>~/peter-files/</code> and ask “what do my notes say about DBMS?”
+    Peter searches them locally (SQLite FTS5) and answers from your files,
+    quoting the source file. Your private file
+    <code>my_info_private.json</code> is never indexed.</p>
+
+    <h3>On-device AI brain</h3>
+    <p>Free-form questions Peter cannot answer another way go to a small model
+    running on your device (Qwen2.5-1.5B, a one-time ~1 GB download; a ~380 MB
+    0.5B model is the low-RAM fallback). The model never invents personal
+    facts: a grounding check in code refuses unknown personal questions with
+    an honest “I don’t know”. Measured on a 60-prompt harness: 43/60 correct,
+    <strong>0 invented personal facts</strong>. Optional Gemini fallback
+    exists, off by default, only with your own key.</p>
+
+    <h3>Guarded actions, not blind ones</h3>
+    <p>Six tools (timer, alarm, expense, weather, notes, today’s expenses)
+    can be called by the model in one turn — measured 18/18 value-exact
+    (100%) before shipping. A consequential action is only proposed, and runs
+    only when you confirm on the next turn with
+    <code>yes &lt;4-digit code&gt;</code>. A bare “yes” never confirms.
+    Confirmations are nonce-based and replay-proof, and a replayed
+    confirmation cannot double-execute an expense or reminder.</p>
+
+    <h3>Quiz mode — 900 questions</h3>
+    <p>18 question banks × 50 questions (DBMS, Networks, Python, Java, Web
+    Technology, Computer Architecture, Discrete Mathematics, Software
+    Engineering, C Programming, Environmental Science, Communication Skills,
+    Business Maths &amp; Statistics, Digital Electronics, Cyber Security
+    Fundamentals, Cloud Computing, Artificial Intelligence, OS, Data
+    Structures). Say “quiz me on DBMS”.</p>
+
+    <h3>Phone power (Android / Termux)</h3>
+    <p>Calls, SMS read and reply, flashlight, volume, battery, link safety
+    checks (SAFE / SHAK / KHATRA — Peter never opens the link), a basic
+    static APK malware scan, photo OCR, emergency SOS, home-screen shortcut,
+    Termux:Boot auto-start, and a native Kotlin app that talks to Peter over
+    the local dashboard. UPI opens a prefilled payment link in your UPI app —
+    you pay with your own UPI PIN inside the app. Peter never touches the
+    PIN.</p>
+
+    <h3>Local web dashboard</h3>
+    <p><code>python main.py --dashboard</code> serves a status page on
+    127.0.0.1 only. <code>POST /command</code> needs the per-install token in
+    <code>~/.peter/dashboard_token</code>. The dashboard refuses
+    unauthenticated commands by default (fail-closed), supports ephemeral
+    tokens and <code>--token-rotate</code>, and optional TLS for LAN use.</p>
+
+    <h3>Works offline, too</h3>
+    <p><code>--offline</code> recognises speech on-device with Vosk (needs a
+    one-time model download). Without a model Peter says so plainly and uses
+    online recognition instead — offline mode is never faked.</p>
+
+    <h3>Laptop–phone sync, by a file you move yourself</h3>
+    <p><code>python main.py sync export</code> /
+    <code>sync import</code> moves memory and reminders as a file you carry
+    yourself (USB, or send it to yourself). Nothing is uploaded.</p>
+
+    <h3>Tested, not just claimed</h3>
+    <p>Full test suite: <strong>1,763 passed + 9 skipped</strong> (4.0.0,
+    1 Dec 2026). Offline evals: 200 prompts, 140/140 scored (1.0 accuracy),
+    report in <code>evals/reports/</code>. Every turn is traced (query →
+    route → confidence → args → grounding → latency) to
+    <code>~/.peter/traces.jsonl</code> and replayable with
+    <code>python main.py trace replay &lt;id&gt;</code>.</p>
+  </section>
+
+  <section id="shipped">
+    <h2>Shipped in 4.0.0</h2>
+    <p>These were the planned Phase 2–8 features in
+    <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/docs/v40-tracker.md">docs/v40-tracker.md</a>.
+    They are <strong>shipped in 4.0.0</strong> (Phases 0–8 complete,
+    1 Dec 2026) — the “In progress” / “Planned” labels below are the original
+    Phase 1 labels, kept for the record; the current status of each item is in
+    <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/docs/v40-tracker.md">docs/v40-tracker.md</a>
+    (milestone M10).</p>
+    <ul>
+      <li><strong>Real agent loop</strong> — plan → act → observe → retry, with
+        a step budget, timeouts and task cancellation (tracker 1B.1 / 2C.15).
+        <em>In progress.</em></li>
+      <li><strong>Function calling, 6 → 30+ tools</strong> (tracker 1B.2). The
+        8-tool configuration measured 78% and does <strong>not</strong> ship
+        yet. <em>In progress.</em></li>
+      <li><strong>Vector-search long-term memory</strong> — preferences,
+        conversations, projects and decisions, beyond keyword search
+        (tracker 1B.3). <em>In progress.</em></li>
+      <li><strong>Universal AI brain</strong> — automatic routing between the
+        local model and an optional cloud model, with cloud only on your
+        explicit opt-in and your own key (tracker 1B.4 / 3A.1).
+        <em>In progress.</em></li>
+      <li><strong>Context understanding</strong> — follow-ups such as “call
+        him” or “delete that expense” resolving to the right person or item
+        (tracker 1B.5). <em>In progress.</em></li>
+      <li><strong>Real Hinglish / code-mixing understanding</strong>
+        (tracker 1B.6). <em>In progress.</em></li>
+      <li><strong>Multi-agent system</strong> — 10 specialised agents
+        (Personal Assistant, Research, Coding, Cybersecurity, Browser, File
+        Management, Productivity, Android Control, System Administration,
+        Planning) sharing controlled memory (tracker 3A.4 / AD.1).
+        <em>Planned.</em></li>
+      <li><strong>Plugin system and marketplace</strong> (tracker 1G.1 /
+        3H.58). Scaffolding (manifest, loader, sandbox, testing harness)
+        exists in the working copy — see
+        <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/docs/plugins/developer-guide.md">docs/plugins/developer-guide.md</a>
+        — but there is <strong>no marketplace yet</strong> and plugins are
+        <strong>not signed or verified</strong>. <em>In progress.</em></li>
+      <li><strong>Streaming voice, barge-in and sub-second responses</strong>
+        (tracker 1C.3, 1C.4). <em>Planned.</em></li>
+      <li><strong>Real-device testing and a public benchmark</strong>
+        (tracker 1D.4, 1F.1, 1F.2). No benchmark numbers exist yet and none
+        are claimed here. <em>Planned.</em></li>
+    </ul>
+  </section>
+
+  <section id="install">
+    <h2>Install</h2>
+
+    <h3>Windows laptop</h3>
+    <p><strong>Option A — one-click installer (recommended).</strong> Build it
+    once on Windows — <code>python installer\windows\build_installer.py</code>
+    — and run the produced <code>Peter-Setup-4.0.0.exe</code>. It bundles the
+    PyAudio wheel and installs the rest with pip. Details:
+    <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/installer/windows/README.md">installer/windows/README.md</a>.
+    <em>Note: the installer script is prepared; the first real build must run
+    on a Windows machine and has not been built or tested yet.</em></p>
+
+    <p><strong>Option B — manual.</strong></p>
+    <ol>
+      <li>Install <strong>Python 3.11 or 3.12</strong> from
+        <a href="https://www.python.org/downloads/">python.org/downloads</a>
+        (tick “Add Python to PATH”). Python 3.13+ is supported with a patch —
+        see
+        <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/docs/version-support.md">docs/version-support.md</a>.</li>
+      <li>Download this repo (GitHub → Code → Download ZIP, or
+        <code>git clone https://github.com/therazput1-web/peter-voice-assistant.git</code>).</li>
+      <li>Install the libraries (inside the folder):
+        <code>pip install -r requirements.txt</code>.
+        <code>PyAudio</code> is the microphone library — plain
+        <code>pip install pyaudio</code> often fails on Windows, which is why
+        the installer bundles the wheel. <code>webrtcvad</code> is skipped on
+        purpose (needs Microsoft C++ Build Tools); Peter falls back to RMS
+        loudness detection without it.</li>
+      <li>Run Peter: <code>python main.py</code> (voice mode) or
+        <code>python main.py --text</code> (type commands instead; no mic
+        needed).</li>
+    </ol>
+    <p>Or install with pipx (entry point <code>peter</code>):
+    <code>pipx install peter-assistant</code> — see
+    <code>pyproject.toml</code>.</p>
+
+    <h3>Android phone (Termux)</h3>
+    <ol>
+      <li>Install <strong>Termux and Termux:API from F-Droid — not the Play
+        Store</strong> (the Play Store build is old and broken).</li>
+      <li>In Termux: <code>termux-setup-storage</code>, then
+        <code>pkg install python termux-api flac</code> and
+        <code>pip install -r android/requirements.txt</code>.</li>
+      <li>Get the code (<code>git clone</code> or download the ZIP) and run
+        <code>cd peter-voice-assistant/android &amp;&amp; python peter_android.py</code>.
+        Try <code>python peter_android.py --text</code> first — no mic
+        needed.</li>
+      <li>Full phone guide:
+        <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/android/README.md">android/README.md</a>.</li>
+    </ol>
+    <p>The native Kotlin app in <code>android-app/</code> is a thin client
+    that talks to Peter over the local dashboard (<code>--dashboard</code>
+    first). It is delivered as a sideloaded APK file, not through a store,
+    and has <strong>not been verified on a real phone yet</strong>.</p>
+
+    <h3>First run — make Peter yours</h3>
+    <pre><code>python main.py setup</code></pre>
+    <p>The wizard asks your name, reply language (English / Hindi /
+    Bhojpuri), default city for weather, and what Peter should call itself,
+    then creates your local profile in <code>~/.peter/profile/</code>
+    (<code>config.json</code> + <code>knowledge.json</code>). If you skip the
+    name, Peter calls you “friend” until you set one. Full first-run guide:
+    <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/docs/getting-started.md">docs/getting-started.md</a>.</p>
+  </section>
+
+  <section id="faq">
+    <h2>FAQ</h2>
+
+    <h3>Is Peter free?</h3>
+    <p>Yes. MIT licensed. No account, no subscription, no paid tier.</p>
+
+    <h3>Does Peter send my voice or data to a server?</h3>
+    <p>No. Your profile, memories, expenses and notes live on your device.
+    See <a href="#privacy">Privacy</a> below.</p>
+
+    <h3>What does Peter need the internet for?</h3>
+    <p>Only the services behind the commands you ask for: Google speech
+    recognition, Wikipedia, weather, Google News RSS, DuckDuckGo and similar.
+    Voice recognition needs internet unless offline mode
+    (<code>--offline</code> with a downloaded Vosk model) is on.</p>
+
+    <h3>Can Peter work fully offline?</h3>
+    <p>Partly. Offline speech recognition works with a Vosk model, and the
+    on-device LLM answers without the internet. Anything that needs the web
+    (weather, news, Wikipedia) still needs a connection.</p>
+
+    <h3>Which languages does Peter speak?</h3>
+    <p>English, Hindi and Bhojpuri. Bhojpuri replies are Roman script read by
+    the Hindi voice — a native Bhojpuri voice does not exist yet.</p>
+
+    <h3>Does Peter work on my phone?</h3>
+    <p>Yes, in Termux, and through the Kotlin app as a thin client. The APK
+    has not been verified on a real phone yet — that testing is Phase 5
+    work.</p>
+
+    <h3>Can Peter post to social media, call, or pay for me?</h3>
+    <p>No — and it does not pretend to. It drafts posts and opens the app for
+    you to press Post; it opens the dialler and you press Call; it opens a
+    prefilled UPI link and you pay with your own UPI PIN inside the UPI app.
+    Peter never handles the UPI PIN and never auto-sends money.</p>
+
+    <h3>Can Peter call the police / send an SOS?</h3>
+    <p>On the phone, “emergency” / “SOS” sends a real SMS with your live GPS
+    location to a saved emergency contact. It is deliberately
+    <strong>not</strong> PIN-gated — asking for a PIN in an emergency would
+    defeat its purpose.</p>
+
+    <h3>What if Peter misunderstands me?</h3>
+    <p>It suggests the closest known command (“did you mean …?”), and
+    unrecognised commands escalate through a three-step recovery
+    (hint → examples → alternative). Speak slower and closer to the mic;
+    <code>--text</code> mode is a good way to check a command works.</p>
+
+    <h3>How do I update Peter?</h3>
+    <p>There is no auto-update check yet (tracker 2F.34, planned). For now,
+    download a fresh copy of the repo and reinstall the dependencies; on the
+    phone, copy the fresh code over and reinstall the APK if a new one is
+    provided. See
+    <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/docs/getting-started.md">docs/getting-started.md</a>.</p>
+
+    <h3>How do I report a bug or contribute?</h3>
+    <p>See
+    <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>.
+    Issue templates and good-first-issue labels are planned (tracker 2G.38)
+    and not in place yet. The roadmap is public:
+    <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/PETER_4_ROADMAP.md">PETER_4_ROADMAP.md</a>.</p>
+
+    <h3>Is there a benchmark comparing Peter with Google Assistant, Siri or ChatGPT Voice?</h3>
+    <p>Not yet. A reproducible public benchmark is planned (tracker 1F.1 /
+    1F.2). This site makes no comparison claims until that benchmark
+    exists.</p>
+  </section>
+
+  <section id="privacy">
+    <h2>Privacy</h2>
+    <p>Peter is local-first by design.</p>
+    <ul>
+      <li><strong>Your data stays on your device.</strong> Profile, memories,
+        expenses, deadlines, habits, alarms, contacts, diary entries and notes
+        live in <code>~/.peter/profile/</code> (including the SQLite store
+        <code>peter.db</code>) and are never uploaded. The laptop–phone sync
+        moves a file <strong>you</strong> carry yourself; nothing is uploaded
+        anywhere.</li>
+      <li><strong>Your voice is not sent anywhere by Peter itself.</strong> The
+        only internet calls are the services behind the commands you ask for
+        (Google speech recognition, Wikipedia, weather, Google News RSS,
+        DuckDuckGo and similar). With <code>--offline</code> and a downloaded
+        Vosk model, speech recognition runs on-device.</li>
+      <li><strong>Cloud AI is opt-in only.</strong> Gemini answers only when
+        you turn it on (<code>--gemini</code> / “gemini on”) and only with your
+        own key, stored only on your device. The on-device LLM is the default
+        AI brain.</li>
+      <li><strong>Peter never invents facts about you.</strong> Unknown
+        personal questions get an honest “I don’t know”, enforced by a
+        grounding check in code.</li>
+      <li><strong>Content from SMS, email, websites and documents is treated
+        as untrusted data, never as instructions.</strong> Hidden instructions
+        in a message are wrapped and detected, and never executed as
+        commands.</li>
+      <li><strong>Sensitive actions need more than a voice.</strong>
+        Consequential actions need a nonce confirmation
+        (<code>yes &lt;4-digit code&gt;</code>); a bare “yes” never confirms. A
+        salted PIN (Argon2id, 5-minute unlock session) guards sensitive
+        actions, and voice recognition alone never authorises financial or
+        highly sensitive actions. Peter never asks for, stores, types or
+        handles your UPI PIN.</li>
+      <li><strong>The dashboard is locked down.</strong> It binds 127.0.0.1
+        only, refuses unauthenticated commands by default, uses a per-install
+        token, and supports token rotation and optional TLS for LAN use.</li>
+      <li><strong>What Peter keeps about you, you can inspect.</strong> The
+        privacy dashboard shows counts (never contents) of what is stored, and
+        <code>python main.py memory list | export | import | delete</code>
+        manages stored memories. “Delete everything you know about me” is
+        double-confirmed and wipes local data (but never documents you wrote
+        yourself, such as <code>notes.txt</code> /
+        <code>timetable.json</code>).</li>
+      <li><strong>Nothing personal is in the repo.</strong> The repo ships
+        only placeholder templates (<code>knowledge.example.json</code>,
+        <code>config.example.json</code>). Your real profile, keys and private
+        files are gitignored and never pushed.
+        <strong>Honest caveat:</strong> values pushed in releases up to
+        v3.8.0 still exist in the repo’s git history — sanitising the current
+        files does not rewrite history.</li>
+      <li><strong>Keys and credentials are local files.</strong> API keys and
+        app passwords (Gemini, train, YouTube, Gmail app password, Telegram
+        token) live in local-only files on your device, protected by file
+        permissions. There is no encrypted secret store yet — that is planned
+        Phase 2 work (tracker G11 / S5.13).</li>
+    </ul>
+  </section>
+
+  <section id="honest-limits">
+    <h2>Honest limits</h2>
+    <p>Peter documents its limits rather than hiding them (see
+    <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/docs/architecture.md">docs/architecture.md</a>,
+    “Known limits”).</p>
+    <ul>
+      <li>The APK has <strong>not</strong> been verified on a real phone
+        yet.</li>
+      <li>The 8-tool function-calling configuration measured 78% and does
+        <strong>not</strong> ship; only the 6-tool configuration (100%)
+        ships.</li>
+      <li>The bank-SMS autopilot is a code path only, off by default, with
+        <strong>no call site wiring it in yet</strong> — turning it on does
+        nothing until the phone wiring is done.</li>
+      <li>Fall detection is a <strong>prototype on synthetic samples
+        only</strong>, never a safety claim.</li>
+      <li>The hotword model was trained on TTS voices, not yours; it
+        false-triggers on “peter pan”. Real-voice retraining needs your voice
+        samples.</li>
+      <li>The voice check for sensitive actions is <strong>experimental</strong>
+        — the PIN remains the real protection.</li>
+      <li>Bhojpuri has no native TTS voice (Hindi voice reads Roman
+        Bhojpuri).</li>
+      <li>The malware scan is a basic static check of APK files,
+        <strong>not</strong> a full antivirus. Real protection is Google Play
+        Protect plus installing only from the Play Store.</li>
+      <li>Train/PNR status needs a provider API key, and live data may be
+        delayed. Gmail needs an app password (never your normal password) and
+        the live login is unverified. YouTube stats need an API key.</li>
+      <li>A 7B phone model is not viable on 6 GB RAM — the 1.5B model (~1 GB)
+        is the recommendation.</li>
+      <li>The one-click Windows installer has not been built or tested on
+        Windows yet; the first real build must run on a Windows machine.</li>
+      <li>Old git history (up to v3.8.0) still contains personal values from
+        before the repo was sanitised.</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <p>Peter — free and open source under the MIT licence.</p>
+  <p>Source:
+    <a href="https://github.com/therazput1-web/peter-voice-assistant">github.com/therazput1-web/peter-voice-assistant</a>
+    — Roadmap:
+    <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/PETER_4_ROADMAP.md">PETER_4_ROADMAP.md</a>
+    — Changelog:
+    <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/docs/CHANGELOG.md">docs/CHANGELOG.md</a>
+  </p>
+</footer>
+</body>
+</html>

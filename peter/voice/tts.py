@@ -98,7 +98,7 @@ class StreamingSpeaker:
             try:
                 wav = self._synthesize_fn(sentence)
                 return wav, "injected" if wav else "none"
-            except Exception:
+            except Exception:  # noqa: BLE001 - DELIBERATE broad: the synthesiser is injected; ANY injected failure means "no audio"
                 log.exception("Injected synthesiser failed.")
                 return None, "none"
         piper = self._piper_speaker()

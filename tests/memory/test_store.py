@@ -5,7 +5,7 @@ import json
 from peter.store import PeterStore, migrate_from_json
 
 
-def test_store_creates_schema_and_wal(tmp_path):
+def test_store_creates_schema_and_wal(tmp_path) -> None:
     store = PeterStore(str(tmp_path / "peter.db"))
     # Schema v2 (Phase 2, A2.11): added the deadlines.kind column.
     assert store.meta_get("schema_version") == "4"
@@ -19,7 +19,7 @@ def test_store_creates_schema_and_wal(tmp_path):
     store.close()
 
 
-def test_migration_preserves_raw_and_imports_typed(tmp_path):
+def test_migration_preserves_raw_and_imports_typed(tmp_path) -> None:
     src = tmp_path / "legacy"
     src.mkdir()
     (src / "expenses.json").write_text(json.dumps(
@@ -49,7 +49,7 @@ def test_migration_preserves_raw_and_imports_typed(tmp_path):
     store.close()
 
 
-def test_migration_skips_missing_files(tmp_path):
+def test_migration_skips_missing_files(tmp_path) -> None:
     store = PeterStore(str(tmp_path / "peter.db"))
     result = migrate_from_json(store, str(tmp_path / "empty"))
     assert result["imported"] == {}
@@ -57,7 +57,7 @@ def test_migration_skips_missing_files(tmp_path):
     store.close()
 
 
-def test_audit_and_idempotency(tmp_path):
+def test_audit_and_idempotency(tmp_path) -> None:
     store = PeterStore(str(tmp_path / "peter.db"))
     entry_id = store.audit("expense.add", target="chai", detail="100")
     assert entry_id == 1
@@ -69,7 +69,7 @@ def test_audit_and_idempotency(tmp_path):
     store.close()
 
 
-def test_memory_supersede(tmp_path):
+def test_memory_supersede(tmp_path) -> None:
     store = PeterStore(str(tmp_path / "peter.db"))
     old = store.add_memory("my colour is red", category="preference")
     new = store.add_memory("my colour is blue", category="preference")
@@ -79,7 +79,7 @@ def test_memory_supersede(tmp_path):
     store.close()
 
 
-def test_durable_jobs(tmp_path):
+def test_durable_jobs(tmp_path) -> None:
     store = PeterStore(str(tmp_path / "peter.db"))
     job = store.add_job("reminder", "2026-11-30 09:00",
                         {"text": "call mom"})

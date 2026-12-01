@@ -20,7 +20,7 @@ def files_dir(tmp_path, monkeypatch):
     return target
 
 
-def test_generate_python_file_from_spec(files_dir):
+def test_generate_python_file_from_spec(files_dir) -> None:
     result = computer_coding.generate_file_from_spec({
         "kind": "python",
         "name": "hello_alex.py",
@@ -34,7 +34,7 @@ def test_generate_python_file_from_spec(files_dir):
     assert "def greet():" in open(path, encoding="utf-8").read()
 
 
-def test_generate_file_defaults_content_and_name(files_dir):
+def test_generate_file_defaults_content_and_name(files_dir) -> None:
     result = computer_coding.generate_file_from_spec({
         "kind": "markdown", "title": "Alex Notes",
         "sections": ["Shopping", "Ideas"],
@@ -46,7 +46,7 @@ def test_generate_file_defaults_content_and_name(files_dir):
     assert result["path"].endswith("alex-notes.md")
 
 
-def test_generate_file_rejects_unsafe_names():
+def test_generate_file_rejects_unsafe_names() -> None:
     for bad in ("../escape.py", "/abs/path.py", "notes.py.exe",
                 "script.sh", "", "a/b/c.py"):
         result = computer_coding.generate_file_from_spec(
@@ -58,7 +58,7 @@ def test_generate_file_rejects_unsafe_names():
         "not a dict")["ok"] is False
 
 
-def test_generated_code_is_written_not_executed(files_dir, tmp_path):
+def test_generated_code_is_written_not_executed(files_dir, tmp_path) -> None:
     marker = tmp_path / "ran.txt"
     result = computer_coding.generate_file_from_spec({
         "kind": "python", "name": "sneaky.py",
@@ -68,7 +68,7 @@ def test_generated_code_is_written_not_executed(files_dir, tmp_path):
     assert not marker.exists()
 
 
-def test_run_version_probe_passes():
+def test_run_version_probe_passes() -> None:
     result = computer_coding.run_test_command("python3", ["--version"])
     assert result["ok"] is True
     assert result["passed"] is True
@@ -76,7 +76,7 @@ def test_run_version_probe_passes():
     assert "Python 3" in result["stdout"]
 
 
-def test_run_pytest_pass_and_fail(files_dir):
+def test_run_pytest_pass_and_fail(files_dir) -> None:
     passing = files_dir / "test_alex_pass.py"
     passing.write_text(
         "def test_ok():\n    assert 1 + 1 == 2\n", encoding="utf-8")
@@ -96,7 +96,7 @@ def test_run_pytest_pass_and_fail(files_dir):
     assert failed["returncode"] != 0
 
 
-def test_run_test_command_refuses_anything_else(files_dir, tmp_path):
+def test_run_test_command_refuses_anything_else(files_dir, tmp_path) -> None:
     assert computer_coding.run_test_command(
         "python3", ["-m", "pip", "install", "requests"])["ok"] is False
     assert computer_coding.run_test_command(
@@ -115,7 +115,7 @@ def test_run_test_command_refuses_anything_else(files_dir, tmp_path):
     assert missing["ok"] is False
 
 
-def test_html_hook_writes_a_real_page(files_dir):
+def test_html_hook_writes_a_real_page(files_dir) -> None:
     result = computer_coding.create_html_page(
         "Alex Page", "hello Alex", css="h1 { color: navy; }")
     assert result["ok"] is True
@@ -126,7 +126,7 @@ def test_html_hook_writes_a_real_page(files_dir):
     assert "color: navy" in text
 
 
-def test_pdf_hook_writes_a_real_pdf(files_dir):
+def test_pdf_hook_writes_a_real_pdf(files_dir) -> None:
     result = computer_coding.generate_pdf(
         "Alex Notes", ["line one", "line two"])
     assert result["ok"] is True
@@ -141,6 +141,6 @@ def test_pdf_hook_writes_a_real_pdf(files_dir):
     assert "line one" in reader.pages[0].extract_text()
 
 
-def test_html_hook_rejects_bad_filename(files_dir):
+def test_html_hook_rejects_bad_filename(files_dir) -> None:
     result = computer_coding.create_html_page("X", filename="notes.txt")
     assert result["ok"] is False

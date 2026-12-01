@@ -19,7 +19,6 @@ import pytest
 
 from peter.android.integrations import (
     CALENDAR_SCOPES,
-    DRIVE_SCOPES,
     GoogleApiError,
     GoogleCalendarProvider,
     GoogleDriveProvider,
@@ -136,7 +135,7 @@ def _drive(tmp_path, http=None, urlopen=None):
 
 # --- available() states ---------------------------------------------------------
 
-def test_calendar_available_states(tmp_path):
+def test_calendar_available_states(tmp_path) -> None:
     provider = _calendar(tmp_path)
     available, reason = provider.available(_optins(tmp_path))
     assert available is False
@@ -155,7 +154,7 @@ def test_calendar_available_states(tmp_path):
     assert "configured" in reason
 
 
-def test_drive_available_states(tmp_path):
+def test_drive_available_states(tmp_path) -> None:
     provider = _drive(tmp_path)
     on = _optins(tmp_path, google_drive=True)
     assert provider.available(_optins(tmp_path))[0] is False
@@ -167,7 +166,7 @@ def test_drive_available_states(tmp_path):
 
 # --- client secrets -------------------------------------------------------------
 
-def test_load_client_secrets_formats(tmp_path):
+def test_load_client_secrets_formats(tmp_path) -> None:
     oauth = GoogleOAuth(CALENDAR_SCOPES,
                         client_path=str(tmp_path / "nope.json"))
     assert oauth.load_client_secrets() is None
@@ -183,7 +182,7 @@ def test_load_client_secrets_formats(tmp_path):
                        client_path=str(broken)).load_client_secrets() is None
 
 
-def test_authorization_url(tmp_path):
+def test_authorization_url(tmp_path) -> None:
     _write_client(tmp_path)
     oauth = GoogleOAuth(CALENDAR_SCOPES,
                         client_path=str(tmp_path / "google_client.json"))
@@ -200,7 +199,7 @@ def test_authorization_url(tmp_path):
     assert query["state"] == [state] and len(state) >= 16
 
 
-def test_authorization_url_without_client_raises(tmp_path):
+def test_authorization_url_without_client_raises(tmp_path) -> None:
     oauth = GoogleOAuth(CALENDAR_SCOPES,
                         client_path=str(tmp_path / "google_client.json"))
     with pytest.raises(IntegrationNotConfigured):
@@ -209,7 +208,7 @@ def test_authorization_url_without_client_raises(tmp_path):
 
 # --- token exchange / refresh -----------------------------------------------------
 
-def test_exchange_code_stores_token_mode_0600(tmp_path):
+def test_exchange_code_stores_token_mode_0600(tmp_path) -> None:
     _write_client(tmp_path)
     fake = _FakeUrlopen([{"access_token": "new-access",
                           "refresh_token": "new-refresh",
@@ -235,7 +234,7 @@ def test_exchange_code_stores_token_mode_0600(tmp_path):
     assert mode == 0o600
 
 
-def test_exchange_code_keeps_previous_refresh_token(tmp_path):
+def test_exchange_code_keeps_previous_refresh_token(tmp_path) -> None:
     _write_client(tmp_path)
     _write_token(tmp_path)
     fake = _FakeUrlopen([{"access_token": "rotated-access",
@@ -248,7 +247,7 @@ def test_exchange_code_keeps_previous_refresh_token(tmp_path):
     assert token["refresh_token"] == "fake-refresh"
 
 
-def test_access_token_returns_stored_when_fresh(tmp_path):
+def test_access_token_returns_stored_when_fresh(tmp_path) -> None:
     _write_client(tmp_path)
     _write_token(tmp_path)
 
@@ -262,7 +261,7 @@ def test_access_token_returns_stored_when_fresh(tmp_path):
     assert oauth.access_token() == "fake-access"
 
 
-def test_access_token_refreshes_when_expired(tmp_path):
+def test_access_token_refreshes_when_expired(tmp_path) -> None:
     _write_client(tmp_path)
     _write_token(tmp_path, expires_in=-10)
     fake = _FakeUrlopen([{"access_token": "refreshed-access",
@@ -280,7 +279,7 @@ def test_access_token_refreshes_when_expired(tmp_path):
     assert saved["refresh_token"] == "fake-refresh"  # preserved
 
 
-def test_access_token_none_without_oauth(tmp_path):
+def test_access_token_none_without_oauth(tmp_path) -> None:
     oauth = GoogleOAuth(CALENDAR_SCOPES,
                         client_path=str(tmp_path / "google_client.json"),
                         token_path=str(tmp_path / "google_token.json"))
@@ -289,7 +288,7 @@ def test_access_token_none_without_oauth(tmp_path):
 
 # --- localhost redirect receiver --------------------------------------------------
 
-def test_localhost_receiver_captures_code():
+def test_localhost_receiver_captures_code() -> None:
     server = _start_code_receiver()
     try:
         assert server.redirect_uri.startswith("http://127.0.0.1:")
@@ -307,13 +306,13 @@ def test_localhost_receiver_captures_code():
         _stop_code_receiver(server)
 
 
-def test_receive_authorization_code_times_out():
+def test_receive_authorization_code_times_out() -> None:
     assert receive_authorization_code(timeout=0.2) is None
 
 
 # --- Calendar API -----------------------------------------------------------------
 
-def test_calendar_list_upcoming_calls_api(tmp_path):
+def test_calendar_list_upcoming_calls_api(tmp_path) -> None:
     _write_client(tmp_path)
     _write_token(tmp_path)
     http = _RecordingHttp({
@@ -350,7 +349,7 @@ def test_calendar_list_upcoming_calls_api(tmp_path):
     assert events[1]["end"] == "2026-12-12"
 
 
-def test_calendar_requires_optin_and_oauth(tmp_path):
+def test_calendar_requires_optin_and_oauth(tmp_path) -> None:
     _write_client(tmp_path)
     _write_token(tmp_path)
     provider = _calendar(tmp_path, http=_RecordingHttp({"items": []}))
@@ -365,7 +364,7 @@ def test_calendar_requires_optin_and_oauth(tmp_path):
             optins=_optins(tmp_path, google_calendar=True))
 
 
-def test_calendar_api_error_propagates(tmp_path):
+def test_calendar_api_error_propagates(tmp_path) -> None:
     _write_client(tmp_path)
     _write_token(tmp_path)
     http = _RecordingHttp(
@@ -375,7 +374,7 @@ def test_calendar_api_error_propagates(tmp_path):
             optins=_optins(tmp_path, google_calendar=True))
 
 
-def test_calendar_401_refreshes_once_and_retries(tmp_path):
+def test_calendar_401_refreshes_once_and_retries(tmp_path) -> None:
     _write_client(tmp_path)
     _write_token(tmp_path, expires_in=3600)
     fake_urlopen = _FakeUrlopen([
@@ -397,7 +396,7 @@ def test_calendar_401_refreshes_once_and_retries(tmp_path):
 
 # --- Drive API --------------------------------------------------------------------
 
-def test_drive_list_files_calls_api(tmp_path):
+def test_drive_list_files_calls_api(tmp_path) -> None:
     _write_client(tmp_path)
     _write_token(tmp_path)
     http = _RecordingHttp({
@@ -422,7 +421,7 @@ def test_drive_list_files_calls_api(tmp_path):
     assert files[1]["size"] is None
 
 
-def test_drive_list_files_with_query(tmp_path):
+def test_drive_list_files_with_query(tmp_path) -> None:
     _write_client(tmp_path)
     _write_token(tmp_path)
     http = _RecordingHttp({"files": []})
@@ -434,7 +433,7 @@ def test_drive_list_files_with_query(tmp_path):
     assert "name contains 'notes'" in query["q"][0]
 
 
-def test_drive_create_file_multipart_upload(tmp_path):
+def test_drive_create_file_multipart_upload(tmp_path) -> None:
     _write_client(tmp_path)
     _write_token(tmp_path)
     http = _RecordingHttp({
@@ -461,7 +460,7 @@ def test_drive_create_file_multipart_upload(tmp_path):
                       "modifiedTime": "2026-12-01T11:00:00Z"}
 
 
-def test_drive_create_file_rejects_empty_name(tmp_path):
+def test_drive_create_file_rejects_empty_name(tmp_path) -> None:
     _write_client(tmp_path)
     _write_token(tmp_path)
     with pytest.raises(ValueError):
@@ -469,7 +468,7 @@ def test_drive_create_file_rejects_empty_name(tmp_path):
             "  ", "x", optins=_optins(tmp_path, google_drive=True))
 
 
-def test_drive_requires_optin(tmp_path):
+def test_drive_requires_optin(tmp_path) -> None:
     with pytest.raises(IntegrationNotEnabled):
         _drive(tmp_path, http=_RecordingHttp({"files": []})).list_files(
             optins=_optins(tmp_path))
@@ -477,7 +476,7 @@ def test_drive_requires_optin(tmp_path):
 
 # --- gated helpers + setup status ---------------------------------------------------
 
-def test_google_setup_status_steps(tmp_path):
+def test_google_setup_status_steps(tmp_path) -> None:
     status = google_setup_status(
         "google_calendar", optins=_optins(tmp_path),
         provider=_calendar(tmp_path))
@@ -502,7 +501,7 @@ def test_google_setup_status_steps(tmp_path):
         google_setup_status("nope", optins=on)
 
 
-def test_gated_helpers_require_optin(tmp_path):
+def test_gated_helpers_require_optin(tmp_path) -> None:
     with pytest.raises(IntegrationNotEnabled):
         google_calendar_upcoming(optins=_optins(tmp_path))
     with pytest.raises(IntegrationNotEnabled):
@@ -511,7 +510,7 @@ def test_gated_helpers_require_optin(tmp_path):
         google_drive_create("a.txt", "x", optins=_optins(tmp_path))
 
 
-def test_gated_helpers_use_real_api_shape(tmp_path):
+def test_gated_helpers_use_real_api_shape(tmp_path) -> None:
     _write_client(tmp_path)
     _write_token(tmp_path)
     on_cal = _optins(tmp_path, google_calendar=True)

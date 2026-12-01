@@ -18,7 +18,7 @@ from peter.devsec import coding as devsec_coding
     ("cpp", "hello"), ("cpp", "function"), ("cpp", "class"),
     ("javascript", "hello"), ("javascript", "function"), ("javascript", "class"),
 ])
-def test_generate_snippet_all_languages_and_kinds(language, kind):
+def test_generate_snippet_all_languages_and_kinds(language, kind) -> None:
     result = devsec_coding.generate_snippet(language, kind, name="Alex")
     assert result["ok"] is True, result
     assert result["language"] == language
@@ -28,14 +28,14 @@ def test_generate_snippet_all_languages_and_kinds(language, kind):
         or 'default="Alex"' in result["code"]  # CLI scaffold uses an argparse default
 
 
-def test_python_snippets_compile():
+def test_python_snippets_compile() -> None:
     for kind in ("hello", "function", "class", "cli", "test"):
         result = devsec_coding.generate_snippet("python", kind, name="Alex")
         assert result["ok"] is True
         compile(result["code"], f"<{kind}>", "exec")
 
 
-def test_generate_snippet_rejects_bad_input():
+def test_generate_snippet_rejects_bad_input() -> None:
     assert devsec_coding.generate_snippet("rust", "hello")["ok"] is False
     assert devsec_coding.generate_snippet("python", "wizard")["ok"] is False
     assert devsec_coding.generate_snippet("python", "hello", name="")["ok"] is False
@@ -43,7 +43,7 @@ def test_generate_snippet_rejects_bad_input():
     assert devsec_coding.generate_snippet("PYTHON", "hello")["ok"] is True
 
 
-def test_generate_html_page_escapes_input():
+def test_generate_html_page_escapes_input() -> None:
     result = devsec_coding.generate_html_page(
         "Alex <b>Page</b>",
         [("Intro", "Hello <script>alert(1)</script>")],
@@ -55,14 +55,14 @@ def test_generate_html_page_escapes_input():
     assert "<h1>Alex &lt;b&gt;Page&lt;/b&gt;</h1>" in result["html"]
 
 
-def test_generate_html_page_rejects_bad_input():
+def test_generate_html_page_rejects_bad_input() -> None:
     assert devsec_coding.generate_html_page("")["ok"] is False
     assert devsec_coding.generate_html_page("T", sections="nope")["ok"] is False
     assert devsec_coding.generate_html_page("T", sections=[("only-one",)])["ok"] is False
     assert devsec_coding.generate_html_page("T", sections=[("H", "B")])["ok"] is True
 
 
-def test_generate_css_themes():
+def test_generate_css_themes() -> None:
     light = devsec_coding.generate_css("light")
     dark = devsec_coding.generate_css("dark")
     assert light["ok"] is True and dark["ok"] is True
@@ -71,7 +71,7 @@ def test_generate_css_themes():
     assert devsec_coding.generate_css("neon")["ok"] is False
 
 
-def test_generate_pdf_report_with_reportlab(tmp_path):
+def test_generate_pdf_report_with_reportlab(tmp_path) -> None:
     # reportlab is an optional backend (the text fallback is by
     # design); skip — do not fail — on a checkout without it.
     pytest.importorskip(
@@ -88,7 +88,7 @@ def test_generate_pdf_report_with_reportlab(tmp_path):
     assert data.startswith(b"%PDF")
 
 
-def test_generate_pdf_report_text_fallback_helper(tmp_path):
+def test_generate_pdf_report_text_fallback_helper(tmp_path) -> None:
     out = tmp_path / "alex-report.pdf"
     target = devsec_coding._write_text_report(
         out, "Alex Report", [("Summary", "Fallback text.")]
@@ -99,7 +99,7 @@ def test_generate_pdf_report_text_fallback_helper(tmp_path):
     assert "reportlab" in text
 
 
-def test_generate_pdf_report_rejects_bad_input(tmp_path):
+def test_generate_pdf_report_rejects_bad_input(tmp_path) -> None:
     assert devsec_coding.generate_pdf_report("", [], tmp_path / "x.pdf")["ok"] is False
     assert devsec_coding.generate_pdf_report("T", "nope", tmp_path / "x.pdf")["ok"] is False
     assert devsec_coding.generate_pdf_report(

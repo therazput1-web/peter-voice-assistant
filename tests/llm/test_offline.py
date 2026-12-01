@@ -53,7 +53,7 @@ def _write_wav(path, seconds: float = 0.5, sample_rate: int = 16000):
         wav.writeframes(struct.pack(f"<{frames}h", *([0] * frames)))
 
 
-def test_find_model_finds_a_model_dir(monkeypatch, tmp_path):
+def test_find_model_finds_a_model_dir(monkeypatch, tmp_path) -> None:
     # Hermetic: the fallback searches ~/.peter, where real models now
     # live (Phase 4 staged Vosk there). Point the base at a nonexistent
     # subdir — NOT tmp_path itself, because this test creates a valid
@@ -66,7 +66,7 @@ def test_find_model_finds_a_model_dir(monkeypatch, tmp_path):
     assert find_model(str(tmp_path / "nope")) is None
 
 
-def test_offline_recognizer_with_fake_vosk(monkeypatch, tmp_path):
+def test_offline_recognizer_with_fake_vosk(monkeypatch, tmp_path) -> None:
     model_dir = _install_fake_vosk(monkeypatch, tmp_path)
     recognizer = OfflineRecognizer(model_dir=model_dir)
     assert recognizer.available()
@@ -76,7 +76,7 @@ def test_offline_recognizer_with_fake_vosk(monkeypatch, tmp_path):
     assert recognizer.recognize_bytes(b"\x00\x00" * 800) == "good morning"
 
 
-def test_offline_recognizer_unavailable_without_model(monkeypatch, tmp_path):
+def test_offline_recognizer_unavailable_without_model(monkeypatch, tmp_path) -> None:
     # Hermetic: see test_find_model_finds_a_model_dir — the ~/.peter
     # fallback now finds a real model, so point it at a nonexistent
     # subdir.
@@ -88,7 +88,7 @@ def test_offline_recognizer_unavailable_without_model(monkeypatch, tmp_path):
     assert recognizer.recognize_wav(str(tmp_path / "x.wav")) == ""
 
 
-def test_offline_recognizer_unavailable_without_vosk(monkeypatch, tmp_path):
+def test_offline_recognizer_unavailable_without_vosk(monkeypatch, tmp_path) -> None:
     model_dir = tmp_path / "vosk-model-small-hi-0.22"
     (model_dir / "conf").mkdir(parents=True)
     monkeypatch.setitem(sys.modules, "vosk", None)

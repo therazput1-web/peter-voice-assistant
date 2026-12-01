@@ -60,7 +60,7 @@ def _layout_ids(path):
 
 # ---------------------------------------------------------------- 111
 
-def test_manifest_declares_notification_listener_service():
+def test_manifest_declares_notification_listener_service() -> None:
     root = _manifest()
     services = root.findall(f"./application/service[@{NS}name]")
     names = {s.get(f"{NS}name") for s in services}
@@ -74,7 +74,7 @@ def test_manifest_declares_notification_listener_service():
     assert "android.service.notification.NotificationListenerService" in actions
 
 
-def test_notification_listener_source_extends_service_and_gates():
+def test_notification_listener_source_extends_service_and_gates() -> None:
     src = _kotlin("notifications/PeterNotificationListenerService.kt")
     assert "class PeterNotificationListenerService : NotificationListenerService()" in src
     assert "NotificationPolicy.decide(" in src
@@ -87,14 +87,14 @@ def test_notification_listener_source_extends_service_and_gates():
     assert "isOngoing" in src
 
 
-def test_notification_policy_is_pure_kotlin_no_android_imports():
+def test_notification_policy_is_pure_kotlin_no_android_imports() -> None:
     src = _kotlin("notifications/NotificationPolicy.kt")
     assert "import android." not in src
     assert "fun decide(" in src
     assert "fun looksLikeOtp(" in src
 
 
-def test_notification_settings_activity_and_layout_agree():
+def test_notification_settings_activity_and_layout_agree() -> None:
     src = _kotlin("notifications/NotificationSettingsActivity.kt")
     ids = _layout_ids(APP / "res" / "layout" / "activity_notification_settings.xml")
     for ref in re.findall(r"R\.id\.([A-Za-z0-9_]+)", src):
@@ -106,7 +106,7 @@ def test_notification_settings_activity_and_layout_agree():
     assert ".notifications.NotificationSettingsActivity" in _manifest_text()
 
 
-def test_notification_store_is_capped_and_local():
+def test_notification_store_is_capped_and_local() -> None:
     src = _kotlin("notifications/NotificationStore.kt")
     assert "MAX_ENTRIES" in src
     assert "peter_notifications" in src
@@ -120,7 +120,7 @@ def test_notification_store_is_capped_and_local():
 
 # ---------------------------------------------------------------- 117
 
-def test_manifest_declares_widget_receiver_with_metadata():
+def test_manifest_declares_widget_receiver_with_metadata() -> None:
     root = _manifest()
     receivers = root.findall(f"./application/receiver[@{NS}name]")
     names = {r.get(f"{NS}name") for r in receivers}
@@ -135,7 +135,7 @@ def test_manifest_declares_widget_receiver_with_metadata():
     assert meta.get("android.appwidget.provider") == "@xml/peter_widget_info"
 
 
-def test_widget_provider_reads_existing_stores_only():
+def test_widget_provider_reads_existing_stores_only() -> None:
     src = _kotlin("widget/PeterWidgetProvider.kt")
     assert "class PeterWidgetProvider : AppWidgetProvider()" in src
     assert "AlarmStore(context)" in src
@@ -148,18 +148,17 @@ def test_widget_provider_reads_existing_stores_only():
     assert "getSharedPreferences" not in src
 
 
-def test_widget_xml_files_well_formed_and_linked():
+def test_widget_xml_files_well_formed_and_linked() -> None:
     info = ET.parse(APP / "res" / "xml" / "peter_widget_info.xml").getroot()
     assert info.get(f"{NS}initialLayout") == "@layout/widget_peter"
     assert info.get(f"{NS}updatePeriodMillis") == "1800000"
-    layout = ET.parse(APP / "res" / "layout" / "widget_peter.xml").getroot()
     ids = _layout_ids(APP / "res" / "layout" / "widget_peter.xml")
     src = _kotlin("widget/PeterWidgetProvider.kt")
     for ref in re.findall(r"R\.id\.([A-Za-z0-9_]+)", src):
         assert ref in ids, f"widget id {ref} missing from widget_peter.xml"
 
 
-def test_widget_fallback_states_are_honest():
+def test_widget_fallback_states_are_honest() -> None:
     src = _kotlin("widget/PeterWidgetProvider.kt")
     assert "No reminders yet" in src
     # Deadlines are not faked: the widget documents that the app
@@ -170,7 +169,7 @@ def test_widget_fallback_states_are_honest():
 
 # ---------------------------------------------------------------- 118
 
-def test_manifest_declares_quick_settings_tile():
+def test_manifest_declares_quick_settings_tile() -> None:
     root = _manifest()
     services = root.findall(f"./application/service[@{NS}name]")
     names = {s.get(f"{NS}name") for s in services}
@@ -184,7 +183,7 @@ def test_manifest_declares_quick_settings_tile():
     assert "android.service.quicksettings.action.QS_TILE" in actions
 
 
-def test_tile_service_toggles_real_listening_state():
+def test_tile_service_toggles_real_listening_state() -> None:
     src = _kotlin("tile/PeterTileService.kt")
     assert "class PeterTileService : TileService()" in src
     assert "PeterListeningService.start(this)" in src
@@ -198,7 +197,7 @@ def test_tile_service_toggles_real_listening_state():
     assert "no long-press callback" in src
 
 
-def test_tile_icon_reuses_existing_launcher_art():
+def test_tile_icon_reuses_existing_launcher_art() -> None:
     src = _kotlin("tile/PeterTileService.kt")
     assert "R.mipmap.ic_launcher" in src
     # The launcher icon exists in every density the app ships.
@@ -212,7 +211,7 @@ def test_tile_icon_reuses_existing_launcher_art():
 
 # ------------------------------------------------------- cross-cutting
 
-def test_all_new_xml_is_well_formed():
+def test_all_new_xml_is_well_formed() -> None:
     for path in [
         APP / "AndroidManifest.xml",
         APP / "res" / "layout" / "widget_peter.xml",
@@ -223,7 +222,7 @@ def test_all_new_xml_is_well_formed():
         ET.parse(path)  # raises on malformed XML
 
 
-def test_main_activity_handles_wake_extra_the_widget_and_tile_send():
+def test_main_activity_handles_wake_extra_the_widget_and_tile_send() -> None:
     src = _kotlin("MainActivity.kt")
     assert "PeterListeningService.ACTION_WAKE" in src
     assert "onMicTapped()" in src
@@ -231,7 +230,7 @@ def test_main_activity_handles_wake_extra_the_widget_and_tile_send():
     assert "NotificationSettingsActivity::class.java" in src
 
 
-def test_no_personal_data_hardcoded_in_new_surface():
+def test_no_personal_data_hardcoded_in_new_surface() -> None:
     new_files = [
         JAVA / "notifications" / "NotificationPolicy.kt",
         JAVA / "notifications" / "NotificationStore.kt",

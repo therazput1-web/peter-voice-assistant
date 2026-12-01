@@ -34,13 +34,13 @@ def _tool(name, keywords, permissions=("read",), handler=None):
                 permissions=permissions, handler=handler or _default)
 
 
-def test_execute_is_a_declared_permission():
+def test_execute_is_a_declared_permission() -> None:
     assert "execute" in PERMISSIONS
     assert PERMISSIONS == ("read", "write", "execute", "network",
                            "sensitive")
 
 
-def test_unknown_permission_still_rejected():
+def test_unknown_permission_still_rejected() -> None:
     try:
         Tool(name="bad", description="bad", keywords=("bad",),
              permissions=("fly",))
@@ -50,20 +50,20 @@ def test_unknown_permission_still_rejected():
         raise AssertionError("unknown permission was accepted")
 
 
-def test_execute_only_tool_is_not_read_only():
+def test_execute_only_tool_is_not_read_only() -> None:
     tool = _tool("run_diag", ("run diag",), permissions=("read", "execute"))
     assert tool.read_only is False
     assert tool.schema()["read_only"] is False
 
 
-def test_read_only_tool_stays_read_only():
+def test_read_only_tool_stays_read_only() -> None:
     assert _tool("time", ("time",)).read_only is True
     network_read = _tool("weather", ("weather",),
                          permissions=("read", "network"))
     assert network_read.read_only is True
 
 
-def test_execution_tools_declare_execute():
+def test_execution_tools_declare_execute() -> None:
     # Each already declared "write", so behaviour for them is
     # unchanged — the tag names the execution risk that was already
     # gated. Evidence: coding.terminal_run (subprocess, allow-list),
@@ -74,13 +74,13 @@ def test_execution_tools_declare_execute():
     assert "execute" in get_tool("browser_automation").permissions
 
 
-def test_write_only_code_tool_is_not_tagged_execute():
+def test_write_only_code_tool_is_not_tagged_execute() -> None:
     # coding_agent writes code but never executes it (its own
     # docstring); tagging it would be a lie.
     assert "execute" not in get_tool("coding_agent").permissions
 
 
-def test_execute_tool_needs_confirmation_in_agent_loop():
+def test_execute_tool_needs_confirmation_in_agent_loop() -> None:
     ctx = FakeCtx()
     calls = []
 
@@ -97,7 +97,7 @@ def test_execute_tool_needs_confirmation_in_agent_loop():
     assert calls == []  # nothing executed yet
 
 
-def test_execute_tool_runs_after_confirmation():
+def test_execute_tool_runs_after_confirmation() -> None:
     ctx = FakeCtx()
     loop = AgentLoop(ctx=ctx, tools=[_tool(
         "run_diag", ("run diag",), permissions=("read", "execute"))],

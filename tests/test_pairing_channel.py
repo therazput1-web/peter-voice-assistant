@@ -105,14 +105,14 @@ def _run_client(paired, creds, port):
 
 # --- envelope HMAC (no sockets) -------------------------------------------------
 
-def test_hmac_sign_verify_round_trip():
+def test_hmac_sign_verify_round_trip() -> None:
     key = "ab" * 32
     envelope = {"v": 1, "type": "ping", "id": "x", "seq": 1, "payload": {"a": 1}}
     signed = sign_envelope(envelope, key)
     assert verify_envelope(signed, key) is True
 
 
-def test_hmac_rejects_tampered_payload():
+def test_hmac_rejects_tampered_payload() -> None:
     key = "ab" * 32
     envelope = {"v": 1, "type": "ping", "id": "x", "seq": 1, "payload": {"a": 1}}
     signed = sign_envelope(envelope, key)
@@ -120,7 +120,7 @@ def test_hmac_rejects_tampered_payload():
     assert verify_envelope(signed, key) is False
 
 
-def test_hmac_rejects_wrong_key():
+def test_hmac_rejects_wrong_key() -> None:
     envelope = {"v": 1, "type": "ping", "id": "x", "seq": 1, "payload": {}}
     signed = sign_envelope(envelope, "ab" * 32)
     assert verify_envelope(signed, "cd" * 32) is False
@@ -128,7 +128,7 @@ def test_hmac_rejects_wrong_key():
 
 # --- TLS round-trip --------------------------------------------------------------
 
-def test_tls_round_trip_echo(paired, creds, tmp_path):
+def test_tls_round_trip_echo(paired, creds, tmp_path) -> None:
     port = _free_port()
     received = {}
 
@@ -150,7 +150,7 @@ def test_tls_round_trip_echo(paired, creds, tmp_path):
     assert received["text"] == "hello from Alex's phone"
 
 
-def test_server_resolves_key_by_session_id(paired, creds):
+def test_server_resolves_key_by_session_id(paired, creds) -> None:
     """The server looks the HMAC key up per session, not from a fixed key."""
     store, session, _key = paired
     port = _free_port()
@@ -190,7 +190,7 @@ def test_server_resolves_key_by_session_id(paired, creds):
     assert seen.get("ok") is True
 
 
-def test_revoked_session_cannot_open_channel(paired, creds):
+def test_revoked_session_cannot_open_channel(paired, creds) -> None:
     store, session, _key = paired
     store.revoke(session.session_id, now=T0)
     assert store.authenticate(session.session_id, now=T0) is False
@@ -207,7 +207,7 @@ def test_revoked_session_cannot_open_channel(paired, creds):
     assert "ran" not in called  # the handler never ran
 
 
-def test_unknown_session_cannot_open_channel(paired, creds, tmp_path):
+def test_unknown_session_cannot_open_channel(paired, creds, tmp_path) -> None:
     _store, _session, key = paired
     port = _free_port()
 
@@ -228,7 +228,7 @@ def test_unknown_session_cannot_open_channel(paired, creds, tmp_path):
     thread.join(timeout=10)
 
 
-def test_tampered_message_rejected(paired, creds):
+def test_tampered_message_rejected(paired, creds) -> None:
     """A frame whose payload was altered after signing is rejected."""
     port = _free_port()
     outcome = {}
@@ -263,7 +263,7 @@ def test_tampered_message_rejected(paired, creds):
     assert outcome.get("result") == "rejected"
 
 
-def test_replayed_message_rejected(paired, creds):
+def test_replayed_message_rejected(paired, creds) -> None:
     """Sending the exact same signed frame twice: the second is a replay."""
     port = _free_port()
     outcome = {}
@@ -296,7 +296,7 @@ def test_replayed_message_rejected(paired, creds):
     assert outcome.get("result") == "rejected"
 
 
-def test_plaintext_connection_fails_tls_handshake(paired, creds):
+def test_plaintext_connection_fails_tls_handshake(paired, creds) -> None:
     """A non-TLS client cannot talk to the TLS port at all."""
     port = _free_port()
 
@@ -317,6 +317,6 @@ def test_plaintext_connection_fails_tls_handshake(paired, creds):
     thread.join(timeout=10)
 
 
-def test_oversized_frame_rejected():
+def test_oversized_frame_rejected() -> None:
     with pytest.raises(ChannelError, match="too large"):
         _encode_frame({"v": 1, "type": "x", "payload": {"blob": "x" * (5 * 1024 * 1024)}})

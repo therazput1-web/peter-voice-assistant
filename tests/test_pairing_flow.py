@@ -44,7 +44,7 @@ def _paired(store, now=T0):
 
 # --- happy path ----------------------------------------------------------------
 
-def test_full_flow_to_paired(tmp_path):
+def test_full_flow_to_paired(tmp_path) -> None:
     store = _store(tmp_path)
     session = store.request_pairing("Alex's Phone", "phone", now=T0)
     assert session.state == REQUESTED
@@ -74,7 +74,7 @@ def test_full_flow_to_paired(tmp_path):
     assert session.code_hash == ""  # code traces wiped after pairing
 
 
-def test_store_survives_reload(tmp_path):
+def test_store_survives_reload(tmp_path) -> None:
     store = _store(tmp_path)
     session, key = _paired(store)
     reloaded = _store(tmp_path)
@@ -82,7 +82,7 @@ def test_store_survives_reload(tmp_path):
     assert reloaded.session_key(session.session_id) == key
 
 
-def test_store_file_is_private(tmp_path):
+def test_store_file_is_private(tmp_path) -> None:
     import os
 
     store = _store(tmp_path)
@@ -93,7 +93,7 @@ def test_store_file_is_private(tmp_path):
 
 # --- code rules ----------------------------------------------------------------
 
-def test_code_is_single_use(tmp_path):
+def test_code_is_single_use(tmp_path) -> None:
     store = _store(tmp_path)
     session = store.request_pairing("Alex's Phone", "phone", now=T0)
     session, code = store.issue_code(session.session_id, now=T0)
@@ -102,7 +102,7 @@ def test_code_is_single_use(tmp_path):
         store.verify_code(session.session_id, code, now=T0)
 
 
-def test_wrong_code_attempts_then_denied(tmp_path):
+def test_wrong_code_attempts_then_denied(tmp_path) -> None:
     store = _store(tmp_path)
     session = store.request_pairing("Alex's Phone", "phone", now=T0)
     session, code = store.issue_code(session.session_id, now=T0)
@@ -119,7 +119,7 @@ def test_wrong_code_attempts_then_denied(tmp_path):
     assert store.authenticate(session.session_id, now=T0) is False
 
 
-def test_code_expiry(tmp_path):
+def test_code_expiry(tmp_path) -> None:
     store = _store(tmp_path, code_ttl_seconds=300)
     session = store.request_pairing("Alex's Phone", "phone", now=T0)
     session, code = store.issue_code(session.session_id, now=T0)
@@ -129,7 +129,7 @@ def test_code_expiry(tmp_path):
     assert store.get(session.session_id).state == EXPIRED
 
 
-def test_expired_code_swept(tmp_path):
+def test_expired_code_swept(tmp_path) -> None:
     store = _store(tmp_path, code_ttl_seconds=60)
     session = store.request_pairing("Alex's Phone", "phone", now=T0)
     store.issue_code(session.session_id, now=T0)
@@ -138,7 +138,7 @@ def test_expired_code_swept(tmp_path):
     assert store.get(session.session_id).state == EXPIRED
 
 
-def test_confirm_after_code_expiry_fails(tmp_path):
+def test_confirm_after_code_expiry_fails(tmp_path) -> None:
     store = _store(tmp_path, code_ttl_seconds=60)
     session = store.request_pairing("Alex's Phone", "phone", now=T0)
     _, code = store.issue_code(session.session_id, now=T0)
@@ -147,7 +147,7 @@ def test_confirm_after_code_expiry_fails(tmp_path):
         store.confirm(session.session_id, "laptop", now=T0 + timedelta(seconds=61))
 
 
-def test_wrong_state_transitions_rejected(tmp_path):
+def test_wrong_state_transitions_rejected(tmp_path) -> None:
     store = _store(tmp_path)
     session = store.request_pairing("Alex's Phone", "phone", now=T0)
     with pytest.raises(PairingError):
@@ -160,7 +160,7 @@ def test_wrong_state_transitions_rejected(tmp_path):
         store.confirm(session.session_id, "watch", now=T0)  # bad side
 
 
-def test_double_confirm_same_side_rejected(tmp_path):
+def test_double_confirm_same_side_rejected(tmp_path) -> None:
     store = _store(tmp_path)
     session = store.request_pairing("Alex's Phone", "phone", now=T0)
     _, code = store.issue_code(session.session_id, now=T0)
@@ -172,7 +172,7 @@ def test_double_confirm_same_side_rejected(tmp_path):
 
 # --- revocation ----------------------------------------------------------------
 
-def test_revoke_paired_session_kills_auth(tmp_path):
+def test_revoke_paired_session_kills_auth(tmp_path) -> None:
     store = _store(tmp_path)
     session, _key = _paired(store)
     assert store.authenticate(session.session_id, now=T0) is True
@@ -183,7 +183,7 @@ def test_revoke_paired_session_kills_auth(tmp_path):
     assert store.session_key(session.session_id) is None
 
 
-def test_revoked_session_can_never_authenticate_again(tmp_path):
+def test_revoked_session_can_never_authenticate_again(tmp_path) -> None:
     store = _store(tmp_path)
     session, _key = _paired(store)
     store.revoke(session.session_id, now=T0)
@@ -197,7 +197,7 @@ def test_revoked_session_can_never_authenticate_again(tmp_path):
     assert store.authenticate(session.session_id, now=T0) is False
 
 
-def test_revoke_before_pairing(tmp_path):
+def test_revoke_before_pairing(tmp_path) -> None:
     store = _store(tmp_path)
     session = store.request_pairing("Alex's Phone", "phone", now=T0)
     store.issue_code(session.session_id, now=T0)
@@ -205,14 +205,14 @@ def test_revoke_before_pairing(tmp_path):
     assert store.authenticate(session.session_id, now=T0) is False
 
 
-def test_deny_is_terminal(tmp_path):
+def test_deny_is_terminal(tmp_path) -> None:
     store = _store(tmp_path)
     session = store.request_pairing("Alex's Phone", "phone", now=T0)
     assert store.deny(session.session_id).state == DENIED
     assert store.authenticate(session.session_id, now=T0) is False
 
 
-def test_paired_session_expires_after_ttl(tmp_path):
+def test_paired_session_expires_after_ttl(tmp_path) -> None:
     store = _store(tmp_path, session_ttl_seconds=3600)
     session, _key = _paired(store)
     assert store.authenticate(session.session_id, now=T0) is True
@@ -221,7 +221,7 @@ def test_paired_session_expires_after_ttl(tmp_path):
     assert store.get(session.session_id).state == EXPIRED
 
 
-def test_corrupt_store_file_starts_empty(tmp_path):
+def test_corrupt_store_file_starts_empty(tmp_path) -> None:
     bad = tmp_path / "pairing.json"
     bad.write_text("{not json", encoding="utf-8")
     store = PairingStore(str(bad))

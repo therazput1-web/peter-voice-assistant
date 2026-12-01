@@ -59,7 +59,7 @@ NEW_KOTLIN_FILES = (
 
 
 @pytest.mark.parametrize("name", NEW_KOTLIN_FILES)
-def test_v2_kotlin_file_exists(name):
+def test_v2_kotlin_file_exists(name) -> None:
     assert os.path.isfile(os.path.join(SRC_DIR, name)), f"missing {name}"
 
 
@@ -67,7 +67,7 @@ def test_v2_kotlin_file_exists(name):
     "layout",
     ("activity_sms_review.xml", "item_pending_expense.xml", "activity_vision.xml"),
 )
-def test_v2_layout_exists(layout):
+def test_v2_layout_exists(layout) -> None:
     path = os.path.join(APP_DIR, "app", "src", "main", "res", "layout", layout)
     assert os.path.isfile(path), f"missing layout {layout}"
 
@@ -87,7 +87,7 @@ EXPECTED_PERMISSIONS = {
 }
 
 
-def test_manifest_permissions_are_exactly_the_v2_set():
+def test_manifest_permissions_are_exactly_the_v2_set() -> None:
     root = _manifest()
     found = {
         el.get(f"{ANDROID_NS}name")
@@ -96,7 +96,7 @@ def test_manifest_permissions_are_exactly_the_v2_set():
     assert found == EXPECTED_PERMISSIONS, f"extra/missing: {found ^ EXPECTED_PERMISSIONS}"
 
 
-def test_manifest_declares_v2_components():
+def test_manifest_declares_v2_components() -> None:
     root = _manifest()
     app = root.find("application")
     services = {
@@ -125,19 +125,19 @@ def test_manifest_declares_v2_components():
 
 # ------------------------------------------------------------- wake word: opt-in, OFF by default
 
-def test_wake_word_is_opt_in_off_by_default():
+def test_wake_word_is_opt_in_off_by_default() -> None:
     src = _read("WakeWordSettings.kt")
     assert "getBoolean(KEY_ENABLED, false)" in src
     assert "shouldListen" in src
     assert "isPowerSaveMode" in src
 
 
-def test_wake_word_threshold_matches_termux():
+def test_wake_word_threshold_matches_termux() -> None:
     src = _read("OnnxWakeWordDetector.kt")
     assert "THRESHOLD = 0.7f" in src
 
 
-def test_wake_word_models_ship_as_base64_text():
+def test_wake_word_models_ship_as_base64_text() -> None:
     b64_dir = os.path.join(APP_DIR, "app", "src", "main", "assets-b64")
     for name, min_bytes in (
         ("melspectrogram.onnx.b64", 1_000_000),
@@ -152,7 +152,7 @@ def test_wake_word_models_ship_as_base64_text():
         assert raw[:1] == b"\x08", f"{name} does not look like ONNX"
 
 
-def test_listening_service_is_foreground_with_persistent_notification():
+def test_listening_service_is_foreground_with_persistent_notification() -> None:
     src = _read("PeterListeningService.kt")
     assert "startForeground(" in src
     assert "Peter is listening" in _read("PeterNotifications.kt")
@@ -160,14 +160,14 @@ def test_listening_service_is_foreground_with_persistent_notification():
     assert "isBatterySaverOn" in src
 
 
-def test_mic_indicator_broadcast_exists():
+def test_mic_indicator_broadcast_exists() -> None:
     assert "ACTION_MIC_STATE" in _read("PeterListeningService.kt")
     assert "micIndicator" in _read("MainActivity.kt")
 
 
 # ------------------------------------------------------------- alarms + boot
 
-def test_exact_alarms_with_inexact_fallback():
+def test_exact_alarms_with_inexact_fallback() -> None:
     src = _read("AlarmScheduler.kt")
     assert "setExactAndAllowWhileIdle" in src
     assert "canScheduleExactAlarms" in src
@@ -175,12 +175,12 @@ def test_exact_alarms_with_inexact_fallback():
     assert "INEXACT_FALLBACK" in src
 
 
-def test_boot_receiver_reregisters_alarms():
+def test_boot_receiver_reregisters_alarms() -> None:
     assert "rescheduleAll" in _read("BootReceiver.kt")
     assert "fun rescheduleAll" in _read("AlarmScheduler.kt")
 
 
-def test_notification_channels_exist():
+def test_notification_channels_exist() -> None:
     src = _read("PeterNotifications.kt")
     for channel in ("peter_reminders", "peter_nudges", "peter_battery", "peter_listening"):
         assert channel in src
@@ -188,21 +188,21 @@ def test_notification_channels_exist():
 
 # ------------------------------------------------------------- bank SMS: pending only, no OTPs
 
-def test_sms_parser_rejects_otp_and_personal_senders_in_source():
+def test_sms_parser_rejects_otp_and_personal_senders_in_source() -> None:
     src = _read("SmsExpenseParser.kt")
     assert "otp" in src.lower()
     assert "BANK_SENDER_PATTERNS" in src
     assert "pending: Boolean = true" in src
 
 
-def test_sms_receiver_never_logs_a_body():
+def test_sms_receiver_never_logs_a_body() -> None:
     src = _read("SmsReceiver.kt")
     for line in src.splitlines():
         if "Log." in line:
             assert "body" not in line.lower(), f"body in log line: {line}"
 
 
-def test_sms_review_approves_via_peter_not_directly():
+def test_sms_review_approves_via_peter_not_directly() -> None:
     src = _read("SmsReviewActivity.kt")
     assert "sendCommand" in src
     assert "kharcha" in src
@@ -212,7 +212,7 @@ def test_sms_review_approves_via_peter_not_directly():
 
 # ------------------------------------------------------------- vision: ML Kit wired, honest fallback
 
-def test_ml_kit_wired_in_gradle_but_reflection_only_in_code():
+def test_ml_kit_wired_in_gradle_but_reflection_only_in_code() -> None:
     gradle = open(os.path.join(APP_DIR, "app", "build.gradle.kts"), encoding="utf-8").read()
     assert "com.google.mlkit:text-recognition:16.0.1" in gradle
     assert "text-recognition-devanagari:16.0.1" in gradle
@@ -224,7 +224,7 @@ def test_ml_kit_wired_in_gradle_but_reflection_only_in_code():
     assert "Unavailable" in src
 
 
-def test_vision_feeds_second_brain_via_peter_command():
+def test_vision_feeds_second_brain_via_peter_command() -> None:
     src = _read("VisionActivity.kt")
     assert "mere notes me ye likh lo" in src
     assert "ACTION_IMAGE_CAPTURE" in src
@@ -233,7 +233,7 @@ def test_vision_feeds_second_brain_via_peter_command():
 
 # ------------------------------------------------------------- build pipeline
 
-def test_manual_build_fetches_onnx_and_bundles_assets():
+def test_manual_build_fetches_onnx_and_bundles_assets() -> None:
     script = open(
         os.path.join(APP_DIR, "tools", "build-manual.sh"), encoding="utf-8"
     ).read()
@@ -243,12 +243,12 @@ def test_manual_build_fetches_onnx_and_bundles_assets():
     assert "-A " in script  # assets dir passed to aapt2 link
 
 
-def test_gitignore_covers_decoded_onnx_models():
+def test_gitignore_covers_decoded_onnx_models() -> None:
     gitignore = open(os.path.join(REPO_ROOT, ".gitignore"), encoding="utf-8").read()
     assert "android-app/app/src/main/assets/*.onnx" in gitignore
 
 
-def test_no_new_local_only_file_is_committable():
+def test_no_new_local_only_file_is_committable() -> None:
     # The pending-expense store and alarm store live in the app's
     # private SharedPreferences (not files in the repo); the only new
     # repo files are code, layouts, tests and base64 model text.
@@ -258,7 +258,7 @@ def test_no_new_local_only_file_is_committable():
 
 # ------------------------------------------------------------- JVM tests (pure Kotlin)
 
-def test_kotlin_jvm_tests_pass():
+def test_kotlin_jvm_tests_pass() -> None:
     kotlinc = os.path.join(
         os.path.expanduser("~"), "Android", "kotlin", "kotlinc", "bin", "kotlinc"
     )

@@ -197,7 +197,8 @@ def _run_harness_test(target: str, tool_name: str | None) -> int:
         from .manifest import load_manifest
 
         manifest = load_manifest(target_path)
-    except Exception as exc:  # noqa: BLE001 — a bad manifest is a test failure, printed plainly
+    except (OSError, ValueError, AttributeError, TypeError) as exc:
+        # A bad manifest is a test failure, printed plainly.
         print(f"Test failed: cannot read manifest: {exc}")
         return 1
     tool = tool_name or sorted(manifest.tool_names)[0]
@@ -211,7 +212,7 @@ def _run_harness_test(target: str, tool_name: str | None) -> int:
                 entry_point=manifest.entry_point,
             )
             result = harness.run_tool(plugin, tool, {})
-        except Exception as exc:  # noqa: BLE001 — harness failures are the test result
+        except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: the harness runs arbitrary plugin code; ANY harness failure is the test result
             print(f"Test failed: {exc}")
             return 1
     print(f"Test passed: {manifest.name} tool {tool!r} returned {result!r}.")

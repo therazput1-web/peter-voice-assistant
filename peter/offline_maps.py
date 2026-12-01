@@ -40,6 +40,7 @@ with networking disabled and the fetcher is never called.
 
 from __future__ import annotations
 
+import http.client
 import json
 import logging
 import math
@@ -242,7 +243,8 @@ class TileCache:
             time.sleep(wait)
         try:
             data = self.fetcher(url)
-        except Exception as exc:  # fetcher failure: no cache, no crash
+        except (OSError, RuntimeError, ValueError, AttributeError, TypeError, http.client.HTTPException) as exc:
+            # Fetcher failure: no cache, no crash.
             log.warning("tile download failed (%s): %s", url, exc)
             return None
         finally:

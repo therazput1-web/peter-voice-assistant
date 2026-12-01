@@ -35,7 +35,7 @@ def _optins(tmp_path, **enabled):
 
 # --- local calendar -----------------------------------------------------------
 
-def test_local_calendar_add_list_upcoming(tmp_path):
+def test_local_calendar_add_list_upcoming(tmp_path) -> None:
     calendar = LocalCalendar(str(tmp_path / "calendar.json"))
     calendar.add_event("Dentist", "2026-12-10", "09:00")
     calendar.add_event("Call mom", "2026-12-10")
@@ -47,7 +47,7 @@ def test_local_calendar_add_list_upcoming(tmp_path):
     assert calendar.upcoming(days=7, today=datetime.date(2026, 12, 20)) == []
 
 
-def test_local_calendar_rejects_bad_date_and_time(tmp_path):
+def test_local_calendar_rejects_bad_date_and_time(tmp_path) -> None:
     calendar = LocalCalendar(str(tmp_path / "calendar.json"))
     with pytest.raises(ValueError):
         calendar.add_event("X", "10-12-2026")
@@ -57,7 +57,7 @@ def test_local_calendar_rejects_bad_date_and_time(tmp_path):
         calendar.add_event("", "2026-12-10")
 
 
-def test_calendar_gated_by_optin(tmp_path):
+def test_calendar_gated_by_optin(tmp_path) -> None:
     calendar = LocalCalendar(str(tmp_path / "calendar.json"))
     off = _optins(tmp_path)
     with pytest.raises(IntegrationNotEnabled):
@@ -72,7 +72,7 @@ def test_calendar_gated_by_optin(tmp_path):
     assert len(calendar_events(optins=on, calendar=calendar)) == 1
 
 
-def test_google_calendar_honestly_unavailable(tmp_path):
+def test_google_calendar_honestly_unavailable(tmp_path) -> None:
     provider = GoogleCalendarProvider()
     available, reason = provider.available(_optins(tmp_path))
     assert available is False
@@ -85,7 +85,7 @@ def test_google_calendar_honestly_unavailable(tmp_path):
 
 # --- contacts (gated) -----------------------------------------------------------
 
-def test_contacts_gated_by_optin(tmp_path):
+def test_contacts_gated_by_optin(tmp_path) -> None:
     contacts_path = tmp_path / "contacts.json"
     contacts_path.write_text(
         '[{"name": "Alex", "number": "+911234567890"}]',
@@ -105,7 +105,7 @@ def test_contacts_gated_by_optin(tmp_path):
 
 # --- email (gated, no credentials) ----------------------------------------------
 
-def test_email_gated_and_missing_creds(tmp_path):
+def test_email_gated_and_missing_creds(tmp_path) -> None:
     with pytest.raises(IntegrationNotEnabled):
         gmail_status(optins=_optins(tmp_path), project_root=str(tmp_path))
     result = gmail_status(
@@ -156,7 +156,7 @@ def test_email_reads_unread_via_fake_imap(tmp_path):
 
 # --- drive (local folder, gated) -------------------------------------------------
 
-def test_drive_list_and_read_gated(tmp_path, monkeypatch):
+def test_drive_list_and_read_gated(tmp_path, monkeypatch) -> None:
     root = tmp_path / "peter-files"
     root.mkdir()
     monkeypatch.setenv("PETER_FILES_DIR", str(root))
@@ -171,7 +171,7 @@ def test_drive_list_and_read_gated(tmp_path, monkeypatch):
                       drive=LocalDrive()) == "hello drive"
 
 
-def test_drive_refuses_paths_outside_the_folder(tmp_path, monkeypatch):
+def test_drive_refuses_paths_outside_the_folder(tmp_path, monkeypatch) -> None:
     root = tmp_path / "peter-files"
     root.mkdir()
     monkeypatch.setenv("PETER_FILES_DIR", str(root))
@@ -182,7 +182,7 @@ def test_drive_refuses_paths_outside_the_folder(tmp_path, monkeypatch):
         drive_read("../secret.txt", optins=on, drive=LocalDrive())
 
 
-def test_google_drive_honestly_unavailable(tmp_path):
+def test_google_drive_honestly_unavailable(tmp_path) -> None:
     provider = GoogleDriveProvider()
     available, reason = provider.available(_optins(tmp_path))
     assert available is False

@@ -41,7 +41,7 @@ def load_enabled_plugins(loader: PluginLoader | None = None,
             continue
         try:
             loader.load(plugin_dir.name)
-        except Exception as exc:  # noqa: BLE001 — one broken plugin must not stop the rest
+        except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: a plugin's load runs arbitrary third-party code; one broken plugin must not stop the rest
             loader.load_errors[plugin_dir.name] = str(exc)
     return loader
 
@@ -76,7 +76,7 @@ def plugin_tools(loader: PluginLoader | None = None,
                 try:
                     result = _plugin.call_tool(
                         _tool, {"query": query} if query else {})
-                except Exception as exc:  # noqa: BLE001 — plugin failure is a spoken error, not a crash
+                except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: a plugin tool is arbitrary third-party code; its failure is a spoken error, not a crash
                     ctx.say(f"Plugin {_plugin.name} tool {_tool} failed: {exc}")
                     return
                 ctx.say(str(result))

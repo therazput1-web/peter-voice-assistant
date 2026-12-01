@@ -269,3 +269,38 @@ reported, never the 30 Nov figures.
   sensitivity 0.0, specificity 1.0, falls_total 4192 — matches the
   worker's report; dataset deleted from /tmp after the run (only a
   507-byte inspect script remains).
+
+## P6 close-out runs (coordinator, 1 Dec 2026)
+
+### Main repo full suite — GREEN
+- Command: `/home/hatch/workspace/peter-test-venv/bin/python -m pytest tests/ -q
+  -p no:cacheprovider` in the repo dir (venv Python 3.12).
+- Result: **2,339 passed, 9 skipped, 0 failed** (2,348 collected,
+  590.60 s, 8 warnings — 1 pre-existing onnxruntime CUDA-provider
+  warning + 7× the `get_sentence_embedding_dimension` FutureWarning
+  from `peter/embeddings.py:299`). +31 tests vs P5 (7 errors + 10 WAL
+  + 3 profile + 6 MiniLM retry + 5 website = 31, exact). The 3 flaky
+  voice timing tests from worker D's run and the known flaky
+  `test_android_sync.py::test_live_clipboard_and_notify_over_channel`
+  all passed on this quiet-machine run — confirming they are load
+  flakes, not regressions. Worker B's full-suite run under load had
+  2,327 passed / 5 failed (all 5 re-ran green) / 9 skipped; all 5
+  pass in this run.
+
+### Targeted runs (coordinator re-runs of each worker's tests)
+- `tests/test_p6_errors.py`: 7 passed (worker A; ToolError structured
+  detail, hierarchy membership incl. dual `RuntimeError` base).
+- `tests/test_p6_wal.py` + `tests/test_p6_profile.py`: 13 passed
+  (worker D).
+- `tests/test_p5_minilm_retry.py`: 6 passed in 65.11 s (triage item
+  80; real 384-dim MiniLM embedding, related 0.9171 vs unrelated
+  0.0774).
+- `tests/test_v35a.py`: 64 passed, 2 skipped (coordinator). The 21
+  failures worker C saw mid-session were a transient state of worker
+  A's narrowing (except tuple missing `PdfReadError`); worker A fixed
+  it properly by importing `PdfReadError` in `secondbrain.py`.
+- Ruff (coordinator re-run): `ruff check peter/ main.py tests/` →
+  `All checks passed!`
+- `tests/voice/` (worker D's move): 197 passed, 3 failed under heavy
+  load in the worker's run; all 3 pass in the coordinator's quiet
+  full-suite run above.

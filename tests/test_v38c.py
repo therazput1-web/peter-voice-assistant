@@ -44,14 +44,14 @@ EXPECTED_COUNT = 50
 # ------------------------------------------------------------- banks ship
 
 
-def test_v38c_new_banks_present():
+def test_v38c_new_banks_present() -> None:
     subjects = list_subjects(QUIZ_DIR)
     for stem in NEW_BANKS:
         assert stem in subjects, f"missing bank: {stem}.json"
 
 
 @pytest.mark.parametrize("stem", sorted(NEW_BANKS))
-def test_v38c_bank_has_50_questions(stem):
+def test_v38c_bank_has_50_questions(stem) -> None:
     bank = load_bank(stem, QUIZ_DIR)
     assert len(bank) == EXPECTED_COUNT, (
         f"{stem}: expected {EXPECTED_COUNT} questions, got {len(bank)}"
@@ -59,7 +59,7 @@ def test_v38c_bank_has_50_questions(stem):
 
 
 @pytest.mark.parametrize("stem", sorted(NEW_BANKS))
-def test_v38c_bank_question_format(stem):
+def test_v38c_bank_question_format(stem) -> None:
     """Every question: non-empty text, 4 distinct non-empty options,
     answer an in-range index, and a non-empty explanation."""
     bank = load_bank(stem, QUIZ_DIR)
@@ -80,7 +80,7 @@ def test_v38c_bank_question_format(stem):
         assert question["explain"] and question["explain"].strip()
 
 
-def test_v38c_no_question_repeated_across_new_banks():
+def test_v38c_no_question_repeated_across_new_banks() -> None:
     seen = {}
     for stem in sorted(NEW_BANKS):
         for question in load_bank(stem, QUIZ_DIR):
@@ -91,7 +91,7 @@ def test_v38c_no_question_repeated_across_new_banks():
             seen[question["q"]] = stem
 
 
-def test_v38c_new_banks_total_count():
+def test_v38c_new_banks_total_count() -> None:
     total = sum(len(load_bank(stem, QUIZ_DIR)) for stem in NEW_BANKS)
     assert total == len(NEW_BANKS) * EXPECTED_COUNT == 250
 
@@ -109,13 +109,13 @@ def test_v38c_new_banks_total_count():
         ("software engineering", "softwareengineering"),
     ],
 )
-def test_v38c_bank_loads_by_spoken_subject(spoken, stem):
+def test_v38c_bank_loads_by_spoken_subject(spoken, stem) -> None:
     """load_bank normalises the spoken subject name to the file stem."""
     bank = load_bank(spoken, QUIZ_DIR)
     assert len(bank) == EXPECTED_COUNT
 
 
-def test_v38c_unknown_subject_still_empty():
+def test_v38c_unknown_subject_still_empty() -> None:
     assert load_bank("no such subject", QUIZ_DIR) == []
 
 
@@ -123,7 +123,7 @@ def test_v38c_unknown_subject_still_empty():
 
 
 @pytest.mark.parametrize("stem", sorted(NEW_BANKS))
-def test_v38c_correct_letter_accepted(stem):
+def test_v38c_correct_letter_accepted(stem) -> None:
     """The correct option letter is accepted for every question, and
     a wrong letter is rejected — i.e. the recorded answers are
     self-consistent with the quiz matcher."""
@@ -136,7 +136,7 @@ def test_v38c_correct_letter_accepted(stem):
         assert check_answer(question, wrong) is False
 
 
-def test_v38c_full_java_session_scores_50():
+def test_v38c_full_java_session_scores_50() -> None:
     """A perfect run over one new 50-question bank finishes 50/50."""
     bank = load_bank("java", QUIZ_DIR)
     session = QuizSession("java", bank)

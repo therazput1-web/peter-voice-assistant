@@ -75,7 +75,7 @@ class OfflineRecognizer:
         except ImportError:
             self._error = "no-vosk"
             log.warning("vosk is not installed — offline recognition unavailable.")
-        except Exception as exc:  # noqa: BLE001 - model unreadable, report it
+        except Exception as exc:  # noqa: BLE001 - DELIBERATE broad (verified by probe): vosk.Model() raises bare Exception for an unreadable model dir, so no typed tuple covers it
             self._error = f"model-error: {exc}"
             log.warning("Could not load the Vosk model: %s", exc)
 
@@ -109,7 +109,7 @@ class OfflineRecognizer:
                     self._recognizer.AcceptWaveform(data)
             result = json.loads(self._recognizer.FinalResult() or "{}")
             return str(result.get("text", "")).strip().lower()
-        except Exception:
+        except (RuntimeError, OSError, ValueError, AttributeError, TypeError):
             log.exception("Offline recognition failed.")
             return ""
 
@@ -121,6 +121,6 @@ class OfflineRecognizer:
             self._recognizer.AcceptWaveform(pcm_bytes)
             result = json.loads(self._recognizer.FinalResult() or "{}")
             return str(result.get("text", "")).strip().lower()
-        except Exception:
+        except (RuntimeError, OSError, ValueError, AttributeError, TypeError):
             log.exception("Offline recognition failed.")
             return ""

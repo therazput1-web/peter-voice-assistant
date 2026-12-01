@@ -34,6 +34,7 @@ import datetime as _dt
 import json
 import os
 import re
+import sqlite3
 
 from ..android.optins import OptInStore
 from ..scheduler import DurableScheduler
@@ -181,7 +182,8 @@ class ProactiveService:
             rows = self.store.conn.execute(
                 "SELECT title, due, kind FROM deadlines WHERE done = 0 "
                 "ORDER BY due, id").fetchall()
-        except Exception:  # noqa: BLE001 — no deadlines table, no tasks
+        except (sqlite3.Error, AttributeError, TypeError, ValueError):
+            # No deadlines table, no tasks.
             return tasks
         for row in rows:
             try:
@@ -199,7 +201,8 @@ class ProactiveService:
         try:
             rows = self.store.conn.execute(
                 "SELECT name FROM habits ORDER BY id").fetchall()
-        except Exception:  # noqa: BLE001 — no habits table, no habits
+        except (sqlite3.Error, AttributeError, TypeError, ValueError):
+            # No habits table, no habits.
             return []
         return [str(row["name"]) for row in rows]
 
@@ -234,12 +237,15 @@ class ProactiveService:
             return []
         try:
             from ..android.integrations import calendar_events
-        except Exception:  # noqa: BLE001 — integrations unavailable
+        except (ImportError, OSError, RuntimeError, AttributeError, ValueError):
+            # Integrations unavailable.
             return []
         try:
             events = calendar_events(
                 plan_date.isoformat(), optins=self.optins)
-        except Exception:  # noqa: BLE001 — opt-in gate refuses
+        except (ValueError, OSError, AttributeError, TypeError):
+            # Opt-in gate refuses (IntegrationNotEnabled is a ValueError)
+            # or the local calendar read failed.
             return []
         busy = []
         for event in events or []:
@@ -472,7 +478,8 @@ class ProactiveService:
                 "SELECT id, started, minutes, topic FROM study_sessions "
                 "WHERE started >= ? ORDER BY started DESC LIMIT 20",
                 (cutoff,)).fetchall()
-        except Exception:  # noqa: BLE001 — table missing, skip source
+        except (sqlite3.Error, AttributeError, TypeError, ValueError):
+            # Table missing, skip source.
             sessions = []
         for row in sessions:
             try:
@@ -489,7 +496,8 @@ class ProactiveService:
             deadlines = self.store.conn.execute(
                 "SELECT id, title, due, done FROM deadlines "
                 "ORDER BY due DESC LIMIT 20").fetchall()
-        except Exception:  # noqa: BLE001 — table missing, skip source
+        except (sqlite3.Error, AttributeError, TypeError, ValueError):
+            # Table missing, skip source.
             deadlines = []
         for row in deadlines:
             try:
@@ -508,7 +516,8 @@ class ProactiveService:
             diary = self.store.conn.execute(
                 "SELECT id, date, text FROM diary ORDER BY date DESC "
                 "LIMIT 10").fetchall()
-        except Exception:  # noqa: BLE001 — table missing, skip source
+        except (sqlite3.Error, AttributeError, TypeError, ValueError):
+            # Table missing, skip source.
             diary = []
         for row in diary:
             try:
@@ -656,7 +665,8 @@ class ProactiveService:
         def _count(sql: str, params=()) -> int:
             try:
                 return int(conn.execute(sql, params).fetchone()[0])
-            except Exception:  # noqa: BLE001 — table missing, count 0
+            except (sqlite3.Error, AttributeError, TypeError, ValueError):
+                # Table missing, count 0.
                 return 0
 
         study_minutes = _count(

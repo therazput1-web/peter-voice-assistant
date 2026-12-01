@@ -67,7 +67,7 @@ def _tool_code(body: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-def test_valid_manifest_loads():
+def test_valid_manifest_loads() -> None:
     manifest = validate_manifest(_manifest())
     assert manifest.name == "test-plugin"
     assert manifest.version == "1.0.0"
@@ -78,7 +78,7 @@ def test_valid_manifest_loads():
     assert manifest.permissions.filesystem == ()
 
 
-def test_valid_manifest_defaults():
+def test_valid_manifest_defaults() -> None:
     data = _manifest()
     data.pop("min_peter_version", None)
     manifest = validate_manifest(data)
@@ -140,19 +140,19 @@ def test_valid_manifest_defaults():
         ),
     ],
 )
-def test_invalid_manifest_rejected(mutate, reason):
+def test_invalid_manifest_rejected(mutate, reason) -> None:
     data = _manifest()
     mutate(data)
     with pytest.raises(ManifestError, match=""):
         validate_manifest(data)
 
 
-def test_load_manifest_missing_file(tmp_path):
+def test_load_manifest_missing_file(tmp_path) -> None:
     with pytest.raises(ManifestError, match="manifest not found"):
         load_manifest(tmp_path)
 
 
-def test_load_manifest_bad_json(tmp_path):
+def test_load_manifest_bad_json(tmp_path) -> None:
     (tmp_path / "plugin.json").write_text("{not json", encoding="utf-8")
     with pytest.raises(ManifestError, match="invalid JSON"):
         load_manifest(tmp_path)
@@ -163,7 +163,7 @@ def test_load_manifest_bad_json(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_sample_plugin_loads_and_runs(tmp_path):
+def test_sample_plugin_loads_and_runs(tmp_path) -> None:
     with PluginTestHarness(tmp_path) as harness:
         plugin = harness.load_example("hello-world")
         assert plugin.name == "hello-world"
@@ -178,7 +178,7 @@ def test_sample_plugin_loads_and_runs(tmp_path):
         assert count_file.read_text(encoding="utf-8") == "2"
 
 
-def test_sample_plugin_manifest_on_disk():
+def test_sample_plugin_manifest_on_disk() -> None:
     manifest = load_manifest(
         Path(__file__).resolve().parent.parent
         / "peter"
@@ -197,7 +197,7 @@ def test_sample_plugin_manifest_on_disk():
 # ---------------------------------------------------------------------------
 
 
-def test_undeclared_filesystem_access_refused(tmp_path):
+def test_undeclared_filesystem_access_refused(tmp_path) -> None:
     """A plugin with no filesystem permission cannot read anything."""
     with PluginTestHarness(tmp_path) as harness:
         plugin = harness.load_plugin_from_source(
@@ -211,7 +211,7 @@ def test_undeclared_filesystem_access_refused(tmp_path):
         assert harness.denials[0]["action"] == "filesystem read"
 
 
-def test_filesystem_path_outside_declared_scope_refused(tmp_path):
+def test_filesystem_path_outside_declared_scope_refused(tmp_path) -> None:
     """A declared scope is a boundary, not a suggestion: '..' is refused."""
     manifest = _manifest(
         permissions={"filesystem": [{"path": "data", "access": "write"}], "network": [], "shell": False}
@@ -241,7 +241,7 @@ def test_filesystem_path_outside_declared_scope_refused(tmp_path):
             harness.run_tool(plugin2, "do_it")
 
 
-def test_declared_filesystem_write_and_read_work(tmp_path):
+def test_declared_filesystem_write_and_read_work(tmp_path) -> None:
     manifest = _manifest(
         permissions={"filesystem": [{"path": "data", "access": "write"}], "network": [], "shell": False}
     )
@@ -257,7 +257,7 @@ def test_declared_filesystem_write_and_read_work(tmp_path):
         assert harness.run_tool(plugin, "do_it") == {"back": "hello"}
 
 
-def test_read_only_scope_refuses_writes(tmp_path):
+def test_read_only_scope_refuses_writes(tmp_path) -> None:
     manifest = _manifest(
         permissions={"filesystem": [{"path": "data", "access": "read"}], "network": [], "shell": False}
     )
@@ -276,7 +276,7 @@ def test_read_only_scope_refuses_writes(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_undeclared_network_refused_without_any_traffic(tmp_path):
+def test_undeclared_network_refused_without_any_traffic(tmp_path) -> None:
     """The host check runs before any socket is opened."""
     with PluginTestHarness(tmp_path) as harness:
         plugin = harness.load_plugin_from_source(
@@ -291,7 +291,7 @@ def test_undeclared_network_refused_without_any_traffic(tmp_path):
         assert "api.example.com" in err.target
 
 
-def test_declared_network_fetch_works_against_local_server(tmp_path):
+def test_declared_network_fetch_works_against_local_server(tmp_path) -> None:
     """A declared host really fetches: local HTTP server, real socket."""
 
     class Handler(http.server.BaseHTTPRequestHandler):
@@ -324,7 +324,7 @@ def test_declared_network_fetch_works_against_local_server(tmp_path):
         server.server_close()
 
 
-def test_declared_network_fetch_with_stubbed_urlopen(tmp_path):
+def test_declared_network_fetch_with_stubbed_urlopen(tmp_path) -> None:
     manifest = _manifest(
         permissions={"filesystem": [], "network": ["api.example.com"], "shell": False}
     )
@@ -338,7 +338,7 @@ def test_declared_network_fetch_with_stubbed_urlopen(tmp_path):
             assert harness.run_tool(plugin, "do_it") == {"body": "stubbed"}
 
 
-def test_wildcard_network_allowlist(tmp_path):
+def test_wildcard_network_allowlist(tmp_path) -> None:
     manifest = _manifest(
         permissions={"filesystem": [], "network": ["*.example.org"], "shell": False}
     )
@@ -360,7 +360,7 @@ def test_wildcard_network_allowlist(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_shell_refused_without_permission(tmp_path):
+def test_shell_refused_without_permission(tmp_path) -> None:
     with PluginTestHarness(tmp_path) as harness:
         plugin = harness.load_plugin_from_source(
             "test-plugin",
@@ -371,7 +371,7 @@ def test_shell_refused_without_permission(tmp_path):
         assert err.action == "shell"
 
 
-def test_shell_allowed_with_permission(tmp_path):
+def test_shell_allowed_with_permission(tmp_path) -> None:
     manifest = _manifest(
         permissions={"filesystem": [], "network": [], "shell": True}
     )
@@ -394,7 +394,7 @@ def test_shell_allowed_with_permission(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_static_scan_rejects_direct_socket_import(tmp_path):
+def test_static_scan_rejects_direct_socket_import(tmp_path) -> None:
     code = (
         "import socket\n\n\n"
         "def register(api):\n"
@@ -407,7 +407,7 @@ def test_static_scan_rejects_direct_socket_import(tmp_path):
             harness.load_plugin_from_source("test-plugin", _manifest(), code)
 
 
-def test_static_scan_rejects_direct_subprocess_import(tmp_path):
+def test_static_scan_rejects_direct_subprocess_import(tmp_path) -> None:
     code = (
         "import subprocess\n\n\n"
         "def register(api):\n"
@@ -420,14 +420,14 @@ def test_static_scan_rejects_direct_subprocess_import(tmp_path):
             harness.load_plugin_from_source("test-plugin", _manifest(), code)
 
 
-def test_static_scan_rejects_bare_open_without_filesystem_permission(tmp_path):
+def test_static_scan_rejects_bare_open_without_filesystem_permission(tmp_path) -> None:
     code = _tool_code('return open("/etc/hostname").read()')
     with PluginTestHarness(tmp_path) as harness:
         with pytest.raises(SandboxViolationError, match="open\\(\\)"):
             harness.load_plugin_from_source("test-plugin", _manifest(), code)
 
 
-def test_static_scan_allows_declared_capabilities(tmp_path):
+def test_static_scan_allows_declared_capabilities(tmp_path) -> None:
     manifest = _manifest(
         permissions={"filesystem": [], "network": ["api.example.com"], "shell": True}
     )
@@ -449,7 +449,7 @@ def test_static_scan_allows_declared_capabilities(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_version_mismatch_rejected(tmp_path):
+def test_version_mismatch_rejected(tmp_path) -> None:
     with PluginTestHarness(tmp_path) as harness:
         # api_version the loader does not support: refused at manifest
         # validation, before the plugin is even written to disk.
@@ -473,7 +473,7 @@ def test_version_mismatch_rejected(tmp_path):
             )
 
 
-def test_version_range_accepts_current_peter(tmp_path):
+def test_version_range_accepts_current_peter(tmp_path) -> None:
     manifest = _manifest(min_peter_version="3.0.0", max_peter_version="4.0.0")
     with PluginTestHarness(tmp_path) as harness:
         plugin = harness.load_plugin_from_source(
@@ -488,7 +488,7 @@ def test_version_range_accepts_current_peter(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_undeclared_tool_cannot_be_registered(tmp_path):
+def test_undeclared_tool_cannot_be_registered(tmp_path) -> None:
     code = (
         "def register(api):\n"
         '    @api.tool("secret_tool", "Not in the manifest.")\n'
@@ -500,27 +500,27 @@ def test_undeclared_tool_cannot_be_registered(tmp_path):
             harness.load_plugin_from_source("test-plugin", _manifest(), code)
 
 
-def test_declared_tool_never_registered_is_refused(tmp_path):
+def test_declared_tool_never_registered_is_refused(tmp_path) -> None:
     code = "def register(api):\n    pass\n"
     with PluginTestHarness(tmp_path) as harness:
         with pytest.raises(PluginLoadError, match="missing"):
             harness.load_plugin_from_source("test-plugin", _manifest(), code)
 
 
-def test_calling_undeclared_tool_raises(tmp_path):
+def test_calling_undeclared_tool_raises(tmp_path) -> None:
     with PluginTestHarness(tmp_path) as harness:
         plugin = harness.load_example("hello-world")
         with pytest.raises(KeyError, match="no declared tool"):
             plugin.call_tool("nonexistent")
 
 
-def test_missing_register_function_refused(tmp_path):
+def test_missing_register_function_refused(tmp_path) -> None:
     with PluginTestHarness(tmp_path) as harness:
         with pytest.raises(PluginLoadError, match="register\\(api\\)"):
             harness.load_plugin_from_source("test-plugin", _manifest(), "# no register here\n")
 
 
-def test_missing_entry_point_refused(tmp_path):
+def test_missing_entry_point_refused(tmp_path) -> None:
     with PluginTestHarness(tmp_path) as harness:
         manifest = _manifest(entry_point="nope.py")
         with pytest.raises(PluginLoadError, match="entry point"):
@@ -532,7 +532,7 @@ def test_missing_entry_point_refused(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_load_all_skips_broken_plugin(tmp_path):
+def test_load_all_skips_broken_plugin(tmp_path) -> None:
     with PluginTestHarness(tmp_path) as harness:
         harness.load_example("hello-world")
         broken = harness.plugins_dir / "broken-plugin"
@@ -580,7 +580,7 @@ def _source_plugin_dir(tmp_path: Path, name: str = "hello-world") -> Path:
     return source
 
 
-def test_install_and_remove_flow(tmp_path):
+def test_install_and_remove_flow(tmp_path) -> None:
     loader = PluginLoader(tmp_path / "plugins")
     source = _source_plugin_dir(tmp_path)
     loader.install(source)
@@ -596,7 +596,7 @@ def test_install_and_remove_flow(tmp_path):
     assert loader.remove("hello-world") is False
 
 
-def test_install_refuses_invalid_plugin_and_copies_nothing(tmp_path):
+def test_install_refuses_invalid_plugin_and_copies_nothing(tmp_path) -> None:
     loader = PluginLoader(tmp_path / "plugins")
     source = _source_plugin_dir(tmp_path)
     manifest_path = source / "plugin.json"
@@ -609,7 +609,7 @@ def test_install_refuses_invalid_plugin_and_copies_nothing(tmp_path):
     assert loader.discover() == []
 
 
-def test_install_refuses_duplicate_without_overwrite(tmp_path):
+def test_install_refuses_duplicate_without_overwrite(tmp_path) -> None:
     loader = PluginLoader(tmp_path / "plugins")
     source = _source_plugin_dir(tmp_path)
     loader.install(source)
@@ -619,7 +619,7 @@ def test_install_refuses_duplicate_without_overwrite(tmp_path):
     assert replaced.name == "hello-world"
 
 
-def test_install_from_zip(tmp_path):
+def test_install_from_zip(tmp_path) -> None:
     source = _source_plugin_dir(tmp_path)
     zip_path = tmp_path / "hello-world.zip"
     with zipfile.ZipFile(zip_path, "w") as archive:
@@ -631,7 +631,7 @@ def test_install_from_zip(tmp_path):
     assert loader.call_tool("hello-world", "greet", {"name": "Alex"})["message"] == "Hello, Alex!"
 
 
-def test_scaffold_plugin_is_loadable(tmp_path):
+def test_scaffold_plugin_is_loadable(tmp_path) -> None:
     directory = scaffold_plugin(tmp_path / "my-plugin")
     assert (directory / "plugin.json").is_file()
     loader = PluginLoader(tmp_path / "plugins")

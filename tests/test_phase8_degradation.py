@@ -32,7 +32,7 @@ class _Ctx:
             return template
 
 
-def test_matrix_covers_every_capability_with_a_fallback():
+def test_matrix_covers_every_capability_with_a_fallback() -> None:
     assert set(MATRIX) == {"local_llm", "network", "microphone", "tts",
                            "wake_word", "gemini"}
     for name, info in MATRIX.items():
@@ -40,7 +40,7 @@ def test_matrix_covers_every_capability_with_a_fallback():
         assert info["fallback"], f"{name} has no fallback"
 
 
-def test_degradation_status_marks_unavailable_as_degraded():
+def test_degradation_status_marks_unavailable_as_degraded() -> None:
     rows = degradation_status({"local_llm": False, "network": False,
                                "microphone": False, "tts": False,
                                "wake_word": False, "gemini": False})
@@ -54,14 +54,14 @@ def test_degradation_status_marks_unavailable_as_degraded():
     assert all(row["status"] == "unknown" for row in unknown)
 
 
-def test_detect_never_raises_and_reports_all_capabilities():
+def test_detect_never_raises_and_reports_all_capabilities() -> None:
     result = detect()
     assert set(result) == set(MATRIX)
     assert all(isinstance(v, bool) for v in result.values())
 
 
 def test_model_missing_means_llm_step_skipped_not_a_crash(tmp_path,
-                                                          monkeypatch):
+                                                          monkeypatch) -> None:
     monkeypatch.setenv("PETER_PROFILE_DIR", str(tmp_path / "profile"))
     monkeypatch.setenv("PETER_DB_PATH", str(tmp_path / "peter.db"))
     monkeypatch.setenv("PETER_TRACE_FILE", "")
@@ -77,7 +77,7 @@ def test_model_missing_means_llm_step_skipped_not_a_crash(tmp_path,
         "sorry" in " ".join(said).lower()
 
 
-def test_text_mode_is_the_microphone_fallback(tmp_path, monkeypatch):
+def test_text_mode_is_the_microphone_fallback(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("PETER_PROFILE_DIR", str(tmp_path / "profile"))
     monkeypatch.setenv("PETER_DB_PATH", str(tmp_path / "peter.db"))
     monkeypatch.setenv("PETER_TRACE_FILE", "")
@@ -90,7 +90,7 @@ def test_text_mode_is_the_microphone_fallback(tmp_path, monkeypatch):
     assert said and "It is" in said[0]
 
 
-def test_network_down_weather_says_so_instead_of_inventing(monkeypatch):
+def test_network_down_weather_says_so_instead_of_inventing(monkeypatch) -> None:
     def _down(*args, **kwargs):
         raise requests.exceptions.ConnectionError("network is down")
 
@@ -125,7 +125,7 @@ def test_provider_network_failure_falls_back_to_secondary():
     assert router.last_provider == "local"
 
 
-def test_provider_both_down_raises_plainly_not_a_crash():
+def test_provider_both_down_raises_plainly_not_a_crash() -> None:
     class _Down:
         name = "gemini"
 

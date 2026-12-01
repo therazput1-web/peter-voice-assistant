@@ -9,7 +9,7 @@ from peter.agents import (
 )
 
 
-def test_ten_agents_exist():
+def test_ten_agents_exist() -> None:
     names = list_agents()
     assert len(names) == 10
     for expected in ("personal", "research", "coding", "security",
@@ -18,17 +18,17 @@ def test_ten_agents_exist():
         assert expected in names
 
 
-def test_five_coordinators_are_subset():
+def test_five_coordinators_are_subset() -> None:
     assert set(COORDINATORS) <= set(list_agents())
     assert len(COORDINATORS) == 5
 
 
-def test_unknown_agent_rejected():
+def test_unknown_agent_rejected() -> None:
     with pytest.raises(ValueError):
         build_agent("nope")
 
 
-def test_agent_tool_subsets_are_disjoint_where_expected():
+def test_agent_tool_subsets_are_disjoint_where_expected() -> None:
     research = build_agent("research")
     coding = build_agent("coding")
     assert research.can_use("wiki") is True
@@ -37,7 +37,7 @@ def test_agent_tool_subsets_are_disjoint_where_expected():
     assert coding.can_use("open_file") is True
 
 
-def test_agent_routes_within_its_subset():
+def test_agent_routes_within_its_subset() -> None:
     research = build_agent("research")
     result = research.route("what is photosynthesis")
     assert result.tool is not None
@@ -47,7 +47,7 @@ def test_agent_routes_within_its_subset():
     assert research.route("call mom").tool is None
 
 
-def test_memory_category_enforcement(tmp_path):
+def test_memory_category_enforcement(tmp_path) -> None:
     from peter.store import PeterStore
 
     store = PeterStore(str(tmp_path / "peter.db"))
@@ -63,7 +63,7 @@ def test_memory_category_enforcement(tmp_path):
     store.close()
 
 
-def test_memory_handoff_is_explicit_and_audited(tmp_path):
+def test_memory_handoff_is_explicit_and_audited(tmp_path) -> None:
     from peter.store import PeterStore
 
     store = PeterStore(str(tmp_path / "peter.db"))
@@ -79,14 +79,14 @@ def test_memory_handoff_is_explicit_and_audited(tmp_path):
     store.close()
 
 
-def test_agent_memory_without_store_reads_empty():
+def test_agent_memory_without_store_reads_empty() -> None:
     research = build_agent("research", store=None)
     assert research.memory.read("documents") == []
     with pytest.raises(RuntimeError):
         research.memory.remember("x", category="documents")
 
 
-def test_every_agent_spec_names_registered_tools():
+def test_every_agent_spec_names_registered_tools() -> None:
     for name in list_agents():
         agent = build_agent(name)  # raises on unregistered tools
         assert agent.spec.tools

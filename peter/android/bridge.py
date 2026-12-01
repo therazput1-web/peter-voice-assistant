@@ -433,7 +433,7 @@ def run_responder_loop(channel, responder: LoopbackPhoneResponder,
             break
         try:
             reply = responder.handle(envelope)
-        except Exception as exc:  # noqa: BLE001 — responder must not die
+        except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: the responder is pluggable; it must not die on ANY failure
             reply = {"ok": False, "allowed": False,
                      "reason": f"responder error: {exc}"}
         try:

@@ -76,6 +76,7 @@ import re
 import time
 from dataclasses import dataclass, field
 
+from .errors import ToolError
 from .hinglish import normalize as _normalize_query
 from .reference import RecentState, resolve as _resolve_reference
 from .router import route as _route
@@ -215,7 +216,8 @@ class AgentLoop:
                 from .computer.verify import computer_verifiers
 
                 verifiers = computer_verifiers()
-            except Exception:  # noqa: BLE001 — verifiers are optional
+            except (ImportError, OSError, RuntimeError, AttributeError, ValueError):
+                # Verifiers are optional.
                 verifiers = {}
         self.verifiers = dict(verifiers or {})
         self.auto_confirm = auto_confirm
@@ -288,8 +290,7 @@ class AgentLoop:
         for callback in list(self._progress_listeners):
             try:
                 callback(event)
-            except Exception:  # noqa: BLE001 — a listener must
-                # never break a run (rule 9).
+            except Exception:  # noqa: BLE001 - DELIBERATE broad: progress listeners are injected callbacks; ANY listener failure is ignored so a run is never broken (rule 9)
                 pass
 
     # -- planning -----------------------------------------------------
@@ -358,8 +359,7 @@ class AgentLoop:
                 try:
                     ok, detail = verifier(reply, before)
                     return bool(ok), str(detail)
-                except Exception as exc:  # noqa: BLE001 — a broken
-                    # verifier must not pass a step it could not check.
+                except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: verifiers are injected callables; ANY verifier failure means the step could not be checked, so it must not pass
                     return False, f"verifier error: {exc}"
             return False, "verifier is not callable"
         if not (reply or "").strip():
@@ -386,8 +386,13 @@ class AgentLoop:
         except concurrent.futures.TimeoutError:
             status = "timeout"
             detail = f"step exceeded {self.step_timeout_s}s"
-        except Exception as exc:  # noqa: BLE001 — handler errors are
-            # step failures, not run crashes (rule 9).
+        except ToolError as exc:
+            # Typed tool failure (item 133): the structured code names
+            # the failure (not_found / invalid_args / not_permitted /
+            # unavailable / failed); the message stays user-facing.
+            status = "failed"
+            detail = f"ToolError[{exc.tool}:{exc.code}]: {exc.message}"
+        except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: tool handlers are arbitrary callables; ANY handler error is a step failure, never a run crash (rule 9)
             status = "failed"
             detail = f"{type(exc).__name__}: {exc}"
         finally:
@@ -679,6 +684,5 @@ class AgentLoop:
                 "clarification": run.clarification,
                 "latency_ms": {"total": run.latency_ms},
             })
-        except Exception:
-            # Tracing must never break a run.
+        except Exception:  # noqa: BLE001 - DELIBERATE broad: tracing must never break a run
             pass

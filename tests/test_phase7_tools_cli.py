@@ -22,7 +22,7 @@ class _Ctx:
         return key
 
 
-def test_new_tools_registered():
+def test_new_tools_registered() -> None:
     names = {t.name for t in all_tools()}
     for expected in ("plugins", "plugin_manage", "custom_agents",
                      "model_selector", "workflow", "analytics"):
@@ -34,7 +34,7 @@ def test_new_tools_registered():
     assert get_tool("analytics").read_only is True
 
 
-def test_plugins_tool_lists_empty_state(tmp_path, monkeypatch):
+def test_plugins_tool_lists_empty_state(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("PETER_PLUGINS_STATE_FILE",
                        str(tmp_path / "state.json"))
     ctx = _Ctx()
@@ -42,7 +42,7 @@ def test_plugins_tool_lists_empty_state(tmp_path, monkeypatch):
     assert ctx.said and "No plugins installed" in ctx.said[0]
 
 
-def test_custom_agents_tool_lists_empty_state(tmp_path, monkeypatch):
+def test_custom_agents_tool_lists_empty_state(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("PETER_CUSTOM_AGENTS_FILE",
                        str(tmp_path / "agents.json"))
     ctx = _Ctx()
@@ -50,21 +50,21 @@ def test_custom_agents_tool_lists_empty_state(tmp_path, monkeypatch):
     assert ctx.said and "No custom agents" in ctx.said[0]
 
 
-def test_workflow_tool_lists_empty_state(tmp_path, monkeypatch):
+def test_workflow_tool_lists_empty_state(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("PETER_WORKFLOWS_DIR", str(tmp_path / "workflows"))
     ctx = _Ctx()
     get_tool("workflow").handler(ctx, "list workflows")
     assert ctx.said and "No workflows" in ctx.said[0]
 
 
-def test_analytics_tool_reports_empty_trace(tmp_path, monkeypatch):
+def test_analytics_tool_reports_empty_trace(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("PETER_TRACE_FILE", str(tmp_path / "traces.jsonl"))
     ctx = _Ctx()
     get_tool("analytics").handler(ctx, "performance analytics")
     assert ctx.said and "Turns recorded: 0" in ctx.said[0]
 
 
-def test_model_selector_tool_lists_models(tmp_path, monkeypatch):
+def test_model_selector_tool_lists_models(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("PETER_MODEL_SELECTION_FILE",
                        str(tmp_path / "selection.json"))
     monkeypatch.setenv("PETER_MODELS_DIR", str(tmp_path / "models"))
@@ -74,14 +74,14 @@ def test_model_selector_tool_lists_models(tmp_path, monkeypatch):
     assert "No local model downloaded" in ctx.said[0]
 
 
-def test_main_analytics_command(capsys):
+def test_main_analytics_command(capsys) -> None:
     import main as _main
 
     assert _main.main(["analytics"]) == 0
     assert "Turns recorded" in capsys.readouterr().out
 
 
-def test_main_workflow_list_empty(tmp_path, monkeypatch, capsys):
+def test_main_workflow_list_empty(tmp_path, monkeypatch, capsys) -> None:
     import main as _main
 
     monkeypatch.setenv("PETER_WORKFLOWS_DIR", str(tmp_path / "workflows"))
@@ -89,7 +89,7 @@ def test_main_workflow_list_empty(tmp_path, monkeypatch, capsys):
     assert "No workflows" in capsys.readouterr().out
 
 
-def test_main_model_list(tmp_path, monkeypatch, capsys):
+def test_main_model_list(tmp_path, monkeypatch, capsys) -> None:
     import main as _main
 
     monkeypatch.setenv("PETER_MODEL_SELECTION_FILE",
@@ -99,7 +99,7 @@ def test_main_model_list(tmp_path, monkeypatch, capsys):
     assert "Selected: local" in capsys.readouterr().out
 
 
-def test_main_collaborate_rejects_unknown_agent(capsys):
+def test_main_collaborate_rejects_unknown_agent(capsys) -> None:
     import main as _main
 
     assert _main.main(["collaborate", "what is the time", "nope"]) == 1

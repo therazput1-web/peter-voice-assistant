@@ -103,7 +103,8 @@ def check_updates(loader, index: dict[str, dict[str, Any]],
     for plugin_dir in loader.discover():
         try:
             manifest = load_manifest(plugin_dir)
-        except Exception as exc:  # noqa: BLE001 — one bad manifest must not stop the check
+        except (OSError, ValueError, AttributeError, TypeError) as exc:
+            # One bad manifest must not stop the check.
             results.append({"name": plugin_dir.name, "status": "error",
                             "installed": None, "available": None,
                             "message": f"cannot read manifest: {exc}",

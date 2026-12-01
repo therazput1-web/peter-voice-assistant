@@ -22,7 +22,7 @@ def isolated_store(tmp_path, monkeypatch):
     return tmp_path
 
 
-def test_cli_beta_submit_list_summary(isolated_store, capsys):
+def test_cli_beta_submit_list_summary(isolated_store, capsys) -> None:
     assert main(["beta", "submit", "bug", "Timer voice too quiet"]) == 0
     assert "Feedback #1 recorded" in capsys.readouterr().out
     assert main(["beta", "list"]) == 0
@@ -34,7 +34,7 @@ def test_cli_beta_submit_list_summary(isolated_store, capsys):
     assert main(["beta", "submit", "bug"]) == 2
 
 
-def test_cli_failures_seed_list_summary_fix(isolated_store, capsys):
+def test_cli_failures_seed_list_summary_fix(isolated_store, capsys) -> None:
     assert main(["failures", "list"]) == 0
     assert "No failures recorded" in capsys.readouterr().out
     assert main(["failures", "seed"]) == 0
@@ -51,7 +51,7 @@ def test_cli_failures_seed_list_summary_fix(isolated_store, capsys):
 
 
 def test_cli_backup_create_list_verify_restore(isolated_store, tmp_path,
-                                             capsys):
+                                             capsys) -> None:
     store = PeterStore(str(tmp_path / "peter.db"))
     store.add_memory("Alex likes morning runs", category="preferences")
     store.close()
@@ -73,7 +73,7 @@ def test_cli_backup_create_list_verify_restore(isolated_store, tmp_path,
     store.close()
 
 
-def test_cli_run_supervised_crashes_empty(isolated_store, capsys, monkeypatch):
+def test_cli_run_supervised_crashes_empty(isolated_store, capsys, monkeypatch) -> None:
     monkeypatch.setattr(
         "peter.reliability.DEFAULT_CRASH_LOG",
         str(isolated_store / "crashes.jsonl"))
@@ -112,7 +112,7 @@ def _request(url, path, method="GET", token=None, body=None):
         return exc.code, exc.read()
 
 
-def test_beta_endpoint_needs_token_and_reports_empty(beta_server):
+def test_beta_endpoint_needs_token_and_reports_empty(beta_server) -> None:
     status, _ = _request(beta_server, "/beta")
     assert status == 401
     status, body = _request(beta_server, "/beta", token=TOKEN)
@@ -123,7 +123,7 @@ def test_beta_endpoint_needs_token_and_reports_empty(beta_server):
     assert payload["open_failures"] == []
 
 
-def test_beta_feedback_post_stores_real_feedback(beta_server):
+def test_beta_feedback_post_stores_real_feedback(beta_server) -> None:
     status, _ = _request(beta_server, "/beta/feedback", method="POST",
                          body={"category": "bug", "text": "Timer is quiet"})
     assert status == 401
@@ -145,7 +145,7 @@ def test_beta_feedback_post_stores_real_feedback(beta_server):
     assert status == 400
 
 
-def test_beta_payload_direct(isolated_store):
+def test_beta_payload_direct(isolated_store) -> None:
     from peter.beta import seed_failures
 
     store = PeterStore(str(isolated_store / "peter.db"))

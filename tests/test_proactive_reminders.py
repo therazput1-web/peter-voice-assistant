@@ -36,25 +36,25 @@ def _alex_reminders():
     ]
 
 
-def test_due_reminders_only_past_due_and_sorted():
+def test_due_reminders_only_past_due_and_sorted() -> None:
     due = due_reminders(_alex_reminders(), NOW)
     assert [r.title for r in due] == ["Submit assignment"]
 
 
-def test_done_reminder_never_due():
+def test_done_reminder_never_due() -> None:
     reminders = [Reminder("Done task", dt.datetime(2026, 12, 1, 8, 0),
                           reminder_id="r0").mark_done()]
     assert due_reminders(reminders, NOW) == []
 
 
-def test_overdue_minutes_computed():
+def test_overdue_minutes_computed() -> None:
     overdue = overdue_reminders(_alex_reminders(), NOW)
     assert len(overdue) == 1
     assert overdue[0]["reminder"].title == "Submit assignment"
     assert overdue[0]["overdue_minutes"] == 60
 
 
-def test_next_occurrence_daily_and_weekly():
+def test_next_occurrence_daily_and_weekly() -> None:
     daily = Reminder("Morning walk", dt.datetime(2026, 12, 1, 7, 0),
                      recurrence="daily")
     assert next_occurrence(daily, NOW) == dt.datetime(2026, 12, 2, 7, 0)
@@ -65,7 +65,7 @@ def test_next_occurrence_daily_and_weekly():
     assert next_occurrence(one_off, NOW) is None
 
 
-def test_snooze_postpones_effective_due():
+def test_snooze_postpones_effective_due() -> None:
     reminder = Reminder("Submit assignment",
                         dt.datetime(2026, 12, 1, 9, 0), reminder_id="r1")
     snoozed = reminder.snooze(90)
@@ -77,7 +77,7 @@ def test_snooze_postpones_effective_due():
         reminder.snooze(0)
 
 
-def test_summarize_states():
+def test_summarize_states() -> None:
     overdue = Reminder("Submit assignment",
                        dt.datetime(2026, 12, 1, 9, 0))
     assert "Overdue by 60 min" in summarize_reminder(overdue, NOW)
@@ -91,14 +91,14 @@ def test_summarize_states():
     assert summarize_reminder(done, NOW).startswith("Done:")
 
 
-def test_summarize_all_counts_overdue_and_empty():
+def test_summarize_all_counts_overdue_and_empty() -> None:
     summary = summarize_all(_alex_reminders(), NOW)
     assert summary.startswith("1 overdue reminder.")
     assert "Submit assignment" in summary
     assert summarize_all([], NOW) == "No active reminders."
 
 
-def test_job_payload_shape_for_durable_scheduler():
+def test_job_payload_shape_for_durable_scheduler() -> None:
     reminder = Reminder("Submit assignment",
                         dt.datetime(2026, 12, 1, 9, 0),
                         reminder_id="r1", recurrence="daily")
@@ -110,7 +110,7 @@ def test_job_payload_shape_for_durable_scheduler():
     assert payload["reminder_id"] == "r1"
 
 
-def test_invalid_reminder_rejected():
+def test_invalid_reminder_rejected() -> None:
     with pytest.raises(ValueError):
         Reminder("", dt.datetime(2026, 12, 1, 9, 0))
     with pytest.raises(ValueError):

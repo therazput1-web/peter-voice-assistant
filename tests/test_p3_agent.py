@@ -49,7 +49,7 @@ def _loop(tools, **kwargs):
 
 # ------------------------------------------------------------- item 72
 
-def test_three_step_run_completes_in_order():
+def test_three_step_run_completes_in_order() -> None:
     loop = _loop([
         _tool("time", ("time",)),
         _tool("joke", ("joke",)),
@@ -62,7 +62,7 @@ def test_three_step_run_completes_in_order():
     assert run.replies == ["time done", "joke done", "news done"]
 
 
-def test_four_step_run_completes():
+def test_four_step_run_completes() -> None:
     loop = _loop([
         _tool("time", ("time",)),
         _tool("joke", ("joke",)),
@@ -74,7 +74,7 @@ def test_four_step_run_completes():
     assert [s.tool for s in run.steps] == ["time", "joke", "news", "quote"]
 
 
-def test_five_step_run_completes_at_the_cap():
+def test_five_step_run_completes_at_the_cap() -> None:
     loop = _loop([
         _tool("time", ("time",)),
         _tool("joke", ("joke",)),
@@ -90,7 +90,7 @@ def test_five_step_run_completes_at_the_cap():
     ]
 
 
-def test_six_step_request_is_still_refused():
+def test_six_step_request_is_still_refused() -> None:
     """The >5 refusal: the cap stays 5 by design (no replanning)."""
     loop = _loop([
         _tool("time", ("time",)),
@@ -105,7 +105,7 @@ def test_six_step_request_is_still_refused():
     assert "5 steps" in run.clarification
 
 
-def test_five_step_run_with_hinglish_connector():
+def test_five_step_run_with_hinglish_connector() -> None:
     loop = _loop([
         _tool("time", ("time",)),
         _tool("joke", ("joke",)),
@@ -118,7 +118,7 @@ def test_five_step_run_with_hinglish_connector():
 
 # ------------------------------------------------------------- item 73
 
-def test_pause_mid_plan_keeps_done_and_pending():
+def test_pause_mid_plan_keeps_done_and_pending() -> None:
     ctx = FakeCtx()
     loop = AgentLoop(ctx=ctx, tools=[
         _tool("time", ("time",)),
@@ -140,7 +140,7 @@ def test_pause_mid_plan_keeps_done_and_pending():
     assert ctx.said == ["time done"]  # nothing after the pause ran
 
 
-def test_resume_run_continues_pending_steps_in_order():
+def test_resume_run_continues_pending_steps_in_order() -> None:
     ctx = FakeCtx()
     loop = AgentLoop(ctx=ctx, tools=[
         _tool("time", ("time",)),
@@ -163,7 +163,7 @@ def test_resume_run_continues_pending_steps_in_order():
     assert resumed.replies == ["time done", "joke done", "news done"]
 
 
-def test_pause_then_resume_flag_then_resume_run():
+def test_pause_then_resume_flag_then_resume_run() -> None:
     ctx = FakeCtx()
     loop = AgentLoop(ctx=ctx, tools=[
         _tool("time", ("time",)),
@@ -185,7 +185,7 @@ def test_pause_then_resume_flag_then_resume_run():
     assert len(resumed.steps) == 2
 
 
-def test_resume_run_on_a_finished_run_is_a_noop():
+def test_resume_run_on_a_finished_run_is_a_noop() -> None:
     loop = _loop([_tool("time", ("time",))])
     run = loop.run("what is the time")
     assert run.status == "done"
@@ -193,7 +193,7 @@ def test_resume_run_on_a_finished_run_is_a_noop():
     assert len(run.steps) == 1
 
 
-def test_pause_before_run_is_cleared_by_run():
+def test_pause_before_run_is_cleared_by_run() -> None:
     """A fresh run starts unpaused — pause only works mid-run."""
     loop = _loop([
         _tool("time", ("time",)),
@@ -205,7 +205,7 @@ def test_pause_before_run_is_cleared_by_run():
     assert len(run.steps) == 2
 
 
-def test_cancel_after_pause_wins_over_resume():
+def test_cancel_after_pause_wins_over_resume() -> None:
     ctx = FakeCtx()
     loop = AgentLoop(ctx=ctx, tools=[
         _tool("time", ("time",)),
@@ -228,7 +228,7 @@ def test_cancel_after_pause_wins_over_resume():
     assert ctx.said == ["time done"]
 
 
-def test_cancel_still_stops_before_next_step():
+def test_cancel_still_stops_before_next_step() -> None:
     """Cancel is unchanged by pause/resume (regression guard)."""
     ctx = FakeCtx()
     loop = AgentLoop(ctx=ctx, tools=[
@@ -249,7 +249,7 @@ def test_cancel_still_stops_before_next_step():
 
 # ------------------------------------------------------------- item 74
 
-def test_progress_callback_receives_step_events():
+def test_progress_callback_receives_step_events() -> None:
     events = []
     loop = _loop([
         _tool("time", ("time",)),
@@ -279,7 +279,7 @@ def test_progress_callback_receives_step_events():
     assert finished["total"] == 2
 
 
-def test_progress_listener_added_and_removed():
+def test_progress_listener_added_and_removed() -> None:
     events = []
     loop = _loop([_tool("time", ("time",))])
     loop.add_progress_listener(events.append)
@@ -296,7 +296,7 @@ def test_progress_listener_added_and_removed():
     assert events == []
 
 
-def test_progress_events_for_paused_run():
+def test_progress_events_for_paused_run() -> None:
     events = []
     ctx = FakeCtx()
     loop = AgentLoop(ctx=ctx, tools=[
@@ -328,7 +328,7 @@ def test_progress_events_for_paused_run():
     assert events[-1]["status"] == "done"
 
 
-def test_progress_listener_that_raises_does_not_break_run():
+def test_progress_listener_that_raises_does_not_break_run() -> None:
     def _boom(event):
         raise RuntimeError("listener broke")
 
@@ -344,7 +344,7 @@ def test_progress_listener_that_raises_does_not_break_run():
     assert len(events) == 6  # the good listener still got everything
 
 
-def test_progress_events_for_failed_step():
+def test_progress_events_for_failed_step() -> None:
     events = []
     ctx = FakeCtx()
 

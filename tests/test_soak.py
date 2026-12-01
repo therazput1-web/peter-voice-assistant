@@ -81,7 +81,7 @@ def _read_samples(cfg):
 # --- config parsing ----------------------------------------------------
 
 
-def test_parse_args_defaults():
+def test_parse_args_defaults() -> None:
     cfg = parse_args([])
     assert cfg.duration_s == 3600
     assert cfg.interval_s == 60
@@ -90,20 +90,20 @@ def test_parse_args_defaults():
     assert cfg.queries  # built-in local-only queries
 
 
-def test_parse_args_accepts_72h_no_cap():
+def test_parse_args_accepts_72h_no_cap() -> None:
     cfg = parse_args(["--duration", "259200", "--interval", "60",
                       "--output", "out.json", "--max-turns", "5"])
     assert cfg.duration_s == 259200
     assert cfg.max_turns == 5
 
 
-def test_parse_args_accepts_beyond_72h():
+def test_parse_args_accepts_beyond_72h() -> None:
     # Duration is just a number; there is no artificial cap at all.
     cfg = parse_args(["--duration", "999999"])
     assert cfg.duration_s == 999999
 
 
-def test_config_rejects_bad_values():
+def test_config_rejects_bad_values() -> None:
     with pytest.raises(ValueError):
         SoakConfig(duration_s=0, interval_s=60, output_path="x.json")
     with pytest.raises(ValueError):
@@ -113,7 +113,7 @@ def test_config_rejects_bad_values():
                    max_turns=-1)
 
 
-def test_parse_args_queries_file(tmp_path):
+def test_parse_args_queries_file(tmp_path) -> None:
     queries_file = tmp_path / "queries.txt"
     queries_file.write_text("what is the time\ntell me a joke\n", encoding="utf-8")
     cfg = parse_args(["--queries-file", str(queries_file)])
@@ -123,7 +123,7 @@ def test_parse_args_queries_file(tmp_path):
 # --- sample collection shape -------------------------------------------
 
 
-def test_sample_collection_shape(tmp_path):
+def test_sample_collection_shape(tmp_path) -> None:
     cfg = _cfg(tmp_path)
     summary = _run(cfg, tmp_path)
     samples = _read_samples(cfg)
@@ -140,7 +140,7 @@ def test_sample_collection_shape(tmp_path):
     assert summary["samples"]["samples"] == 4
 
 
-def test_summary_math_peak_and_mean(tmp_path):
+def test_summary_math_peak_and_mean(tmp_path) -> None:
     cfg = _cfg(tmp_path)
     summary = _run(cfg, tmp_path)
     stats = summary["samples"]
@@ -152,7 +152,7 @@ def test_summary_math_peak_and_mean(tmp_path):
     assert stats["turn_latency_ms"]["mean"] == 0.0  # fake clock, instant turns
 
 
-def test_summarize_direct():
+def test_summarize_direct() -> None:
     samples = [
         {"rss_mb": 100.0, "cpu_percent": 10.0, "turn_latency_ms": 5.0},
         {"rss_mb": 300.0, "cpu_percent": 30.0, "turn_latency_ms": 15.0},
@@ -166,7 +166,7 @@ def test_summarize_direct():
     assert stats["turn_latency_ms"]["peak"] == 15.0
 
 
-def test_summarize_empty_samples():
+def test_summarize_empty_samples() -> None:
     stats = summarize([])
     assert stats["samples"] == 0
     assert stats["rss_mb"] == {"peak": None, "mean": None}
@@ -202,7 +202,7 @@ def test_crash_counting_via_reliability_log(tmp_path):
     assert "boom" in entries[0]["error"]
 
 
-def test_soak_continues_after_crashing_turns(tmp_path):
+def test_soak_continues_after_crashing_turns(tmp_path) -> None:
     def always_crash():
         raise RuntimeError("always boom")
 
@@ -216,7 +216,7 @@ def test_soak_continues_after_crashing_turns(tmp_path):
 # --- clean stop ----------------------------------------------------------
 
 
-def test_max_turns_stops_cleanly(tmp_path):
+def test_max_turns_stops_cleanly(tmp_path) -> None:
     cfg = _cfg(tmp_path, duration_s=3600, interval_s=60, max_turns=3)
     summary = _run(cfg, tmp_path)
     assert summary["turns_run"] == 3
@@ -224,7 +224,7 @@ def test_max_turns_stops_cleanly(tmp_path):
     assert summary["duration_actual_s"] < 3600
 
 
-def test_signal_stop_writes_report(tmp_path):
+def test_signal_stop_writes_report(tmp_path) -> None:
     clock = FakeClock()
     stop_event = threading.Event()
     calls = {"n": 0}
@@ -254,7 +254,7 @@ def test_signal_stop_writes_report(tmp_path):
     assert (tmp_path / "soak.json").exists()
 
 
-def test_clean_stop_exception_is_not_a_crash(tmp_path):
+def test_clean_stop_exception_is_not_a_crash(tmp_path) -> None:
     def stop_turn():
         raise _CleanStop("stop")
 
@@ -269,7 +269,7 @@ def test_clean_stop_exception_is_not_a_crash(tmp_path):
 # --- report files --------------------------------------------------------
 
 
-def test_report_files_written(tmp_path):
+def test_report_files_written(tmp_path) -> None:
     cfg = _cfg(tmp_path, duration_s=6, interval_s=3, label="SMOKE")
     summary = _run(cfg, tmp_path, battery_fn=lambda: 55.0)
     report = json.loads((tmp_path / "soak.json").read_text(encoding="utf-8"))
@@ -286,7 +286,7 @@ def test_report_files_written(tmp_path):
     assert cfg.samples_path.endswith(".samples.jsonl")
 
 
-def test_battery_unavailable_reported_honestly(tmp_path):
+def test_battery_unavailable_reported_honestly(tmp_path) -> None:
     cfg = _cfg(tmp_path, duration_s=3, interval_s=3)
     summary = _run(cfg, tmp_path, battery_fn=lambda: None)
     assert summary["battery"]["available"] is False
@@ -298,7 +298,7 @@ def test_battery_unavailable_reported_honestly(tmp_path):
 # --- sampler fallback (no psutil) ----------------------------------------
 
 
-def test_sampler_falls_back_without_psutil(monkeypatch, tmp_path):
+def test_sampler_falls_back_without_psutil(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(soak, "_psutil_process", lambda: None)
     clock = FakeClock()
     sampler = ProcessSampler(clock=clock)
@@ -314,7 +314,7 @@ def test_sampler_falls_back_without_psutil(monkeypatch, tmp_path):
 # --- real assistant wiring (temp fictional profile) ----------------------
 
 
-def test_real_assistant_turns_on_fictional_profile(tmp_path, monkeypatch):
+def test_real_assistant_turns_on_fictional_profile(tmp_path, monkeypatch) -> None:
     saved = {key: os.environ.get(key) for key in
              ("PETER_PROFILE_DIR", "PETER_DB_PATH", "PETER_FILES_DIR",
               "PETER_TRACE_FILE", "PETER_SECONDBRAIN_DB",

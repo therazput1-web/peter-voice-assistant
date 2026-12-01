@@ -35,14 +35,14 @@ def results():
         return json.load(fh)
 
 
-def test_results_file_exists_and_is_valid_json():
+def test_results_file_exists_and_is_valid_json() -> None:
     assert os.path.isfile(RESULTS_PATH)
     with open(RESULTS_PATH, encoding="utf-8") as fh:
         data = json.load(fh)
     assert isinstance(data, dict)
 
 
-def test_required_fields_present(results):
+def test_required_fields_present(results) -> None:
     for key in (
         "dataset", "source", "method", "falls_total", "adls_total",
         "true_positives", "false_negatives", "false_positives",
@@ -54,7 +54,7 @@ def test_required_fields_present(results):
         assert key in results, f"missing key: {key}"
 
 
-def test_counts_are_internally_consistent(results):
+def test_counts_are_internally_consistent(results) -> None:
     assert results["true_positives"] + results["false_negatives"] == results["falls_total"]
     assert results["false_positives"] + results["true_negatives"] == results["adls_total"]
     assert abs(results["sensitivity"]
@@ -65,7 +65,7 @@ def test_counts_are_internally_consistent(results):
     assert 0.0 <= results["specificity"] <= 1.0
 
 
-def test_measured_headline_numbers(results):
+def test_measured_headline_numbers(results) -> None:
     # The measured UniMiB SHAR run: the whole dataset, every window.
     assert results["falls_total"] == 4192
     assert results["adls_total"] == 7579
@@ -77,7 +77,7 @@ def test_measured_headline_numbers(results):
     assert results["specificity"] == 1.0
 
 
-def test_per_class_counts_sum_to_totals(results):
+def test_per_class_counts_sum_to_totals(results) -> None:
     fall_n = sum(c["n"] for c in results["fall_per_class"].values())
     fall_det = sum(c["detected"] for c in results["fall_per_class"].values())
     assert fall_n == 4192
@@ -97,7 +97,7 @@ def test_per_class_counts_sum_to_totals(results):
     }
 
 
-def test_failure_decomposition_is_consistent(results):
+def test_failure_decomposition_is_consistent(results) -> None:
     diag = results["fall_phase_diagnostics"]
     # Free-fall is a precondition for free-fall+impact.
     assert diag["freefall"] >= diag["freefall_impact"]
@@ -112,14 +112,14 @@ def test_failure_decomposition_is_consistent(results):
     assert diag["time_after_impact_ge_2s"] + diag["time_after_impact_lt_2s"] == 202
 
 
-def test_stillness_is_the_binding_failure(results):
+def test_stillness_is_the_binding_failure(results) -> None:
     still = results["stillness_diagnostic"]
     assert still["falls_with_freefall_and_impact"] == 202
     assert still["of_those_with_at_least_2s_after_impact"] == 31
     assert still["of_those_with_a_2s_in_band_low_spread_stillness_run"] == 0
 
 
-def test_no_threshold_tuning_claim(results):
+def test_no_threshold_tuning_claim(results) -> None:
     method = results["method"]
     assert "UNMODIFIED" in method
     assert "No threshold tuning" in method
@@ -127,13 +127,13 @@ def test_no_threshold_tuning_claim(results):
     assert "sal.disco.unimib.it" in results["source"]
 
 
-def test_verdict_is_partial_not_verified(results):
+def test_verdict_is_partial_not_verified(results) -> None:
     assert results["verdict"].startswith("PARTIAL")
     assert "NOT a safety feature" in results["verdict"]
     assert "NOT retuned" in results["verdict"]
 
 
-def test_prototype_warning_still_present_in_module():
+def test_prototype_warning_still_present_in_module() -> None:
     # The detector is still a prototype: its header must keep saying
     # so until real validation passes (it has not).
     doc = fall_detect.__doc__ or ""
@@ -141,6 +141,6 @@ def test_prototype_warning_still_present_in_module():
     assert "NOT been verified on a real fall" in doc
 
 
-def test_detector_still_returns_none_on_empty_input():
+def test_detector_still_returns_none_on_empty_input() -> None:
     assert fall_detect.detect_fall([]) is None
     assert fall_detect.detect_fall([(0.0, 0.0, 0.0, 1.0)]) is None

@@ -34,13 +34,13 @@ def _raw_bank(subject):
 
 
 @pytest.mark.parametrize("subject", EXPANDED_BANKS)
-def test_expanded_bank_has_50_questions(subject):
+def test_expanded_bank_has_50_questions(subject) -> None:
     assert len(load_bank(subject, QUIZ_DIR)) == EXPECTED_COUNT, subject
     assert len(_raw_bank(subject)) == EXPECTED_COUNT, subject
 
 
 @pytest.mark.parametrize("subject", EXPANDED_BANKS)
-def test_expanded_bank_format(subject):
+def test_expanded_bank_format(subject) -> None:
     """Every question: non-empty q, exactly 4 distinct non-empty
     options, answer in range, non-empty explanation."""
     for entry in _raw_bank(subject):
@@ -56,13 +56,13 @@ def test_expanded_bank_format(subject):
 
 
 @pytest.mark.parametrize("subject", EXPANDED_BANKS)
-def test_expanded_bank_no_duplicate_questions(subject):
+def test_expanded_bank_no_duplicate_questions(subject) -> None:
     questions = [q["q"].strip().lower() for q in _raw_bank(subject)]
     assert len(set(questions)) == len(questions), subject
 
 
 @pytest.mark.parametrize("subject", EXPANDED_BANKS)
-def test_expanded_bank_every_question_answerable(subject):
+def test_expanded_bank_every_question_answerable(subject) -> None:
     """Each question is answered correctly by its own correct option
     text and by its option letter."""
     letters = "abcd"
@@ -75,13 +75,13 @@ def test_expanded_bank_every_question_answerable(subject):
         assert check_answer(entry, wrong) is False
 
 
-def test_expanded_banks_listed():
+def test_expanded_banks_listed() -> None:
     subjects = list_subjects(QUIZ_DIR)
     for subject in EXPANDED_BANKS:
         assert subject in subjects
 
 
-def test_quiz_session_over_expanded_bank():
+def test_quiz_session_over_expanded_bank() -> None:
     bank = load_bank("dbms", QUIZ_DIR)
     session = QuizSession("dbms", bank)
     assert session.total == EXPECTED_COUNT

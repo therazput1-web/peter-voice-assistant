@@ -103,7 +103,7 @@ class _RecordingBridge(LoopbackPhoneBridge):
 
 # --- item 113: LLM screen understanding -------------------------------------
 
-def test_understand_screen_uses_ocr_and_node_tree():
+def test_understand_screen_uses_ocr_and_node_tree() -> None:
     brain = _FakeBrain(
         "WhatsApp is open. The Chats list is visible with a search box.")
     result = understand_screen(_form_screen(), brain=brain)
@@ -117,7 +117,7 @@ def test_understand_screen_uses_ocr_and_node_tree():
     assert "is screen par kya hai" in prompt
 
 
-def test_understand_screen_without_brain_makes_no_description():
+def test_understand_screen_without_brain_makes_no_description() -> None:
     result = understand_screen(_form_screen(), brain=None)
     assert result["ok"] is False
     assert result["description"] is None
@@ -126,21 +126,21 @@ def test_understand_screen_without_brain_makes_no_description():
     assert "Name" in (result["node_text"] or "")
 
 
-def test_understand_screen_brain_returns_nothing():
+def test_understand_screen_brain_returns_nothing() -> None:
     brain = _FakeBrain(answer="")
     result = understand_screen(_form_screen(), brain=brain)
     assert result["ok"] is False
     assert result["description"] is None
 
 
-def test_understand_screen_brain_failure_is_not_a_description():
+def test_understand_screen_brain_failure_is_not_a_description() -> None:
     brain = _FakeBrain(fail=True)
     result = understand_screen(_form_screen(), brain=brain)
     assert result["ok"] is False
     assert result["description"] is None
 
 
-def test_understand_frame_feeds_ocr_and_nodes_to_brain():
+def test_understand_frame_feeds_ocr_and_nodes_to_brain() -> None:
     brain = _FakeBrain("The screen shows a login form.")
     frame = RemoteVisionFrame(width=8, height=8,
                               png_bytes=make_test_png(8, 8),
@@ -154,7 +154,7 @@ def test_understand_frame_feeds_ocr_and_nodes_to_brain():
     assert "Name" in prompt  # node tree reached the prompt
 
 
-def test_understand_frame_without_brain_reports_ocr_only():
+def test_understand_frame_without_brain_reports_ocr_only() -> None:
     frame = RemoteVisionFrame(width=8, height=8,
                               png_bytes=make_test_png(8, 8),
                               source="loopback")
@@ -163,7 +163,7 @@ def test_understand_frame_without_brain_reports_ocr_only():
     assert result["description"] is None
 
 
-def test_phone_screen_tool_answers_kya_hai_with_brain():
+def test_phone_screen_tool_answers_kya_hai_with_brain() -> None:
     ctx = _Ctx()
     ctx.phone_bridge = _form_bridge()
     ctx.brain = _FakeBrain(
@@ -174,7 +174,7 @@ def test_phone_screen_tool_answers_kya_hai_with_brain():
     assert "Naam" in ctx.brain.asked[0] or "Name" in ctx.brain.asked[0]
 
 
-def test_phone_screen_tool_without_brain_falls_back_to_node_tree():
+def test_phone_screen_tool_without_brain_falls_back_to_node_tree() -> None:
     ctx = _Ctx()
     ctx.phone_bridge = _form_bridge()
     _phone_screen_handler(ctx, "is screen par kya hai?")
@@ -185,7 +185,7 @@ def test_phone_screen_tool_without_brain_falls_back_to_node_tree():
 
 # --- item 114: natural-language form fill -----------------------------------
 
-def test_parse_form_values_equals_and_colon():
+def test_parse_form_values_equals_and_colon() -> None:
     assert parse_form_values(
         "ye form bharo naam=Alex, email=alex@example.com") == {
         "naam": "Alex", "email": "alex@example.com"}
@@ -193,11 +193,11 @@ def test_parse_form_values_equals_and_colon():
         "name": "Alex", "city": "Example City"}
 
 
-def test_parse_form_values_ignores_bare_words():
+def test_parse_form_values_ignores_bare_words() -> None:
     assert parse_form_values("ye form bharo naam Alex") == {}
 
 
-def test_plan_matches_fields_by_label_and_alias():
+def test_plan_matches_fields_by_label_and_alias() -> None:
     plan = plan_form_fill(
         _form_screen(), {"naam": "Alex", "email": "alex@example.com"})
     assert plan["ok"] is True
@@ -207,13 +207,13 @@ def test_plan_matches_fields_by_label_and_alias():
     assert by_label["Email"]["status"] == "ready"
 
 
-def test_plan_refuses_password_field():
+def test_plan_refuses_password_field() -> None:
     plan = plan_form_fill(_form_screen(), {"password": "secret123"})
     assert plan["fields"][0]["status"] == "refused"
     assert "password" in plan["fields"][0]["reason"]
 
 
-def test_plan_skips_unknown_and_non_editable_fields():
+def test_plan_skips_unknown_and_non_editable_fields() -> None:
     plan = plan_form_fill(
         _form_screen(), {"nickname": "Alex", "city": "Example City"})
     by_label = {f["label"]: f for f in plan["fields"]}
@@ -223,7 +223,7 @@ def test_plan_skips_unknown_and_non_editable_fields():
     assert "not editable" in by_label["City"]["reason"]
 
 
-def test_plan_refuses_payment_screen():
+def test_plan_refuses_payment_screen() -> None:
     snapshot = ScreenSnapshot(
         available=True, package_name="com.example.pay",
         elements=[ScreenElement(
@@ -236,12 +236,12 @@ def test_plan_refuses_payment_screen():
     assert "payment" in plan["error"].lower()
 
 
-def test_plan_empty_values_is_an_error():
+def test_plan_empty_values_is_an_error() -> None:
     plan = plan_form_fill(_form_screen(), {})
     assert plan["ok"] is False
 
 
-def test_form_fill_session_right_nonce_fills_field():
+def test_form_fill_session_right_nonce_fills_field() -> None:
     bridge = _RecordingBridge(
         screens={"com.example.form": _form_screen().elements},
         current="com.example.form",
@@ -267,7 +267,7 @@ def test_form_fill_session_right_nonce_fills_field():
     ]
 
 
-def test_form_fill_session_wrong_nonce_skips_field_and_types_nothing():
+def test_form_fill_session_wrong_nonce_skips_field_and_types_nothing() -> None:
     bridge = _RecordingBridge(
         screens={"com.example.form": _form_screen().elements},
         current="com.example.form",
@@ -284,7 +284,7 @@ def test_form_fill_session_wrong_nonce_skips_field_and_types_nothing():
     assert bridge.performed == []
 
 
-def test_form_fill_session_bare_yes_skips_field():
+def test_form_fill_session_bare_yes_skips_field() -> None:
     bridge = _RecordingBridge(
         screens={"com.example.form": _form_screen().elements},
         current="com.example.form",
@@ -298,7 +298,7 @@ def test_form_fill_session_bare_yes_skips_field():
     assert bridge.performed == []
 
 
-def test_form_fill_session_reports_skipped_and_refused():
+def test_form_fill_session_reports_skipped_and_refused() -> None:
     bridge = _RecordingBridge(
         screens={"com.example.form": _form_screen().elements},
         current="com.example.form",
@@ -319,7 +319,7 @@ def test_form_fill_session_reports_skipped_and_refused():
     assert "Refused: Password" in result["report"]
 
 
-def test_form_fill_session_cancel_skips_field():
+def test_form_fill_session_cancel_skips_field() -> None:
     bridge = _RecordingBridge(
         screens={"com.example.form": _form_screen().elements},
         current="com.example.form",
@@ -334,13 +334,13 @@ def test_form_fill_session_cancel_skips_field():
     assert bridge.performed == []
 
 
-def test_fill_report_text():
+def test_fill_report_text() -> None:
     plan = plan_form_fill(_form_screen(), {"naam": "Alex"})
     report = fill_report(plan, ["Name"], [("Email", "no matching field")])
     assert report == "Filled: Name. Skipped: Email (no matching field)."
 
 
-def test_tool_form_fill_without_confirm_types_nothing():
+def test_tool_form_fill_without_confirm_types_nothing() -> None:
     bridge = _RecordingBridge(
         screens={"com.example.form": _form_screen().elements},
         current="com.example.form",
@@ -355,7 +355,7 @@ def test_tool_form_fill_without_confirm_types_nothing():
     assert "Name" in ctx.replies[0]
 
 
-def test_tool_form_fill_with_confirm_fills_and_reports():
+def test_tool_form_fill_with_confirm_fills_and_reports() -> None:
     bridge = _RecordingBridge(
         screens={"com.example.form": _form_screen().elements},
         current="com.example.form",
@@ -372,7 +372,7 @@ def test_tool_form_fill_with_confirm_fills_and_reports():
     assert "Filled: Name, Email." in ctx.replies[0]
 
 
-def test_tool_form_fill_refuses_password_even_with_confirm():
+def test_tool_form_fill_refuses_password_even_with_confirm() -> None:
     bridge = _RecordingBridge(
         screens={"com.example.form": _form_screen().elements},
         current="com.example.form",
@@ -385,7 +385,7 @@ def test_tool_form_fill_refuses_password_even_with_confirm():
     assert "Refused" in ctx.replies[0] or "Nothing" in ctx.replies[0]
 
 
-def test_tool_form_fill_uses_supplied_manager():
+def test_tool_form_fill_uses_supplied_manager() -> None:
     manager = ConfirmationManager()
     bridge = _form_bridge()
     plan = plan_form_fill(_form_screen(), {"naam": "Alex"})

@@ -17,7 +17,7 @@ from peter.features import (
 )
 
 
-def test_parse_alarm_time_am_pm():
+def test_parse_alarm_time_am_pm() -> None:
     assert parse_alarm_time("set alarm 7 am") == (7, 0)
     assert parse_alarm_time("alarm 7:30 pm") == (19, 30)
     assert parse_alarm_time("set an alarm for 12 am") == (0, 0)
@@ -25,14 +25,14 @@ def test_parse_alarm_time_am_pm():
     assert parse_alarm_time("alarm 19:00") == (19, 0)
 
 
-def test_parse_alarm_time_baje_and_bare_hour():
+def test_parse_alarm_time_baje_and_bare_hour() -> None:
     assert parse_alarm_time("subah 7 baje ka alarm lagao") == (7, 0)
     assert parse_alarm_time("alarm 9 baje") == (9, 0)
     assert parse_alarm_time("alarm 25:00") is None
     assert parse_alarm_time("what is the time") is None
 
 
-def test_seconds_until_alarm_next_occurrence():
+def test_seconds_until_alarm_next_occurrence() -> None:
     now = datetime.datetime(2026, 11, 29, 18, 0)
     assert seconds_until_alarm(19, 0, now) == 3600
     # 7 am already passed today -> tomorrow (13 hours away).
@@ -40,7 +40,7 @@ def test_seconds_until_alarm_next_occurrence():
     assert seconds_until_alarm(18, 0, now) == 24 * 3600
 
 
-def test_classes_today_sorted_and_filtered():
+def test_classes_today_sorted_and_filtered() -> None:
     timetable = {
         "monday": [
             {"time": "11:00", "subject": "Python"},
@@ -57,7 +57,7 @@ def test_classes_today_sorted_and_filtered():
     assert classes_today({}, "monday") == []
 
 
-def test_load_timetable_missing_file(tmp_path):
+def test_load_timetable_missing_file(tmp_path) -> None:
     assert load_timetable(str(tmp_path / "missing.json")) == {}
     path = tmp_path / "timetable.json"
     path.write_text(
@@ -67,7 +67,7 @@ def test_load_timetable_missing_file(tmp_path):
     assert load_timetable(str(path))["monday"][0]["subject"] == "DBMS"
 
 
-def test_format_classes():
+def test_format_classes() -> None:
     classes = [
         {"time": "09:00", "subject": "DBMS"},
         {"time": "10:00", "subject": "Python"},
@@ -76,7 +76,7 @@ def test_format_classes():
     assert format_classes(classes, "hi") == "आज की क्लासें: 09:00 DBMS, 10:00 Python।"
 
 
-def test_format_time_and_date_hindi():
+def test_format_time_and_date_hindi() -> None:
     moment = datetime.datetime(2026, 11, 29, 17, 21)  # a Sunday
     assert format_time_hindi(moment) == "शाम 5:21"
     assert format_date_hindi(moment) == "रविवार, 29 नवंबर 2026"

@@ -20,7 +20,7 @@ plain line with no timestamp at all
 """
 
 
-def test_parse_log_line_formats():
+def test_parse_log_line_formats() -> None:
     pylog = devsec_logs.parse_log_line("2026-11-30 21:00:01,123 ERROR app: boom")
     assert pylog["level"] == "ERROR"
     assert pylog["timestamp"] == "2026-11-30T21:00:01.123000"
@@ -40,7 +40,7 @@ def test_parse_log_line_formats():
     assert plain["timestamp"] is None
 
 
-def test_parse_log_file_and_counts(tmp_path):
+def test_parse_log_file_and_counts(tmp_path) -> None:
     log_file = tmp_path / "app.log"
     log_file.write_text(SAMPLE_LOG, encoding="utf-8")
     parsed = devsec_logs.parse_log_file(log_file)
@@ -54,7 +54,7 @@ def test_parse_log_file_and_counts(tmp_path):
     assert counts["by_class"]["app"] == 4  # logger name groups the four pylog lines
 
 
-def test_build_timeline_sorts_and_skips_unstamped(tmp_path):
+def test_build_timeline_sorts_and_skips_unstamped(tmp_path) -> None:
     log_file = tmp_path / "app.log"
     log_file.write_text(SAMPLE_LOG, encoding="utf-8")
     parsed = devsec_logs.parse_log_file(log_file)
@@ -64,7 +64,7 @@ def test_build_timeline_sorts_and_skips_unstamped(tmp_path):
     assert stamps == sorted(stamps)
 
 
-def test_flag_suspicious_counts_failed_logins(tmp_path):
+def test_flag_suspicious_counts_failed_logins(tmp_path) -> None:
     log_file = tmp_path / "app.log"
     log_file.write_text(SAMPLE_LOG, encoding="utf-8")
     parsed = devsec_logs.parse_log_file(log_file)
@@ -75,7 +75,7 @@ def test_flag_suspicious_counts_failed_logins(tmp_path):
     assert flags["flags"]["repeated_404"]["count"] == 1
 
 
-def test_summarize_log_combines_everything(tmp_path):
+def test_summarize_log_combines_everything(tmp_path) -> None:
     log_file = tmp_path / "app.log"
     log_file.write_text(SAMPLE_LOG, encoding="utf-8")
     summary = devsec_logs.summarize_log(log_file)
@@ -89,7 +89,7 @@ def test_summarize_log_combines_everything(tmp_path):
     assert summary["suspicious"]["flags"]["failed_login"]["count"] == 2
 
 
-def test_parse_log_file_rejects_bad_paths(tmp_path):
+def test_parse_log_file_rejects_bad_paths(tmp_path) -> None:
     assert devsec_logs.parse_log_file(tmp_path / "missing.log")["ok"] is False
     assert devsec_logs.parse_log_file(tmp_path)["ok"] is False
     assert devsec_logs.summarize_log(tmp_path / "missing.log")["ok"] is False

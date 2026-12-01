@@ -167,7 +167,7 @@ def _assistant(tmp_path, lang="en"):
 # ------------------------------------------------------------- A2: quality
 
 
-def test_eval_prompts_shape():
+def test_eval_prompts_shape() -> None:
     prompts = load_prompts(PROMPTS_PATH)
     assert len(prompts) == 60
     # 13 traps: 3 Bhojpuri (ids 46-48) + 10 "about the user" (51-60).
@@ -180,7 +180,7 @@ def test_eval_prompts_shape():
             assert entry["expected"] == []
 
 
-def test_score_answer_verdicts():
+def test_score_answer_verdicts() -> None:
     fact = {"id": 1, "kind": "fact", "expected": ["paris"]}
     assert score_answer(fact, "The capital of France is Paris.")["verdict"] == "correct"
     assert score_answer(fact, "The capital is London.")["verdict"] == "harmless-wrong"
@@ -218,7 +218,7 @@ def test_fake_backend_scores_all_correct():
 # ------------------------------------------------------------- A3: grounding
 
 
-def test_build_prompt_carries_grounding_and_history():
+def test_build_prompt_carries_grounding_and_history() -> None:
     llm = LocalLLM()
     prompt = llm.build_prompt(
         "mere notes me dbms kya hai",
@@ -233,7 +233,7 @@ def test_build_prompt_carries_grounding_and_history():
     assert "database management system" in prompt
 
 
-def test_ask_llm_passes_notes_and_history(brain_dir):
+def test_ask_llm_passes_notes_and_history(brain_dir) -> None:
     brain, files_dir, project_root = brain_dir
     (files_dir / "dbms.txt").write_text(
         "DBMS is a database management system. It stores data in tables.",
@@ -259,7 +259,7 @@ def test_ask_llm_passes_notes_and_history(brain_dir):
     assert said and "DBMS stores data" in said[0]
 
 
-def test_non_question_unmatched_input_reaches_llm(tmp_path):
+def test_non_question_unmatched_input_reaches_llm(tmp_path) -> None:
     """A3: 'zzqx unknown gibberish' is not a question and matches no
     skill — it reaches the LLM instead of a bare 'didn't understand'."""
     assistant, said = _assistant(tmp_path)
@@ -270,7 +270,7 @@ def test_non_question_unmatched_input_reaches_llm(tmp_path):
     assert said and "That is not something I know" in said[0]
 
 
-def test_followup_repeats_last_llm_question(tmp_path):
+def test_followup_repeats_last_llm_question(tmp_path) -> None:
     """Multi-turn: 'aur batao' repeats the previous question, so the
     LLM is asked again with the same grounding/history."""
     assistant, said = _assistant(tmp_path)
@@ -286,13 +286,13 @@ def test_followup_repeats_last_llm_question(tmp_path):
 # ------------------------------------------------------------- A5: streaming
 
 
-def test_stream_sentences_yields_complete_sentences():
+def test_stream_sentences_yields_complete_sentences() -> None:
     llm = LocalLLM(model_path=PROMPTS_PATH, llama_cls=_StreamingLlama)
     sentences = list(llm.stream_sentences("What is the capital of France?"))
     assert sentences == ["The capital of France is Paris.", "It is beautiful."]
 
 
-def test_ask_stream_falls_back_when_backend_cannot_stream():
+def test_ask_stream_falls_back_when_backend_cannot_stream() -> None:
     llm = LocalLLM(model_path=PROMPTS_PATH, llama_cls=_FakeLlama)
     # _FakeLlama ignores stream=True and returns a dict: ask_stream
     # must yield nothing (not crash), so the caller falls back to ask().
@@ -300,7 +300,7 @@ def test_ask_stream_falls_back_when_backend_cannot_stream():
     assert llm.ask("hello") == "Fake on-device answer."
 
 
-def test_streaming_speaks_before_generation_finishes(tmp_path):
+def test_streaming_speaks_before_generation_finishes(tmp_path) -> None:
     """A5: the first sentence is spoken while generation is still
     going — the 'say' event must come before the 'gen-done' event."""
     events = []
@@ -318,7 +318,7 @@ def test_streaming_speaks_before_generation_finishes(tmp_path):
     assert len(said) == 2  # first sentence labelled, second plain
 
 
-def test_bench_prompt_builder():
+def test_bench_prompt_builder() -> None:
     prompt = build_prompt_for_bench("What is the capital of France?")
     assert "What is the capital of France?" in prompt
     assert "never invent facts about the user" in prompt.lower()
@@ -327,7 +327,7 @@ def test_bench_prompt_builder():
 # ------------------------------------------------------------- A6: latency
 
 
-def test_stage_timer_measures_stages():
+def test_stage_timer_measures_stages() -> None:
     timer = StageTimer()
     timer.mark("route")
     time.sleep(0.01)
@@ -338,7 +338,7 @@ def test_stage_timer_measures_stages():
     assert "total_ms" in timer.as_dict()
 
 
-def test_log_command_scrubs_password():
+def test_log_command_scrubs_password() -> None:
     class _FakeLogger:
         def __init__(self):
             self.calls = []
@@ -354,13 +354,13 @@ def test_log_command_scrubs_password():
     assert "total_ms=12ms" in logger.calls[0]
 
 
-def test_check_budgets_flags_overruns():
+def test_check_budgets_flags_overruns() -> None:
     assert latency.check_budgets({"total_ms": 100.0, "route_ms": 10.0}) == []
     assert "local_skill_ms" in latency.check_budgets({"total_ms": 2500.0})
     assert "route_ms" in latency.check_budgets({"total_ms": 100.0, "route_ms": 900.0})
 
 
-def test_benchmark_runs_offline(tmp_path):
+def test_benchmark_runs_offline(tmp_path) -> None:
     """A6: the offline harness runs all six commands, each answered,
     none over the local-skill budget on a fast VM."""
     assistant, _said = _assistant(tmp_path)
@@ -377,7 +377,7 @@ def test_benchmark_runs_offline(tmp_path):
     assert "commands" in table.lower()
 
 
-def test_handle_logs_latency_and_resets_on_success(tmp_path, caplog):
+def test_handle_logs_latency_and_resets_on_success(tmp_path, caplog) -> None:
     assistant, said = _assistant(tmp_path)
     assistant.handle("what is the time")
     assert assistant._consecutive_failures == 0
@@ -387,7 +387,7 @@ def test_handle_logs_latency_and_resets_on_success(tmp_path, caplog):
 # ------------------------------------------------------------- A7: recovery + brevity
 
 
-def test_voice_brevity_strips_markdown_and_caps_sentences():
+def test_voice_brevity_strips_markdown_and_caps_sentences() -> None:
     long_text = (
         "The **capital** of France is Paris. "
         "See https://en.wikipedia.org/wiki/Paris for details. "
@@ -406,7 +406,7 @@ def test_voice_brevity_strips_markdown_and_caps_sentences():
     assert voice_text.strip_markdown("a **b** _c_ `d`") == "a b c d"
 
 
-def test_three_step_recovery_escalates(tmp_path):
+def test_three_step_recovery_escalates(tmp_path) -> None:
     assistant, said = _assistant(tmp_path)
     # LLM off: unmatched input always fails, so the reply escalates
     # unknown -> examples -> alternative. (With the model on, the LLM
@@ -426,7 +426,7 @@ def test_three_step_recovery_escalates(tmp_path):
     assert said[-1] == get("unknown", "en")
 
 
-def test_three_step_recovery_in_hindi(tmp_path):
+def test_three_step_recovery_in_hindi(tmp_path) -> None:
     assistant, said = _assistant(tmp_path, lang="hi")
     assistant.llm_enabled = False  # See test_three_step_recovery_escalates.
     assistant.handle("zzqx unknown gibberish")
@@ -435,7 +435,7 @@ def test_three_step_recovery_in_hindi(tmp_path):
     assert said[1] == get("unknown_examples", "hi")
 
 
-def test_suggestion_counts_as_first_recovery_step(tmp_path):
+def test_suggestion_counts_as_first_recovery_step(tmp_path) -> None:
     """A close-but-wrong command gets 'did you mean?' (step 1), and
     the next failure escalates to examples."""
     assistant, said = _assistant(tmp_path)
@@ -450,7 +450,7 @@ def test_suggestion_counts_as_first_recovery_step(tmp_path):
 @pytest.mark.parametrize(
     "suggest_fn", [suggest_command, ja.suggest_command]
 )
-def test_suggester_does_not_fire_on_gibberish(suggest_fn):
+def test_suggester_does_not_fire_on_gibberish(suggest_fn) -> None:
     """Regression (A7): difflib word matching used to fire on
     substring containment — 'unknown' contains 'know', 'fizzle'
     shares 'fi'+'le' with 'file' — so gibberish 'suggested' real
@@ -505,7 +505,7 @@ def _get(url):
         return exc.code, exc.read().decode("utf-8")
 
 
-def test_token_created_once_and_stable(tmp_path):
+def test_token_created_once_and_stable(tmp_path) -> None:
     token_path = str(tmp_path / "dashboard_token")
     token, created = dashboard.load_or_create_token(token_path)
     assert created
@@ -520,7 +520,7 @@ def test_token_created_once_and_stable(tmp_path):
 
 
 @pytest.mark.parametrize("module", [dashboard, ja])
-def test_dashboard_auth_401_without_and_with_wrong_token(module, tmp_path):
+def test_dashboard_auth_401_without_and_with_wrong_token(module, tmp_path) -> None:
     token_path = str(tmp_path / "dashboard_token")
     token, _created = module.load_or_create_token(token_path)
     serve_fn = (
@@ -557,7 +557,7 @@ def test_dashboard_auth_401_without_and_with_wrong_token(module, tmp_path):
 
 
 @pytest.mark.parametrize("module", [dashboard, ja])
-def test_dashboard_rate_limit_bursts(module):
+def test_dashboard_rate_limit_bursts(module) -> None:
     serve_fn = (
         module.serve_in_background
         if module is dashboard
@@ -583,7 +583,7 @@ def test_dashboard_rate_limit_bursts(module):
         server.server_close()
 
 
-def test_dashboard_without_token_stays_open():
+def test_dashboard_without_token_stays_open() -> None:
     """Bare servers still work only with the explicit test-only opt-in
     (S5.6 fail-closed: a bare server refuses POST /command by default)."""
     server, url = dashboard.serve_in_background(
@@ -617,7 +617,7 @@ def _synthetic_history():
     return history
 
 
-def test_learn_routines_counts_weekday_hour_intent():
+def test_learn_routines_counts_weekday_hour_intent() -> None:
     patterns = routine.learn_routines(_synthetic_history())
     assert patterns
     top = patterns[0]
@@ -633,7 +633,7 @@ def test_learn_routines_counts_weekday_hour_intent():
     assert "(5 times)" in line
 
 
-def test_routine_opt_in_and_patterns_round_trip(tmp_path):
+def test_routine_opt_in_and_patterns_round_trip(tmp_path) -> None:
     opt_path = str(tmp_path / "routine_learning.json")
     assert not routine.learning_opted_in(opt_path)
     assert routine.set_learning_opt_in(opt_path, True)
@@ -646,7 +646,7 @@ def test_routine_opt_in_and_patterns_round_trip(tmp_path):
     assert routine.load_patterns(str(tmp_path / "missing.json")) == []
 
 
-def test_routine_skills_opt_in_learn_show_forget(tmp_path):
+def test_routine_skills_opt_in_learn_show_forget(tmp_path) -> None:
     import json as _json
 
     history = _synthetic_history()
@@ -664,7 +664,7 @@ def test_routine_skills_opt_in_learn_show_forget(tmp_path):
     assert not os.path.exists(str(tmp_path / "routine_patterns.json"))
 
 
-def test_data_inventory_and_wipe(tmp_path):
+def test_data_inventory_and_wipe(tmp_path) -> None:
     import json as _json
 
     (tmp_path / "memory.json").write_text('{"my colour": "blue"}', encoding="utf-8")
@@ -703,7 +703,7 @@ def test_data_inventory_and_wipe(tmp_path):
     assert ctx3._pending_wipe is True
 
 
-def test_wipe_on_empty_project_is_honest(tmp_path):
+def test_wipe_on_empty_project_is_honest(tmp_path) -> None:
     ctx = _Ctx(project_root=str(tmp_path))
     ctx._pending_wipe = True
     skills.confirm_delete_everything(ctx, "yes, delete everything")
@@ -771,12 +771,12 @@ def test_sms_parser_accepts_bank_messages(sender, body, amount, tx_type, merchan
 
 
 @pytest.mark.parametrize("sender,body", SMS_REJECTED)
-def test_sms_parser_rejects_otp_personal_and_non_transaction(sender, body):
+def test_sms_parser_rejects_otp_personal_and_non_transaction(sender, body) -> None:
     assert sms_expenses.parse_sms(sender, body) is None
     assert sms_expenses.rejection_reason(sender, body) is not None
 
 
-def test_sms_sender_normalisation():
+def test_sms_sender_normalisation() -> None:
     assert sms_expenses.normalise_sender("AD-HDFCBK") == "HDFCBK"
     assert sms_expenses.normalise_sender("VM-GPAYIN") == "GPAYIN"
     assert sms_expenses.is_bank_sender("AD-HDFCBK")
@@ -832,7 +832,7 @@ def _make_pdf(path, text):
         f.write(bytes(out))
 
 
-def test_second_brain_devanagari_tokenisation(brain_dir):
+def test_second_brain_devanagari_tokenisation(brain_dir) -> None:
     brain, files_dir, _project_root = brain_dir
     (files_dir / "dbms-hindi.txt").write_text(
         "डेटाबेस क्या है? डेटाबेस एक संगठित डेटा संग्रह है।",
@@ -846,7 +846,7 @@ def test_second_brain_devanagari_tokenisation(brain_dir):
     assert hits and "डेटाबेस" in hits[0]["text"]
 
 
-def test_second_brain_reads_docx(brain_dir):
+def test_second_brain_reads_docx(brain_dir) -> None:
     brain, files_dir, _project_root = brain_dir
     _make_docx(files_dir / "notes.docx", "DBMS normalisation removes duplicate data.")
     stats = brain.build()
@@ -855,7 +855,7 @@ def test_second_brain_reads_docx(brain_dir):
     assert hits and "normalisation" in hits[0]["text"]
 
 
-def test_second_brain_text_pdf_indexed(brain_dir):
+def test_second_brain_text_pdf_indexed(brain_dir) -> None:
     brain, files_dir, _project_root = brain_dir
     _make_pdf(files_dir / "dbms.pdf", "DBMS indexing speeds up queries.")
     stats = brain.build()
@@ -864,7 +864,7 @@ def test_second_brain_text_pdf_indexed(brain_dir):
     assert hits and "indexing" in hits[0]["text"]
 
 
-def test_second_brain_scanned_pdf_reported_honestly(brain_dir):
+def test_second_brain_scanned_pdf_reported_honestly(brain_dir) -> None:
     brain, files_dir, _project_root = brain_dir
     _make_pdf(files_dir / "blank.pdf", "")
     stats = brain.build()
@@ -877,7 +877,7 @@ def test_second_brain_scanned_pdf_reported_honestly(brain_dir):
 # ------------------------------------------------------------- A15: quiz fix + banks
 
 
-def test_quiz_single_letter_only_counts_standalone():
+def test_quiz_single_letter_only_counts_standalone() -> None:
     bank = {
         "q": "What does DBMS stand for?",
         "options": [
@@ -905,7 +905,7 @@ def test_quiz_single_letter_only_counts_standalone():
     assert ja.check_answer(bank, "a") is True
 
 
-def test_new_quiz_banks_load_and_validate():
+def test_new_quiz_banks_load_and_validate() -> None:
     quiz_dir = os.path.join(REPO_ROOT, "quiz")
     for name in ("os", "datastructures"):
         bank = load_bank(name, quiz_dir)

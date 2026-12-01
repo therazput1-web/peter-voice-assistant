@@ -173,7 +173,7 @@ V34_KEYS = [
 ]
 
 
-def test_v34_strings_exist_in_all_languages():
+def test_v34_strings_exist_in_all_languages() -> None:
     for key in V34_KEYS:
         for lang in ("en", "hi", "bho"):
             assert key in STRINGS[lang], (key, lang)
@@ -182,16 +182,16 @@ def test_v34_strings_exist_in_all_languages():
 # ------------------------------------------------------------- train
 
 
-def test_train_key_from_env(monkeypatch):
+def test_train_key_from_env(monkeypatch) -> None:
     monkeypatch.setenv("PETER_TRAIN_API_KEY", "  secret-key  ")
     assert load_train_key(".") == "secret-key"
 
 
-def test_train_key_missing(tmp_path):
+def test_train_key_missing(tmp_path) -> None:
     assert load_train_key(str(tmp_path)) is None
 
 
-def test_my_train_round_trip(tmp_path):
+def test_my_train_round_trip(tmp_path) -> None:
     root = str(tmp_path)
     assert load_my_train(root) == {}
     saved = save_my_train(root, pnr="1234567890", train_no="14006")
@@ -202,7 +202,7 @@ def test_my_train_round_trip(tmp_path):
     assert load_my_train(root)["pnr"] == "1234567890"
 
 
-def test_parse_pnr_status():
+def test_parse_pnr_status() -> None:
     data = {
         "response_code": 200,
         "pnr": "1234567890",
@@ -226,7 +226,7 @@ def test_parse_pnr_status():
     assert any("CNF" in line for line in lines)
 
 
-def test_parse_live_status():
+def test_parse_live_status() -> None:
     data = {
         "response_code": 200,
         "train": {"name": "Lichchivi Exp", "number": "14006"},
@@ -239,7 +239,7 @@ def test_parse_live_status():
     assert parse_live_status({"response_code": 200}) is None
 
 
-def test_fetch_pnr_status_with_fake_opener():
+def test_fetch_pnr_status_with_fake_opener() -> None:
     payload = {
         "response_code": 200,
         "pnr": "1234567890",
@@ -256,20 +256,20 @@ def test_fetch_pnr_status_with_fake_opener():
     assert fetch_live_status("14006", "18-12-2026", "key", opener=failing) is None
 
 
-def test_train_handler_no_key(tmp_path):
+def test_train_handler_no_key(tmp_path) -> None:
     ctx = _Ctx(project_root=str(tmp_path))
     skills.train_status(ctx, "meri train kahan hai")
     assert any("API key" in line for line in ctx.said)
 
 
-def test_train_handler_save_pnr(tmp_path):
+def test_train_handler_save_pnr(tmp_path) -> None:
     ctx = _Ctx(project_root=str(tmp_path))
     skills.train_status(ctx, "my train pnr 1234567890")
     assert any("PNR" in line for line in ctx.said)
     assert load_my_train(str(tmp_path))["pnr"] == "1234567890"
 
 
-def test_train_handler_fetch_with_mock(monkeypatch, tmp_path):
+def test_train_handler_fetch_with_mock(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("PETER_TRAIN_API_KEY", "test-key")
     payload = {
         "response_code": 200,
@@ -289,7 +289,7 @@ def test_train_handler_fetch_with_mock(monkeypatch, tmp_path):
 # ------------------------------------------------------------- quiz
 
 
-def test_quiz_banks_ship():
+def test_quiz_banks_ship() -> None:
     subjects = list_subjects(QUIZ_DIR)
     # v3.8.0: 18 banks × 50 questions (5 original + 13 new).
     assert subjects == [
@@ -308,7 +308,7 @@ def test_quiz_banks_ship():
             assert 0 <= question["answer"] < 4
 
 
-def test_quiz_check_answer():
+def test_quiz_check_answer() -> None:
     question = {
         "q": "What is a primary key?",
         "options": ["A unique identifier", "A foreign key", "An index", "A view"],
@@ -323,7 +323,7 @@ def test_quiz_check_answer():
     assert not check_answer(question, "")
 
 
-def test_quiz_session_flow():
+def test_quiz_session_flow() -> None:
     bank = load_bank("python", QUIZ_DIR)[:2]
     session = QuizSession("python", bank)
     assert session.total == 2 and not session.finished
@@ -336,7 +336,7 @@ def test_quiz_session_flow():
     assert session.score in (0, 1, 2)
 
 
-def test_quiz_handler_how_and_subjects():
+def test_quiz_handler_how_and_subjects() -> None:
     ctx = _Ctx(project_root=REPO_ROOT)
     skills.quiz_mode(ctx, "quiz banao dbms")
     assert any("quiz" in line.lower() for line in ctx.said)
@@ -345,7 +345,7 @@ def test_quiz_handler_how_and_subjects():
     assert any("dbms" in line for line in ctx.said)
 
 
-def test_quiz_handler_full_run():
+def test_quiz_handler_full_run() -> None:
     bank = load_bank("dbms", QUIZ_DIR)
     letters = "abcd"
     answers = [letters[q["answer"]] for q in bank]
@@ -354,14 +354,14 @@ def test_quiz_handler_full_run():
     assert any("50 out of 50" in line for line in ctx.said)
 
 
-def test_quiz_handler_wrong_answer():
+def test_quiz_handler_wrong_answer() -> None:
     ctx = _Ctx(project_root=REPO_ROOT, answers=["qqq zzz"] * 50)
     skills.quiz_mode(ctx, "quiz dbms")
     assert any("Wrong" in line for line in ctx.said)
     assert any("0 out of 50" in line for line in ctx.said)
 
 
-def test_quiz_handler_unknown_subject():
+def test_quiz_handler_unknown_subject() -> None:
     ctx = _Ctx(project_root=REPO_ROOT, answers=["astrology"])
     skills.quiz_mode(ctx, "quiz")
     assert any("astrology" in line for line in ctx.said)
@@ -387,7 +387,7 @@ def test_ocr_with_fake_runner(tmp_path):
     assert ocr_image(str(image), runner=failing) is None
 
 
-def test_ocr_latest_photo_and_find(tmp_path):
+def test_ocr_latest_photo_and_find(tmp_path) -> None:
     folder = tmp_path / "cam"
     folder.mkdir()
     old = folder / "a.jpg"
@@ -402,7 +402,7 @@ def test_ocr_latest_photo_and_find(tmp_path):
     assert latest_photo([str(tmp_path / "nope")]) is None
 
 
-def test_ocr_real_tesseract_if_available():
+def test_ocr_real_tesseract_if_available() -> None:
     pytest.importorskip("PIL")
     if not tesseract_available():
         pytest.skip("tesseract is not installed here")
@@ -415,14 +415,14 @@ def test_ocr_real_tesseract_if_available():
     assert "Hello Peter" in (ocr_image(path) or "")
 
 
-def test_ocr_handler_no_tesseract(monkeypatch, tmp_path):
+def test_ocr_handler_no_tesseract(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(skills, "tesseract_available", lambda: False)
     ctx = _Ctx(project_root=str(tmp_path))
     skills.ocr_photo(ctx, "is photo me kya likha hai")
     assert any("tesseract" in line.lower() for line in ctx.said)
 
 
-def test_ocr_handler_no_photo(monkeypatch, tmp_path):
+def test_ocr_handler_no_photo(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(skills, "tesseract_available", lambda: True)
     monkeypatch.setattr(skills, "latest_photo", lambda folders: None)
     ctx = _Ctx(project_root=str(tmp_path))
@@ -433,7 +433,7 @@ def test_ocr_handler_no_photo(monkeypatch, tmp_path):
 # ------------------------------------------------------------- SOS
 
 
-def test_sos_parse_and_round_trip(tmp_path):
+def test_sos_parse_and_round_trip(tmp_path) -> None:
     assert parse_emergency_contact("emergency contact mom 9876543210") == (
         "mom",
         "9876543210",
@@ -448,13 +448,13 @@ def test_sos_parse_and_round_trip(tmp_path):
     assert save_emergency_contact(path, "mom", "123") is None
 
 
-def test_sos_message():
+def test_sos_message() -> None:
     text = build_sos_message("Alex", "28.6, 77.2")
     assert "EMERGENCY SOS" in text and "28.6" in text
     assert "location" not in build_sos_message("Alex", None).lower()
 
 
-def test_sos_handlers(tmp_path):
+def test_sos_handlers(tmp_path) -> None:
     ctx = _Ctx(project_root=str(tmp_path))
     skills.sos_set_contact(ctx, "emergency contact mom 9876543210")
     assert any("mom" in line for line in ctx.said)
@@ -472,7 +472,7 @@ def test_sos_handlers(tmp_path):
 # ------------------------------------------------------------- alarms
 
 
-def test_alarms_round_trip(tmp_path):
+def test_alarms_round_trip(tmp_path) -> None:
     path = str(tmp_path / "alarms.json")
     assert list_alarms(path) == []
     entry = add_daily_alarm(path, 7, 0, "subah")
@@ -484,7 +484,7 @@ def test_alarms_round_trip(tmp_path):
     assert [a["time"] for a in list_alarms(path)] == ["21:30"]
 
 
-def test_alarms_due_once_per_day():
+def test_alarms_due_once_per_day() -> None:
     now = datetime.datetime(2026, 11, 30, 7, 0)
     alarms = [{"time": "07:00", "label": "", "last_fired": ""}]
     assert due_alarms(alarms, now) == alarms
@@ -496,7 +496,7 @@ def test_alarms_due_once_per_day():
     assert next_alarm_time(8, 0, now) == datetime.datetime(2026, 11, 30, 8, 0)
 
 
-def test_alarm_handlers(tmp_path):
+def test_alarm_handlers(tmp_path) -> None:
     ctx = _Ctx(project_root=str(tmp_path))
     skills.set_alarm(ctx, "roz subah 7 baje alarm")
     assert any("07:00" in line for line in ctx.said)
@@ -511,7 +511,7 @@ def test_alarm_handlers(tmp_path):
     assert any("no daily alarm" in line.lower() for line in ctx.said)
 
 
-def test_snooze_none_and_fire(tmp_path):
+def test_snooze_none_and_fire(tmp_path) -> None:
     ctx = _Ctx(project_root=str(tmp_path))
     skills.snooze(ctx, "snooze")
     assert any("nothing" in line.lower() for line in ctx.said)
@@ -526,7 +526,7 @@ def test_snooze_none_and_fire(tmp_path):
 # ------------------------------------------------------------- habits
 
 
-def test_habits_flow(tmp_path):
+def test_habits_flow(tmp_path) -> None:
     path = str(tmp_path / "habits.json")
     assert list_habits(path) == []
     assert add_habit(path, "exercise")
@@ -542,7 +542,7 @@ def test_habits_flow(tmp_path):
     assert done_on(path, datetime.date(2026, 11, 28)) == []
 
 
-def test_habit_handlers(tmp_path):
+def test_habit_handlers(tmp_path) -> None:
     ctx = _Ctx(project_root=str(tmp_path))
     skills.habit_add(ctx, "habit exercise add karo")
     assert any("exercise" in line for line in ctx.said)
@@ -588,7 +588,7 @@ def _seed_diary(tmp_path):
     return root
 
 
-def test_diary_build(tmp_path):
+def test_diary_build(tmp_path) -> None:
     root = _seed_diary(tmp_path)
     diary = build_diary(root)
     assert diary["expenses_today"] == 300
@@ -599,7 +599,7 @@ def test_diary_build(tmp_path):
     assert len(diary["deadlines_soon"]) == 1
 
 
-def test_diary_handlers(tmp_path):
+def test_diary_handlers(tmp_path) -> None:
     root = _seed_diary(tmp_path)
     ctx = _Ctx(project_root=root)
     skills.diary_today(ctx, "aaj ka diary")
@@ -615,7 +615,7 @@ def test_diary_handlers(tmp_path):
 # ------------------------------------------------------------- nudges
 
 
-def test_nudges_due():
+def test_nudges_due() -> None:
     now = datetime.datetime(2026, 11, 30, 9, 40)  # a Monday
     timetable = {"monday": [{"time": "10:00", "subject": "DBMS"}]}
     deadlines = [
@@ -635,7 +635,7 @@ def test_nudges_due():
     assert due_nudges(now, {}, [], exam_today)[0]["key"] == "nudge_exam_today"
 
 
-def test_nudges_toggle():
+def test_nudges_toggle() -> None:
     ctx = _Ctx()
     skills._nudges_toggle(ctx, "nudges off")
     assert ctx.nudges_enabled is False
@@ -644,7 +644,7 @@ def test_nudges_toggle():
     assert ctx.nudges_enabled is True
 
 
-def test_assistant_fires_nudges_and_alarms(tmp_path, capsys):
+def test_assistant_fires_nudges_and_alarms(tmp_path, capsys) -> None:
     root = str(tmp_path)
     save_json_file(
         os.path.join(root, "deadlines.json"),
@@ -669,12 +669,12 @@ def test_assistant_fires_nudges_and_alarms(tmp_path, capsys):
 # ------------------------------------------------------------- Telegram
 
 
-def test_telegram_token_env(monkeypatch):
+def test_telegram_token_env(monkeypatch) -> None:
     monkeypatch.setenv("PETER_TELEGRAM_TOKEN", "  tok123  ")
     assert load_token(".") == "tok123"
 
 
-def test_telegram_token_missing(tmp_path):
+def test_telegram_token_missing(tmp_path) -> None:
     assert load_token(str(tmp_path)) is None
 
 
@@ -707,12 +707,12 @@ def test_telegram_bridge_poll_once():
     assert bridge.poll_once() == 0  # no new updates on the second poll
 
 
-def test_telegram_bridge_bad_response():
+def test_telegram_bridge_bad_response() -> None:
     bridge = TelegramBridge("tok", lambda text: "x", opener=_fake_opener({"ok": False}))
     assert bridge.poll_once() == 0
 
 
-def test_telegram_handler_no_token(tmp_path):
+def test_telegram_handler_no_token(tmp_path) -> None:
     ctx = _Ctx(project_root=str(tmp_path))
     ctx.start_telegram = None
     skills.telegram_toggle(ctx, "telegram on")
@@ -722,7 +722,7 @@ def test_telegram_handler_no_token(tmp_path):
     assert ctx._telegram_started is True
 
 
-def test_assistant_telegram_reply(tmp_path):
+def test_assistant_telegram_reply(tmp_path) -> None:
     assistant = Assistant(Config.load(None), project_root=str(tmp_path), text_mode=True)
     reply = assistant.telegram_reply("what is the time")
     assert reply and ":" in reply
@@ -732,7 +732,7 @@ def test_assistant_telegram_reply(tmp_path):
 # ------------------------------------------------------------- YouTube
 
 
-def test_youtube_key_and_parse():
+def test_youtube_key_and_parse() -> None:
     assert load_api_key(".") is None
     payload = {
         "items": [{
@@ -761,13 +761,13 @@ def test_youtube_key_and_parse():
     assert fetch_channel_stats("UCX", "key", opener=failing) is None
 
 
-def test_youtube_handler_no_key(tmp_path):
+def test_youtube_handler_no_key(tmp_path) -> None:
     ctx = _Ctx(project_root=str(tmp_path))
     skills.youtube_stats(ctx, "mere kitne subscriber hain")
     assert any("API key" in line for line in ctx.said)
 
 
-def test_youtube_handler_with_mock(monkeypatch, tmp_path):
+def test_youtube_handler_with_mock(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("PETER_YOUTUBE_API_KEY", "yt-key")
     monkeypatch.setattr(
         skills, "fetch_channel_stats",
@@ -823,7 +823,7 @@ class _FakeIMAP:
         pass
 
 
-def test_gmail_creds_and_headers(tmp_path):
+def test_gmail_creds_and_headers(tmp_path) -> None:
     assert load_creds(str(tmp_path)) is None
     creds_path = tmp_path / "gmail_creds.json"
     creds_path.write_text(json.dumps(
@@ -840,7 +840,7 @@ def test_gmail_creds_and_headers(tmp_path):
     assert headers["subject"] == "Assignment due"
 
 
-def test_gmail_client_fake_imap():
+def test_gmail_client_fake_imap() -> None:
     client = GmailClient("g@example.com", "secret", imap_factory=_FakeIMAP)
     assert client.unread_count() == 2
     latest = client.latest_unread(3)
@@ -849,7 +849,7 @@ def test_gmail_client_fake_imap():
     client.close()
 
 
-def test_gmail_client_login_failure():
+def test_gmail_client_login_failure() -> None:
     class _BadIMAP:
         def __init__(self, *args):
             raise ConnectionError("no network")
@@ -858,7 +858,7 @@ def test_gmail_client_login_failure():
     assert client.unread_count() is None
 
 
-def test_gmail_handler_no_creds(tmp_path):
+def test_gmail_handler_no_creds(tmp_path) -> None:
     ctx = _Ctx(project_root=str(tmp_path))
     skills.gmail_unread(ctx, "mere kitne email aaye")
     assert any("app password" in line.lower() for line in ctx.said)
@@ -894,13 +894,13 @@ def test_gmail_handler_with_mock(monkeypatch, tmp_path):
 # ------------------------------------------------------------- battery saver
 
 
-def test_config_battery_saver(monkeypatch):
+def test_config_battery_saver(monkeypatch) -> None:
     assert Config.load(None).battery_saver is False
     monkeypatch.setenv("PETER_BATTERY_SAVER", "1")
     assert Config.load(None).battery_saver is True
 
 
-def test_battery_saver_command():
+def test_battery_saver_command() -> None:
     ctx = _Ctx()
     skills._battery_saver_command(ctx, "battery saver on")
     assert ctx.battery_saver is True
@@ -911,7 +911,7 @@ def test_battery_saver_command():
     assert any("off" in line for line in ctx.said)
 
 
-def test_assistant_battery_saver_shortens_replies(tmp_path, capsys):
+def test_assistant_battery_saver_shortens_replies(tmp_path, capsys) -> None:
     assistant = Assistant(Config.load(None), project_root=str(tmp_path), text_mode=True)
     assistant.set_battery_saver(True)
     assert assistant.wake_word is False
@@ -922,7 +922,7 @@ def test_assistant_battery_saver_shortens_replies(tmp_path, capsys):
     assert "Second sentence" not in out
 
 
-def test_main_flags():
+def test_main_flags() -> None:
     args = main_module.build_parser().parse_args(
         ["--telegram", "--battery-saver", "--text"]
     )
@@ -932,7 +932,7 @@ def test_main_flags():
 # ------------------------------------------------------------- conversation
 
 
-def test_conversation_context_basics():
+def test_conversation_context_basics() -> None:
     context = ConversationContext()
     assert context.last_user() is None
     context.add("user", "what is the time")
@@ -945,7 +945,7 @@ def test_conversation_context_basics():
     assert len(context.turns) == 6  # only the last few turns are kept
 
 
-def test_conversation_resolve_repeat_and_remember():
+def test_conversation_resolve_repeat_and_remember() -> None:
     context = ConversationContext()
     context.add("user", "what is the weather in delhi")
     context.note_city("delhi")
@@ -958,7 +958,7 @@ def test_conversation_resolve_repeat_and_remember():
     assert context.resolve("aur batao") == ("repeat", "what is the weather in delhi")
 
 
-def test_conversation_resolve_does_not_swallow_commands():
+def test_conversation_resolve_does_not_swallow_commands() -> None:
     context = ConversationContext()
     context.add("user", "what is the time")
     assert context.resolve("remember that my favourite colour is blue") is None
@@ -968,7 +968,7 @@ def test_conversation_resolve_does_not_swallow_commands():
     assert context.resolve("wahan ka mausam") is None  # no city noted yet
 
 
-def test_assistant_followups(tmp_path, capsys):
+def test_assistant_followups(tmp_path, capsys) -> None:
     assistant = Assistant(Config.load(None), project_root=str(tmp_path), text_mode=True)
     assistant.handle("aur batao")
     assert "nothing to continue" in capsys.readouterr().out
@@ -981,7 +981,7 @@ def test_assistant_followups(tmp_path, capsys):
     assert "anything to remember" in capsys.readouterr().out
 
 
-def test_assistant_notes_weather_topic(monkeypatch, tmp_path):
+def test_assistant_notes_weather_topic(monkeypatch, tmp_path) -> None:
     assistant = Assistant(Config.load(None), project_root=str(tmp_path), text_mode=True)
     assistant.handle("weather in delhi")
     assert assistant.context.last_city == "delhi"
@@ -990,7 +990,7 @@ def test_assistant_notes_weather_topic(monkeypatch, tmp_path):
 # ------------------------------------------------------------- sync (v3.4.0)
 
 
-def test_sync_habits_and_alarms_round_trip(tmp_path):
+def test_sync_habits_and_alarms_round_trip(tmp_path) -> None:
     root = str(tmp_path)
     memory_path = os.path.join(root, "memory.json")
     schedules_path = os.path.join(root, "schedules.json")
@@ -1022,7 +1022,7 @@ def test_sync_habits_and_alarms_round_trip(tmp_path):
     ]["exercise"]["done"] == ["2026-11-30"]
 
 
-def test_sync_old_file_without_habits_still_imports(tmp_path):
+def test_sync_old_file_without_habits_still_imports(tmp_path) -> None:
     root = str(tmp_path)
     payload = {
         "app": "peter-sync", "version": 1, "exported_at": "2026-11-29T00:00:00",

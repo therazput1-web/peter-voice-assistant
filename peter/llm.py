@@ -307,7 +307,7 @@ class LocalLLM:
                 n_threads=self.n_threads,
                 verbose=self.verbose,
             )
-        except Exception as exc:  # noqa: BLE001 - bad file, OOM, ...
+        except (OSError, RuntimeError, ValueError, AttributeError, TypeError) as exc:
             self._load_error = f"load-failed: {exc}"
             log.warning("Could not load the on-device model: %s", exc)
             return False
@@ -408,7 +408,7 @@ class LocalLLM:
             )
             choices = (result or {}).get("choices") or []
             text = (choices[0].get("text") or "").strip() if choices else ""
-        except Exception:
+        except (RuntimeError, OSError, ValueError, AttributeError, TypeError):
             log.exception("On-device LLM failed.")
             return None
         if not text:
@@ -562,7 +562,7 @@ class LocalLLM:
                 echo=False,
                 stream=True,
             )
-        except Exception:
+        except (RuntimeError, OSError, ValueError, AttributeError, TypeError):
             log.exception("On-device LLM streaming failed.")
             return
         try:
@@ -577,7 +577,7 @@ class LocalLLM:
                     text = delta
                 if text:
                     yield text
-        except Exception:
+        except (AttributeError, TypeError, KeyError, IndexError, ValueError, RuntimeError):
             log.exception("On-device LLM streaming failed.")
 
     def stream_sentences(

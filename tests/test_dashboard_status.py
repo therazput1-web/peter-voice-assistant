@@ -37,7 +37,7 @@ def _getter(key):
     return data.get(key)
 
 
-def test_status_payload_counts_only():
+def test_status_payload_counts_only() -> None:
     payload = status_payload(_getter)
     assert payload == {
         "version": payload["version"],
@@ -51,7 +51,7 @@ def test_status_payload_counts_only():
     assert "text" not in str(payload)
 
 
-def test_status_payload_unknown_when_getter_fails():
+def test_status_payload_unknown_when_getter_fails() -> None:
     def _failing(key):
         raise RuntimeError("no store")
 
@@ -60,7 +60,7 @@ def test_status_payload_unknown_when_getter_fails():
     assert payload["history"] is None
 
 
-def test_memories_payload_lists_records():
+def test_memories_payload_lists_records() -> None:
     payload = memories_payload(_getter)
     assert len(payload["memories"]) == 2
     assert payload["memories"][0] == {
@@ -92,7 +92,7 @@ def _get(url, path, token=None):
         return exc.code, exc.read()
 
 
-def test_status_endpoint_is_public_and_json(server):
+def test_status_endpoint_is_public_and_json(server) -> None:
     status, body = _get(server, "/status")
     assert status == 200
     payload = json.loads(body)
@@ -100,7 +100,7 @@ def test_status_endpoint_is_public_and_json(server):
     assert payload["history"] == 1
 
 
-def test_memories_endpoint_needs_token(server):
+def test_memories_endpoint_needs_token(server) -> None:
     status, _ = _get(server, "/memories")
     assert status == 401
     status, body = _get(server, "/memories", token="wrong-token")
@@ -110,7 +110,7 @@ def test_memories_endpoint_needs_token(server):
     assert len(json.loads(body)["memories"]) == 2
 
 
-def test_html_dashboard_still_works(server):
+def test_html_dashboard_still_works(server) -> None:
     status, body = _get(server, "/")
     assert status == 200
     assert b"Alex likes tea" in body

@@ -23,7 +23,7 @@ class _Ctx:
         self.replies.append(str(text))
 
 
-def test_registry_has_50_tools():
+def test_registry_has_50_tools() -> None:
     assert len(all_tools()) == 77
     for name in ("desktop", "desktop_control", "browser_automation",
                  "file_intelligence", "coding_agent", "vision",
@@ -31,7 +31,7 @@ def test_registry_has_50_tools():
         assert get_tool(name) is not None
 
 
-def test_computer_tool_permissions():
+def test_computer_tool_permissions() -> None:
     assert get_tool("desktop").read_only is True
     assert get_tool("file_intelligence").read_only is True
     assert get_tool("vision").read_only is True
@@ -57,14 +57,14 @@ def test_computer_tool_permissions():
     ("list tasks", "automation"),
     ("replay task morning", "automation"),
 ])
-def test_router_routes_computer_tools(query, tool):
+def test_router_routes_computer_tools(query, tool) -> None:
     result = route(query)
     assert result.tool is not None, f"no tool routed for {query!r}"
     assert result.tool.name == tool, (
         f"{query!r} routed to {result.tool.name}, expected {tool}")
 
 
-def test_desktop_tool_reports_headless_honestly(monkeypatch):
+def test_desktop_tool_reports_headless_honestly(monkeypatch) -> None:
     monkeypatch.delenv("DISPLAY", raising=False)
     monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
     ctx = _Ctx()
@@ -73,7 +73,7 @@ def test_desktop_tool_reports_headless_honestly(monkeypatch):
     assert "not available" in ctx.replies[0]
 
 
-def test_vision_tool_describes_headless_screen(monkeypatch):
+def test_vision_tool_describes_headless_screen(monkeypatch) -> None:
     monkeypatch.delenv("DISPLAY", raising=False)
     monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
     ctx = _Ctx()
@@ -82,7 +82,7 @@ def test_vision_tool_describes_headless_screen(monkeypatch):
     assert "No window titles" in ctx.replies[0]
 
 
-def test_file_intelligence_tool_searches_tmp_files(tmp_path, monkeypatch):
+def test_file_intelligence_tool_searches_tmp_files(tmp_path, monkeypatch) -> None:
     files = tmp_path / "files"
     files.mkdir()
     (files / "todo.txt").write_text("Buy mangoes\nCall Alex\n",
@@ -96,7 +96,7 @@ def test_file_intelligence_tool_searches_tmp_files(tmp_path, monkeypatch):
     assert "No duplicate" in ctx.replies[0]
 
 
-def test_coding_agent_tool_generates_a_file(tmp_path, monkeypatch):
+def test_coding_agent_tool_generates_a_file(tmp_path, monkeypatch) -> None:
     files = tmp_path / "files"
     files.mkdir()
     monkeypatch.setenv("PETER_FILES_DIR", str(files))
@@ -106,7 +106,7 @@ def test_coding_agent_tool_generates_a_file(tmp_path, monkeypatch):
     assert (files / "hello.py").exists()
 
 
-def test_automation_tool_records_and_replays(tmp_path, monkeypatch):
+def test_automation_tool_records_and_replays(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("PETER_AUTOMATIONS_FILE",
                        str(tmp_path / "automations.json"))
     ctx = _Ctx()
@@ -118,7 +118,7 @@ def test_automation_tool_records_and_replays(tmp_path, monkeypatch):
     assert "morning (1 steps)" in ctx.replies[0]
 
 
-def test_browser_tool_uses_mock_driver_when_forced(monkeypatch):
+def test_browser_tool_uses_mock_driver_when_forced(monkeypatch) -> None:
     import peter.tools.browser_automation as tool_module
 
     monkeypatch.setenv("PETER_BROWSER_DRIVER", "mock")
@@ -129,7 +129,7 @@ def test_browser_tool_uses_mock_driver_when_forced(monkeypatch):
     tool_module._reset_driver()
 
 
-def test_agent_loop_verifies_coding_agent_step(tmp_path, monkeypatch):
+def test_agent_loop_verifies_coding_agent_step(tmp_path, monkeypatch) -> None:
     files = tmp_path / "files"
     files.mkdir()
     monkeypatch.setenv("PETER_FILES_DIR", str(files))
@@ -142,7 +142,7 @@ def test_agent_loop_verifies_coding_agent_step(tmp_path, monkeypatch):
 
 
 def test_agent_loop_clarifies_when_desktop_step_cannot_verify(
-        monkeypatch):
+        monkeypatch) -> None:
     monkeypatch.delenv("DISPLAY", raising=False)
     monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
     ctx = _Ctx()
@@ -156,7 +156,7 @@ def test_agent_loop_clarifies_when_desktop_step_cannot_verify(
 
 
 def test_agent_loop_does_not_verify_honest_unavailable_reply(
-        monkeypatch):
+        monkeypatch) -> None:
     monkeypatch.delenv("DISPLAY", raising=False)
     monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
     ctx = _Ctx()
@@ -168,7 +168,7 @@ def test_agent_loop_does_not_verify_honest_unavailable_reply(
     assert all(s.verified is False for s in run.steps)
 
 
-def test_agent_loop_gates_write_computer_tools():
+def test_agent_loop_gates_write_computer_tools() -> None:
     ctx = _Ctx()
     loop = AgentLoop(ctx=ctx, auto_confirm=False)
     run = loop.run("generate file hello.py")

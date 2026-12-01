@@ -115,7 +115,8 @@ def describe_screen(ocr: bool = False) -> dict:
     if ocr and screenshot_path:
         try:
             from peter.ocr import ocr_image
-        except Exception as exc:  # noqa: BLE001 — OCR is optional
+        except (ImportError, OSError, RuntimeError, AttributeError, ValueError) as exc:
+            # OCR is optional.
             ocr_note = f"OCR unavailable: {exc}"
         else:
             ocr_text = ocr_image(screenshot_path)

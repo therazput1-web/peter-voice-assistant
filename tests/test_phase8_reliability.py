@@ -17,7 +17,7 @@ class _Result:
         self.returncode = code
 
 
-def test_rate_limit_tracker_records_and_clears():
+def test_rate_limit_tracker_records_and_clears() -> None:
     clock = _Clock()
     tracker = RateLimitTracker(clock=clock)
     assert tracker.wait_seconds("gemini") == 0.0
@@ -36,7 +36,7 @@ def test_rate_limit_tracker_records_and_clears():
     assert tracker.status() == {}
 
 
-def test_rate_limit_default_wait_is_60s_and_never_shortens():
+def test_rate_limit_default_wait_is_60s_and_never_shortens() -> None:
     clock = _Clock()
     tracker = RateLimitTracker(clock=clock)
     tracker.record_429("gemini")
@@ -47,7 +47,7 @@ def test_rate_limit_default_wait_is_60s_and_never_shortens():
     assert tracker.wait_seconds("gemini") == 120.0
 
 
-def test_backoff_delay_doubles_and_caps():
+def test_backoff_delay_doubles_and_caps() -> None:
     assert backoff_delay(0) == 1.0
     assert backoff_delay(1) == 2.0
     assert backoff_delay(2) == 4.0
@@ -102,7 +102,7 @@ def test_supervisor_recovers_after_crash(tmp_path):
     assert result["gave_up"] is False
 
 
-def test_supervisor_does_not_restart_unstartable_command(tmp_path):
+def test_supervisor_does_not_restart_unstartable_command(tmp_path) -> None:
     def fake_run(cmd):
         raise OSError("no such file")
 
@@ -117,7 +117,7 @@ def test_supervisor_does_not_restart_unstartable_command(tmp_path):
     assert len(read_crashes(log)) == 1
 
 
-def test_crash_log_round_trip(tmp_path):
+def test_crash_log_round_trip(tmp_path) -> None:
     log = str(tmp_path / "c.jsonl")
     assert read_crashes(log) == []
     assert read_crashes(str(tmp_path / "missing.jsonl")) == []

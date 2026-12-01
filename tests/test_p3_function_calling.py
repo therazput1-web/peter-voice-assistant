@@ -26,7 +26,7 @@ from peter.function_calling import (
 )
 
 
-def test_grouped_prompt_lists_tools_by_group_with_descriptions():
+def test_grouped_prompt_lists_tools_by_group_with_descriptions() -> None:
     prompt = build_grouped_tool_prompt(
         ("set_timer", "set_alarm", "add_expense", "weather",
          "search_notes", "get_expenses_today")
@@ -50,7 +50,7 @@ def test_grouped_prompt_lists_tools_by_group_with_descriptions():
     assert '"city": "Example City"' not in prompt
 
 
-def test_grouped_prompt_includes_disambiguation_rules():
+def test_grouped_prompt_includes_disambiguation_rules() -> None:
     prompt = build_grouped_tool_prompt(
         ("set_timer", "set_alarm", "get_expenses_today", "weather",
          "get_date", "get_quote")
@@ -64,7 +64,7 @@ def test_grouped_prompt_includes_disambiguation_rules():
     assert "favourite, not favorite" in prompt
 
 
-def test_grouped_prompt_may_list_free_text_tools_for_probes():
+def test_grouped_prompt_may_list_free_text_tools_for_probes() -> None:
     """Unlike the shipped builder, the grouped builder may list
     remember / add_reminder — probe configs need them, and a config
     ships only when it clears the >= 90% bar (probe, not this test)."""
@@ -76,14 +76,14 @@ def test_grouped_prompt_may_list_free_text_tools_for_probes():
     assert "\nMemory:\n" in prompt
 
 
-def test_grouped_prompt_rejects_unknown_tools():
+def test_grouped_prompt_rejects_unknown_tools() -> None:
     with pytest.raises(ValueError):
         build_grouped_tool_prompt(["send_money"])
     with pytest.raises(ValueError):
         build_grouped_tool_prompt(["set_timer", "no_such_tool"])
 
 
-def test_grouped_prompt_covers_all_fourteen_probe_tools():
+def test_grouped_prompt_covers_all_fourteen_probe_tools() -> None:
     tools = (
         "set_timer", "set_alarm", "add_expense", "weather",
         "search_notes", "get_expenses_today", "remember", "add_reminder",
@@ -97,7 +97,7 @@ def test_grouped_prompt_covers_all_fourteen_probe_tools():
     assert "\nMemory:\n" in prompt and "\nInformation:\n" in prompt
 
 
-def test_shipped_prompt_is_the_grouped_fourteen_tool_prompt():
+def test_shipped_prompt_is_the_grouped_fourteen_tool_prompt() -> None:
     """The shipped set is the 14-tool D14 config (42/42 value-exact,
     1 Dec 2026 probe) — remember / add_reminder are listed, and the
     prompt is the grouped one, not the v3.8.0 flat 6-tool prompt.
@@ -120,7 +120,7 @@ def test_shipped_prompt_is_the_grouped_fourteen_tool_prompt():
         build_multi_tool_prompt(["send_money"])
 
 
-def test_validate_british_spelling_normalisation():
+def test_validate_british_spelling_normalisation() -> None:
     """The model Americanises the user's British spelling
     ("favourite" -> "favorite", measured 30 Nov 2026 probe). The
     validator recovers the user's own words — same class of fix as
@@ -144,7 +144,7 @@ def test_validate_british_spelling_normalisation():
         "remember", {"key": "Favourite colour", "value": "Blue"}, "")
 
 
-def test_british_spelling_leaves_other_words_alone():
+def test_british_spelling_leaves_other_words_alone() -> None:
     """Only listed words are mapped; proper nouns, acronyms and
     ordinary words are untouched (case included)."""
     assert validate_tool_call(
@@ -166,7 +166,7 @@ def test_british_spelling_leaves_other_words_alone():
         "weather", {"city": "New Delhi"}, "")
 
 
-def test_grouped_prompt_schemas_match_shipped_schemas():
+def test_grouped_prompt_schemas_match_shipped_schemas() -> None:
     """The grouped builder lists the same schemas as the shipped
     builder for the six shipped tools — same wording, same slots."""
     from peter.function_calling import GROUPED_TOOL_SCHEMAS

@@ -9,14 +9,14 @@ own mechanisms.
 from peter.android import battery as _battery
 
 
-def test_measure_battery_reports_no_sensor_honestly():
+def test_measure_battery_reports_no_sensor_honestly() -> None:
     result = _battery.measure_battery_during(lambda: None)
     assert result["available"] is False
     assert "no battery sensor" in result["note"]
     assert result["elapsed_s"] >= 0
 
 
-def test_background_limits_cover_the_platform_rules():
+def test_background_limits_cover_the_platform_rules() -> None:
     names = {item["name"] for item in _battery.BACKGROUND_LIMITS}
     assert names == {
         "Doze mode",
@@ -30,7 +30,7 @@ def test_background_limits_cover_the_platform_rules():
         assert item["what"] and item["impact"] and item["peter_handles"]
 
 
-def test_reliability_report_structure():
+def test_reliability_report_structure() -> None:
     report = _battery.reliability_report("laptop")
     assert report["device"] == "laptop"
     assert report["health_status"] in ("ok", "partial", "unavailable")
@@ -40,7 +40,7 @@ def test_reliability_report_structure():
     assert "not measured on a phone" in report["note"]
 
 
-def test_battery_saver_suggestions_without_sensor():
+def test_battery_saver_suggestions_without_sensor() -> None:
     suggestions = _battery.battery_saver_suggestions("laptop")
     assert len(suggestions) == 1
     assert "No battery reading" in suggestions[0]

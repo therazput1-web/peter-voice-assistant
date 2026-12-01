@@ -106,7 +106,7 @@ class HotwordDetector:
 
             self._model = _OWWModel(wakeword_model_paths=[self.model_path])
             self.backend = "openwakeword"
-        except Exception as exc:  # noqa: BLE001 - missing package or bad model
+        except Exception as exc:  # noqa: BLE001 - DELIBERATE broad (verified by probe): openwakeword wraps onnxruntime, whose load errors (NoSuchFile, ...) subclass Exception directly with no common base
             log.warning("Could not load the hotword model (%s).", exc)
             self._model = None
             self.backend = "none"
@@ -142,7 +142,7 @@ class HotwordDetector:
                         best = max(best, float(value))
                     except (TypeError, ValueError):
                         continue
-        except Exception:
+        except Exception:  # noqa: BLE001 - DELIBERATE broad (verified by probe): openwakeword predict() runs an onnxruntime session, whose errors (RuntimeException, ...) have no common typed base
             log.exception("Hotword scoring failed.")
             return 0.0
         return best
@@ -171,7 +171,7 @@ def train_hotword_model(
     """
     try:
         from openwakeword.utils import AudioFeatures
-    except Exception:
+    except (ImportError, OSError, RuntimeError, AttributeError, ValueError):
         log.warning("openwakeword is not installed — cannot train a hotword model.")
         return None
     from sklearn.neural_network import MLPClassifier
@@ -225,7 +225,7 @@ def _windows_for_clip(features, clip: np.ndarray, positive: bool) -> list[np.nda
     audio = np.concatenate([pad, np.asarray(clip, dtype=np.int16), pad])
     try:
         embeddings = np.asarray(features._get_embeddings(audio), dtype=np.float32)
-    except Exception:
+    except Exception:  # noqa: BLE001 - DELIBERATE broad (verified by probe): openwakeword feature extraction runs onnxruntime, whose errors have no common typed base
         log.exception("Could not extract hotword features for a clip.")
         return []
     if embeddings.ndim != 2 or embeddings.shape[0] < MODEL_FRAMES:
@@ -321,6 +321,6 @@ def save_hotword_onnx(weights: dict, out_path: str) -> bool:
         onnx.checker.check_model(model)
         onnx.save(model, out_path)
         return True
-    except Exception:
+    except (OSError, RuntimeError, ValueError, AttributeError, TypeError, onnx.checker.ValidationError):
         log.exception("Could not write the hotword ONNX model.")
         return False

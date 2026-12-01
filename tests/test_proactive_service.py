@@ -49,7 +49,7 @@ def _seed_deadline_habit(service, store):
 
 
 # -- store v3 migration -------------------------------------------------
-def test_store_v3_has_goals_and_reminders_tables(tmp_path):
+def test_store_v3_has_goals_and_reminders_tables(tmp_path) -> None:
     store = PeterStore(str(tmp_path / "peter.db"))
     assert store.meta_get("schema_version") == "4"
     tables = {r[0] for r in store.conn.execute(
@@ -58,7 +58,7 @@ def test_store_v3_has_goals_and_reminders_tables(tmp_path):
     store.close()
 
 
-def test_store_v3_reopen_preserves_goals_and_reminders(tmp_path):
+def test_store_v3_reopen_preserves_goals_and_reminders(tmp_path) -> None:
     path = str(tmp_path / "peter.db")
     store = PeterStore(path)
     goal_id = store.add_goal("Read books", 12, "books", None, ["Book 1"])
@@ -73,7 +73,7 @@ def test_store_v3_reopen_preserves_goals_and_reminders(tmp_path):
 
 
 # -- planner wiring (3E.29) ---------------------------------------------
-def test_plan_built_from_deadlines_and_habits(tmp_path):
+def test_plan_built_from_deadlines_and_habits(tmp_path) -> None:
     service, store = _service(tmp_path)
     _seed_deadline_habit(service, store)
     plan = service.build_plan(DAY)
@@ -85,7 +85,7 @@ def test_plan_built_from_deadlines_and_habits(tmp_path):
     store.close()
 
 
-def test_plan_without_calendar_optin_has_no_busy_blocks(tmp_path):
+def test_plan_without_calendar_optin_has_no_busy_blocks(tmp_path) -> None:
     service, store = _service(tmp_path)
     _seed_deadline_habit(service, store)
     plan = service.build_plan(DAY)
@@ -93,7 +93,7 @@ def test_plan_without_calendar_optin_has_no_busy_blocks(tmp_path):
     store.close()
 
 
-def test_planner_busy_block_reserves_its_slot():
+def test_planner_busy_block_reserves_its_slot() -> None:
     start = dt.datetime(2026, 12, 1, 10, 0)
     end = dt.datetime(2026, 12, 1, 11, 0)
     from peter.proactive.planner import TaskInput
@@ -107,7 +107,7 @@ def test_planner_busy_block_reserves_its_slot():
     assert report.start != start  # the task did not overlap the busy slot
 
 
-def test_study_plan_uses_exam_deadlines(tmp_path):
+def test_study_plan_uses_exam_deadlines(tmp_path) -> None:
     service, store = _service(tmp_path)
     _seed_deadline_habit(service, store)
     plan = service.build_study_plan(
@@ -120,7 +120,7 @@ def test_study_plan_uses_exam_deadlines(tmp_path):
 
 
 # -- reminders (3E.30) ----------------------------------------------------
-def test_parse_reminder_request():
+def test_parse_reminder_request() -> None:
     title, due, recurrence = parse_reminder_request(
         "remind me to call Alex at 17:00", NOW)
     assert title == "call Alex"  # the user's casing is preserved
@@ -133,7 +133,7 @@ def test_parse_reminder_request():
     assert parse_reminder_request("hello there", NOW) is None
 
 
-def test_add_reminder_schedules_durable_job(tmp_path):
+def test_add_reminder_schedules_durable_job(tmp_path) -> None:
     service, store = _service(tmp_path)
     due = NOW + dt.timedelta(hours=2)
     reminder = service.add_reminder("Call Alex", due, "daily")
@@ -147,7 +147,7 @@ def test_add_reminder_schedules_durable_job(tmp_path):
     store.close()
 
 
-def test_fire_job_speaks_then_marks_one_off_done(tmp_path):
+def test_fire_job_speaks_then_marks_one_off_done(tmp_path) -> None:
     service, store = _service(tmp_path)
     due = NOW + dt.timedelta(minutes=10)
     reminder = service.add_reminder("Call Alex", due)
@@ -161,7 +161,7 @@ def test_fire_job_speaks_then_marks_one_off_done(tmp_path):
     store.close()
 
 
-def test_fire_job_stays_quiet_after_snooze(tmp_path):
+def test_fire_job_stays_quiet_after_snooze(tmp_path) -> None:
     service, store = _service(tmp_path)
     due = NOW + dt.timedelta(minutes=10)
     reminder = service.add_reminder("Call Alex", due)
@@ -178,7 +178,7 @@ def test_fire_job_stays_quiet_after_snooze(tmp_path):
     store.close()
 
 
-def test_recurring_reminder_reschedules_next_occurrence(tmp_path):
+def test_recurring_reminder_reschedules_next_occurrence(tmp_path) -> None:
     service, store = _service(tmp_path)
     due = NOW + dt.timedelta(minutes=10)
     reminder = service.add_reminder("Drink water", due, "daily")
@@ -192,7 +192,7 @@ def test_recurring_reminder_reschedules_next_occurrence(tmp_path):
     store.close()
 
 
-def test_complete_reminder_and_list(tmp_path):
+def test_complete_reminder_and_list(tmp_path) -> None:
     service, store = _service(tmp_path)
     service.add_reminder("Call Alex", NOW + dt.timedelta(hours=1))
     assert service.complete_reminder(1) is True
@@ -203,7 +203,7 @@ def test_complete_reminder_and_list(tmp_path):
 
 
 # -- routines (3E.31) ------------------------------------------------------
-def test_routines_learned_only_above_threshold(tmp_path):
+def test_routines_learned_only_above_threshold(tmp_path) -> None:
     service, store = _service(tmp_path)
     history = []
     for day in (28, 29, 30):
@@ -224,7 +224,7 @@ def test_routines_learned_only_above_threshold(tmp_path):
     store.close()
 
 
-def test_routines_empty_history_is_honest(tmp_path):
+def test_routines_empty_history_is_honest(tmp_path) -> None:
     service, store = _service(tmp_path)
     assert service.routines_text() == \
         "No routine records to learn from."
@@ -232,7 +232,7 @@ def test_routines_empty_history_is_honest(tmp_path):
 
 
 # -- context + suggestions (3E.32, 3E.33) ----------------------------------
-def test_context_records_come_from_real_rows(tmp_path):
+def test_context_records_come_from_real_rows(tmp_path) -> None:
     service, store = _service(tmp_path)
     store.conn.execute(
         "INSERT INTO deadlines(title, due, created_at, done, kind) "
@@ -249,7 +249,7 @@ def test_context_records_come_from_real_rows(tmp_path):
     store.close()
 
 
-def test_suggestions_cite_their_source(tmp_path):
+def test_suggestions_cite_their_source(tmp_path) -> None:
     service, store = _service(tmp_path)
     store.conn.execute(
         "INSERT INTO deadlines(title, due, created_at, done, kind) "
@@ -264,7 +264,7 @@ def test_suggestions_cite_their_source(tmp_path):
     store.close()
 
 
-def test_proactivity_default_is_on_request(tmp_path):
+def test_proactivity_default_is_on_request(tmp_path) -> None:
     service, store = _service(tmp_path)
     assert service.proactivity_mode() == "on_request"
     suggestions, speak = service.presentable_suggestions(now=NOW)
@@ -285,7 +285,7 @@ class _FakeBrain:
         return self._answer, self._sources
 
 
-def test_knowledge_answer_always_cites_sources(tmp_path):
+def test_knowledge_answer_always_cites_sources(tmp_path) -> None:
     service, store = _service(tmp_path)
     brain = _FakeBrain("DBMS is a Database Management System.",
                        ["notes/dbms.txt"])
@@ -295,7 +295,7 @@ def test_knowledge_answer_always_cites_sources(tmp_path):
     store.close()
 
 
-def test_knowledge_no_match_is_honest(tmp_path):
+def test_knowledge_no_match_is_honest(tmp_path) -> None:
     service, store = _service(tmp_path)
     reply = service.ask_knowledge("quantum flux", brain=_FakeBrain(None, []))
     assert "couldn't find anything" in reply
@@ -304,7 +304,7 @@ def test_knowledge_no_match_is_honest(tmp_path):
 
 
 # -- goals (3E.35) -----------------------------------------------------------
-def test_goal_crud_and_status(tmp_path):
+def test_goal_crud_and_status(tmp_path) -> None:
     service, store = _service(tmp_path)
     goal = service.add_goal(
         "Read books", 12, "books",
@@ -323,7 +323,7 @@ def test_goal_crud_and_status(tmp_path):
     store.close()
 
 
-def test_goal_rejects_bad_target(tmp_path):
+def test_goal_rejects_bad_target(tmp_path) -> None:
     service, store = _service(tmp_path)
     try:
         service.add_goal("Bad goal", 0)
@@ -335,7 +335,7 @@ def test_goal_rejects_bad_target(tmp_path):
 
 
 # -- productivity report (G10) ----------------------------------------------
-def test_productivity_report_counts_real_rows(tmp_path):
+def test_productivity_report_counts_real_rows(tmp_path) -> None:
     service, store = _service(tmp_path)
     store.conn.execute(
         "INSERT INTO study_sessions(started, minutes, topic) "

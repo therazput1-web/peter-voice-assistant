@@ -19,7 +19,6 @@ anything ambiguous, undeletable, or absent clarifies instead.
 """
 
 import math
-import os
 
 import pytest
 
@@ -100,7 +99,7 @@ def store(tmp_path):
 # item 78/81 — hybrid retrieval
 # ---------------------------------------------------------------------------
 
-def test_search_scored_returns_bm25_ranks(tmp_path):
+def test_search_scored_returns_bm25_ranks(tmp_path) -> None:
     brain = _brain_with_notes(tmp_path, [
         "my dog likes long walks",
         "my cat sleeps all day",
@@ -118,7 +117,7 @@ def test_search_scored_returns_bm25_ranks(tmp_path):
     assert all("score" not in row for row in plain)
 
 
-def test_hybrid_retrieve_synonym_beats_fts_order(tmp_path):
+def test_hybrid_retrieve_synonym_beats_fts_order(tmp_path) -> None:
     """'my canine' — FTS can only match the shared word 'my', so all
     three notes tie on FTS; the vectors must put the dog note first
     (the hashed baseline cannot: 'canine' shares no word with 'dog')."""
@@ -139,7 +138,7 @@ def test_hybrid_retrieve_synonym_beats_fts_order(tmp_path):
     assert ranked[0]["text"] == "my cat sleeps all day"
 
 
-def test_hybrid_retrieve_reports_vector_source(tmp_path):
+def test_hybrid_retrieve_reports_vector_source(tmp_path) -> None:
     brain = _brain_with_notes(tmp_path, ["my dog likes long walks"])
     ranked = hybrid_retrieve(brain, "my canine", top_k=1,
                              embedder=_FakeEmbedder())
@@ -168,7 +167,7 @@ def test_hybrid_retrieve_empty_without_fts_hits(tmp_path):
     assert spy.calls == 0
 
 
-def test_hybrid_retrieve_keeps_assistant_grounding_shape(tmp_path):
+def test_hybrid_retrieve_keeps_assistant_grounding_shape(tmp_path) -> None:
     """Rows still carry source/text, so grounding_from_results and
     the assistant's _ask_llm consume them unchanged."""
     from peter.prompt_safety import grounding_from_results
@@ -180,7 +179,7 @@ def test_hybrid_retrieve_keeps_assistant_grounding_shape(tmp_path):
     assert "my dog likes long walks" in text
 
 
-def test_hybrid_retrieve_discrimination_fake_embedder(tmp_path):
+def test_hybrid_retrieve_discrimination_fake_embedder(tmp_path) -> None:
     """Measured separation with the fake embedder: related pairs
     score 1.0, unrelated 0.0 — the mechanism separates perfectly
     when the vectors do. (Real-model numbers are measured
@@ -220,7 +219,7 @@ def _context_with(kind, target, label=""):
     return ctx
 
 
-def test_bare_delete_clear_last_expense():
+def test_bare_delete_clear_last_expense() -> None:
     ctx = _context_with("expense", _expense())
     result = resolve_bare_delete("usko hata do", context=ctx)
     assert result is not None
@@ -229,7 +228,7 @@ def test_bare_delete_clear_last_expense():
     assert "100" in result["note"] and "chai" in result["note"]
 
 
-def test_bare_delete_variants():
+def test_bare_delete_variants() -> None:
     ctx = _context_with("expense", _expense())
     for query in ("wahi wala delete karo", "delete that",
                   "remove it", "isko mita do", "use delete karo"):
@@ -238,7 +237,7 @@ def test_bare_delete_variants():
         assert result["action"] == "delete_expense"
 
 
-def test_bare_delete_clear_last_deadline():
+def test_bare_delete_clear_last_deadline() -> None:
     ctx = _context_with("deadline", _deadline())
     result = resolve_bare_delete("usko hata do", context=ctx)
     assert result is not None
@@ -246,7 +245,7 @@ def test_bare_delete_clear_last_deadline():
     assert result["target"]["title"] == "DBMS"
 
 
-def test_bare_delete_ambiguous_two_entities_must_clarify():
+def test_bare_delete_ambiguous_two_entities_must_clarify() -> None:
     """Two things mentioned in the latest turn: 'that' could be
     either — resolve to None, never guess."""
     ctx = ConversationContext()
@@ -257,7 +256,7 @@ def test_bare_delete_ambiguous_two_entities_must_clarify():
     assert resolve_bare_delete("delete that", context=ctx) is None
 
 
-def test_bare_delete_no_prior_entity_must_clarify():
+def test_bare_delete_no_prior_entity_must_clarify() -> None:
     ctx = ConversationContext()
     assert resolve_bare_delete("usko hata do", context=ctx) is None
     assert resolve_bare_delete("usko hata do",
@@ -265,14 +264,14 @@ def test_bare_delete_no_prior_entity_must_clarify():
     assert resolve_bare_delete("usko hata do") is None
 
 
-def test_bare_delete_undeletable_kind_must_clarify():
+def test_bare_delete_undeletable_kind_must_clarify() -> None:
     """'That' meaning the last contact has no voice-delete path —
     clarify, do not delete the expense instead."""
     ctx = _context_with("contact", {"name": "Mom", "number": "1"})
     assert resolve_bare_delete("usko hata do", context=ctx) is None
 
 
-def test_bare_delete_stale_entity_must_clarify():
+def test_bare_delete_stale_entity_must_clarify() -> None:
     """An entity from more than a window ago is not a referent."""
     ctx = ConversationContext()
     ctx.add("user", "100 rupay chai kharcha")
@@ -282,7 +281,7 @@ def test_bare_delete_stale_entity_must_clarify():
     assert resolve_bare_delete("usko hata do", context=ctx) is None
 
 
-def test_bare_delete_store_fallback_single_kind(store):
+def test_bare_delete_store_fallback_single_kind(store) -> None:
     """No conversation entity, but the store holds exactly one
     deletable kind: resolve to it."""
     store.conn.execute(
@@ -296,7 +295,7 @@ def test_bare_delete_store_fallback_single_kind(store):
     assert result["target"]["note"] == "books"
 
 
-def test_bare_delete_store_fallback_two_kinds_must_clarify(store):
+def test_bare_delete_store_fallback_two_kinds_must_clarify(store) -> None:
     """Store holds both an expense and a deadline: recency across
     different tables is not a referent — clarify."""
     store.conn.execute(
@@ -310,7 +309,7 @@ def test_bare_delete_store_fallback_two_kinds_must_clarify(store):
     assert resolve_bare_delete("usko hata do", state=state) is None
 
 
-def test_bare_delete_typed_form_is_not_bare():
+def test_bare_delete_typed_form_is_not_bare() -> None:
     """An object noun makes it a typed form — resolve() owns it, and
     the bare path stays out of the way."""
     assert is_bare_delete("wahi wala kharcha delete karo") is False
@@ -322,7 +321,7 @@ def test_bare_delete_typed_form_is_not_bare():
     assert resolve("wahi wala kharcha delete karo", state) is not None
 
 
-def test_conversation_entity_window():
+def test_conversation_entity_window() -> None:
     ctx = ConversationContext()
     assert ctx.last_mentioned_entities() == []
     ctx.add("user", "first")
@@ -350,7 +349,7 @@ def _assistant(monkeypatch, tmp_path):
 
 
 def test_assistant_bare_delete_proposes_then_deletes(monkeypatch, tmp_path,
-                                                     capsys):
+                                                     capsys) -> None:
     """End to end: 'usko hata do' proposes the last expense with a
     nonce; 'yes <nonce>' deletes exactly that expense."""
     assistant = _assistant(monkeypatch, tmp_path)
@@ -381,7 +380,7 @@ def test_assistant_bare_delete_proposes_then_deletes(monkeypatch, tmp_path,
 
 
 def test_assistant_bare_delete_wrong_nonce_deletes_nothing(monkeypatch,
-                                                           tmp_path, capsys):
+                                                           tmp_path, capsys) -> None:
     assistant = _assistant(monkeypatch, tmp_path)
     store = assistant.store
     store.conn.execute(
@@ -401,7 +400,7 @@ def test_assistant_bare_delete_wrong_nonce_deletes_nothing(monkeypatch,
 
 
 def test_assistant_bare_delete_ambiguous_clarifies(monkeypatch, tmp_path,
-                                                   capsys):
+                                                   capsys) -> None:
     assistant = _assistant(monkeypatch, tmp_path)
     assistant.context.add("user", "100 rupay chai kharcha")
     assistant.context.note_entity(
@@ -415,7 +414,7 @@ def test_assistant_bare_delete_ambiguous_clarifies(monkeypatch, tmp_path,
 
 
 def test_assistant_bare_delete_no_entity_clarifies(monkeypatch, tmp_path,
-                                                   capsys):
+                                                   capsys) -> None:
     assistant = _assistant(monkeypatch, tmp_path)
     assistant._handle_inner("usko hata do")
     out = capsys.readouterr().out
@@ -442,7 +441,7 @@ class _FakeLLM:
 
 
 def test_assistant_ask_llm_uses_hybrid_retrieval(monkeypatch, tmp_path,
-                                                 capsys):
+                                                 capsys) -> None:
     """_ask_llm grounds on the hybrid top hit (vector re-ranked),
     not the FTS order — and the hit's text reaches the LLM."""
     from peter.assistant import Assistant

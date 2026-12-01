@@ -46,7 +46,7 @@ class DurableScheduler:
                     handler(payload)
                 self.store.mark_job(job["id"], "done")
                 ran.append({**job, "outcome": "done"})
-            except Exception as exc:  # a bad job must not block the rest
+            except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: job handlers are arbitrary callables; a bad job must not block the rest
                 self.store.mark_job(job["id"], "failed", str(exc))
                 ran.append({**job, "outcome": "failed", "error": str(exc)})
         return ran

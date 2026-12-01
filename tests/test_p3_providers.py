@@ -63,7 +63,7 @@ class _Config:
 # --- ask_claude: request shape (Messages API) -------------------------------
 
 
-def test_ask_claude_returns_answer_text():
+def test_ask_claude_returns_answer_text() -> None:
     assert (
         claude.ask_claude("capital of france", "fake-key",
                           opener=_ok_opener(_CLAUDE_OK))
@@ -71,7 +71,7 @@ def test_ask_claude_returns_answer_text():
     )
 
 
-def test_ask_claude_sends_messages_api_shape():
+def test_ask_claude_sends_messages_api_shape() -> None:
     captured = []
     claude.ask_claude("hello", "fake-key-123",
                       opener=_ok_opener(_CLAUDE_OK, captured))
@@ -86,7 +86,7 @@ def test_ask_claude_sends_messages_api_shape():
     assert body["messages"] == [{"role": "user", "content": "hello"}]
 
 
-def test_ask_claude_joins_text_blocks_only():
+def test_ask_claude_joins_text_blocks_only() -> None:
     payload = {"content": [
         {"type": "text", "text": "first "},
         {"type": "tool_use", "text": "must be ignored"},
@@ -96,7 +96,7 @@ def test_ask_claude_joins_text_blocks_only():
             == "first second")
 
 
-def test_ask_claude_returns_none_on_empty_response():
+def test_ask_claude_returns_none_on_empty_response() -> None:
     assert claude.ask_claude("hi", "fake-key", opener=_ok_opener({})) is None
     assert (claude.ask_claude("hi", "fake-key",
                               opener=_ok_opener({"content": []})) is None)
@@ -106,19 +106,19 @@ def test_ask_claude_returns_none_on_empty_response():
         is None)
 
 
-def test_ask_claude_returns_none_on_transport_failure():
+def test_ask_claude_returns_none_on_transport_failure() -> None:
     def failing_opener(req, timeout=None):
         raise OSError("no network")
 
     assert claude.ask_claude("hi", "fake-key", opener=failing_opener) is None
 
 
-def test_ask_claude_needs_key_and_prompt():
+def test_ask_claude_needs_key_and_prompt() -> None:
     assert claude.ask_claude("hi", "") is None
     assert claude.ask_claude("   ", "fake-key") is None
 
 
-def test_ask_claude_model_override():
+def test_ask_claude_model_override() -> None:
     captured = []
     claude.ask_claude("hi", "fake-key", model="claude-sonnet-5",
                       opener=_ok_opener(_CLAUDE_OK, captured))
@@ -129,20 +129,20 @@ def test_ask_claude_model_override():
 # --- key loading: env / file, never in code --------------------------------
 
 
-def test_load_api_key_prefers_env(tmp_path, monkeypatch):
+def test_load_api_key_prefers_env(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("PETER_ANTHROPIC_API_KEY", "env-key-123")
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     assert claude.load_api_key(str(tmp_path)) == "env-key-123"
     assert claude.key_source(str(tmp_path)) == "env"
 
 
-def test_load_api_key_honours_standard_env_var(tmp_path, monkeypatch):
+def test_load_api_key_honours_standard_env_var(tmp_path, monkeypatch) -> None:
     monkeypatch.delenv("PETER_ANTHROPIC_API_KEY", raising=False)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "std-key-456")
     assert claude.load_api_key(str(tmp_path)) == "std-key-456"
 
 
-def test_load_api_key_reads_local_file(tmp_path, monkeypatch):
+def test_load_api_key_reads_local_file(tmp_path, monkeypatch) -> None:
     monkeypatch.delenv("PETER_ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     (tmp_path / "claude_key.txt").write_text("file-key-789\n",
@@ -151,7 +151,7 @@ def test_load_api_key_reads_local_file(tmp_path, monkeypatch):
     assert claude.key_source(str(tmp_path)) == "file"
 
 
-def test_load_api_key_none_when_absent(tmp_path, monkeypatch):
+def test_load_api_key_none_when_absent(tmp_path, monkeypatch) -> None:
     monkeypatch.delenv("PETER_ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     assert claude.load_api_key(str(tmp_path)) is None
@@ -161,13 +161,13 @@ def test_load_api_key_none_when_absent(tmp_path, monkeypatch):
 # --- gate: same opt-in + own-key rule as Gemini ----------------------------
 
 
-def test_claude_gate_refused_without_opt_in(tmp_path, monkeypatch):
+def test_claude_gate_refused_without_opt_in(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("PETER_ANTHROPIC_API_KEY", "test-key-not-real")
     assert claude.claude_allowed(_Config(), str(tmp_path)) is False
     assert "opt-in" in claude.claude_block_reason(_Config(), str(tmp_path))
 
 
-def test_claude_gate_refused_without_key(tmp_path, monkeypatch):
+def test_claude_gate_refused_without_key(tmp_path, monkeypatch) -> None:
     monkeypatch.delenv("PETER_ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     config = _Config(gemini_enabled=True)
@@ -175,7 +175,7 @@ def test_claude_gate_refused_without_key(tmp_path, monkeypatch):
     assert "no API key" in claude.claude_block_reason(config, str(tmp_path))
 
 
-def test_claude_gate_allowed_with_opt_in_and_key(tmp_path, monkeypatch):
+def test_claude_gate_allowed_with_opt_in_and_key(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("PETER_ANTHROPIC_API_KEY", "test-key-not-real")
     # Either the shared cloud opt-in or a claude-specific one opens it.
     assert claude.claude_allowed(_Config(gemini_enabled=True),
@@ -184,7 +184,7 @@ def test_claude_gate_allowed_with_opt_in_and_key(tmp_path, monkeypatch):
                                  str(tmp_path)) is True
 
 
-def test_claude_gate_is_per_provider_not_gemini_key(tmp_path, monkeypatch):
+def test_claude_gate_is_per_provider_not_gemini_key(tmp_path, monkeypatch) -> None:
     # A Gemini key alone must NOT open Claude: each cloud provider
     # needs its own key.
     monkeypatch.setenv("PETER_GEMINI_API_KEY", "gemini-key-not-real")
@@ -212,13 +212,13 @@ def test_claude_provider_asks_via_claude_module(monkeypatch):
     assert seen == {"prompt": "hello?", "api_key": "fake-key"}
 
 
-def test_claude_provider_raises_without_key_so_router_falls_back():
+def test_claude_provider_raises_without_key_so_router_falls_back() -> None:
     provider = ClaudeProvider(api_key=None)
     with pytest.raises(RuntimeError, match="API key missing"):
         provider.ask("hello?")
 
 
-def test_claude_provider_raises_on_empty_answer(monkeypatch):
+def test_claude_provider_raises_on_empty_answer(monkeypatch) -> None:
     monkeypatch.setattr(claude, "ask_claude", lambda *a, **k: None)
     with pytest.raises(RuntimeError, match="no answer"):
         ClaudeProvider(api_key="fake-key").ask("hello?")
@@ -266,7 +266,7 @@ def sel_env(tmp_path, monkeypatch):
     return tmp_path
 
 
-def test_selector_lists_claude_as_gated_cloud(sel_env):
+def test_selector_lists_claude_as_gated_cloud(sel_env) -> None:
     providers = ms.available_providers(_Config(), ".")
     assert [p["name"] for p in providers] == ["local", "gemini", "claude"]
     claude_row = next(p for p in providers if p["name"] == "claude")
@@ -274,13 +274,13 @@ def test_selector_lists_claude_as_gated_cloud(sel_env):
     assert claude_row["available"] is False
 
 
-def test_selector_select_claude_refused_without_gate(sel_env):
+def test_selector_select_claude_refused_without_gate(sel_env) -> None:
     with pytest.raises(ValueError, match="opt-in"):
         ms.select("claude", config=_Config(), project_root=".")
 
 
 def test_selector_select_claude_allowed_with_opt_in_and_key(
-        sel_env, tmp_path, monkeypatch):
+        sel_env, tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("PETER_ANTHROPIC_API_KEY", "test-key-not-real")
     chosen = ms.select("claude", config=_Config(gemini_enabled=True),
                        project_root=".")
@@ -289,7 +289,7 @@ def test_selector_select_claude_allowed_with_opt_in_and_key(
 
 
 def test_selector_select_claude_refused_with_gemini_key_only(
-        sel_env, tmp_path, monkeypatch):
+        sel_env, tmp_path, monkeypatch) -> None:
     # Gemini's key must not open Claude's gate.
     monkeypatch.setenv("PETER_GEMINI_API_KEY", "gemini-key-not-real")
     monkeypatch.delenv("PETER_ANTHROPIC_API_KEY", raising=False)
@@ -302,21 +302,21 @@ def test_selector_select_claude_refused_with_gemini_key_only(
 # --- item 63: Qwen 3B + Gemma registered, 7B ruled out ---------------------
 
 
-def test_known_local_models_include_3b_and_gemma():
+def test_known_local_models_include_3b_and_gemma() -> None:
     assert "qwen2.5-3b-instruct-q4_k_m.gguf" in ms.KNOWN_LOCAL_MODELS
     assert "gemma-2-2b-it-Q4_K_M.gguf" in ms.KNOWN_LOCAL_MODELS
     assert "qwen2.5-1.5b-instruct-q4_k_m.gguf" in ms.KNOWN_LOCAL_MODELS
     assert "Qwen2.5-0.5B-Instruct-Q4_K_M.gguf" in ms.KNOWN_LOCAL_MODELS
 
 
-def test_7b_never_registered_as_usable():
+def test_7b_never_registered_as_usable() -> None:
     assert "qwen2.5-7b-instruct-q4_k_m.gguf" not in ms.KNOWN_LOCAL_MODELS
     assert "qwen2.5-7b-instruct-q4_k_m.gguf" in llm.RULED_OUT_LOCAL_MODELS
     assert "6 GB" in llm.RULED_OUT_LOCAL_MODELS[
         "qwen2.5-7b-instruct-q4_k_m.gguf"]
 
 
-def test_llm_catalog_matches_selector_registry():
+def test_llm_catalog_matches_selector_registry() -> None:
     for entry in llm.LOCAL_MODEL_OPTIONS:
         assert entry["file"] in ms.KNOWN_LOCAL_MODELS
         assert entry["url"].startswith("https://huggingface.co/")
@@ -327,7 +327,7 @@ def test_llm_catalog_matches_selector_registry():
     assert "phone_note" in llm.GEMMA_2B_MODEL
 
 
-def test_hardware_notes_cover_every_known_model():
+def test_hardware_notes_cover_every_known_model() -> None:
     for name in ms.KNOWN_LOCAL_MODELS:
         note = ms.hardware_note(name)
         assert note is not None, name
@@ -340,7 +340,7 @@ def test_hardware_notes_cover_every_known_model():
     assert ms.hardware_note("qwen2.5-7b-instruct-q4_k_m.gguf") is None
 
 
-def test_list_local_models_reports_hardware_notes(sel_env):
+def test_list_local_models_reports_hardware_notes(sel_env) -> None:
     models_dir = sel_env / "models"
     models_dir.mkdir()
     (models_dir / "qwen2.5-3b-instruct-q4_k_m.gguf").write_bytes(b"fake")
@@ -352,7 +352,7 @@ def test_list_local_models_reports_hardware_notes(sel_env):
     assert rows["mystery-model.gguf"]["phone_usable"] is None
 
 
-def test_select_3b_requires_download_like_other_locals(sel_env):
+def test_select_3b_requires_download_like_other_locals(sel_env) -> None:
     with pytest.raises(ValueError, match="not downloaded"):
         ms.select("local", "qwen2.5-3b-instruct-q4_k_m.gguf")
     models_dir = sel_env / "models"

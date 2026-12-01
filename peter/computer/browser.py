@@ -21,10 +21,29 @@ import importlib.util
 from typing import Protocol
 from urllib.parse import urlparse
 
+from ..errors import PeterError
 from ..injection import contains_instruction, sanitize_untrusted
 
 #: Schemes a browser automation may navigate to.
 ALLOWED_SCHEMES = ("http", "https")
+
+
+def _driver_errors() -> tuple:
+    """Exception types a real Playwright driver can raise.
+
+    ``playwright.sync_api.Error`` is the base for every Playwright
+    failure (including its ``TimeoutError``); the rest covers bad
+    driver state and OS failures. Playwright is optional, so the
+    import is lazy — when it is absent the driver cannot run anyway
+    and the plain tuple applies.
+    """
+    try:
+        from playwright.sync_api import Error as PlaywrightError
+
+        return (PlaywrightError, OSError, RuntimeError, ValueError,
+                AttributeError, TypeError)
+    except Exception:  # noqa: BLE001 - DELIBERATE broad: the playwright import itself must never break the tuple build; any import failure means "no playwright"
+        return (OSError, RuntimeError, ValueError, AttributeError, TypeError)
 
 
 def _screen_text(source: str, text: str) -> dict:
@@ -47,8 +66,13 @@ def _screen_text(source: str, text: str) -> dict:
     }
 
 
-class BrowserUnavailableError(RuntimeError):
-    """A real browser driver was requested but is not installed."""
+class BrowserUnavailableError(PeterError, RuntimeError):
+    """A real browser driver was requested but is not installed.
+
+    Joins the typed error contract (:mod:`peter.errors`) while keeping
+    its ``RuntimeError`` base, so every existing catch — by name or
+    as ``RuntimeError`` — still works.
+    """
 
 
 class BrowserDriver(Protocol):
@@ -292,8 +316,9 @@ class PlaywrightDriver:
             self._browser = self._playwright.chromium.launch(
                 headless=self.headless)
             self._page = self._browser.new_page()
-        except Exception as exc:  # noqa: BLE001 — launch failures
-            # (no browser binary, missing system libs) are results.
+        except _driver_errors() as exc:
+            # Launch failures (no browser binary, missing system libs)
+            # are results.
             self.close()
             raise BrowserUnavailableError(
                 "could not start a headless Chromium: "
@@ -307,7 +332,7 @@ class PlaywrightDriver:
         try:
             return page.wait_for_selector(
                 selector, state="visible", timeout=self.timeout_ms)
-        except Exception:
+        except _driver_errors():
             return None
 
     def open_url(self, url: str) -> dict:
@@ -322,7 +347,7 @@ class PlaywrightDriver:
             text = page.inner_text("body")
         except BrowserUnavailableError as exc:
             return {"ok": False, "error": str(exc)}
-        except Exception as exc:  # noqa: BLE001 — nav failures are results
+        except _driver_errors() as exc:
             return {"ok": False, "error": f"could not open {url}: {exc}"}
         return {"ok": True, "url": page.url, "known_page": True,
                 "text": text}
@@ -341,9 +366,9 @@ class PlaywrightDriver:
             tag = element.evaluate("el => el.tagName.toLowerCase()")
             try:
                 value = element.input_value()
-            except Exception:  # noqa: BLE001 — not an input element
+            except _driver_errors():  # not an input element
                 value = ""
-        except Exception:  # noqa: BLE001 — detached element, etc.
+        except _driver_errors():  # detached element, etc.
             return None
         return {"selector": selector, "text": text, "value": value,
                 "tag": tag}
@@ -360,7 +385,7 @@ class PlaywrightDriver:
                     "error": f"no element matching {selector!r}"}
         try:
             element.click(timeout=self.timeout_ms)
-        except Exception as exc:  # noqa: BLE001 — click failures are results
+        except _driver_errors() as exc:
             return {"ok": False, "error": f"could not click {selector!r}: {exc}"}
         return {"ok": True, "selector": selector}
 
@@ -377,7 +402,7 @@ class PlaywrightDriver:
         try:
             element.fill(text, timeout=self.timeout_ms)
             value = element.input_value()
-        except Exception as exc:  # noqa: BLE001 — fill failures are results
+        except _driver_errors() as exc:
             return {"ok": False, "error": f"could not fill {selector!r}: {exc}"}
         return {"ok": True, "selector": selector, "value": value}
 
@@ -398,7 +423,7 @@ class PlaywrightDriver:
                         "error": f"no element matching {selector!r}"}
             return {"ok": True, "url": page.url,
                     "text": element.inner_text()}
-        except Exception as exc:  # noqa: BLE001 — read failures are results
+        except _driver_errors() as exc:
             return {"ok": False, "error": str(exc)}
 
     def current_url(self) -> str:
@@ -406,7 +431,7 @@ class PlaywrightDriver:
             return ""
         try:
             return self._page.url
-        except Exception:  # noqa: BLE001 — closed page, etc.
+        except _driver_errors():  # closed page, etc.
             return ""
 
     def close(self) -> dict:
@@ -419,7 +444,7 @@ class PlaywrightDriver:
                 continue
             try:
                 getattr(handle, method)()
-            except Exception:  # noqa: BLE001 — close must not raise
+            except _driver_errors():  # close must not raise
                 pass
         self._page = None
         self._browser = None

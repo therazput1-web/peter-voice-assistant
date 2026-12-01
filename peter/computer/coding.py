@@ -326,7 +326,8 @@ def create_html_page(title: str, body: str = "", filename: str | None = None,
     """
     try:
         from peter import coding as _coding
-    except Exception as exc:  # noqa: BLE001 - import failure is a result
+    except (ImportError, OSError, RuntimeError, AttributeError, ValueError) as exc:
+        # Import failure is a result.
         return {"ok": False,
                 "error": f"peter.coding is unavailable: {exc}"}
     return _coding.create_html_page(title, body=body, filename=filename,
@@ -344,7 +345,8 @@ def generate_pdf(title: str, lines: list[str] | None = None,
     """
     try:
         from peter import coding as _coding
-    except Exception as exc:  # noqa: BLE001 - import failure is a result
+    except (ImportError, OSError, RuntimeError, AttributeError, ValueError) as exc:
+        # Import failure is a result.
         return {"ok": False,
                 "error": f"peter.coding is unavailable: {exc}"}
     return _coding.generate_pdf(title, lines=lines, filename=filename)

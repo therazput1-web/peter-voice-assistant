@@ -17,7 +17,7 @@ def _answers(*values):
     return ask
 
 
-def test_wizard_writes_generic_profile(tmp_path):
+def test_wizard_writes_generic_profile(tmp_path) -> None:
     result = run_setup_wizard(
         input_fn=_answers("Alex", "hi", "Delhi", ""),
         print_fn=lambda _msg: None,
@@ -37,7 +37,7 @@ def test_wizard_writes_generic_profile(tmp_path):
     assert cfg.display_name == "Alex"
 
 
-def test_wizard_empty_name_stays_generic(tmp_path):
+def test_wizard_empty_name_stays_generic(tmp_path) -> None:
     result = run_setup_wizard(
         input_fn=_answers("", "", "", ""),
         print_fn=lambda _msg: None,
@@ -49,7 +49,7 @@ def test_wizard_empty_name_stays_generic(tmp_path):
     assert cfg.display_name == "friend"
 
 
-def test_wizard_rejects_unknown_language(tmp_path):
+def test_wizard_rejects_unknown_language(tmp_path) -> None:
     result = run_setup_wizard(
         input_fn=_answers("Alex", "xx", "", ""),
         print_fn=lambda _msg: None,
@@ -58,7 +58,7 @@ def test_wizard_rejects_unknown_language(tmp_path):
     assert result["config"]["language"] == "en-IN"
 
 
-def test_config_defaults_have_no_personal_data():
+def test_config_defaults_have_no_personal_data() -> None:
     cfg = Config.load("/nonexistent/missing.json")
     assert cfg.user_name == ""
     assert cfg.default_city == ""
@@ -66,7 +66,7 @@ def test_config_defaults_have_no_personal_data():
     assert cfg.assistant_name == "Peter"
 
 
-def test_profile_slug_and_listing(tmp_path, monkeypatch):
+def test_profile_slug_and_listing(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("PETER_PROFILES_DIR", str(tmp_path / "profiles"))
     assert slugify("Alex Sharma!") == "alex-sharma"
     assert slugify("") == "user"

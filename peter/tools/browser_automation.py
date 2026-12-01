@@ -51,7 +51,8 @@ def _reset_driver() -> None:
     if _DRIVER is not None:
         try:
             _DRIVER.close()
-        except Exception:  # noqa: BLE001 — close must not break the tool
+        except (OSError, RuntimeError, ValueError, AttributeError, TypeError):
+            # Close must not break the tool.
             pass
     _DRIVER = None
 

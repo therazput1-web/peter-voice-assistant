@@ -136,7 +136,7 @@ class BargeInController:
                     if reply_progress_fn is not None:
                         try:
                             progress = float(reply_progress_fn())
-                        except Exception:
+                        except Exception:  # noqa: BLE001 - DELIBERATE broad: the progress callback is injected; ANY callback failure reads as "no progress"
                             progress = 0.0
                     interruption = Interruption(
                         at_ms=(time.monotonic() - started) * 1000.0,

@@ -31,7 +31,7 @@ def intel(root):
     return FileIntelligence(str(root))
 
 
-def test_index_lists_files_with_metadata(intel):
+def test_index_lists_files_with_metadata(intel) -> None:
     index = intel.index_files()
     assert index["ok"] is True
     names = sorted(f["name"] for f in index["files"])
@@ -44,18 +44,18 @@ def test_index_lists_files_with_metadata(intel):
     assert photo["is_text"] is False
 
 
-def test_index_filters_by_extension(intel):
+def test_index_filters_by_extension(intel) -> None:
     index = intel.index_files(extensions=(".md",))
     assert [f["name"] for f in index["files"]] == ["alex-todo.md"]
 
 
-def test_index_of_missing_root_is_empty(tmp_path):
+def test_index_of_missing_root_is_empty(tmp_path) -> None:
     intel = FileIntelligence(str(tmp_path / "does-not-exist"))
     assert intel.index_files() == {
         "ok": True, "root": intel.root, "files": []}
 
 
-def test_search_files_by_name(intel):
+def test_search_files_by_name(intel) -> None:
     result = intel.search_files("shop")
     assert result["ok"] is True
     assert sorted(f["name"] for f in result["files"]) == [
@@ -63,7 +63,7 @@ def test_search_files_by_name(intel):
     assert intel.search_files("  ")["ok"] is False
 
 
-def test_content_search_finds_lines(intel):
+def test_content_search_finds_lines(intel) -> None:
     result = intel.content_search("milk")
     assert result["ok"] is True
     by_name = {f["relative"]: f for f in result["files"]}
@@ -76,7 +76,7 @@ def test_content_search_finds_lines(intel):
     assert intel.content_search("milk", max_results=0)["ok"] is False
 
 
-def test_summarize_text_and_binary_files(intel, root):
+def test_summarize_text_and_binary_files(intel, root) -> None:
     summary = intel.summarize_file(str(root / "notes" / "alex-todo.md"))
     assert summary["ok"] is True
     assert summary["lines"] == 3
@@ -91,7 +91,7 @@ def test_summarize_text_and_binary_files(intel, root):
     assert intel.summarize_file(str(root / "nope.txt"))["ok"] is False
 
 
-def test_find_duplicates_groups_identical_content(intel):
+def test_find_duplicates_groups_identical_content(intel) -> None:
     result = intel.find_duplicates()
     assert result["ok"] is True
     assert len(result["groups"]) == 1
@@ -101,7 +101,7 @@ def test_find_duplicates_groups_identical_content(intel):
     assert group["size_bytes"] == len("milk\neggs\nmilk\n")
 
 
-def test_paths_outside_root_are_refused(intel, tmp_path):
+def test_paths_outside_root_are_refused(intel, tmp_path) -> None:
     outside = tmp_path / "secret.txt"
     outside.write_text("do not read", encoding="utf-8")
     assert intel.summarize_file(str(outside))["ok"] is False
@@ -111,7 +111,7 @@ def test_paths_outside_root_are_refused(intel, tmp_path):
         sandbox.resolve(str(outside))
 
 
-def test_symlink_escape_is_refused(intel, tmp_path, root):
+def test_symlink_escape_is_refused(intel, tmp_path, root) -> None:
     secret = tmp_path / "secret.txt"
     secret.write_text("do not read", encoding="utf-8")
     link = root / "sneaky.txt"
@@ -119,7 +119,7 @@ def test_symlink_escape_is_refused(intel, tmp_path, root):
     assert intel.summarize_file(str(link))["ok"] is False
 
 
-def test_resolve_inside_rejects_traversal(intel):
+def test_resolve_inside_rejects_traversal(intel) -> None:
     sandbox = intel.sandbox
     with pytest.raises((PermissionError, ValueError)):
         sandbox.resolve_inside("../escape.txt")

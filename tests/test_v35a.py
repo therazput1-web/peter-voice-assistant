@@ -189,13 +189,13 @@ V35A_KEYS = [
 ]
 
 
-def test_v35a_strings_exist_in_all_languages():
+def test_v35a_strings_exist_in_all_languages() -> None:
     for key in V35A_KEYS:
         for lang in ("en", "hi", "bho"):
             assert key in STRINGS[lang], f"{key} missing in {lang}"
 
 
-def test_v35a_strings_placeholders_match():
+def test_v35a_strings_placeholders_match() -> None:
     import string
 
     for key in V35A_KEYS:
@@ -214,7 +214,7 @@ def test_v35a_strings_placeholders_match():
 # ------------------------------------------------------------- llm module
 
 
-def test_find_model_prefers_recommended(tmp_path):
+def test_find_model_prefers_recommended(tmp_path) -> None:
     model_dir = tmp_path / "models"
     model_dir.mkdir()
     (model_dir / "other-model.gguf").write_text("fake", encoding="utf-8")
@@ -223,14 +223,14 @@ def test_find_model_prefers_recommended(tmp_path):
     assert find_model(str(model_dir)).endswith(RECOMMENDED_MODEL["file"])
 
 
-def test_find_model_none_when_empty(tmp_path, monkeypatch):
+def test_find_model_none_when_empty(tmp_path, monkeypatch) -> None:
     # The real model is downloaded in this VM now, so "no model"
     # is simulated by pointing the model search at this empty dir.
     monkeypatch.setattr("peter.llm.MODEL_BASE", str(tmp_path))
     assert find_model(str(tmp_path)) is None
 
 
-def test_backend_available_false_without_llama_cpp():
+def test_backend_available_false_without_llama_cpp() -> None:
     # Only meaningful where llama_cpp is NOT installed. In this VM
     # it is installed now (v3.6.0 A1 built it for the real-LLM bench),
     # so the missing-backend path is covered by the injected-class
@@ -242,11 +242,11 @@ def test_backend_available_false_without_llama_cpp():
     assert backend_available() is False
 
 
-def test_backend_available_true_with_injected_class():
+def test_backend_available_true_with_injected_class() -> None:
     assert backend_available(llama_cls=_FakeLlama) is True
 
 
-def test_llm_unavailable_without_model(tmp_path, monkeypatch):
+def test_llm_unavailable_without_model(tmp_path, monkeypatch) -> None:
     # The real model is downloaded in this VM now, so "no model"
     # is simulated by pointing the model search at this empty dir.
     monkeypatch.setattr("peter.llm.MODEL_BASE", str(tmp_path))
@@ -257,7 +257,7 @@ def test_llm_unavailable_without_model(tmp_path, monkeypatch):
     assert llm.status()["available"] is False
 
 
-def test_llm_ask_with_fake_backend(tmp_path):
+def test_llm_ask_with_fake_backend(tmp_path) -> None:
     model = tmp_path / "tiny.gguf"
     model.write_text("fake", encoding="utf-8")
     llm = LocalLLM(model_path=str(model), llama_cls=_FakeLlama)
@@ -267,21 +267,21 @@ def test_llm_ask_with_fake_backend(tmp_path):
     assert llm.status()["model_name"] == "tiny.gguf"
 
 
-def test_llm_ask_returns_none_when_backend_fails(tmp_path):
+def test_llm_ask_returns_none_when_backend_fails(tmp_path) -> None:
     model = tmp_path / "tiny.gguf"
     model.write_text("fake", encoding="utf-8")
     llm = LocalLLM(model_path=str(model), llama_cls=_FailingLlama)
     assert llm.ask("hello") is None
 
 
-def test_llm_empty_prompt_asks_nothing(tmp_path):
+def test_llm_empty_prompt_asks_nothing(tmp_path) -> None:
     model = tmp_path / "tiny.gguf"
     model.write_text("fake", encoding="utf-8")
     llm = LocalLLM(model_path=str(model), llama_cls=_FakeLlama)
     assert llm.ask("   ") is None
 
 
-def test_llm_prompt_uses_chat_template(tmp_path):
+def test_llm_prompt_uses_chat_template(tmp_path) -> None:
     model = tmp_path / "tiny.gguf"
     model.write_text("fake", encoding="utf-8")
     llm = LocalLLM(model_path=str(model), llama_cls=_FakeLlama)
@@ -291,7 +291,7 @@ def test_llm_prompt_uses_chat_template(tmp_path):
     assert prompt.rstrip().endswith("<|im_start|>assistant")
 
 
-def test_llm_model_constants_are_real_downloads():
+def test_llm_model_constants_are_real_downloads() -> None:
     for model in (RECOMMENDED_MODEL, SMALL_MODEL):
         assert model["url"].startswith("https://huggingface.co/")
         assert model["file"].lower().endswith(".gguf")
@@ -302,7 +302,7 @@ def test_llm_model_constants_are_real_downloads():
     assert "0.5b" in SMALL_MODEL["file"].lower()
 
 
-def test_download_instructions_name_model_and_size():
+def test_download_instructions_name_model_and_size() -> None:
     text = download_instructions()
     assert RECOMMENDED_MODEL["url"] in text
     assert "~1.0 GB" in text
@@ -314,7 +314,7 @@ def test_download_instructions_name_model_and_size():
 # ------------------------------------------------------------- second brain
 
 
-def test_chunk_text_splits_long_text():
+def test_chunk_text_splits_long_text() -> None:
     long_text = "\n\n".join(f"Paragraph {i} " + ("word " * 100) for i in range(5))
     chunks = _chunk_text(long_text, "test.txt")
     assert len(chunks) >= 3
@@ -322,12 +322,12 @@ def test_chunk_text_splits_long_text():
     assert all(c["text"].strip() for c in chunks)
 
 
-def test_query_terms_drop_stopwords():
+def test_query_terms_drop_stopwords() -> None:
     assert _query_terms("mere notes me dbms kya hai") == ["dbms"]
     assert _query_terms("what is a primary key") == ["primary", "key"]
 
 
-def test_brain_build_indexes_files_notes_memory_quiz(brain_dir):
+def test_brain_build_indexes_files_notes_memory_quiz(brain_dir) -> None:
     brain, _files, _root = brain_dir
     stats = brain.build()
     assert stats["files"] >= 5  # 3 files dir + notes.txt + memory + quiz
@@ -336,7 +336,7 @@ def test_brain_build_indexes_files_notes_memory_quiz(brain_dir):
     assert brain.count() == stats["chunks"]
 
 
-def test_brain_pdf_skipped_without_reader(brain_dir):
+def test_brain_pdf_skipped_without_reader(brain_dir) -> None:
     # Only meaningful where no PDF reader is installed. In this VM
     # pypdf is installed now (v3.6.0 A11), so the fixture PDF is
     # read (and lands in scanned_pdf, since it is fake bytes with no
@@ -355,7 +355,7 @@ def test_brain_pdf_skipped_without_reader(brain_dir):
     assert stats["skipped_pdf_no_reader"] is True
 
 
-def test_brain_search_finds_relevant_chunk(brain_dir):
+def test_brain_search_finds_relevant_chunk(brain_dir) -> None:
     brain, _files, _root = brain_dir
     brain.build()
     hits = brain.search("what is a primary key?")
@@ -364,19 +364,19 @@ def test_brain_search_finds_relevant_chunk(brain_dir):
     assert hits[0]["source"] in ("dbms-notes.txt", "quiz/dbms")
 
 
-def test_brain_search_no_match_is_empty(brain_dir):
+def test_brain_search_no_match_is_empty(brain_dir) -> None:
     brain, _files, _root = brain_dir
     brain.build()
     assert brain.search("quantum entanglement zebras") == []
 
 
-def test_brain_search_stopwords_only_is_empty(brain_dir):
+def test_brain_search_stopwords_only_is_empty(brain_dir) -> None:
     brain, _files, _root = brain_dir
     brain.build()
     assert brain.search("kya hai") == []
 
 
-def test_brain_answer_extractive_quotes_sources(brain_dir):
+def test_brain_answer_extractive_quotes_sources(brain_dir) -> None:
     brain, _files, _root = brain_dir
     brain.build()
     answer, sources = brain.answer("second normal form kya hai")
@@ -386,7 +386,7 @@ def test_brain_answer_extractive_quotes_sources(brain_dir):
     assert all(isinstance(s, str) and s for s in sources)
 
 
-def test_brain_answer_with_llm_uses_llm(brain_dir):
+def test_brain_answer_with_llm_uses_llm(brain_dir) -> None:
     brain, _files, _root = brain_dir
     brain.build()
     fake = _FakeLLM(answer="LLM says: second normal form removes partial dependency.")
@@ -397,7 +397,7 @@ def test_brain_answer_with_llm_uses_llm(brain_dir):
     assert "second normal form" in fake.asked[0].lower()
 
 
-def test_brain_answer_llm_falls_back_to_extractive(brain_dir):
+def test_brain_answer_llm_falls_back_to_extractive(brain_dir) -> None:
     brain, _files, _root = brain_dir
     brain.build()
     fake = _FakeLLM(answer=None, available=True)
@@ -405,13 +405,13 @@ def test_brain_answer_llm_falls_back_to_extractive(brain_dir):
     assert answer is not None and "primary key" in answer.lower()
 
 
-def test_brain_answer_no_match(brain_dir):
+def test_brain_answer_no_match(brain_dir) -> None:
     brain, _files, _root = brain_dir
     brain.build()
     assert brain.answer("quantum entanglement zebras") == (None, [])
 
 
-def test_brain_rebuild_picks_up_new_file(brain_dir):
+def test_brain_rebuild_picks_up_new_file(brain_dir) -> None:
     brain, files_dir, _root = brain_dir
     brain.build()
     assert brain.search("photosynthesis") == []
@@ -424,7 +424,7 @@ def test_brain_rebuild_picks_up_new_file(brain_dir):
     assert hits and "photosynthesis" in hits[0]["text"].lower()
 
 
-def test_brain_never_indexes_private_info(brain_dir):
+def test_brain_never_indexes_private_info(brain_dir) -> None:
     brain, _files, _root = brain_dir
     brain.build()
     assert brain.search("9876543210") == []
@@ -433,14 +433,14 @@ def test_brain_never_indexes_private_info(brain_dir):
     assert answer is None
 
 
-def test_brain_memory_facts_are_searchable(brain_dir):
+def test_brain_memory_facts_are_searchable(brain_dir) -> None:
     brain, _files, _root = brain_dir
     brain.build()
     hits = brain.search("favourite colour")
     assert hits and "blue" in hits[0]["text"].lower()
 
 
-def test_brain_quiz_bank_is_searchable(brain_dir):
+def test_brain_quiz_bank_is_searchable(brain_dir) -> None:
     brain, _files, _root = brain_dir
     brain.build()
     hits = brain.search("what does DBMS stand for")
@@ -451,7 +451,7 @@ def test_brain_quiz_bank_is_searchable(brain_dir):
 # ------------------------------------------------------------- skills
 
 
-def test_second_brain_skill_routes(brain_dir):
+def test_second_brain_skill_routes(brain_dir) -> None:
     brain, _files, _root = brain_dir
     brain.build()
     for query in (
@@ -469,7 +469,7 @@ def test_second_brain_skill_routes(brain_dir):
     assert skills.find_handler("reindex my notes") is skills.rebuild_second_brain
 
 
-def test_second_brain_skill_answers_from_notes(brain_dir):
+def test_second_brain_skill_answers_from_notes(brain_dir) -> None:
     brain, _files, _root = brain_dir
     ctx = _Ctx(project_root=str(_root), brain=brain)
     skills.search_second_brain(ctx, "mere notes me dbms kya hai")
@@ -479,7 +479,7 @@ def test_second_brain_skill_answers_from_notes(brain_dir):
     assert "dbms-notes.txt" in joined or "quiz/dbms" in joined
 
 
-def test_second_brain_skill_with_llm(brain_dir):
+def test_second_brain_skill_with_llm(brain_dir) -> None:
     brain, _files, _root = brain_dir
     fake = _FakeLLM(answer="LLM: DBMS is Database Management System.")
     ctx = _Ctx(project_root=str(_root), brain=brain, llm=fake)
@@ -487,14 +487,14 @@ def test_second_brain_skill_with_llm(brain_dir):
     assert any("LLM: DBMS" in s for s in ctx.said)
 
 
-def test_second_brain_skill_empty_when_no_match(brain_dir):
+def test_second_brain_skill_empty_when_no_match(brain_dir) -> None:
     brain, _files, _root = brain_dir
     ctx = _Ctx(project_root=str(_root), brain=brain)
     skills.search_second_brain(ctx, "mere notes me quantum zebras kya hai")
     assert any("did not find" in s.lower() for s in ctx.said)
 
 
-def test_second_brain_skill_asks_when_no_topic(brain_dir):
+def test_second_brain_skill_asks_when_no_topic(brain_dir) -> None:
     brain, _files, _root = brain_dir
     ctx = _Ctx(project_root=str(_root), brain=brain, answers=["dbms"])
     skills.search_second_brain(ctx, "mere notes me")
@@ -502,7 +502,7 @@ def test_second_brain_skill_asks_when_no_topic(brain_dir):
     assert any("database management system" in s.lower() for s in ctx.said)
 
 
-def test_rebuild_skill_reports_counts(brain_dir, tmp_path):
+def test_rebuild_skill_reports_counts(brain_dir, tmp_path) -> None:
     brain, _files, _root = brain_dir
     ctx = _Ctx(project_root=str(_root), brain=brain)
     skills.rebuild_second_brain(ctx, "rebuild my notes")
@@ -540,7 +540,7 @@ def test_llm_on_with_model_says_on(monkeypatch):
     assert ctx.llm_enabled is True
 
 
-def test_llm_off_turns_it_off():
+def test_llm_off_turns_it_off() -> None:
     ctx = _Ctx()
     skills.llm_off(ctx, "llm off")
     assert ctx.llm_enabled is False
@@ -572,7 +572,7 @@ def _make_assistant(tmp_path, **overrides):
     return assistant
 
 
-def test_assistant_llm_is_none_without_model(tmp_path, monkeypatch):
+def test_assistant_llm_is_none_without_model(tmp_path, monkeypatch) -> None:
     # The real model is downloaded in this VM now, so "no model"
     # is simulated by pointing the model search at this empty dir.
     monkeypatch.setattr("peter.llm.MODEL_BASE", str(tmp_path))
@@ -581,12 +581,12 @@ def test_assistant_llm_is_none_without_model(tmp_path, monkeypatch):
     assert assistant.llm_enabled is True
 
 
-def test_assistant_llm_disabled_by_config(tmp_path):
+def test_assistant_llm_disabled_by_config(tmp_path) -> None:
     assistant = _make_assistant(tmp_path, llm_enabled=False)
     assert assistant.llm_enabled is False
 
 
-def test_assistant_llm_none_when_disabled_even_with_model(tmp_path):
+def test_assistant_llm_none_when_disabled_even_with_model(tmp_path) -> None:
     """llm() honours the off flag: the second-brain path asks for the
     LLM object directly, so a flag checked only in _ask_llm left
     notes questions running a ~30 s model inference with the LLM
@@ -595,7 +595,7 @@ def test_assistant_llm_none_when_disabled_even_with_model(tmp_path):
     assert assistant.llm() is None
 
 
-def test_ask_llm_speaks_labelled_answer(tmp_path, monkeypatch):
+def test_ask_llm_speaks_labelled_answer(tmp_path, monkeypatch) -> None:
     assistant = _make_assistant(tmp_path)
     fake = _FakeLLM(answer="The capital of France is Paris.")
     assistant._llm = fake
@@ -605,7 +605,7 @@ def test_ask_llm_speaks_labelled_answer(tmp_path, monkeypatch):
     assert said and said[0].startswith("From on-device AI: ")
 
 
-def test_ask_llm_skipped_when_off(tmp_path):
+def test_ask_llm_skipped_when_off(tmp_path) -> None:
     assistant = _make_assistant(tmp_path, llm_enabled=False)
     assistant._llm = _FakeLLM()
     said = []
@@ -614,7 +614,7 @@ def test_ask_llm_skipped_when_off(tmp_path):
     assert said == []
 
 
-def test_ask_llm_skipped_without_model(tmp_path, monkeypatch):
+def test_ask_llm_skipped_without_model(tmp_path, monkeypatch) -> None:
     # The real model is downloaded in this VM now, so "no model"
     # is simulated by pointing the model search at this empty dir.
     monkeypatch.setattr("peter.llm.MODEL_BASE", str(tmp_path))
@@ -625,7 +625,7 @@ def test_ask_llm_skipped_without_model(tmp_path, monkeypatch):
     assert said == []
 
 
-def test_ask_web_prefers_llm_over_gemini(tmp_path, monkeypatch):
+def test_ask_web_prefers_llm_over_gemini(tmp_path, monkeypatch) -> None:
     """DuckDuckGo fails -> LLM answers -> Gemini never reached."""
     assistant = _make_assistant(tmp_path)
     assistant._llm = _FakeLLM(answer="On-device answer.")
@@ -642,7 +642,7 @@ def test_ask_web_prefers_llm_over_gemini(tmp_path, monkeypatch):
     assert said == ["From on-device AI: On-device answer."]
 
 
-def test_ask_web_returns_false_with_no_llm_no_gemini(tmp_path, monkeypatch):
+def test_ask_web_returns_false_with_no_llm_no_gemini(tmp_path, monkeypatch) -> None:
     # The real model is downloaded in this VM now, so "no LLM"
     # is simulated by pointing the model search at this empty dir.
     monkeypatch.setattr("peter.llm.MODEL_BASE", str(tmp_path))
@@ -660,7 +660,7 @@ def test_ask_web_returns_false_with_no_llm_no_gemini(tmp_path, monkeypatch):
     assert said == []
 
 
-def test_handle_routes_notes_question_to_second_brain(tmp_path):
+def test_handle_routes_notes_question_to_second_brain(tmp_path) -> None:
     brain = SecondBrain(
         files_dir=str(tmp_path / "empty"),
         index_path=str(tmp_path / "sb.db"),
@@ -682,7 +682,7 @@ def test_handle_routes_notes_question_to_second_brain(tmp_path):
 # ------------------------------------------------------------- config / CLI
 
 
-def test_config_llm_defaults_on_and_env_off(monkeypatch):
+def test_config_llm_defaults_on_and_env_off(monkeypatch) -> None:
     config = Config.load(None)
     assert config.llm_enabled is True
     assert config.peter_files_dir == ""
@@ -693,20 +693,20 @@ def test_config_llm_defaults_on_and_env_off(monkeypatch):
     assert config.peter_files_dir == "/tmp/somewhere"
 
 
-def test_main_flags_llm_and_no_llm():
+def test_main_flags_llm_and_no_llm() -> None:
     parser = main_module.build_parser()
     assert parser.parse_args(["--llm"]).llm is True
     assert parser.parse_args(["--no-llm"]).no_llm is True
     assert parser.parse_args([]).no_llm is False
 
 
-def test_default_files_dir_is_home_peter_files():
+def test_default_files_dir_is_home_peter_files() -> None:
     assert DEFAULT_FILES_DIR == os.path.join(
         os.path.expanduser("~"), "peter-files"
     )
 
 
-def test_real_quiz_banks_index_cleanly():
+def test_real_quiz_banks_index_cleanly() -> None:
     brain = SecondBrain(
         files_dir=str(REPO_ROOT),
         index_path=":memory:",
@@ -767,13 +767,13 @@ class _AndroidFakeLLM(_FakeLLM):
         return {"model_name": "qwen2.5-1.5b-instruct-q4_k_m.gguf"}
 
 
-def test_android_strings_have_v35a_keys():
+def test_android_strings_have_v35a_keys() -> None:
     for key in V35A_KEYS:
         for lang in ("en", "hi", "bho"):
             assert key in ja.STRINGS[lang], f"{key} missing in {lang}"
 
 
-def test_android_strings_match_laptop_strings():
+def test_android_strings_match_laptop_strings() -> None:
     # Same keys, same placeholders — the two sides must not drift.
     import string
 
@@ -792,7 +792,7 @@ def test_android_strings_match_laptop_strings():
             assert phone_fields == laptop_fields, f"{key} in {lang}"
 
 
-def test_android_second_brain_routes():
+def test_android_second_brain_routes() -> None:
     assert ja.find_handler("mere notes me dbms kya hai") is ja.search_second_brain
     assert ja.find_handler("rebuild my notes") is ja.rebuild_second_brain
     assert ja.find_handler("rebuild notes") is ja.rebuild_second_brain
@@ -803,7 +803,7 @@ def test_android_second_brain_routes():
     assert ja.find_handler("llm status") is ja.llm_status
 
 
-def test_android_second_brain_skill_answers(brain_dir):
+def test_android_second_brain_skill_answers(brain_dir) -> None:
     brain, _files, _root = brain_dir
     ctx = _AndroidCtx(brain=brain)
     ja.search_second_brain(ctx, "mere notes me dbms kya hai")
@@ -812,27 +812,27 @@ def test_android_second_brain_skill_answers(brain_dir):
     assert "dbms-notes.txt" in joined or "quiz/dbms" in joined
 
 
-def test_android_second_brain_skill_empty(brain_dir):
+def test_android_second_brain_skill_empty(brain_dir) -> None:
     brain, _files, _root = brain_dir
     ctx = _AndroidCtx(brain=brain)
     ja.search_second_brain(ctx, "mere notes me quantum zebras kya hai")
     assert any("did not find" in s.lower() for s in ctx.said)
 
 
-def test_android_rebuild_skill(brain_dir):
+def test_android_rebuild_skill(brain_dir) -> None:
     brain, _files, _root = brain_dir
     ctx = _AndroidCtx(brain=brain)
     ja.rebuild_second_brain(ctx, "rebuild my notes")
     assert any("indexed" in s.lower() for s in ctx.said)
 
 
-def test_android_llm_on_without_model():
+def test_android_llm_on_without_model() -> None:
     ctx = _AndroidCtx(llm=None)
     ja.llm_on(ctx, "llm on")
     assert any("needs its model" in s for s in ctx.said)
 
 
-def test_android_llm_on_with_model():
+def test_android_llm_on_with_model() -> None:
     ctx = _AndroidCtx(llm=_AndroidFakeLLM())
     ctx.llm_enabled = False
     ja.llm_on(ctx, "llm on")
@@ -840,19 +840,19 @@ def test_android_llm_on_with_model():
     assert ctx.llm_enabled is True
 
 
-def test_android_llm_off():
+def test_android_llm_off() -> None:
     ctx = _AndroidCtx()
     ja.llm_off(ctx, "llm off")
     assert ctx.llm_enabled is False
 
 
-def test_android_llm_status_names_model():
+def test_android_llm_status_names_model() -> None:
     ctx = _AndroidCtx(llm=_AndroidFakeLLM())
     ja.llm_status(ctx, "llm status")
     assert any("qwen2.5-1.5b-instruct-q4_k_m.gguf" in s for s in ctx.said)
 
 
-def test_android_assistant_ask_llm(tmp_path, monkeypatch):
+def test_android_assistant_ask_llm(tmp_path, monkeypatch) -> None:
     assistant = ja.AndroidAssistant(text_mode=True, lang="en")
     assistant._llm = _FakeLLM(answer="Phone on-device answer.")
     said = []
@@ -861,7 +861,7 @@ def test_android_assistant_ask_llm(tmp_path, monkeypatch):
     assert said and said[0].startswith("From on-device AI: ")
 
 
-def test_android_ask_web_prefers_llm(tmp_path, monkeypatch):
+def test_android_ask_web_prefers_llm(tmp_path, monkeypatch) -> None:
     assistant = ja.AndroidAssistant(text_mode=True, lang="en")
     assistant._llm = _FakeLLM(answer="Phone on-device answer.")
     said = []
@@ -875,7 +875,7 @@ def test_android_ask_web_prefers_llm(tmp_path, monkeypatch):
     assert said == ["From on-device AI: Phone on-device answer."]
 
 
-def test_android_ask_web_no_llm_no_gemini(tmp_path, monkeypatch):
+def test_android_ask_web_no_llm_no_gemini(tmp_path, monkeypatch) -> None:
     # The real model is downloaded in this VM now, so "no LLM"
     # is simulated by pointing the model search at this empty dir.
     monkeypatch.setattr("peter.llm.MODEL_BASE", str(tmp_path))
@@ -891,14 +891,14 @@ def test_android_ask_web_no_llm_no_gemini(tmp_path, monkeypatch):
     assert said == []
 
 
-def test_android_parser_llm_flags():
+def test_android_parser_llm_flags() -> None:
     parser = ja.build_parser()
     assert parser.parse_args(["--llm"]).llm is True
     assert parser.parse_args(["--no-llm"]).no_llm is True
     assert parser.parse_args([]).no_llm is False
 
 
-def test_android_llm_imports_shared_module(tmp_path, monkeypatch):
+def test_android_llm_imports_shared_module(tmp_path, monkeypatch) -> None:
     """The phone reuses peter/llm.py from the repo root (whole-repo copy)."""
     # The real model is downloaded in this VM now, so "no model"
     # is simulated by pointing the model search at this empty dir;

@@ -298,7 +298,7 @@ def collaborate(query: str, agent_names: list[str], store=None, ctx=None) -> dic
             run = agent.handle(agent_query)
             reply = " ".join(run.replies) if run.replies else ""
             status = run.status
-        except Exception as exc:  # noqa: BLE001 — one agent's failure is recorded, chain continues
+        except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: a sub-agent's handle() runs arbitrary tool handlers; one agent's failure is recorded, chain continues
             reply = f"failed: {exc}"
             status = "failed"
         turns.append({"agent": name, "status": status, "reply": reply})

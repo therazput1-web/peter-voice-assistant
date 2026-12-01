@@ -1,4 +1,4 @@
-# Peter architecture (4.0.0, Phases 0–8)
+# Peter architecture (4.1.0, 1 Dec 2026)
 
 ## Big picture
 
@@ -8,7 +8,7 @@ voice / text ──> Assistant.handle() ──> Hinglish normalize (peter/hingli
       │                         arithmetic? ──> safe_calculate (peter/core.py)
       │                         taught memory? ──> answer_from_memory
       │                         reference? ──> peter/reference.py (recent state)
-      │                         confidence router ──> peter/tools/* (50 tools)
+      │                         confidence router ──> peter/tools/* (77 tools)
       │                         legacy keyword router ──> peter/skills.py
       │                         no match ──> DuckDuckGo ──> Brain ──> local LLM ──> Gemini (opt-in)
       │
@@ -23,7 +23,7 @@ voice / text ──> Assistant.handle() ──> Hinglish normalize (peter/hingli
 Three runtimes share one design:
 
 - **Windows laptop** — `main.py` + `peter/` package.
-- **Android (Termux)** — `android/peter_android.py` (9,843 lines) with the
+- **Android (Termux)** — `android/peter_android.py` (8,061 lines) with the
   extracted `android/pa_core/` modules. It imports nothing from `peter/`;
   the shared pieces are synced byte-identical by `scripts/sync_android_core.py`
   (`peter/core.py` + `peter/pin.py` → `android/pa_core/`), checked by
@@ -93,8 +93,8 @@ Full per-phase notes: `docs/phase3.md` … `docs/phase8.md`.
 | `scripts/profile_agent_loop.py` | cProfile hot-path profiler for the agent loop (Phase 8) |
 | `scripts/make_release.py` | SHA256SUMS + release notes from the CHANGELOG (Phase 7; verified end-to-end Phase 8) |
 
-Current counts (1 Dec 2026): **77 tools**, store schema **v4**, full suite **1,763 passed
-+ 9 skipped**. The tool registry is the single source of truth for what Peter can do;
+Current counts (1 Dec 2026): **77 tools**, store schema **v4**, full suite **2,339 passed
++ 9 skipped** (P6 close-out). The tool registry is the single source of truth for what Peter can do;
 this table is a map, not the registry.
 
 ## Data flow and privacy
@@ -130,6 +130,7 @@ this table is a map, not the registry.
 ## Tests
 
 ```
+tests/voice/      STT/TTS, VAD, barge-in, wake-word retrain, voice profiles
 tests/tools/      router, skills, features
 tests/llm/        gemini, eval, function calling, offline mode
 tests/memory/     knowledge, store, sync, profiles, wizard, privacy

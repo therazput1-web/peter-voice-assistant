@@ -34,6 +34,7 @@ a 15 s timeout, matching the Gmail discipline.
 from __future__ import annotations
 
 import datetime
+import http.client
 import http.server
 import json
 import logging
@@ -50,6 +51,7 @@ import webbrowser
 log = logging.getLogger(__name__)
 
 from .. import contacts as _contacts
+from ..errors import PeterError
 from .. import gmail as _gmail
 from ..features import load_json_file, save_json_file
 from ..profiles import profile_dir
@@ -110,8 +112,13 @@ DRIVE_SCOPES = (
 )
 
 
-class GoogleApiError(Exception):
-    """A Google API / OAuth endpoint answered with an error."""
+class GoogleApiError(PeterError):
+    """A Google API / OAuth endpoint answered with an error.
+
+    Joins the typed error contract (:mod:`peter.errors`); the
+    ``status`` attribute and every existing ``except GoogleApiError``
+    are unchanged.
+    """
 
     def __init__(self, message: str, status: int | None = None):
         super().__init__(message)
@@ -269,7 +276,7 @@ class GoogleOAuth:
             try:
                 detail = json.loads(exc.read().decode("utf-8")).get(
                     "error_description", "")
-            except Exception:
+            except (OSError, ValueError, AttributeError, TypeError):
                 pass
             raise GoogleApiError(
                 f"Google token endpoint failed ({exc.code})"
@@ -380,7 +387,7 @@ class GoogleOAuth:
         try:
             with self._urlopen(request, timeout=GOOGLE_HTTP_TIMEOUT_S):
                 pass
-        except Exception:
+        except (OSError, ValueError, AttributeError, TypeError, http.client.HTTPException):
             log.warning("Google token revoke failed.")
             return False
         finally:
@@ -549,7 +556,7 @@ def _urllib_json(
         try:
             payload = json.loads(exc.read().decode("utf-8"))
             detail = str(payload.get("error", {}).get("message", "") or payload)
-        except Exception:
+        except (OSError, ValueError, AttributeError, TypeError):
             pass
         raise GoogleApiError(
             f"Google API request failed ({exc.code})"

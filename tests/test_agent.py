@@ -29,7 +29,7 @@ def _tool(name, keywords, permissions=("read",), handler=None):
                 permissions=permissions, handler=handler or _default)
 
 
-def test_read_only_tool_executes():
+def test_read_only_tool_executes() -> None:
     ctx = FakeCtx()
     loop = AgentLoop(ctx=ctx, tools=[_tool("time", ("time",))],
                      auto_confirm=True)
@@ -41,7 +41,7 @@ def test_read_only_tool_executes():
     assert run.replies
 
 
-def test_write_tool_needs_confirmation_then_runs():
+def test_write_tool_needs_confirmation_then_runs() -> None:
     ctx = FakeCtx()
     loop = AgentLoop(ctx=ctx,
                      tools=[_tool("remember", ("remember",),
@@ -56,7 +56,7 @@ def test_write_tool_needs_confirmation_then_runs():
     assert ctx.said
 
 
-def test_compound_query_plans_two_steps():
+def test_compound_query_plans_two_steps() -> None:
     ctx = FakeCtx()
     loop = AgentLoop(ctx=ctx, tools=[
         _tool("time", ("time",)),
@@ -67,7 +67,7 @@ def test_compound_query_plans_two_steps():
     assert [s.tool for s in run.steps] == ["time", "joke"]
 
 
-def test_unknown_query_asks_for_clarification():
+def test_unknown_query_asks_for_clarification() -> None:
     ctx = FakeCtx()
     loop = AgentLoop(ctx=ctx, tools=[_tool("time", ("time",))],
                      auto_confirm=True)
@@ -77,7 +77,7 @@ def test_unknown_query_asks_for_clarification():
     assert run.steps == []
 
 
-def test_ambiguous_query_asks_which_one():
+def test_ambiguous_query_asks_which_one() -> None:
     ctx = FakeCtx()
     loop = AgentLoop(ctx=ctx, tools=[
         _tool("time", ("time",)),
@@ -88,7 +88,7 @@ def test_ambiguous_query_asks_which_one():
     assert "time" in run.clarification and "weather" in run.clarification
 
 
-def test_step_budget_exceeded():
+def test_step_budget_exceeded() -> None:
     ctx = FakeCtx()
     loop = AgentLoop(ctx=ctx, tools=[_tool("time", ("time",))],
                      auto_confirm=True)
@@ -96,7 +96,7 @@ def test_step_budget_exceeded():
     assert run.status == "budget_exceeded"
 
 
-def test_cancel_stops_before_next_step():
+def test_cancel_stops_before_next_step() -> None:
     ctx = FakeCtx()
     calls = []
 
@@ -128,7 +128,7 @@ def test_cancel_stops_before_next_step():
     assert len(run2.steps) == 1
 
 
-def test_step_timeout_is_recorded():
+def test_step_timeout_is_recorded() -> None:
     ctx = FakeCtx()
 
     def _hang(ctx, query):
@@ -142,7 +142,7 @@ def test_step_timeout_is_recorded():
     assert run.steps[0].status == "timeout"
 
 
-def test_failed_step_retries_then_clarifies():
+def test_failed_step_retries_then_clarifies() -> None:
     ctx = FakeCtx()
     attempts = []
 
@@ -158,7 +158,7 @@ def test_failed_step_retries_then_clarifies():
     assert run.steps[0].status == "failed"
 
 
-def test_error_reply_is_not_verified():
+def test_error_reply_is_not_verified() -> None:
     ctx = FakeCtx()
 
     def _sorry(ctx, query):
@@ -171,7 +171,7 @@ def test_error_reply_is_not_verified():
     assert run.steps[0].verified is False
 
 
-def test_reference_plans_call_step(tmp_path):
+def test_reference_plans_call_step(tmp_path) -> None:
     from peter.store import PeterStore
 
     store = PeterStore(str(tmp_path / "peter.db"))
@@ -197,7 +197,7 @@ def test_reference_plans_call_step(tmp_path):
     store.close()
 
 
-def test_hinglish_query_routes():
+def test_hinglish_query_routes() -> None:
     ctx = FakeCtx()
     loop = AgentLoop(ctx=ctx, tools=[_tool("time", ("time",))],
                      auto_confirm=True)
@@ -206,13 +206,13 @@ def test_hinglish_query_routes():
     assert run.steps[0].tool == "time"
 
 
-def test_empty_query_is_no_tool():
+def test_empty_query_is_no_tool() -> None:
     loop = AgentLoop(ctx=FakeCtx(), tools=[], auto_confirm=True)
     run = loop.run("   ")
     assert run.status == "no_tool"
 
 
-def test_trace_is_recorded(tmp_path):
+def test_trace_is_recorded(tmp_path) -> None:
     from peter.trace import TraceLogger
 
     trace_file = str(tmp_path / "traces.jsonl")

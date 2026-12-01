@@ -10,7 +10,7 @@ import threading
 from peter.store import PeterStore
 
 
-def test_store_usable_from_another_thread(tmp_path):
+def test_store_usable_from_another_thread(tmp_path) -> None:
     store = PeterStore(str(tmp_path / "peter.db"))
     store.add_memory("Alex likes tea", category="preferences")
     errors = []

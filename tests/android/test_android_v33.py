@@ -86,14 +86,14 @@ FAKE_CONTACTS = [
 # ------------------------------------------------------------- version
 
 
-def test_version_is_3_8_0():
+def test_version_is_3_8_0() -> None:
     assert ja.__version__ == "3.8.1"
 
 
 # ------------------------------------------------------------- strings: bho
 
 
-def test_android_strings_parity_bho():
+def test_android_strings_parity_bho() -> None:
     """Every reply key exists in Hindi, English and Bhojpuri alike."""
     placeholder = re.compile(r"\{([a-z_]+)\}")
     assert set(ja.STRINGS["hi"]) == set(ja.STRINGS["en"]) == set(ja.STRINGS["bho"])
@@ -105,21 +105,21 @@ def test_android_strings_parity_bho():
         assert not re.search(r"[\u0900-\u097F]", ja.STRINGS["bho"][key]), key
 
 
-def test_msg_bho_and_fallback():
+def test_msg_bho_and_fallback() -> None:
     assert "Hum Peter hain" in ja.msg("greeting", "bho", part="Suprabhat", name="Alex")
     assert "rupiya" in ja.msg("expense_saved", "bho", amount=100, note="chai")
     # Unknown language falls back to Hindi, the phone default.
     assert "समझ नहीं" in ja.msg("unknown", "xx")
 
 
-def test_greeting_bho_and_quotes():
+def test_greeting_bho_and_quotes() -> None:
     assert ja.greeting_for_hour(9, "bho") == "Suprabhat"
     assert ja.greeting_for_hour(19, "bho") == "Shubh sandhya"
     assert ja.random_quote("bho") in ja.BHOJPURI_QUOTES
     assert ja.recognition_languages("bho") == ("hi-IN", "en-IN")
 
 
-def test_load_lang_preference_bho(tmp_path, monkeypatch):
+def test_load_lang_preference_bho(tmp_path, monkeypatch) -> None:
     cfg = tmp_path / "peter_config.json"
     cfg.write_text(json.dumps({"lang": "bho"}))
     monkeypatch.setattr(ja, "PIN_CONFIG_PATH", str(cfg))
@@ -129,28 +129,28 @@ def test_load_lang_preference_bho(tmp_path, monkeypatch):
 # ------------------------------------------------------------- did-you-mean
 
 
-def test_suggest_typo_time():
+def test_suggest_typo_time() -> None:
     commands = [("time", "Tell the time"), ("weather", "Tell the weather")]
     assert ja.suggest_command("tine", commands) == "time"
 
 
-def test_suggest_typo_weather():
+def test_suggest_typo_weather() -> None:
     commands = [("time", "Tell the time"), ("weather", "Tell the weather")]
     assert ja.suggest_command("wether", commands) == "weather"
 
 
-def test_suggest_phrase_typo():
+def test_suggest_phrase_typo() -> None:
     commands = [("set a timer", "Set a timer"), ("time", "Tell the time")]
     assert ja.suggest_command("set a timr", commands) == "set a timer"
 
 
-def test_suggest_nothing_close():
+def test_suggest_nothing_close() -> None:
     commands = [("time", "Tell the time"), ("weather", "Tell the weather")]
     assert ja.suggest_command("xqzwkj", commands) is None
     assert ja.suggest_command("", commands) is None
 
 
-def test_assistant_suggests_instead_of_unknown(tmp_path, monkeypatch, capsys):
+def test_assistant_suggests_instead_of_unknown(tmp_path, monkeypatch, capsys) -> None:
     monkeypatch.setattr(ja, "HISTORY_PATH", str(tmp_path / "history.json"))
     monkeypatch.setattr(ja, "MEMORY_PATH", str(tmp_path / "memory.json"))
     assistant = ja.AndroidAssistant(text_mode=True, lang="en")
@@ -160,7 +160,7 @@ def test_assistant_suggests_instead_of_unknown(tmp_path, monkeypatch, capsys):
     assert "did not understand" not in out.lower()
 
 
-def test_assistant_unknown_when_nothing_close(tmp_path, monkeypatch, capsys):
+def test_assistant_unknown_when_nothing_close(tmp_path, monkeypatch, capsys) -> None:
     monkeypatch.setattr(ja, "HISTORY_PATH", str(tmp_path / "history.json"))
     monkeypatch.setattr(ja, "MEMORY_PATH", str(tmp_path / "memory.json"))
     assistant = ja.AndroidAssistant(text_mode=True, lang="en")
@@ -172,14 +172,14 @@ def test_assistant_unknown_when_nothing_close(tmp_path, monkeypatch, capsys):
 # ------------------------------------------------------------- contacts
 
 
-def test_parse_contact_call():
+def test_parse_contact_call() -> None:
     assert ja.parse_contact_call("call mom") == "mom"
     assert ja.parse_contact_call("mom ko call karo") == "mom"
     assert ja.parse_contact_call("call") is None
     assert ja.parse_contact_call("call 9876543210") is None
 
 
-def test_find_contacts_fuzzy(tmp_path):
+def test_find_contacts_fuzzy(tmp_path) -> None:
     path = tmp_path / "contacts.json"
     path.write_text(json.dumps(FAKE_CONTACTS))
     contacts = ja.load_contacts(str(path))
@@ -205,7 +205,7 @@ def _stub_dial(monkeypatch, seen):
     monkeypatch.setattr(ja, "run_cmd", fake_run_cmd)
 
 
-def test_call_contact_by_name_dials(tmp_path, monkeypatch):
+def test_call_contact_by_name_dials(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "CONTACTS_PATH", str(tmp_path / "contacts.json"))
     monkeypatch.setattr(ja, "load_termux_contacts", lambda: [])
     (tmp_path / "contacts.json").write_text(json.dumps(FAKE_CONTACTS))
@@ -218,7 +218,7 @@ def test_call_contact_by_name_dials(tmp_path, monkeypatch):
     assert any("dialler" in line.lower() for line in ctx.said)
 
 
-def test_call_contact_no_match(tmp_path, monkeypatch):
+def test_call_contact_no_match(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "CONTACTS_PATH", str(tmp_path / "contacts.json"))
     monkeypatch.setattr(ja, "load_termux_contacts", lambda: [])
     (tmp_path / "contacts.json").write_text(json.dumps(FAKE_CONTACTS))
@@ -227,7 +227,7 @@ def test_call_contact_no_match(tmp_path, monkeypatch):
     assert any("could not find" in line.lower() or "not find" in line.lower() for line in ctx.said)
 
 
-def test_call_contact_multiple_asks_which(tmp_path, monkeypatch):
+def test_call_contact_multiple_asks_which(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "CONTACTS_PATH", str(tmp_path / "contacts.json"))
     monkeypatch.setattr(ja, "load_termux_contacts", lambda: [])
     (tmp_path / "contacts.json").write_text(json.dumps([
@@ -239,7 +239,7 @@ def test_call_contact_multiple_asks_which(tmp_path, monkeypatch):
     assert any("more than one" in line.lower() for line in ctx.said)
 
 
-def test_call_contact_voice_gate_blocks(tmp_path, monkeypatch):
+def test_call_contact_voice_gate_blocks(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "CONTACTS_PATH", str(tmp_path / "contacts.json"))
     monkeypatch.setattr(ja, "load_termux_contacts", lambda: [])
     (tmp_path / "contacts.json").write_text(json.dumps(FAKE_CONTACTS))
@@ -250,7 +250,7 @@ def test_call_contact_voice_gate_blocks(tmp_path, monkeypatch):
     assert "args" not in seen  # dialler never opened
 
 
-def test_call_number_routes_name_and_number(monkeypatch):
+def test_call_number_routes_name_and_number(monkeypatch) -> None:
     seen = {}
     _stub_dial(monkeypatch, seen)
     ctx = FakeCtx()
@@ -270,7 +270,7 @@ def _inbox_json():
     ])
 
 
-def test_parse_sms_inbox_latest_unread():
+def test_parse_sms_inbox_latest_unread() -> None:
     messages = ja.parse_sms_inbox(_inbox_json())
     assert len(messages) == 2
     assert messages[0]["address"] == "+91 11111 11111"
@@ -280,7 +280,7 @@ def test_parse_sms_inbox_latest_unread():
     assert ja.parse_sms_inbox("not json") == []
 
 
-def test_read_sms_handler_keeps_body_private(monkeypatch):
+def test_read_sms_handler_keeps_body_private(monkeypatch) -> None:
     monkeypatch.setattr(ja, "run_cmd", lambda args, timeout=15: (True, _inbox_json()))
     ctx = FakeCtx()
     ja.read_sms(ctx, "read my messages")
@@ -292,7 +292,7 @@ def test_read_sms_handler_keeps_body_private(monkeypatch):
     assert any("11111" in line for line in ctx.said)  # sender is named
 
 
-def test_read_sms_none(monkeypatch):
+def test_read_sms_none(monkeypatch) -> None:
     monkeypatch.setattr(ja, "run_cmd", lambda args, timeout=15: (True, "[]"))
     ctx = FakeCtx()
     ja.read_sms(ctx, "read my messages")
@@ -315,13 +315,13 @@ def test_reply_sms_sends_to_last_sender(monkeypatch):
     assert any("sent" in line.lower() for line in ctx.said)
 
 
-def test_reply_sms_without_previous_message():
+def test_reply_sms_without_previous_message() -> None:
     ctx = FakeCtx()
     ja.reply_sms(ctx, "reply hello")
     assert any("read a message first" in line.lower() for line in ctx.said)
 
 
-def test_handle_never_logs_sms_text(tmp_path, monkeypatch):
+def test_handle_never_logs_sms_text(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "HISTORY_PATH", str(tmp_path / "history.json"))
     monkeypatch.setattr(ja, "MEMORY_PATH", str(tmp_path / "memory.json"))
     monkeypatch.setattr(ja, "run_cmd", lambda args, timeout=15: (True, ""))
@@ -335,13 +335,13 @@ def test_handle_never_logs_sms_text(tmp_path, monkeypatch):
 # ------------------------------------------------------------- expenses
 
 
-def test_parse_expense():
+def test_parse_expense() -> None:
     assert ja.parse_expense("kharcha 100 chai") == (100.0, "chai")
     assert ja.parse_expense("100 rupay kharcha likh lo") == (100.0, "")
     assert ja.parse_expense("aaj ka kharcha") is None
 
 
-def test_expense_add_today_month_summary(tmp_path, monkeypatch):
+def test_expense_add_today_month_summary(tmp_path, monkeypatch) -> None:
     path = tmp_path / "expenses.json"
     monkeypatch.setattr(ja, "EXPENSES_PATH", str(path))
     assert ja.add_expense(str(path), 100, "chai") is not None
@@ -354,7 +354,7 @@ def test_expense_add_today_month_summary(tmp_path, monkeypatch):
     assert summary["by_note"]["chai"] == 100.0
 
 
-def test_expense_handler_flow(tmp_path, monkeypatch):
+def test_expense_handler_flow(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "EXPENSES_PATH", str(tmp_path / "expenses.json"))
     ctx = FakeCtx()
     ja.expenses_handler(ctx, "kharcha 100 chai")
@@ -365,7 +365,7 @@ def test_expense_handler_flow(tmp_path, monkeypatch):
     assert any("chai" in line for line in ctx.said)
 
 
-def test_expense_delete_by_amount_and_voice_gate(tmp_path, monkeypatch):
+def test_expense_delete_by_amount_and_voice_gate(tmp_path, monkeypatch) -> None:
     path = tmp_path / "expenses.json"
     monkeypatch.setattr(ja, "EXPENSES_PATH", str(path))
     ja.add_expense(str(path), 100, "chai")
@@ -383,7 +383,7 @@ def test_expense_delete_by_amount_and_voice_gate(tmp_path, monkeypatch):
 # ------------------------------------------------------------- deadlines
 
 
-def test_parse_date():
+def test_parse_date() -> None:
     today = datetime.date(2026, 11, 30)
     assert ja.parse_date("10 december", today) == datetime.date(2026, 12, 10)
     assert ja.parse_date("10 dec", today) == datetime.date(2026, 12, 10)
@@ -394,7 +394,7 @@ def test_parse_date():
     assert ja.parse_date("no date here", today) is None
 
 
-def test_parse_deadline():
+def test_parse_deadline() -> None:
     assert ja.parse_deadline("assignment dbms 10 december yaad rakhna") == (
         "dbms",
         datetime.date(2026, 12, 10),
@@ -402,7 +402,7 @@ def test_parse_deadline():
     assert ja.parse_deadline("assignment dbms") is None
 
 
-def test_deadline_handlers(tmp_path, monkeypatch):
+def test_deadline_handlers(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "DEADLINES_PATH", str(tmp_path / "deadlines.json"))
     ctx = FakeCtx()
     ja.deadline_add(ctx, "assignment dbms 10 december yaad rakhna")
@@ -415,7 +415,7 @@ def test_deadline_handlers(tmp_path, monkeypatch):
     assert any("days" in line for line in ctx.said)
 
 
-def test_exam_countdown_none(tmp_path, monkeypatch):
+def test_exam_countdown_none(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "DEADLINES_PATH", str(tmp_path / "deadlines.json"))
     ctx = FakeCtx()
     ja.exam_countdown_handler(ctx, "exam countdown")
@@ -425,7 +425,7 @@ def test_exam_countdown_none(tmp_path, monkeypatch):
 # ------------------------------------------------------------- study mode
 
 
-def test_pomodoro_records_a_session(tmp_path):
+def test_pomodoro_records_a_session(tmp_path) -> None:
     path = str(tmp_path / "study.json")
     done = threading.Event()
     pomodoro = ja.Pomodoro(path, on_focus_done=done.set, focus_seconds=0.05, break_seconds=0.05)
@@ -435,7 +435,7 @@ def test_pomodoro_records_a_session(tmp_path):
     assert ja.pomodoros_today(path) == 1
 
 
-def test_study_handlers(tmp_path, monkeypatch):
+def test_study_handlers(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "STUDY_PATH", str(tmp_path / "study.json"))
     monkeypatch.setattr(ja, "run_cmd", lambda args, timeout=10: (True, ""))
     ctx = FakeCtx()
@@ -452,19 +452,19 @@ def test_study_handlers(tmp_path, monkeypatch):
 # ------------------------------------------------------------- Bhojpuri
 
 
-def test_translate_bhojpuri():
+def test_translate_bhojpuri() -> None:
     assert ja.translate_bhojpuri("ka ba") == "what is"
     assert ja.translate_bhojpuri("ka haal ba") == "hello"
     assert ja.translate_bhojpuri("samay ka ba") == "time what is"
     assert ja.translate_bhojpuri("kharcha 100 chai") == "expense 100 chai"
 
 
-def test_bhojpuri_time_and_date():
+def test_bhojpuri_time_and_date() -> None:
     assert ja.format_time_bhojpuri(datetime.datetime(2026, 11, 30, 17, 21)) == "shaam 5:21"
     assert ja.format_date_bhojpuri(datetime.datetime(2026, 11, 30)) == "Somvaar, 30 November 2026"
 
 
-def test_language_switch_handler():
+def test_language_switch_handler() -> None:
     ctx = FakeCtx()
     ja.switch_bhojpuri(ctx, "bhojpuri")
     assert ctx.lang == "bho"
@@ -474,7 +474,7 @@ def test_language_switch_handler():
     assert ctx.lang == "hi"
 
 
-def test_assistant_bhojpuri_mode(tmp_path, monkeypatch, capsys):
+def test_assistant_bhojpuri_mode(tmp_path, monkeypatch, capsys) -> None:
     monkeypatch.setattr(ja, "HISTORY_PATH", str(tmp_path / "history.json"))
     monkeypatch.setattr(ja, "MEMORY_PATH", str(tmp_path / "memory.json"))
     assistant = ja.AndroidAssistant(text_mode=True, lang="bho")
@@ -486,7 +486,7 @@ def test_assistant_bhojpuri_mode(tmp_path, monkeypatch, capsys):
 # ------------------------------------------------------------- hotword
 
 
-def test_hotword_find_model(tmp_path, monkeypatch):
+def test_hotword_find_model(tmp_path, monkeypatch) -> None:
     models_dir = tmp_path / "models"
     models_dir.mkdir()
     model = models_dir / "hey-peter.onnx"
@@ -496,7 +496,7 @@ def test_hotword_find_model(tmp_path, monkeypatch):
     assert ja.find_hotword_model(project_root="/nonexistent") == str(model)
 
 
-def test_hotword_detector_without_model(tmp_path, monkeypatch):
+def test_hotword_detector_without_model(tmp_path, monkeypatch) -> None:
     monkeypatch.delenv("PETER_HOTWORD_MODEL", raising=False)
     monkeypatch.delenv("PETER_HOTWORD_THRESHOLD", raising=False)
     monkeypatch.setattr(ja, "PETER_HOME", str(tmp_path))
@@ -506,7 +506,7 @@ def test_hotword_detector_without_model(tmp_path, monkeypatch):
     assert detector.is_wake_word(b"\x00\x00" * 16000) is False
 
 
-def test_hotword_b64_roundtrip():
+def test_hotword_b64_roundtrip() -> None:
     """The shipped .b64 decodes to the same bytes as the local binary."""
     b64_path = os.path.join(REPO_ROOT, "models", "hey-peter.onnx.b64")
     bin_path = os.path.join(REPO_ROOT, "models", "hey-peter.onnx")
@@ -522,7 +522,7 @@ def test_hotword_b64_roundtrip():
     assert len(decoded) > 100_000
 
 
-def test_hotword_real_model_scores_silence_low():
+def test_hotword_real_model_scores_silence_low() -> None:
     """The shipped model loads and scores silence far below threshold."""
     pytest.importorskip("openwakeword")
     model = os.path.join(REPO_ROOT, "models", "hey-peter.onnx")
@@ -539,7 +539,7 @@ def test_hotword_real_model_scores_silence_low():
 # ------------------------------------------------------------- Piper
 
 
-def test_piper_unavailable_without_model(tmp_path, monkeypatch):
+def test_piper_unavailable_without_model(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "PIPER_VOICE_DIR", str(tmp_path))
     monkeypatch.delenv("PETER_PIPER_VOICE", raising=False)
     speaker = ja.PiperSpeaker(lang="hi", project_root=str(tmp_path))
@@ -574,7 +574,7 @@ def test_piper_synthesize_wav_writes_chunks():
     assert wav.getnframes() == 6
 
 
-def test_piper_on_off_handlers(tmp_path, monkeypatch):
+def test_piper_on_off_handlers(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "PIPER_VOICE_DIR", str(tmp_path))
     monkeypatch.delenv("PETER_PIPER_VOICE", raising=False)
     ctx = FakeCtx()
@@ -588,7 +588,7 @@ def test_piper_on_off_handlers(tmp_path, monkeypatch):
 # ------------------------------------------------------------- dashboard
 
 
-def test_dashboard_renders_and_serves():
+def test_dashboard_renders_and_serves() -> None:
     data = {
         "version": "3.3.0",
         "language": "hi",
@@ -616,7 +616,7 @@ def test_dashboard_renders_and_serves():
         server.server_close()
 
 
-def test_start_web_dashboard():
+def test_start_web_dashboard() -> None:
     assistant = ja.AndroidAssistant(text_mode=True)
     url = assistant.start_web_dashboard()
     assert url.startswith("http://127.0.0.1:")
@@ -625,7 +625,7 @@ def test_start_web_dashboard():
     assistant._dashboard_server.server_close()
 
 
-def test_web_dashboard_handler():
+def test_web_dashboard_handler() -> None:
     ctx = FakeCtx()
     ja.web_dashboard(ctx, "dashboard on")
     assert any("127.0.0.1" in line for line in ctx.said)
@@ -634,14 +634,14 @@ def test_web_dashboard_handler():
 # ------------------------------------------------------------- voice check
 
 
-def test_fbank_shape():
+def test_fbank_shape() -> None:
     pcm = struct.pack("<16000h", *([1000] * 16000))
     feats = ja.compute_fbank(pcm)
     assert feats.shape[1] == 80
     assert feats.shape[0] > 0
 
 
-def test_cosine_similarity():
+def test_cosine_similarity() -> None:
     assert ja.cosine_similarity([1, 0, 0], [1, 0, 0]) == pytest.approx(1.0)
     assert ja.cosine_similarity([1, 0], [0, 1]) == pytest.approx(0.0)
 
@@ -655,7 +655,7 @@ def _stub_voiceprint(monkeypatch, vector):
     monkeypatch.setattr(ja, "Voiceprint", lambda *a, **k: ja.Voiceprint(embed_fn=embed_fn))
 
 
-def test_voiceprint_stub_enroll_and_verify():
+def test_voiceprint_stub_enroll_and_verify() -> None:
     same = [1.0] + [0.0] * 255
     other = [0.0, 1.0] + [0.0] * 254
     vp = ja.Voiceprint(embed_fn=lambda pcm: list(same))
@@ -668,13 +668,13 @@ def test_voiceprint_stub_enroll_and_verify():
     assert matched is False and score == pytest.approx(0.0)
 
 
-def test_check_speaker_allows_when_not_enrolled(tmp_path, monkeypatch):
+def test_check_speaker_allows_when_not_enrolled(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "VOICEPRINT_PATH", str(tmp_path / "voiceprint.json"))
     assistant = ja.AndroidAssistant(text_mode=True)
     assert assistant.check_speaker() is True
 
 
-def test_check_speaker_fails_closed_when_enrolled_no_model(tmp_path, monkeypatch, capsys):
+def test_check_speaker_fails_closed_when_enrolled_no_model(tmp_path, monkeypatch, capsys) -> None:
     path = tmp_path / "voiceprint.json"
     path.write_text(json.dumps({"embedding": [1.0] + [0.0] * 255, "samples": 3}))
     monkeypatch.setattr(ja, "VOICEPRINT_PATH", str(path))
@@ -686,7 +686,7 @@ def test_check_speaker_fails_closed_when_enrolled_no_model(tmp_path, monkeypatch
     assert "PIN" in out  # falls back to the PIN gate message
 
 
-def test_voice_enroll_needs_voice_mode():
+def test_voice_enroll_needs_voice_mode() -> None:
     ctx = FakeCtx()
     ctx.text_mode = True
     ja.voice_enroll(ctx, "learn my voice")
@@ -696,7 +696,7 @@ def test_voice_enroll_needs_voice_mode():
 # ------------------------------------------------------------- CLI flags
 
 
-def test_parser_v33_flags():
+def test_parser_v33_flags() -> None:
     args = ja.build_parser().parse_args(
         ["--lang", "bho", "--tts", "piper", "--dashboard"]
     )
@@ -712,7 +712,7 @@ def test_parser_v33_flags():
 # ------------------------------------------------------------- new files
 
 
-def test_boot_script():
+def test_boot_script() -> None:
     path = os.path.join(REPO_ROOT, "android", "boot", "peter-boot.sh")
     assert os.path.isfile(path)
     assert os.access(path, os.X_OK)
@@ -723,7 +723,7 @@ def test_boot_script():
     assert "rm ~/.termux/boot/peter-boot.sh" in text  # disable step
 
 
-def test_record_hotword_samples_script():
+def test_record_hotword_samples_script() -> None:
     path = os.path.join(
         REPO_ROOT, "android", "scripts", "record_hotword_samples.sh"
     )

@@ -50,7 +50,7 @@ def _unlocked_session(pin="1234", timeout_s=300):
 
 # -- agent loop ------------------------------------------------------
 
-def test_sensitive_tool_without_pin_session_is_refused():
+def test_sensitive_tool_without_pin_session_is_refused() -> None:
     ctx = FakeCtx()
     calls = []
     session = PinSession()  # never unlocked
@@ -64,7 +64,7 @@ def test_sensitive_tool_without_pin_session_is_refused():
     assert ctx.said == []
 
 
-def test_sensitive_tool_with_valid_session_proceeds():
+def test_sensitive_tool_with_valid_session_proceeds() -> None:
     ctx = FakeCtx()
     session = _unlocked_session()
     loop = AgentLoop(ctx=ctx, tools=[_sensitive_tool()],
@@ -75,7 +75,7 @@ def test_sensitive_tool_with_valid_session_proceeds():
     assert ctx.said
 
 
-def test_sensitive_tool_without_any_pin_configured_keeps_old_behaviour():
+def test_sensitive_tool_without_any_pin_configured_keeps_old_behaviour() -> None:
     # No session supplied = no PIN configured: the nonce
     # confirmation remains the gate, sensitive tools are not bricked
     # for users who never set a PIN.
@@ -86,7 +86,7 @@ def test_sensitive_tool_without_any_pin_configured_keeps_old_behaviour():
     assert run.status == "done"
 
 
-def test_pin_challenge_comes_after_confirmation_not_instead():
+def test_pin_challenge_comes_after_confirmation_not_instead() -> None:
     # NOTE: confirm_and_run resolves the tool from the global
     # registry by name, so this test uses the real "call" tool and
     # watches what it says instead of a fake handler.
@@ -113,7 +113,7 @@ def test_pin_challenge_comes_after_confirmation_not_instead():
     assert ctx.said
 
 
-def test_expired_pin_session_is_refused(monkeypatch):
+def test_expired_pin_session_is_refused(monkeypatch) -> None:
     ctx = FakeCtx()
     calls = []
     session = _unlocked_session()
@@ -132,7 +132,7 @@ def test_expired_pin_session_is_refused(monkeypatch):
     assert calls == []
 
 
-def test_write_only_tool_needs_no_pin_session():
+def test_write_only_tool_needs_no_pin_session() -> None:
     # PIN is for sensitive tools only; a write tool needs the nonce
     # confirmation, not a PIN.
     ctx = FakeCtx()
@@ -158,7 +158,7 @@ def _assistant(monkeypatch, tmp_path):
                      text_mode=True)
 
 
-def test_assistant_pin_session_inactive_until_pin_set(monkeypatch, tmp_path):
+def test_assistant_pin_session_inactive_until_pin_set(monkeypatch, tmp_path) -> None:
     assistant = _assistant(monkeypatch, tmp_path)
     assert assistant.pin_configured is False
     assert assistant.pin_session is None
@@ -166,7 +166,7 @@ def test_assistant_pin_session_inactive_until_pin_set(monkeypatch, tmp_path):
     assert assistant.unlock_pin("1234") is False
 
 
-def test_assistant_set_and_unlock_pin(monkeypatch, tmp_path):
+def test_assistant_set_and_unlock_pin(monkeypatch, tmp_path) -> None:
     assistant = _assistant(monkeypatch, tmp_path)
     assistant.set_pin("1234")
     assert assistant.pin_configured is True
@@ -181,7 +181,7 @@ def test_assistant_set_and_unlock_pin(monkeypatch, tmp_path):
 
 
 def test_assistant_refuses_sensitive_tool_while_pin_locked(
-        monkeypatch, tmp_path, capsys):
+        monkeypatch, tmp_path, capsys) -> None:
     assistant = _assistant(monkeypatch, tmp_path)
     assistant.set_pin("1234")
     assistant.handle("call Alex")
@@ -192,7 +192,7 @@ def test_assistant_refuses_sensitive_tool_while_pin_locked(
 
 
 def test_assistant_runs_sensitive_tool_once_pin_unlocked(
-        monkeypatch, tmp_path, capsys):
+        monkeypatch, tmp_path, capsys) -> None:
     assistant = _assistant(monkeypatch, tmp_path)
     assistant.set_pin("1234")
     assert assistant.unlock_pin("1234")
@@ -204,7 +204,7 @@ def test_assistant_runs_sensitive_tool_once_pin_unlocked(
 
 
 def test_assistant_voice_path_reports_pin_challenge(
-        monkeypatch, tmp_path):
+        monkeypatch, tmp_path) -> None:
     assistant = _assistant(monkeypatch, tmp_path)
     assistant.set_pin("1234")
     reply = assistant._answer_via_agent("call Alex")

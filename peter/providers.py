@@ -193,7 +193,7 @@ class ProviderRouter:
                 if self.rate_limits is not None:
                     self.rate_limits.record_success(provider.name)
                 return answer
-            except Exception as exc:  # noqa: BLE001 — any provider
+            except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: providers are pluggable; ANY provider failure must trigger retry/fallback, not crash the turn
                 # failure must trigger retry/fallback, not crash the turn.
                 last_error = exc
                 if self.rate_limits is not None and _is_rate_limit(exc):
@@ -220,7 +220,7 @@ class ProviderRouter:
                 self.breaker.record_success()
                 self.last_provider = getattr(self.primary, "name", "primary")
                 return answer
-            except Exception:
+            except Exception:  # noqa: BLE001 - DELIBERATE broad: providers are pluggable; ANY primary failure records a breaker failure and tries the secondary
                 self.breaker.record_failure()
         if self.secondary is not None:
             answer = self._ask_once(self.secondary, prompt)

@@ -13,7 +13,7 @@ def _store(tmp_path):
     return PeterStore(str(tmp_path / "peter.db"))
 
 
-def test_submit_and_list_feedback(tmp_path):
+def test_submit_and_list_feedback(tmp_path) -> None:
     store = _store(tmp_path)
     row = submit_feedback(store, "The timer voice is too quiet", "bug")
     assert row["id"] == 1
@@ -25,7 +25,7 @@ def test_submit_and_list_feedback(tmp_path):
     store.close()
 
 
-def test_submit_feedback_rejects_empty_and_bad_category(tmp_path):
+def test_submit_feedback_rejects_empty_and_bad_category(tmp_path) -> None:
     store = _store(tmp_path)
     with pytest.raises(ValueError):
         submit_feedback(store, "   ")
@@ -35,7 +35,7 @@ def test_submit_feedback_rejects_empty_and_bad_category(tmp_path):
     store.close()
 
 
-def test_feedback_status_flow_and_summary(tmp_path):
+def test_feedback_status_flow_and_summary(tmp_path) -> None:
     store = _store(tmp_path)
     first = submit_feedback(store, "bug one", "bug")
     submit_feedback(store, "nice work", "praise")
@@ -52,13 +52,13 @@ def test_feedback_status_flow_and_summary(tmp_path):
     store.close()
 
 
-def test_feedback_summary_empty_is_honest_zero(tmp_path):
+def test_feedback_summary_empty_is_honest_zero(tmp_path) -> None:
     store = _store(tmp_path)
     assert feedback_summary(store)["total"] == 0
     store.close()
 
 
-def test_seed_failures_is_recorded_list_only_and_idempotent(tmp_path):
+def test_seed_failures_is_recorded_list_only_and_idempotent(tmp_path) -> None:
     store = _store(tmp_path)
     first = seed_failures(store)
     assert first["inserted"] == len(KNOWN_FAILURES)
@@ -78,7 +78,7 @@ def test_seed_failures_is_recorded_list_only_and_idempotent(tmp_path):
     store.close()
 
 
-def test_record_failure_and_fix(tmp_path):
+def test_record_failure_and_fix(tmp_path) -> None:
     store = _store(tmp_path)
     seed_failures(store)
     row = record_failure(store, "Dashboard 500 on empty trace",

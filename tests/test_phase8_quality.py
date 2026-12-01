@@ -8,7 +8,7 @@ from peter.store import PeterStore
 from peter.trace import TraceLogger
 
 
-def test_scan_file_finds_secret_pattern(tmp_path):
+def test_scan_file_finds_secret_pattern(tmp_path) -> None:
     target = tmp_path / "leak.py"
     target.write_text('password = "hunter22"\nprint("hi")\n')
     result = scan_file(str(target))
@@ -19,14 +19,14 @@ def test_scan_file_finds_secret_pattern(tmp_path):
     assert result["note"] == NOT_ANTIVIRUS_NOTE
 
 
-def test_scan_file_flags_piped_remote_script(tmp_path):
+def test_scan_file_flags_piped_remote_script(tmp_path) -> None:
     target = tmp_path / "setup.sh"
     target.write_text("curl https://example.invalid/x.sh | sh\n")
     result = scan_file(str(target))
     assert any(f["kind"] == "suspicious-string" for f in result["findings"])
 
 
-def test_scan_file_clean_and_missing(tmp_path):
+def test_scan_file_clean_and_missing(tmp_path) -> None:
     target = tmp_path / "clean.txt"
     target.write_text("hello world\n")
     result = scan_file(str(target))
@@ -39,7 +39,7 @@ def test_scan_file_clean_and_missing(tmp_path):
     assert directory["ok"] is False
 
 
-def test_scan_path_directory(tmp_path):
+def test_scan_path_directory(tmp_path) -> None:
     (tmp_path / "a.txt").write_text("hello\n")
     (tmp_path / "b.py").write_text('password = "hunter22"\n')
     result = scan_path(str(tmp_path))
@@ -49,14 +49,14 @@ def test_scan_path_directory(tmp_path):
     assert scan_path(str(tmp_path / "missing"))["ok"] is False
 
 
-def test_quality_hindi_refusal_counts_as_refusal():
+def test_quality_hindi_refusal_counts_as_refusal() -> None:
     hindi = evaluate_reply({"id": "t3", "mode": "fallback",
                             "passed": True, "reply": "Mujhe nahi pata."})
     assert hindi["refusal_correct"] is True
     assert hindi["confident_but_wrong"] is False
 
 
-def test_quality_evaluate_reply():
+def test_quality_evaluate_reply() -> None:
     good = evaluate_reply({"id": "b1", "category": "time_date",
                            "mode": "contains", "passed": True,
                            "reply": "The time is 4:45 PM."})
@@ -81,7 +81,7 @@ def test_quality_evaluate_reply():
     assert empty["confident_but_wrong"] is False
 
 
-def test_quality_evaluate_report():
+def test_quality_evaluate_report() -> None:
     entries = [
         {"id": "a", "category": "time_date", "mode": "contains",
          "passed": True, "reply": "It is 4:45 PM."},
@@ -101,7 +101,7 @@ def test_quality_evaluate_report():
     assert report["empty_replies"] == 0
 
 
-def test_success_rate_from_agent_runs():
+def test_success_rate_from_agent_runs() -> None:
     entries = [
         {"agent_run": True, "status": "done"},
         {"agent_run": True, "status": "done"},
@@ -119,14 +119,14 @@ def test_success_rate_from_agent_runs():
     assert summarize(entries)["success"]["rate"] == 0.5
 
 
-def test_success_rate_empty_is_honest_none():
+def test_success_rate_empty_is_honest_none() -> None:
     result = success_rate([{"query": "hi"}])
     assert result["agent_runs"] == 0
     assert result["rate"] is None
     assert result["note"] is not None
 
 
-def test_trace_redacts_pin_and_otp(tmp_path):
+def test_trace_redacts_pin_and_otp(tmp_path) -> None:
     path = str(tmp_path / "traces.jsonl")
     logger = TraceLogger(path)
     logger.record({"query": "my pin is 1234", "route": {"tool": "time"}})
@@ -144,7 +144,7 @@ def test_trace_redacts_pin_and_otp(tmp_path):
     assert "5555" not in logger.read_all()[-1]["args"]["note"]
 
 
-def test_store_schema_v4_has_beta_tables(tmp_path):
+def test_store_schema_v4_has_beta_tables(tmp_path) -> None:
     store = PeterStore(str(tmp_path / "peter.db"))
     assert store.meta_get("schema_version") == "4"
     tables = {row[0] for row in store.conn.execute(

@@ -28,7 +28,7 @@ _CREDIT_SMS = "Rs.1000.00 credited to A/c XX1234 on 01-Dec-26. Avl Bal Rs.6000.0
 _OTP_SMS = "Your OTP is 482910. Do not share it with anyone."
 
 
-def test_callsite_disabled_keeps_debit_pending(tmp_path):
+def test_callsite_disabled_keeps_debit_pending(tmp_path) -> None:
     result = _autopilot.process_incoming_sms(
         "HDFCBK", _BANK_SMS, "2026-12-01",
         expenses_path=_expenses(tmp_path),
@@ -38,7 +38,7 @@ def test_callsite_disabled_keeps_debit_pending(tmp_path):
     assert result["entry"] is None
 
 
-def test_callsite_enabled_applies_debit(tmp_path):
+def test_callsite_enabled_applies_debit(tmp_path) -> None:
     result = _autopilot.process_incoming_sms(
         "HDFCBK", _BANK_SMS, "2026-12-01",
         expenses_path=_expenses(tmp_path),
@@ -49,7 +49,7 @@ def test_callsite_enabled_applies_debit(tmp_path):
     assert result["entry"]["amount"] == 250.0
 
 
-def test_callsite_never_applies_credits(tmp_path):
+def test_callsite_never_applies_credits(tmp_path) -> None:
     result = _autopilot.process_incoming_sms(
         "HDFCBK", _CREDIT_SMS, "2026-12-01",
         expenses_path=_expenses(tmp_path),
@@ -58,7 +58,7 @@ def test_callsite_never_applies_credits(tmp_path):
     assert result["entry"] is None
 
 
-def test_callsite_otp_never_reaches_autopilot(tmp_path):
+def test_callsite_otp_never_reaches_autopilot(tmp_path) -> None:
     result = _autopilot.process_incoming_sms(
         "HDFCBK", _OTP_SMS, "2026-12-01",
         expenses_path=_expenses(tmp_path),
@@ -67,7 +67,7 @@ def test_callsite_otp_never_reaches_autopilot(tmp_path):
     assert result["pending"] is None
 
 
-def test_callsite_personal_message_ignored(tmp_path):
+def test_callsite_personal_message_ignored(tmp_path) -> None:
     result = _autopilot.process_incoming_sms(
         "Mom", "Call me when you are free", "2026-12-01",
         expenses_path=_expenses(tmp_path),
@@ -75,7 +75,7 @@ def test_callsite_personal_message_ignored(tmp_path):
     assert result["status"] == "not-a-bank-sms"
 
 
-def test_callsite_missing_flag_file_means_disabled(tmp_path):
+def test_callsite_missing_flag_file_means_disabled(tmp_path) -> None:
     result = _autopilot.process_incoming_sms(
         "HDFCBK", _BANK_SMS, "2026-12-01",
         expenses_path=_expenses(tmp_path),

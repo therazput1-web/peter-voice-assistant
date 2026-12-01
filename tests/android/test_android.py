@@ -15,14 +15,14 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "android"
 import peter_android as ja
 
 
-def test_safe_calculate():
+def test_safe_calculate() -> None:
     assert ja.safe_calculate("45 * 12") == 540
     assert ja.safe_calculate("(10 + 5) / 3") == 5.0
     with pytest.raises(ValueError):
         ja.safe_calculate("__import__('os').system('x')")
 
 
-def test_extract_topic():
+def test_extract_topic() -> None:
     assert ja.extract_topic("play arijit singh", "play") == "arijit singh"
     assert (
         ja.extract_topic("weather in delhi", "weather in", "weather", "of")
@@ -30,7 +30,7 @@ def test_extract_topic():
     )
 
 
-def test_parse_reminder():
+def test_parse_reminder() -> None:
     assert ja.parse_reminder("remind me in 5 minutes to call mom") == (5, "call mom")
     assert ja.parse_reminder("remind me in 2 hours to study") == (120, "study")
     assert ja.parse_reminder("remind me in ten minutes to drink water") == (
@@ -40,18 +40,18 @@ def test_parse_reminder():
     assert ja.parse_reminder("what is the time") is None
 
 
-def test_parse_phone_number():
+def test_parse_phone_number() -> None:
     assert ja.parse_phone_number("call 9876543210") == "9876543210"
     assert ja.parse_phone_number("call mom") == ""
 
 
-def test_find_handler_routes():
+def test_find_handler_routes() -> None:
     assert ja.find_handler("what is the time") is ja.tell_time
     assert ja.find_handler("remind me in 5 minutes to call mom") is ja.remind
     assert ja.find_handler("blablabla nothing") is None
 
 
-def test_all_commands_have_descriptions():
+def test_all_commands_have_descriptions() -> None:
     for entry in ja.COMMANDS:
         assert entry["description"], entry["keywords"]
 
@@ -127,7 +127,7 @@ ALEX_KNOWLEDGE = {
 }
 
 
-def test_knowledge_loader_prefers_profile(tmp_path, monkeypatch):
+def test_knowledge_loader_prefers_profile(tmp_path, monkeypatch) -> None:
     profile = tmp_path / "profile"
     profile.mkdir()
     with open(profile / "knowledge.json", "w", encoding="utf-8") as f:
@@ -137,7 +137,7 @@ def test_knowledge_loader_prefers_profile(tmp_path, monkeypatch):
     assert ja.load_knowledge()["college"] == "Example University"
 
 
-def test_knowledge_loader_falls_back_to_example(monkeypatch):
+def test_knowledge_loader_falls_back_to_example(monkeypatch) -> None:
     monkeypatch.setattr(ja, "PROFILE_DIR", "/nonexistent/profile-dir")
     monkeypatch.setattr(ja, "KNOWLEDGE_PATH", "/nonexistent/knowledge.json")
     knowledge = ja.load_knowledge()
@@ -145,7 +145,7 @@ def test_knowledge_loader_falls_back_to_example(monkeypatch):
     assert knowledge["college"] == "Your College"
 
 
-def test_knowledge_file_has_no_sensitive_data():
+def test_knowledge_file_has_no_sensitive_data() -> None:
     path = os.path.join(REPO_ROOT, "knowledge.example.json")
     with open(path, encoding="utf-8") as f:
         text = f.read()
@@ -161,7 +161,7 @@ def test_knowledge_file_has_no_sensitive_data():
     ), "email address in knowledge.example.json"
 
 
-def test_answer_about_user_android():
+def test_answer_about_user_android() -> None:
     assert "Alex Sharma" in ja.answer_about_user("mera naam kya hai", ALEX_KNOWLEDGE)
     assert "Example University" in ja.answer_about_user(
         "main kahan padhta hoon", ALEX_KNOWLEDGE
@@ -170,7 +170,7 @@ def test_answer_about_user_android():
     assert ja.load_knowledge_file("/nonexistent/path.json") == {}
 
 
-def test_about_user_handler_uses_loaded_knowledge():
+def test_about_user_handler_uses_loaded_knowledge() -> None:
     ctx = FakeCtx(knowledge=dict(ALEX_KNOWLEDGE))
     ja.about_user(ctx, "mera naam kya hai")
     assert any("Alex Sharma" in line for line in ctx.said)
@@ -178,19 +178,19 @@ def test_about_user_handler_uses_loaded_knowledge():
 
 # --- link safety ------------------------------------------------------------
 
-def test_link_check_safe_url():
+def test_link_check_safe_url() -> None:
     verdict, reasons = ja.check_link("https://www.google.com")
     assert verdict == "SAFE"
     assert reasons == []
 
 
-def test_link_check_fake_lottery_otp_link_is_khatra():
+def test_link_check_fake_lottery_otp_link_is_khatra() -> None:
     verdict, reasons = ja.check_link("http://bit.ly/win-lottery-otp-verify-now")
     assert verdict == "KHATRA"
     assert len(reasons) >= 3
 
 
-def test_link_check_handler_says_verdict():
+def test_link_check_handler_says_verdict() -> None:
     ctx = FakeCtx()
     ja.check_link_command(ctx, "check this link https://www.google.com")
     assert any("SAFE" in line for line in ctx.said)
@@ -198,7 +198,7 @@ def test_link_check_handler_says_verdict():
 
 # --- password strength ------------------------------------------------------
 
-def test_password_strength_ratings():
+def test_password_strength_ratings() -> None:
     score, label, _ = ja.password_strength("12345")
     assert label == "Weak" and score <= 1
     _, label, _ = ja.password_strength("AlexSharma2026")
@@ -207,7 +207,7 @@ def test_password_strength_ratings():
     assert label == "Strong" and score >= 4 and tips == []
 
 
-def test_password_check_never_echoes_password():
+def test_password_check_never_echoes_password() -> None:
     ctx = FakeCtx()
     ja.password_check(ctx, "check my password strength hunter2")
     joined = " ".join(ctx.said)
@@ -218,14 +218,14 @@ def test_password_check_never_echoes_password():
 
 # --- PIN lock ---------------------------------------------------------------
 
-def test_pin_hash_and_verify():
+def test_pin_hash_and_verify() -> None:
     expected = hashlib.sha256(b"1234").hexdigest()
     assert ja.verify_pin("1234", expected)
     assert not ja.verify_pin("0000", expected)
     assert not ja.verify_pin("1234", "")
 
 
-def test_load_pin_hash_from_config(tmp_path, monkeypatch):
+def test_load_pin_hash_from_config(tmp_path, monkeypatch) -> None:
     cfg = tmp_path / "peter_config.json"
     cfg.write_text(json.dumps({"pin_sha256": "abc123"}))
     monkeypatch.setattr(ja, "PIN_CONFIG_PATH", str(cfg))
@@ -234,7 +234,7 @@ def test_load_pin_hash_from_config(tmp_path, monkeypatch):
     assert ja.load_pin_hash() == ""
 
 
-def test_pin_gate_blocks_call_when_locked():
+def test_pin_gate_blocks_call_when_locked() -> None:
     ctx = FakeCtx(pin_ok=False)
     ja.call_number(ctx, "call 9876543210")
     assert ctx.said == []
@@ -248,7 +248,7 @@ def _make_apk(path, manifest_text=None):
             zf.writestr("AndroidManifest.xml", manifest_text)
 
 
-def test_malware_scan_flags_dangerous_combo(tmp_path):
+def test_malware_scan_flags_dangerous_combo(tmp_path) -> None:
     apk = tmp_path / "evil.apk"
     _make_apk(
         apk,
@@ -262,7 +262,7 @@ def test_malware_scan_flags_dangerous_combo(tmp_path):
     assert any("SMS-fraud" in r for r in reasons)
 
 
-def test_malware_scan_flags_fake_system_package(tmp_path):
+def test_malware_scan_flags_fake_system_package(tmp_path) -> None:
     apk = tmp_path / "fake.apk"
     _make_apk(apk, "com.systemupdate.fake\nandroid.permission.INTERNET\n")
     verdict, package, reasons = ja.scan_apk_file(str(apk))
@@ -271,7 +271,7 @@ def test_malware_scan_flags_fake_system_package(tmp_path):
     assert any("fake system app" in r for r in reasons)
 
 
-def test_malware_scan_flags_space_separated_manifest(tmp_path):
+def test_malware_scan_flags_space_separated_manifest(tmp_path) -> None:
     """Regression: permissions/package embedded in one long printable run
     (spaces/quotes instead of newlines) must still be found."""
     apk = tmp_path / "evil2.apk"
@@ -288,7 +288,7 @@ def test_malware_scan_flags_space_separated_manifest(tmp_path):
     assert any("fake system app" in r for r in reasons)
 
 
-def test_malware_scan_passes_clean_apk(tmp_path):
+def test_malware_scan_passes_clean_apk(tmp_path) -> None:
     apk = tmp_path / "clean.apk"
     _make_apk(apk, "com.clean.app\nandroid.permission.INTERNET\n")
     verdict, package, reasons = ja.scan_apk_file(str(apk))
@@ -296,7 +296,7 @@ def test_malware_scan_passes_clean_apk(tmp_path):
     assert reasons == []
 
 
-def test_malware_scan_folder_and_missing_manifest(tmp_path):
+def test_malware_scan_folder_and_missing_manifest(tmp_path) -> None:
     _make_apk(tmp_path / "a.apk", "com.clean.app\nandroid.permission.INTERNET\n")
     _make_apk(tmp_path / "b.apk", None)
     results = ja.scan_apks_in_folder(str(tmp_path))
@@ -306,7 +306,7 @@ def test_malware_scan_folder_and_missing_manifest(tmp_path):
     assert by_name["b.apk"] == "SUSPICIOUS"
 
 
-def test_malware_scan_handler_reports(tmp_path):
+def test_malware_scan_handler_reports(tmp_path) -> None:
     _make_apk(tmp_path / "evil.apk", "com.evil.app\nandroid.permission.SEND_SMS\nandroid.permission.READ_SMS\n")
     ctx = FakeCtx()
     ja.malware_scan(ctx, f"check this file {tmp_path / 'evil.apk'}")
@@ -317,7 +317,7 @@ def test_malware_scan_handler_reports(tmp_path):
 
 # --- phone security status ---------------------------------------------------
 
-def test_phone_security_status_is_honest_on_this_vm():
+def test_phone_security_status_is_honest_on_this_vm() -> None:
     facts = dict(ja.get_phone_security_status())
     assert "Could not determine" in facts["Encryption"]
     assert "Could not determine" in facts["Screen lock"]
@@ -326,21 +326,21 @@ def test_phone_security_status_is_honest_on_this_vm():
 
 # --- new pure features --------------------------------------------------------
 
-def test_parse_timer_android():
+def test_parse_timer_android() -> None:
     assert ja.parse_timer("set a timer for 5 minutes") == 300
     assert ja.parse_timer("remind me in 1 hour 30 minutes") == 5400
     assert ja.parse_timer("hello") is None
     assert ja.format_duration(90) == "1 minute 30 seconds"
 
 
-def test_convert_units_android():
+def test_convert_units_android() -> None:
     assert ja.convert_units(5, "km", "miles") == pytest.approx(3.10686, abs=0.001)
     assert ja.convert_units(32, "f", "celsius") == pytest.approx(0.0)
     assert ja.convert_units(5, "km", "kg") is None
     assert ja.parse_unit_command("convert 5 km to miles") == (5.0, "km", "miles")
 
 
-def test_translate_hindi_android():
+def test_translate_hindi_android() -> None:
     assert ja.translate_hindi("samay kya hai") == "time kya "
     assert ja.translate_hindi("mausam kaisa hai") == "weather  "
     assert ja.translate_hindi("kholo youtube") == "open youtube"
@@ -348,7 +348,7 @@ def test_translate_hindi_android():
     assert ja.greeting_for_hour(23) == "Good night"
 
 
-def test_news_dictionary_currency_parsing_android():
+def test_news_dictionary_currency_parsing_android() -> None:
     xml = """<rss><channel>
     <item><title>First headline</title></item>
     <item><title>Second headline</title></item>
@@ -360,7 +360,7 @@ def test_news_dictionary_currency_parsing_android():
     assert ja.format_currency(100, "USD", "INR", {"INR": 83.5}) == "100 USD is 8,350.00 INR."
 
 
-def test_timer_handler_fires_android():
+def test_timer_handler_fires_android() -> None:
     ctx = FakeCtx()
     ja.set_timer(ctx, "set a timer for 1 second")
     assert any("Timer set for 1 second" in line for line in ctx.said)
@@ -370,7 +370,7 @@ def test_timer_handler_fires_android():
 
 # --- UPI payments -----------------------------------------------------------
 
-def test_upi_id_validation():
+def test_upi_id_validation() -> None:
     assert ja.is_valid_upi_id("rahul@okhdfcbank")
     assert ja.is_valid_upi_id("mom@paytm")
     assert not ja.is_valid_upi_id("no-at-sign")
@@ -379,7 +379,7 @@ def test_upi_id_validation():
     assert not ja.is_valid_upi_id("rahul@")
 
 
-def test_build_upi_link_params():
+def test_build_upi_link_params() -> None:
     link = ja.build_upi_link("rahul@okhdfcbank", "rahul", 500)
     assert link.startswith("upi://pay?")
     assert "pa=rahul%40okhdfcbank" in link
@@ -389,7 +389,7 @@ def test_build_upi_link_params():
     assert ja.build_upi_link("a@b", "Ramesh Kumar", 250) .count("pn=Ramesh+Kumar") == 1
 
 
-def test_parse_payment_command():
+def test_parse_payment_command() -> None:
     assert ja.parse_payment_command("pay 500 to mom") == (500.0, "mom")
     assert ja.parse_payment_command("pay rs 1,250 to rahul@okhdfcbank") == (
         1250.0,
@@ -399,14 +399,14 @@ def test_parse_payment_command():
     assert ja.parse_payment_command("hello") == (None, None)
 
 
-def test_confirmations_needed():
+def test_confirmations_needed() -> None:
     assert ja.confirmations_needed(500) == 1
     assert ja.confirmations_needed(1000) == 1
     assert ja.confirmations_needed(1001) == 2
     assert ja.confirmations_needed(5000) == 2
 
 
-def test_payee_save_load_resolve(tmp_path, monkeypatch):
+def test_payee_save_load_resolve(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "PAYEES_PATH", str(tmp_path / "payees.json"))
     assert ja.load_payees() == {}
     assert ja.save_payee("mom", "mom@okhdfcbank")
@@ -419,7 +419,7 @@ def test_payee_save_load_resolve(tmp_path, monkeypatch):
     assert ja.resolve_payee("nobody", payees) is None
 
 
-def test_upi_pay_builds_link_without_opening(tmp_path, monkeypatch):
+def test_upi_pay_builds_link_without_opening(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "PAYEES_PATH", str(tmp_path / "payees.json"))
     ja.save_payee("mom", "mom@okhdfcbank")
     ctx = FakeCtx(answers=["yes"])
@@ -432,7 +432,7 @@ def test_upi_pay_builds_link_without_opening(tmp_path, monkeypatch):
     assert "never ask for or handle your UPI PIN" in joined
 
 
-def test_upi_pay_double_confirmation_above_1000(tmp_path, monkeypatch):
+def test_upi_pay_double_confirmation_above_1000(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "PAYEES_PATH", str(tmp_path / "payees.json"))
     ja.save_payee("mom", "mom@okhdfcbank")
     ctx = FakeCtx(answers=["yes", "no"])
@@ -446,19 +446,19 @@ def test_upi_pay_double_confirmation_above_1000(tmp_path, monkeypatch):
     assert "am=1500" in " ".join(ctx2.said)
 
 
-def test_upi_pay_unknown_payee_asks_to_save():
+def test_upi_pay_unknown_payee_asks_to_save() -> None:
     ctx = FakeCtx()
     ja.upi_pay(ctx, "pay 500 to nobody")
     assert any("do not have a UPI ID" in line for line in ctx.said)
 
 
-def test_upi_pay_pin_gate_blocks():
+def test_upi_pay_pin_gate_blocks() -> None:
     ctx = FakeCtx(pin_ok=False)
     ja.upi_pay(ctx, "pay 500 to rahul@okhdfcbank")
     assert ctx.said == []
 
 
-def test_save_payee_handler_validates():
+def test_save_payee_handler_validates() -> None:
     ctx = FakeCtx()
     ja.save_payee_command(ctx, "save payee mom not-a-upi-id")
     assert any("does not look like a UPI ID" in line for line in ctx.said)
@@ -466,7 +466,7 @@ def test_save_payee_handler_validates():
 
 # --- device handlers fail gracefully on this VM (no Termux) -----------------
 
-def test_photo_location_clipboard_vibrate_whatsapp_graceful():
+def test_photo_location_clipboard_vibrate_whatsapp_graceful() -> None:
     ctx = FakeCtx()
     ja.take_photo(ctx, "take a photo")
     assert any("could not take a photo" in line.lower() for line in ctx.said)
@@ -489,7 +489,7 @@ def test_photo_location_clipboard_vibrate_whatsapp_graceful():
 
 # --- routing ----------------------------------------------------------------
 
-def test_android_routing_v3():
+def test_android_routing_v3() -> None:
     cases = {
         "set a timer for 5 minutes": "set_timer",
         "convert 5 km to miles": "convert",
@@ -520,7 +520,7 @@ def test_android_routing_v3():
 
 # --- home-screen shortcuts ----------------------------------------------------
 
-def test_shortcut_scripts_exist_and_parse():
+def test_shortcut_scripts_exist_and_parse() -> None:
     for name in ("peter.sh", "peter-text.sh"):
         path = os.path.join(REPO_ROOT, "android", "shortcuts", name)
         assert os.path.isfile(path), name
@@ -543,7 +543,7 @@ def test_shortcut_scripts_exist_and_parse():
 import datetime
 
 
-def test_parse_remember_android():
+def test_parse_remember_android() -> None:
     assert ja.parse_remember("remember that my favourite colour is blue") == (
         "my favourite colour",
         "blue",
@@ -555,7 +555,7 @@ def test_parse_remember_android():
     ) == "Your favourite colour is blue."
 
 
-def test_history_android(tmp_path):
+def test_history_android(tmp_path) -> None:
     path = str(tmp_path / "history.json")
     ja.append_history(path, "what is the time")
     ja.append_history(path, "tell me a joke")
@@ -563,7 +563,7 @@ def test_history_android(tmp_path):
     assert [e["command"] for e in entries] == ["what is the time", "tell me a joke"]
 
 
-def test_schedule_android():
+def test_schedule_android() -> None:
     assert ja.parse_schedule("remind me every day at 7 am to study") == ("07:00", "study")
     assert ja.parse_schedule("remind me every day at 19:30 to revise") == ("19:30", "revise")
     assert ja.parse_schedule("remind me in 5 minutes to call mom") is None
@@ -572,7 +572,7 @@ def test_schedule_android():
     assert ja.due_schedules(schedules, now) == schedules
 
 
-def test_web_qa_android():
+def test_web_qa_android() -> None:
     assert ja.is_question("who wrote the Ramayana")
     assert not ja.is_question("open youtube")
     assert ja.parse_duckduckgo_response({"AbstractText": "Paris is the capital."}) == (
@@ -581,7 +581,7 @@ def test_web_qa_android():
     assert ja.parse_duckduckgo_response({"AbstractText": "", "RelatedTopics": []}) is None
 
 
-def test_directions_translate_wifi_android():
+def test_directions_translate_wifi_android() -> None:
     url = ja.build_directions_url("Delhi")
     assert url.startswith("https://www.google.com/maps/dir/?api=1&destination=")
     assert ja.parse_translate_command("translate hello to hindi") == ("hello", "hindi")
@@ -593,7 +593,7 @@ def test_directions_translate_wifi_android():
     assert ja.parse_wifi_connectioninfo({}) is None
 
 
-def test_search_notes_and_wallpaper_android(tmp_path):
+def test_search_notes_and_wallpaper_android(tmp_path) -> None:
     notes = tmp_path / "notes.txt"
     notes.write_text("[2026-11-29] buy milk tomorrow\n[2026-11-29] call mom\n")
     assert ja.search_notes(str(notes), "milk") == ["[2026-11-29] buy milk tomorrow"]
@@ -613,7 +613,7 @@ def test_search_notes_and_wallpaper_android(tmp_path):
     assert ja.next_voice_index(0, 0) is None
 
 
-def test_remember_recall_handlers_android(tmp_path, monkeypatch):
+def test_remember_recall_handlers_android(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "MEMORY_PATH", str(tmp_path / "memory.json"))
     ctx = FakeCtx()
     ja.remember(ctx, "remember that my favourite colour is blue")
@@ -627,7 +627,7 @@ def test_remember_recall_handlers_android(tmp_path, monkeypatch):
     assert any("blue" in line for line in ctx.said)
 
 
-def test_history_and_schedule_handlers_android(tmp_path, monkeypatch):
+def test_history_and_schedule_handlers_android(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "HISTORY_PATH", str(tmp_path / "history.json"))
     monkeypatch.setattr(ja, "SCHEDULES_PATH", str(tmp_path / "schedules.json"))
     ja.append_history(ja.HISTORY_PATH, "what is the time")
@@ -642,7 +642,7 @@ def test_history_and_schedule_handlers_android(tmp_path, monkeypatch):
     assert any("07:00" in line for line in ctx.said)
 
 
-def test_notes_search_handler_android(tmp_path, monkeypatch):
+def test_notes_search_handler_android(tmp_path, monkeypatch) -> None:
     notes = tmp_path / "notes.txt"
     notes.write_text("[2026-11-29] buy milk tomorrow\n")
     monkeypatch.setattr(ja, "NOTES_PATH", str(notes))
@@ -654,7 +654,7 @@ def test_notes_search_handler_android(tmp_path, monkeypatch):
     assert any("did not find" in line for line in ctx.said)
 
 
-def test_help_handler_android():
+def test_help_handler_android() -> None:
     ctx = FakeCtx()
     ja.help_command(ctx, "what can you do")
     joined = " ".join(ctx.said)
@@ -662,7 +662,7 @@ def test_help_handler_android():
     assert "time" in joined.lower()
 
 
-def test_wallpaper_voice_wifi_graceful_android():
+def test_wallpaper_voice_wifi_graceful_android() -> None:
     ctx = FakeCtx()
     ja.change_wallpaper(ctx, "change my wallpaper")
     assert any("did not find any wallpaper" in line for line in ctx.said)
@@ -679,7 +679,7 @@ def test_wallpaper_voice_wifi_graceful_android():
     assert any("could not check" in line.lower() for line in ctx.said)
 
 
-def test_speed_and_cricket_live_android():
+def test_speed_and_cricket_live_android() -> None:
     ctx = FakeCtx()
     ja.speed_test(ctx, "check my internet speed")
     assert any("download speed" in line.lower() for line in ctx.said)
@@ -732,7 +732,7 @@ def test_web_fallback_android(monkeypatch, tmp_path, capsys):
     assert not any("hunter2" in e["command"] for e in history)
 
 
-def test_android_routing_batch2():
+def test_android_routing_batch2() -> None:
     cases = {
         "remember that my favourite colour is blue": "remember",
         "what do you remember": "recall",
@@ -774,7 +774,7 @@ def _make_wav_header(channels=1, bits=16):
     return bytes(header)
 
 
-def test_rms_int16():
+def test_rms_int16() -> None:
     assert ja.rms_int16(b"") == 0.0
     assert ja.rms_int16(b"\x00\x00\x00\x00") == 0.0
     assert ja.rms_int16(_struct.pack("<4h", 1000, -1000, 1000, -1000)) == 1000.0
@@ -782,7 +782,7 @@ def test_rms_int16():
     assert ja.rms_of_pcm(_struct.pack("<2h", 0, 3000)) == pytest.approx(2121.32, abs=0.01)
 
 
-def test_wav_pcm_params():
+def test_wav_pcm_params() -> None:
     assert ja.wav_pcm_params(_make_wav_header(1, 16)) == (2, 1)
     assert ja.wav_pcm_params(_make_wav_header(2, 16)) == (2, 2)
     assert ja.wav_pcm_params(_make_wav_header(1, 8)) == (1, 1)
@@ -790,7 +790,7 @@ def test_wav_pcm_params():
     assert ja.wav_pcm_params(b"") is None
 
 
-def test_decide_listening_stop():
+def test_decide_listening_stop() -> None:
     # Time cap wins over everything.
     assert ja.decide_listening_stop(30.0, True, 0.0, 30)
     assert ja.decide_listening_stop(31.0, False, 0.0, 30)
@@ -803,13 +803,13 @@ def test_decide_listening_stop():
     assert ja.decide_listening_stop(10.0, True, 2.0, 30)
 
 
-def test_recognition_languages():
+def test_recognition_languages() -> None:
     assert ja.recognition_languages("hi") == ("hi-IN", "en-IN")
     assert ja.recognition_languages("en") == ("en-IN", "hi-IN")
     assert ja.recognition_languages("xx") == ("hi-IN", "en-IN")
 
 
-def test_hindi_core_strings():
+def test_hindi_core_strings() -> None:
     assert "पीटर" in ja.msg("greeting", "hi", part="शुभ रात्रि", name="Alex")
     assert "अलविदा" in ja.msg("goodbye", "hi", name="Alex")
     assert "समझ नहीं" in ja.msg("unknown", "hi")
@@ -821,7 +821,7 @@ def test_hindi_core_strings():
     assert "समझ नहीं" in ja.msg("unknown", "xx")
 
 
-def test_greeting_for_hour_hindi():
+def test_greeting_for_hour_hindi() -> None:
     assert ja.greeting_for_hour(9, "hi") == "शुभ प्रभात"
     assert ja.greeting_for_hour(14, "hi") == "शुभ दोपहर"
     assert ja.greeting_for_hour(19, "hi") == "शुभ संध्या"
@@ -829,7 +829,7 @@ def test_greeting_for_hour_hindi():
     assert ja.greeting_for_hour(9, "en") == "Good morning"
 
 
-def test_format_time_date_hindi():
+def test_format_time_date_hindi() -> None:
     assert ja.format_time_hindi(datetime.datetime(2026, 11, 29, 21, 15)) == "रात 9:15"
     assert ja.format_time_hindi(datetime.datetime(2026, 11, 29, 9, 5)) == "सुबह 9:05"
     assert ja.format_time_hindi(datetime.datetime(2026, 11, 29, 13, 30)) == "दोपहर 1:30"
@@ -841,21 +841,21 @@ def test_format_time_date_hindi():
     )
 
 
-def test_transliterate_devanagari():
+def test_transliterate_devanagari() -> None:
     assert ja.transliterate_devanagari("समय क्या है") == "samay kya hai"
     assert ja.transliterate_devanagari("मौसम कैसा है") == "mausam kaisa hai"
     assert ja.transliterate_devanagari("खोलो यूट्यूब") == "kholo यूट्यूब"
     assert ja.transliterate_devanagari("hello") == "hello"
 
 
-def test_devanagari_command_routes_to_time(capsys):
+def test_devanagari_command_routes_to_time(capsys) -> None:
     assistant = ja.AndroidAssistant(text_mode=True)
     assistant.handle("समय क्या है")
     out = capsys.readouterr().out
     assert "बजे" in out
 
 
-def test_tell_time_date_hindi_and_english():
+def test_tell_time_date_hindi_and_english() -> None:
     ctx = FakeCtx()
     ctx.lang = "hi"
     ja.tell_time(ctx, "what is the time")
@@ -889,7 +889,7 @@ def test_weather_handler_hindi_template(monkeypatch):
     assert any("मौसम" in line and "Sunny" in line for line in ctx.said)
 
 
-def test_android_assistant_defaults_hindi():
+def test_android_assistant_defaults_hindi() -> None:
     assistant = ja.AndroidAssistant(text_mode=True)
     assert assistant.lang == "hi"
     assert assistant.tts_lang == "hi-IN"
@@ -897,7 +897,7 @@ def test_android_assistant_defaults_hindi():
     assert assistant.record_seconds == 15
 
 
-def test_lang_and_max_seconds_flags():
+def test_lang_and_max_seconds_flags() -> None:
     args = ja.build_parser().parse_args(["--lang", "en"])
     assert args.lang == "en"
     args = ja.build_parser().parse_args(["--max-seconds", "45"])
@@ -908,7 +908,7 @@ def test_lang_and_max_seconds_flags():
     assert args.seconds == 15
 
 
-def test_load_lang_preference(tmp_path, monkeypatch):
+def test_load_lang_preference(tmp_path, monkeypatch) -> None:
     cfg = tmp_path / "peter_config.json"
     cfg.write_text(json.dumps({"lang": "en"}))
     monkeypatch.setattr(ja, "PIN_CONFIG_PATH", str(cfg))
@@ -950,7 +950,7 @@ def test_say_never_blocks_and_disables_tts_after_failure(monkeypatch):
     assert len(calls) == tried, "say() retried TTS after a failure"
 
 
-def test_listen_voice_falls_back_when_continuous_fails(monkeypatch):
+def test_listen_voice_falls_back_when_continuous_fails(monkeypatch) -> None:
     monkeypatch.setattr(ja, "termux_cmd_available", lambda name: True)
 
     def boom(*args, **kwargs):
@@ -992,7 +992,7 @@ def _fake_sr_module(monkeypatch, recognize):
     monkeypatch.setitem(sys.modules, "speech_recognition", fake)
 
 
-def test_recognise_reports_missing_flac(monkeypatch, tmp_path):
+def test_recognise_reports_missing_flac(monkeypatch, tmp_path) -> None:
     def recognize(language):
         raise OSError(
             "FLAC conversion utility not available - consider installing "
@@ -1043,7 +1043,7 @@ def test_recognise_english_first_when_lang_en(monkeypatch, tmp_path):
     assert attempts == ["en-IN"]
 
 
-def test_startup_check_warns_when_flac_missing(monkeypatch, capsys):
+def test_startup_check_warns_when_flac_missing(monkeypatch, capsys) -> None:
     monkeypatch.setattr(ja, "termux_cmd_available", lambda name: True)
     monkeypatch.setattr(ja, "flac_available", lambda: False)
     assistant = ja.AndroidAssistant(text_mode=False)
@@ -1080,7 +1080,7 @@ import math
 import struct
 
 
-def test_android_strings_parity():
+def test_android_strings_parity() -> None:
     """Every reply key exists in Hindi, English and Bhojpuri with the same placeholders."""
     import re
 
@@ -1092,7 +1092,7 @@ def test_android_strings_parity():
         ) == set(placeholder.findall(ja.STRINGS["bho"][key])), key
 
 
-def test_android_msg_hindi_default():
+def test_android_msg_hindi_default() -> None:
     assert ja.msg("time_is", "hi", time="शाम 5:21") == "अभी शाम 5:21 बजे हैं।"
     assert ja.msg("time_is", "en", time="05:21 PM") == "It is 05:21 PM."
     assert ja.msg("timer_set", "hi", label="5 मिनट").startswith("5 मिनट का टाइमर")
@@ -1105,7 +1105,7 @@ def _pcm_frame(samples):
     )
 
 
-def test_vad_silence_vs_tone():
+def test_vad_silence_vs_tone() -> None:
     pytest.importorskip("webrtcvad")
     silence = _pcm_frame([0] * 320)
     tone = _pcm_frame(
@@ -1116,7 +1116,7 @@ def test_vad_silence_vs_tone():
     assert ja.vad_is_speech(tone) is True
 
 
-def test_resample_pcm_16k_length_and_tone():
+def test_resample_pcm_16k_length_and_tone() -> None:
     # 1 second of 44.1 kHz tone -> ~1 second (16000 samples) of 16 kHz.
     src = _pcm_frame(
         [12000 * math.sin(2 * math.pi * 440 * i / 44100) for i in range(44100)]
@@ -1131,7 +1131,7 @@ def test_resample_pcm_16k_length_and_tone():
     assert ja.resample_pcm_16k(b"", 44100) == b""
 
 
-def test_wav_header_info():
+def test_wav_header_info() -> None:
     header = (
         b"RIFF" + struct.pack("<I", 36 + 640) + b"WAVE" + b"fmt "
         + struct.pack("<IHHIIHH", 16, 1, 1, 44100, 88200, 2, 16)
@@ -1141,20 +1141,20 @@ def test_wav_header_info():
     assert ja.wav_header_info(b"not a wav") is None
 
 
-def test_parse_alarm_time_android():
+def test_parse_alarm_time_android() -> None:
     assert ja.parse_alarm_time("set alarm 7 am") == (7, 0)
     assert ja.parse_alarm_time("alarm 7:30 pm") == (19, 30)
     assert ja.parse_alarm_time("subah 7 baje ka alarm lagao") == (7, 0)
     assert ja.parse_alarm_time("what is the time") is None
 
 
-def test_seconds_until_alarm_android():
+def test_seconds_until_alarm_android() -> None:
     now = datetime.datetime(2026, 11, 29, 18, 0)
     assert ja.seconds_until_alarm(19, 0, now) == 3600
     assert ja.seconds_until_alarm(7, 0, now) == 13 * 3600
 
 
-def test_classes_today_android():
+def test_classes_today_android() -> None:
     timetable = {
         "monday": [
             {"time": "11:00", "subject": "Python"},
@@ -1167,13 +1167,13 @@ def test_classes_today_android():
     assert ja.load_timetable("/nonexistent/timetable.json") == {}
 
 
-def test_set_alarm_handler_android():
+def test_set_alarm_handler_android() -> None:
     ctx = FakeCtx()
     ja.set_alarm(ctx, "set alarm 7 am")
     assert any("Alarm set for 07:00" in line for line in ctx.said)
 
 
-def test_hindi_skill_replies_android():
+def test_hindi_skill_replies_android() -> None:
     ctx = FakeCtx()
     ctx.lang = "hi"
     ja.set_timer(ctx, "set a timer for 5 minutes")
@@ -1184,7 +1184,7 @@ def test_hindi_skill_replies_android():
     assert "मैं ये सब कर सकता हूँ" in " ".join(ctx.said)
 
 
-def test_hindi_joke_android():
+def test_hindi_joke_android() -> None:
     ctx = FakeCtx()
     ctx.lang = "hi"
     ja.joke(ctx, "tell me a joke")
@@ -1193,7 +1193,7 @@ def test_hindi_joke_android():
     assert any("\u0900" <= ch <= "\u097f" for line in ctx.said for ch in line)
 
 
-def test_good_morning_handler_android(monkeypatch, tmp_path):
+def test_good_morning_handler_android(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(ja, "_fetch_news_titles", lambda limit=3: ["Headline one"])
     monkeypatch.setattr(ja, "_fetch_weather_text", lambda city: "Sunny +28°C")
     monkeypatch.setattr(ja, "TIMETABLE_PATH", str(tmp_path / "missing.json"))
@@ -1206,7 +1206,7 @@ def test_good_morning_handler_android(monkeypatch, tmp_path):
     assert "timetable is empty" in joined
 
 
-def test_gemini_handlers_android(monkeypatch, tmp_path):
+def test_gemini_handlers_android(monkeypatch, tmp_path) -> None:
     monkeypatch.delenv("PETER_GEMINI_API_KEY", raising=False)
     monkeypatch.setattr(ja, "GEMINI_KEY_FILE", str(tmp_path / "no-key.txt"))
     ctx = FakeCtx()
@@ -1217,7 +1217,7 @@ def test_gemini_handlers_android(monkeypatch, tmp_path):
     assert any("Gemini AI is off" in line for line in ctx.said)
 
 
-def test_offline_handler_without_model_android(monkeypatch, tmp_path):
+def test_offline_handler_without_model_android(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(ja, "find_vosk_model", lambda model_dir=None: None)
     ctx = FakeCtx()
     ja.offline_on(ctx, "offline mode on")
@@ -1227,7 +1227,7 @@ def test_offline_handler_without_model_android(monkeypatch, tmp_path):
     assert any("Offline mode is off" in line for line in ctx.said)
 
 
-def test_sync_handlers_android(monkeypatch, tmp_path):
+def test_sync_handlers_android(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(ja, "MEMORY_PATH", str(tmp_path / "memory.json"))
     monkeypatch.setattr(ja, "SCHEDULES_PATH", str(tmp_path / "schedules.json"))
     monkeypatch.setattr(ja, "REMINDERS_PATH", str(tmp_path / "reminders.txt"))
@@ -1257,7 +1257,7 @@ def test_sync_handlers_android(monkeypatch, tmp_path):
     ] == "blue"
 
 
-def test_sync_merge_android():
+def test_sync_merge_android() -> None:
     incoming = ja.build_sync_data(
         {"my colour": "red"}, [{"time": "07:00", "task": "study", "last_fired": ""}]
     )
@@ -1343,7 +1343,7 @@ def test_offline_recognizer_fake_vosk_android(monkeypatch, tmp_path):
     assert ja.OfflineRecognizer(model_dir=str(tmp_path / "nope")).available() is False
 
 
-def test_android_parser_flags():
+def test_android_parser_flags() -> None:
     args = ja.build_parser().parse_args(["--offline", "--gemini", "--wake-word"])
     assert args.offline is True
     assert args.gemini is True

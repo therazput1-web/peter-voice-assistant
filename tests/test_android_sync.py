@@ -71,7 +71,7 @@ def creds(tmp_path_factory):
 
 # --- payload merge (no channel): idempotent by construction --------------------
 
-def test_sync_payload_roundtrip_is_idempotent(tmp_path):
+def test_sync_payload_roundtrip_is_idempotent(tmp_path) -> None:
     root = tmp_path / "a"
     root.mkdir()
     store_a = PeterStore(str(tmp_path / "a.db"))
@@ -94,7 +94,7 @@ def test_sync_payload_roundtrip_is_idempotent(tmp_path):
     assert second["skipped"] == 2
 
 
-def test_sync_payload_rejects_wrong_app_or_version(tmp_path):
+def test_sync_payload_rejects_wrong_app_or_version(tmp_path) -> None:
     store = PeterStore(str(tmp_path / "c.db"))
     with pytest.raises(ValueError):
         apply_sync_payload({"app": "someone-else", "version": 1,
@@ -107,7 +107,7 @@ def test_sync_payload_rejects_wrong_app_or_version(tmp_path):
                            store, str(tmp_path))
 
 
-def test_sync_payload_never_contains_credentials(tmp_path):
+def test_sync_payload_never_contains_credentials(tmp_path) -> None:
     store = PeterStore(str(tmp_path / "d.db"))
     store.add_memory("Alex likes tea", category="preferences")
     payload = build_sync_payload(store, str(tmp_path), "laptop")
@@ -131,7 +131,7 @@ def _responder():
     return ControlResponder(clipboard, notify, "phone")
 
 
-def test_control_read_actions_work():
+def test_control_read_actions_work() -> None:
     responder = _responder()
     assert responder.handle_request({"action": "status"})["ok"] is True
     health = responder.handle_request({"action": "health"})
@@ -141,13 +141,13 @@ def test_control_read_actions_work():
         {"action": "clipboard_get"})["ok"] is True
 
 
-def test_control_unknown_action_refused():
+def test_control_unknown_action_refused() -> None:
     responder = _responder()
     reply = responder.handle_request({"action": "delete_everything"})
     assert reply["ok"] is False
 
 
-def test_control_write_needs_confirmation():
+def test_control_write_needs_confirmation() -> None:
     responder = _responder()
     reply = responder.handle_request(
         {"action": "clipboard_set", "args": {"text": "hi"}},
@@ -160,7 +160,7 @@ def test_control_write_needs_confirmation():
     assert reply["ok"] is True
 
 
-def test_control_notify_needs_confirmation_and_title():
+def test_control_notify_needs_confirmation_and_title() -> None:
     responder = _responder()
     reply = responder.handle_request(
         {"action": "notify", "args": {"title": "Dinner"}},
@@ -172,13 +172,13 @@ def test_control_notify_needs_confirmation_and_title():
 
 # --- remote vision frame (no channel) ------------------------------------------
 
-def test_test_png_is_valid():
+def test_test_png_is_valid() -> None:
     png = make_test_png(8, 8)
     assert png.startswith(b"\x89PNG")
     assert len(png) > 50
 
 
-def test_vision_responder_answers_with_loopback_frame():
+def test_vision_responder_answers_with_loopback_frame() -> None:
     responder = LoopbackVisionResponder(8, 8)
     reply = responder.handle({"type": "remote_vision.request", "payload": {}})
     assert reply["ok"] is True
@@ -193,7 +193,7 @@ def test_vision_responder_answers_with_loopback_frame():
 
 # --- pairing sessions in peter.db ----------------------------------------------
 
-def test_db_pairing_store_roundtrip_and_revoke(tmp_path):
+def test_db_pairing_store_roundtrip_and_revoke(tmp_path) -> None:
     db_path = str(tmp_path / "peter.db")
     store = DbPairingStore(db_path)
     session = store.request_pairing("Alex's Phone", "phone", now=T0)
@@ -208,7 +208,7 @@ def test_db_pairing_store_roundtrip_and_revoke(tmp_path):
     assert DbPairingStore(db_path).authenticate(session.session_id) is False
 
 
-def test_db_pairing_store_migrates_from_file(tmp_path):
+def test_db_pairing_store_migrates_from_file(tmp_path) -> None:
     file_store, session = _make_paired_store(tmp_path)
     assert file_store.authenticate(session.session_id) is True
     db_store = DbPairingStore.migrate_from_file(
@@ -285,7 +285,7 @@ def live_pair(paired, creds, tmp_path):
     link.close()
 
 
-def test_live_sync_push_over_encrypted_channel(live_pair, tmp_path):
+def test_live_sync_push_over_encrypted_channel(live_pair, tmp_path) -> None:
     link = live_pair
     store = PeterStore(str(tmp_path / "laptop.db"))
     store.add_memory("Alex likes tea", category="preferences")
@@ -302,7 +302,7 @@ def test_live_sync_push_over_encrypted_channel(live_pair, tmp_path):
     assert reply2["applied"]["memory"] == 0
 
 
-def test_live_control_request_over_channel(live_pair):
+def test_live_control_request_over_channel(live_pair) -> None:
     link = live_pair
     control = DeviceControl(link.channel)
     assert control.request("status")["ok"] is True
@@ -318,7 +318,7 @@ def test_live_control_request_over_channel(live_pair):
     assert link._phone_state["clipboard"].current_text == "hello"  # noqa: SLF001
 
 
-def test_live_phone_describe_over_channel(live_pair):
+def test_live_phone_describe_over_channel(live_pair) -> None:
     from peter.android.bridge import PairedChannelBridge
 
     bridge = PairedChannelBridge(live_pair.channel)
@@ -329,7 +329,7 @@ def test_live_phone_describe_over_channel(live_pair):
     assert result.ok is True
 
 
-def test_live_remote_vision_over_channel(live_pair):
+def test_live_remote_vision_over_channel(live_pair) -> None:
     result = request_frame(live_pair.channel)
     assert result["ok"] is True
     described = describe_frame(result["frame"])
@@ -337,7 +337,7 @@ def test_live_remote_vision_over_channel(live_pair):
     assert described["source"] == "loopback"
 
 
-def test_live_clipboard_and_notify_over_channel(live_pair):
+def test_live_clipboard_and_notify_over_channel(live_pair) -> None:
     link = live_pair
     link.clipboard.send_text("https://example.com/shared")
     deadline = time.time() + 5
@@ -357,7 +357,7 @@ def test_live_clipboard_and_notify_over_channel(live_pair):
         "Dinner is ready")
 
 
-def test_revoked_session_cannot_open_a_channel(paired, creds):
+def test_revoked_session_cannot_open_a_channel(paired, creds) -> None:
     store, session = paired
     store.revoke(session.session_id)
     assert store.authenticate(session.session_id) is False

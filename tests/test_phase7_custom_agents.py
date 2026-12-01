@@ -39,7 +39,7 @@ def _definition(**overrides):
     return data
 
 
-def test_validate_rejects_unknown_tool_builtin_clash_bad_category():
+def test_validate_rejects_unknown_tool_builtin_clash_bad_category() -> None:
     assert "unknown tools" in " ".join(
         validate_definition(_definition(tools=["time", "nope"])))
     assert any("built-in" in e for e in
@@ -51,7 +51,7 @@ def test_validate_rejects_unknown_tool_builtin_clash_bad_category():
     assert validate_definition(_definition()) == []
 
 
-def test_create_list_delete_roundtrip(agents_file):
+def test_create_list_delete_roundtrip(agents_file) -> None:
     stored = create_definition(_definition())
     assert stored["name"] == "study-buddy"
     assert get_definition("study-buddy")["purpose"].startswith("Help Alex")
@@ -65,7 +65,7 @@ def test_create_list_delete_roundtrip(agents_file):
     assert list_definitions() == []
 
 
-def test_custom_agent_routes_within_its_subset(agents_file):
+def test_custom_agent_routes_within_its_subset(agents_file) -> None:
     create_definition(_definition())
     agent = build_custom_agent("study-buddy")
     assert agent.can_use("time") is True
@@ -76,7 +76,7 @@ def test_custom_agent_routes_within_its_subset(agents_file):
         build_custom_agent("missing-agent")
 
 
-def test_custom_agent_memory_categories_enforced(agents_file, tmp_path):
+def test_custom_agent_memory_categories_enforced(agents_file, tmp_path) -> None:
     from peter.store import PeterStore
 
     create_definition(_definition())
@@ -87,7 +87,7 @@ def test_custom_agent_memory_categories_enforced(agents_file, tmp_path):
         agent.memory.remember("x", category="preferences")
 
 
-def test_builtin_agents_unchanged(agents_file):
+def test_builtin_agents_unchanged(agents_file) -> None:
     assert len(list_agents()) == 10
     assert build_agent("research").can_use("wiki") is True
 
@@ -107,7 +107,7 @@ class _FakeCtx:
         return key
 
 
-def test_collaborate_chains_two_agents(tmp_path):
+def test_collaborate_chains_two_agents(tmp_path) -> None:
     from peter.store import PeterStore
 
     store = PeterStore(str(tmp_path / "peter.db"))
@@ -124,7 +124,7 @@ def test_collaborate_chains_two_agents(tmp_path):
         "done", "no_tool", "needs_clarification", "failed")
 
 
-def test_collaborate_rejects_unknown_and_empty():
+def test_collaborate_rejects_unknown_and_empty() -> None:
     with pytest.raises(ValueError):
         collaborate("hi", ["nope"])
     with pytest.raises(ValueError):

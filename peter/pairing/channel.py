@@ -60,6 +60,8 @@ import subprocess
 import threading
 import uuid
 
+from ..errors import PeterError
+
 PROTOCOL_VERSION = 1
 MAX_FRAME_BYTES = 4 * 1024 * 1024  # 4 MiB
 DEFAULT_TIMEOUT_SECONDS = 30.0
@@ -69,8 +71,13 @@ HELLO_ACK = "hello-ack"
 HELLO_REJECTED = "hello-rejected"
 
 
-class ChannelError(Exception):
-    """Base error for channel failures (I/O, framing, handshake)."""
+class ChannelError(PeterError):
+    """Base error for channel failures (I/O, framing, handshake).
+
+    Joins the typed error contract (:mod:`peter.errors`): a channel
+    failure is a PeterError, so tool paths can catch it as one while
+    every existing ``except ChannelError`` still works.
+    """
 
 
 class ChannelAuthError(ChannelError):

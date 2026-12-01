@@ -30,7 +30,7 @@ def _add_reminder_with_job(store, title="Fictional dentist appointment"):
     return reminder_id
 
 
-def test_undo_last_reminder_removes_row_and_job(store):
+def test_undo_last_reminder_removes_row_and_job(store) -> None:
     reminder_id = _add_reminder_with_job(store)
     assert store.get_reminder(reminder_id) is not None
 
@@ -48,7 +48,7 @@ def test_undo_last_reminder_removes_row_and_job(store):
     assert undo_last_reminder(store) is None
 
 
-def test_undo_last_reminder_refuses_already_fired(store):
+def test_undo_last_reminder_refuses_already_fired(store) -> None:
     reminder_id = _add_reminder_with_job(store)
     store.update_reminder(reminder_id, done=1)
 
@@ -57,11 +57,11 @@ def test_undo_last_reminder_refuses_already_fired(store):
     assert store.get_reminder(reminder_id) is not None
 
 
-def test_undo_last_reminder_nothing_audited(store):
+def test_undo_last_reminder_nothing_audited(store) -> None:
     assert undo_last_reminder(store) is None
 
 
-def test_undo_last_dispatches_to_expense(tmp_path, store):
+def test_undo_last_dispatches_to_expense(tmp_path, store) -> None:
     (tmp_path / "expenses.json").write_text(
         json.dumps([{"amount": 50.0, "note": "food",
                      "date": "2026-12-01"}]))
@@ -76,7 +76,7 @@ def test_undo_last_dispatches_to_expense(tmp_path, store):
     assert json.loads((tmp_path / "expenses.json").read_text()) == []
 
 
-def test_undo_last_dispatches_to_reminder(store):
+def test_undo_last_dispatches_to_reminder(store) -> None:
     reminder_id = _add_reminder_with_job(store)
 
     result = undo_last(store)
@@ -87,14 +87,14 @@ def test_undo_last_dispatches_to_reminder(store):
     assert store.get_reminder(reminder_id) is None
 
 
-def test_undo_last_empty_log_is_honest(store):
+def test_undo_last_empty_log_is_honest(store) -> None:
     result = undo_last(store)
     assert result["ok"] is False
     assert result["action"] is None
     assert "nothing to undo" in result["reason"]
 
 
-def test_undo_last_non_undoable_action_reports_honestly(store, tmp_path):
+def test_undo_last_non_undoable_action_reports_honestly(store, tmp_path) -> None:
     # A non-undoable action is the LATEST entry, with an older
     # undoable expense underneath it. Undo must NOT skip the
     # latest action to undo the older expense — that would be a
@@ -117,7 +117,7 @@ def test_undo_last_non_undoable_action_reports_honestly(store, tmp_path):
     assert len(json.loads((tmp_path / "expenses.json").read_text())) == 1
 
 
-def test_undo_last_memory_edit_reports_why(store):
+def test_undo_last_memory_edit_reports_why(store) -> None:
     # Memory edits cannot be undone: the previous text is not
     # recorded anywhere. The refusal must say that, not just "no".
     memory_id = store.add_memory("fictional old fact", category="general")
@@ -133,7 +133,7 @@ def test_undo_last_memory_edit_reports_why(store):
     assert store.list_memories()[0]["text"] == "fictional new fact"
 
 
-def test_undo_last_twice_second_is_empty(store):
+def test_undo_last_twice_second_is_empty(store) -> None:
     _add_reminder_with_job(store)
     assert undo_last(store)["ok"] is True
     second = undo_last(store)
@@ -141,7 +141,7 @@ def test_undo_last_twice_second_is_empty(store):
     assert "nothing to undo" in second["reason"]
 
 
-def test_undo_last_expense_without_project_root_is_honest(store, tmp_path):
+def test_undo_last_expense_without_project_root_is_honest(store, tmp_path) -> None:
     (tmp_path / "expenses.json").write_text(
         json.dumps([{"amount": 50.0, "note": "food",
                      "date": "2026-12-01"}]))

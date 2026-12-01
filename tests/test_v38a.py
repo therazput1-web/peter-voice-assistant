@@ -98,7 +98,7 @@ REPORT_PATH = os.path.join(
 )
 
 
-def test_multi_tool_prompt_is_the_probed_prompt():
+def test_multi_tool_prompt_is_the_probed_prompt() -> None:
     """The shipped prompt must be byte-identical to the measured one.
 
     A single changed word is a different configuration from the
@@ -120,7 +120,7 @@ def test_multi_tool_prompt_is_the_probed_prompt():
         assert report["configs"]["C12"]["total"] == 36
 
 
-def test_multi_tool_prompt_lists_fourteen_tools_and_no_examples():
+def test_multi_tool_prompt_lists_fourteen_tools_and_no_examples() -> None:
     prompt = build_multi_tool_prompt()
     assert MULTI_TOOL_TOOLS == (
         "set_timer", "set_alarm", "add_expense", "weather",
@@ -150,7 +150,7 @@ def test_multi_tool_prompt_lists_fourteen_tools_and_no_examples():
     assert "food, transport, shopping, bills, entertainment, other" in prompt
 
 
-def test_multi_tool_prompt_subsets_reproduce_probed_configs():
+def test_multi_tool_prompt_subsets_reproduce_probed_configs() -> None:
     """The config-B trio and config-C pair build their probed prompts."""
     trio = build_multi_tool_prompt(["set_timer", "set_alarm", "add_expense"])
     assert trio.startswith(
@@ -168,7 +168,7 @@ def test_multi_tool_prompt_subsets_reproduce_probed_configs():
         build_multi_tool_prompt(["send_money"])
 
 
-def test_validate_tool_call_allowed_subset():
+def test_validate_tool_call_allowed_subset() -> None:
     """A multi-tool answer naming an unlisted tool is refused."""
     allowed = MULTI_TOOL_TOOLS
     assert validate_tool_call(
@@ -205,7 +205,7 @@ def test_validate_tool_call_allowed_subset():
         {"action": "set_timer", "minutes": 5}, allowed=trio)[0] == "set_timer"
 
 
-def test_validate_tool_call_underscore_normalisation():
+def test_validate_tool_call_underscore_normalisation() -> None:
     """Underscores in text args become spaces.
 
     The v3.8.0 probe showed the model emitting "favourite_colour"
@@ -243,7 +243,7 @@ def test_validate_tool_call_underscore_normalisation():
         "search_notes", {"query": "DBMS Unit 4"}, "")
 
 
-def test_validate_tool_call_regressions_unchanged():
+def test_validate_tool_call_regressions_unchanged() -> None:
     """The v3.7.0 validation behaviour still holds with the new args."""
     assert validate_tool_call(
         {"action": "add_expense", "amount": 100, "category": "books"}) == (
@@ -260,7 +260,7 @@ def test_validate_tool_call_regressions_unchanged():
         allowed=MULTI_TOOL_TOOLS)[0] == "set_timer"
 
 
-def test_multi_tool_outputs_parse_and_validate():
+def test_multi_tool_outputs_parse_and_validate() -> None:
     """End-to-end shape of a shipped multi-tool answer: the model
     chooses the tool (no keyword routing) and validation accepts it
     only when the tool was listed."""
@@ -291,7 +291,7 @@ def test_multi_tool_outputs_parse_and_validate():
         allowed=MULTI_TOOL_TOOLS)[0] == "add_expense"
 
 
-def test_parse_tool_call_accepts_nested_single_key_form():
+def test_parse_tool_call_accepts_nested_single_key_form() -> None:
     """The production backend (llama-cpp-python) emits set_timer as
     {"set_timer": {"minutes": 5}}; the v3.8.0 llama-cli probe only
     ever saw the flat form, so the shipped parser rejected every
@@ -340,7 +340,7 @@ def _llm_with_reply(reply_text):
     return LocalLLM(model_path=PROMPTS_PATH, llama_cls=_ReplyLlama)
 
 
-def test_ask_tool_call_multi_tool_model_chooses():
+def test_ask_tool_call_multi_tool_model_chooses() -> None:
     """The model picks the tool — the keyword hint does not.
 
     "set a timer..." hints set_timer, but the fake model answers
@@ -356,20 +356,20 @@ def test_ask_tool_call_multi_tool_model_chooses():
     assert "- get_expenses_today (" in llm._llm.prompts[0]
 
 
-def test_ask_tool_call_multi_tool_normal_case():
+def test_ask_tool_call_multi_tool_normal_case() -> None:
     llm = _llm_with_reply('{"action": "set_timer", "minutes": 5}')
     assert llm.ask_tool_call("set a timer for 5 minutes") == (
         "set_timer", {"minutes": 5})
 
 
-def test_ask_tool_call_multi_tool_refuses_unlisted_tool():
+def test_ask_tool_call_multi_tool_refuses_unlisted_tool() -> None:
     """A multi-tool answer naming a tool outside the 14 is refused."""
     llm = _llm_with_reply(
         '{"action": "send_money", "amount": 100}')
     assert llm.ask_tool_call("weather in Example City") is None
 
 
-def test_ask_tool_call_remember_uses_multi_tool_prompt():
+def test_ask_tool_call_remember_uses_multi_tool_prompt() -> None:
     """P3: remember now goes through the multi-tool prompt (the
     model chooses among the fourteen), not the single-tool prompt."""
     llm = _llm_with_reply(
@@ -383,7 +383,7 @@ def test_ask_tool_call_remember_uses_multi_tool_prompt():
     assert "- add_reminder (" in llm._llm.prompts[0]
 
 
-def test_ask_tool_call_no_intent_returns_none():
+def test_ask_tool_call_no_intent_returns_none() -> None:
     llm = _llm_with_reply('{"action": "set_timer", "minutes": 5}')
     assert llm.ask_tool_call("what is the capital of France") is None
     # The backend was never asked (load never ran).

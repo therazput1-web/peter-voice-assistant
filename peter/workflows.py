@@ -274,6 +274,6 @@ class WorkflowRunner:
         handler_ctx.workflow_args = args  # type: ignore[attr-defined]
         try:
             tool.handler(handler_ctx, json.dumps(args))
-        except Exception as exc:  # noqa: BLE001 — a failed step is recorded, not fatal to the run record
+        except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: tool handlers are arbitrary callables; a failed step is recorded, not fatal to the run record
             return f"failed: {exc}"
         return " ".join(said) if said else "(no reply)"

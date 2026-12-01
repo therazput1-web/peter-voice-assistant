@@ -17,7 +17,7 @@ def root(tmp_path, monkeypatch):
     return files
 
 
-def test_generate_project_writes_every_file(root):
+def test_generate_project_writes_every_file(root) -> None:
     result = ccoding.generate_project_from_spec({
         "files": [
             {"kind": "python", "name": "main.py",
@@ -34,7 +34,7 @@ def test_generate_project_writes_every_file(root):
     assert "<h1>Page</h1>" in (root / "page.html").read_text()
 
 
-def test_generate_project_validates_all_names_first(root):
+def test_generate_project_validates_all_names_first(root) -> None:
     result = ccoding.generate_project_from_spec({
         "files": [
             {"kind": "python", "name": "good.py", "content": "x = 1\n"},
@@ -45,13 +45,13 @@ def test_generate_project_validates_all_names_first(root):
     assert not (root / "evil.py").exists()
 
 
-def test_generate_project_needs_a_files_list(root):
+def test_generate_project_needs_a_files_list(root) -> None:
     assert ccoding.generate_project_from_spec({}, root=str(root))["ok"] is False
     assert ccoding.generate_project_from_spec(
         {"files": []}, root=str(root))["ok"] is False
 
 
-def test_apply_patch_replaces_exactly_once(root):
+def test_apply_patch_replaces_exactly_once(root) -> None:
     target = root / "notes.txt"
     target.write_text("Hello Alex\nGoodbye Alex\n", encoding="utf-8")
     result = ccoding.apply_patch(
@@ -61,7 +61,7 @@ def test_apply_patch_replaces_exactly_once(root):
     assert target.read_text() == "Hello Alex\nSee you Alex\n"
 
 
-def test_apply_patch_refuses_ambiguous_and_missing(root):
+def test_apply_patch_refuses_ambiguous_and_missing(root) -> None:
     target = root / "notes.txt"
     target.write_text("Alex and Alex\n", encoding="utf-8")
     result = ccoding.apply_patch(str(target), "Alex", "Bob", root=str(root))
@@ -74,7 +74,7 @@ def test_apply_patch_refuses_ambiguous_and_missing(root):
     assert "not found" in result["error"]
 
 
-def test_apply_patch_refuses_outside_root_and_missing_file(tmp_path):
+def test_apply_patch_refuses_outside_root_and_missing_file(tmp_path) -> None:
     outside = tmp_path / "outside.txt"
     outside.write_text("hello\n", encoding="utf-8")
     result = ccoding.apply_patch(str(outside), "hello", "hi",
@@ -87,7 +87,7 @@ def test_apply_patch_refuses_outside_root_and_missing_file(tmp_path):
     assert "no such file" in result["error"]
 
 
-def test_apply_patch_refuses_binary_files(root):
+def test_apply_patch_refuses_binary_files(root) -> None:
     target = root / "photo.png"
     target.write_bytes(b"\x89PNG\r\n\x1a\n")
     result = ccoding.apply_patch(str(target), "x", "y", root=str(root))

@@ -23,12 +23,12 @@ def env(tmp_path, monkeypatch):
     return tmp_path
 
 
-def test_default_selection_is_local(env):
+def test_default_selection_is_local(env) -> None:
     assert ms.current_selection() == {"provider": "local", "model": None}
     assert ms.list_local_models() == []
 
 
-def test_local_model_must_be_downloaded(env):
+def test_local_model_must_be_downloaded(env) -> None:
     with pytest.raises(ValueError, match="not downloaded"):
         ms.select("local", "qwen2.5-1.5b-instruct-q4_k_m.gguf")
     models = env / "models"
@@ -40,7 +40,7 @@ def test_local_model_must_be_downloaded(env):
     assert ms.current_selection()["model"] == "qwen2.5-1.5b-instruct-q4_k_m.gguf"
 
 
-def test_cloud_refused_without_opt_in(env):
+def test_cloud_refused_without_opt_in(env) -> None:
     config = _Config(gemini_enabled=False)
     with pytest.raises(ValueError, match="opt-in"):
         ms.select("gemini", config=config, project_root=".")
@@ -49,7 +49,7 @@ def test_cloud_refused_without_opt_in(env):
     assert gemini["available"] is False
 
 
-def test_cloud_allowed_with_opt_in_and_key(env, tmp_path, monkeypatch):
+def test_cloud_allowed_with_opt_in_and_key(env, tmp_path, monkeypatch) -> None:
     # The gate is opt-in + the user's own key (peter.gemini presence).
     config = _Config(gemini_enabled=True)
     monkeypatch.setenv("PETER_GEMINI_API_KEY", "test-key-not-real")
@@ -62,7 +62,7 @@ def test_cloud_allowed_with_opt_in_and_key(env, tmp_path, monkeypatch):
     assert chosen["provider"] == "gemini"
 
 
-def test_unknown_provider_refused(env):
+def test_unknown_provider_refused(env) -> None:
     # PETER 4.1 (item 62): "claude" is now a known cloud provider,
     # so it is refused by the opt-in gate instead of as unknown.
     with pytest.raises(ValueError, match="opt-in"):
@@ -71,7 +71,7 @@ def test_unknown_provider_refused(env):
         ms.select("openai")
 
 
-def test_status_reports_selection_and_providers(env):
+def test_status_reports_selection_and_providers(env) -> None:
     info = ms.status(_Config(), ".")
     assert info["selection"]["provider"] == "local"
     # PETER 4.1 (item 62): claude joined the cloud providers.

@@ -11,11 +11,11 @@ import time
 from peter.confirm import CONFIRM_VALIDITY_S, ConfirmationManager
 
 
-def test_validity_window_is_five_minutes():
+def test_validity_window_is_five_minutes() -> None:
     assert CONFIRM_VALIDITY_S == 300
 
 
-def test_propose_timestamps_the_proposal():
+def test_propose_timestamps_the_proposal() -> None:
     manager = ConfirmationManager()
     before = time.time()
     manager.propose("add_expense", {"amount": 50})
@@ -25,7 +25,7 @@ def test_propose_timestamps_the_proposal():
     assert manager.pending.expired is False
 
 
-def test_fresh_confirmation_confirms():
+def test_fresh_confirmation_confirms() -> None:
     manager = ConfirmationManager()
     nonce = manager.propose("add_expense", {"amount": 50})
     confirmed = manager.confirm(f"yes {nonce}")
@@ -35,7 +35,7 @@ def test_fresh_confirmation_confirms():
     assert manager.pending is None  # consumed
 
 
-def test_expired_confirmation_is_refused_even_with_right_nonce():
+def test_expired_confirmation_is_refused_even_with_right_nonce() -> None:
     manager = ConfirmationManager()
     nonce = manager.propose("add_expense", {"amount": 50})
     # Age the proposal past the window (real clock, no patching).
@@ -46,7 +46,7 @@ def test_expired_confirmation_is_refused_even_with_right_nonce():
     assert manager.pending is None  # expired proposal is dropped
 
 
-def test_confirmation_just_inside_the_window_still_works():
+def test_confirmation_just_inside_the_window_still_works() -> None:
     manager = ConfirmationManager()
     nonce = manager.propose("add_expense", {"amount": 50})
     assert manager.pending is not None
@@ -55,7 +55,7 @@ def test_confirmation_just_inside_the_window_still_works():
     assert manager.confirm(f"yes {nonce}") is not None
 
 
-def test_replay_is_rejected():
+def test_replay_is_rejected() -> None:
     manager = ConfirmationManager()
     nonce = manager.propose("add_expense", {"amount": 50})
     assert manager.confirm(f"yes {nonce}") is not None
@@ -63,7 +63,7 @@ def test_replay_is_rejected():
     assert manager.confirm(f"yes {nonce}") is None
 
 
-def test_expired_proposal_can_never_be_confirmed_again():
+def test_expired_proposal_can_never_be_confirmed_again() -> None:
     manager = ConfirmationManager()
     nonce = manager.propose("add_expense", {"amount": 50})
     assert manager.pending is not None

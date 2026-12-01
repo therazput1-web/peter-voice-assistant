@@ -32,54 +32,54 @@ def _target(password=False, editable=False, payment=False, label=None):
 ALL = frozenset(policy.ACTIONS)
 
 
-def test_click_allowed_when_enabled_and_ordinary():
+def test_click_allowed_when_enabled_and_ordinary() -> None:
     assert decide("CLICK", _target(), ALL, True).allowed
 
 
-def test_everything_refused_when_service_not_connected():
+def test_everything_refused_when_service_not_connected() -> None:
     assert not decide("CLICK", _target(), ALL, False).allowed
 
 
-def test_action_refused_when_not_enabled():
+def test_action_refused_when_not_enabled() -> None:
     assert not decide("CLICK", _target(), frozenset(), True).allowed
 
 
-def test_click_on_password_field_refused_even_when_enabled():
+def test_click_on_password_field_refused_even_when_enabled() -> None:
     assert not decide("CLICK", _target(password=True), ALL, True).allowed
 
 
-def test_typing_into_password_field_refused():
+def test_typing_into_password_field_refused() -> None:
     assert not decide(
         "TYPE_TEXT", _target(password=True, editable=True), ALL, True
     ).allowed
 
 
-def test_typing_into_editable_non_password_field_allowed():
+def test_typing_into_editable_non_password_field_allowed() -> None:
     assert decide(
         "TYPE_TEXT", _target(editable=True), ALL, True).allowed
 
 
-def test_typing_into_non_editable_field_refused():
+def test_typing_into_non_editable_field_refused() -> None:
     assert not decide("TYPE_TEXT", _target(), ALL, True).allowed
 
 
-def test_click_on_payment_screen_refused():
+def test_click_on_payment_screen_refused() -> None:
     assert not decide("CLICK", _target(payment=True), ALL, True).allowed
 
 
-def test_screenshot_on_payment_screen_refused():
+def test_screenshot_on_payment_screen_refused() -> None:
     assert not decide("SCREENSHOT", _target(payment=True), ALL, True).allowed
 
 
-def test_going_back_off_a_payment_screen_is_allowed():
+def test_going_back_off_a_payment_screen_is_allowed() -> None:
     assert decide("GLOBAL_BACK", _target(payment=True), ALL, True).allowed
 
 
-def test_unknown_action_refused():
+def test_unknown_action_refused() -> None:
     assert not decide("PAY", _target(), ALL, True).allowed
 
 
-def test_payment_heuristic_matches_and_ignores():
+def test_payment_heuristic_matches_and_ignores() -> None:
     assert policy.looks_like_payment("Pay now with UPI")
     assert policy.looks_like_payment("Enter your PIN")
     assert not policy.looks_like_payment("Search for a place")
@@ -89,7 +89,7 @@ def test_payment_heuristic_matches_and_ignores():
 
 # --- snapshots: labels only, never contents ----------------------------------
 
-def test_snapshot_describes_labels_only():
+def test_snapshot_describes_labels_only() -> None:
     snapshot = ScreenSnapshot(
         available=True,
         package_name="com.whatsapp",
@@ -110,14 +110,14 @@ def test_snapshot_describes_labels_only():
     assert "com.whatsapp" in text
 
 
-def test_unavailable_snapshot_says_why():
+def test_unavailable_snapshot_says_why() -> None:
     snapshot = ScreenSnapshot(
         available=False, unavailable_reason="service not connected")
     assert "not available" in snapshot.describe()
     assert "service not connected" in snapshot.describe()
 
 
-def test_propose_never_suggests_pay_password_close_kill():
+def test_propose_never_suggests_pay_password_close_kill() -> None:
     snapshot = ScreenSnapshot(
         available=True, package_name="com.example.app",
         elements=[ScreenElement(
@@ -130,7 +130,7 @@ def test_propose_never_suggests_pay_password_close_kill():
         assert result["proposals"] == []
 
 
-def test_propose_tap_matches_visible_element():
+def test_propose_tap_matches_visible_element() -> None:
     snapshot = ScreenSnapshot(
         available=True, package_name="com.example.launcher",
         elements=[ScreenElement(
@@ -144,7 +144,7 @@ def test_propose_tap_matches_visible_element():
 
 # --- loopback bridge: describe -> act -> re-describe --------------------------
 
-def test_loopback_bridge_tap_opens_app_and_redescribes():
+def test_loopback_bridge_tap_opens_app_and_redescribes() -> None:
     bridge = LoopbackPhoneBridge(
         screens={
             "com.example.launcher": [ScreenElement(
@@ -163,14 +163,14 @@ def test_loopback_bridge_tap_opens_app_and_redescribes():
     assert bridge.describe().package_name == "com.whatsapp"
 
 
-def test_loopback_bridge_refuses_when_action_not_opted_in():
+def test_loopback_bridge_refuses_when_action_not_opted_in() -> None:
     bridge = LoopbackPhoneBridge(enabled_actions=set())
     result = bridge.perform("CLICK", target_id="0/0")
     assert not result.ok and not result.allowed
     assert "not enabled" in result.reason
 
 
-def test_loopback_bridge_refuses_password_element():
+def test_loopback_bridge_refuses_password_element() -> None:
     bridge = LoopbackPhoneBridge(
         screens={"com.example.app": [ScreenElement(
             id="0/0", package_name="com.example.app",
@@ -184,7 +184,7 @@ def test_loopback_bridge_refuses_password_element():
         "TYPE_TEXT", target_id="0/0", text="secret").allowed
 
 
-def test_loopback_bridge_tap_without_change_counts_as_failed():
+def test_loopback_bridge_tap_without_change_counts_as_failed() -> None:
     bridge = LoopbackPhoneBridge(
         screens={"com.example.launcher": [ScreenElement(
             id="0/0", package_name="com.example.launcher",
@@ -196,14 +196,14 @@ def test_loopback_bridge_tap_without_change_counts_as_failed():
     assert not result.ok and not result.changed
 
 
-def test_loopback_bridge_unknown_element_refused():
+def test_loopback_bridge_unknown_element_refused() -> None:
     bridge = LoopbackPhoneBridge(enabled_actions={"CLICK"})
     result = bridge.perform("CLICK", target_id="9/9")
     assert not result.ok
     assert "no element" in result.reason
 
 
-def test_loopback_bridge_screenshot_needs_optin():
+def test_loopback_bridge_screenshot_needs_optin() -> None:
     bridge = LoopbackPhoneBridge(enabled_actions=set())
     assert bridge.screenshot()["ok"] is False
     bridge.set_enabled_actions({"SCREENSHOT"})
@@ -212,7 +212,7 @@ def test_loopback_bridge_screenshot_needs_optin():
 
 # --- opt-ins: everything defaults OFF ----------------------------------------
 
-def test_optins_default_everything_off(tmp_path):
+def test_optins_default_everything_off(tmp_path) -> None:
     store = OptInStore(str(tmp_path / "android_optins.json"))
     assert store.enabled_actions() == set()
     assert store.status()["integrations"] == {
@@ -222,7 +222,7 @@ def test_optins_default_everything_off(tmp_path):
     }
 
 
-def test_optins_enable_disable_roundtrip(tmp_path):
+def test_optins_enable_disable_roundtrip(tmp_path) -> None:
     store = OptInStore(str(tmp_path / "android_optins.json"))
     assert store.set_action("CLICK", True) is True
     assert store.action_enabled("CLICK") is True
@@ -232,7 +232,7 @@ def test_optins_enable_disable_roundtrip(tmp_path):
     assert store.integration_enabled("calendar") is True
 
 
-def test_optins_unknown_names_refused(tmp_path):
+def test_optins_unknown_names_refused(tmp_path) -> None:
     store = OptInStore(str(tmp_path / "android_optins.json"))
     assert store.set_action("PAY", True) is False
     assert store.set_integration("smart_fridge", True) is False

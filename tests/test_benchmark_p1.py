@@ -12,7 +12,6 @@ touches no network, no microphone, and no real user data.
 """
 
 import datetime
-import json
 import os
 import shutil
 import sys
@@ -70,18 +69,18 @@ NEW_CATEGORIES = ("noisy_speech", "mispronunciation", "hinglish_slang",
                   "multi_step")
 
 
-def test_prompt_count_at_least_200():
+def test_prompt_count_at_least_200() -> None:
     prompts = load_prompts(PROMPTS_PATH)
     assert len(prompts) >= 200, f"expected 200+ prompts, got {len(prompts)}"
 
 
-def test_prompt_ids_unique():
+def test_prompt_ids_unique() -> None:
     prompts = load_prompts(PROMPTS_PATH)
     ids = [p["id"] for p in prompts]
     assert len(set(ids)) == len(ids), "prompt ids must be unique"
 
 
-def test_prompt_schema_valid():
+def test_prompt_schema_valid() -> None:
     prompts = load_prompts(PROMPTS_PATH)
     modes = {"contains", "any_of", "time", "date", "fallback", "replied"}
     for prompt in prompts:
@@ -98,14 +97,14 @@ def test_prompt_schema_valid():
         "every multi_step prompt must run through the AgentLoop"
 
 
-def test_new_categories_present_with_minimum_counts():
+def test_new_categories_present_with_minimum_counts() -> None:
     prompts = load_prompts(PROMPTS_PATH)
     for category in NEW_CATEGORIES:
         count = sum(1 for p in prompts if p["category"] == category)
         assert count >= 25, f"{category}: only {count} prompts, need >= 25"
 
 
-def test_original_30_prompts_unchanged():
+def test_original_30_prompts_unchanged() -> None:
     prompts = load_prompts(PROMPTS_PATH)
     by_id = {p["id"]: p for p in prompts}
     assert [p["id"] for p in prompts[:30]] == [i for i, _ in ORIGINAL_30], \
@@ -114,14 +113,14 @@ def test_original_30_prompts_unchanged():
         assert by_id[pid]["prompt"] == text, f"{pid} was changed"
 
 
-def test_no_new_llm_fallback_flags():
+def test_no_new_llm_fallback_flags() -> None:
     # Only the original six prompts reach the on-device LLM.
     prompts = load_prompts(PROMPTS_PATH)
     flagged = sorted(p["id"] for p in prompts if p.get("llm_fallback"))
     assert flagged == ["b25", "b26", "b27", "b28", "b29", "b30"]
 
 
-def test_scoring_noisy_speech_example():
+def test_scoring_noisy_speech_example() -> None:
     # ns01: filler words around a time command — the time still counts.
     prompt = {"id": "ns01", "category": "noisy_speech", "mode": "time",
               "prompt": "umm what is the time"}
@@ -133,7 +132,7 @@ def test_scoring_noisy_speech_example():
     assert score_reply(prompt, "Sorry, I could not calculate that.")[0] is False
 
 
-def test_scoring_mispronunciation_example():
+def test_scoring_mispronunciation_example() -> None:
     # mp21: a misspelled "calculate" is not routed to the calculator.
     prompt = {"id": "mp21", "category": "mispronunciation",
               "mode": "contains", "expected": ["540"],
@@ -146,7 +145,7 @@ def test_scoring_mispronunciation_example():
     assert score_reply(prompt, "It is 06:41 AM.", NOW)[0] is True
 
 
-def test_scoring_hinglish_slang_example():
+def test_scoring_hinglish_slang_example() -> None:
     # hs01: colloquial Hinglish for the time.
     prompt = {"id": "hs01", "category": "hinglish_slang", "mode": "time",
               "prompt": "time ka ba"}
@@ -219,7 +218,7 @@ def _multi_step_prompt():
             "prompt": "tell me the time and tell me the date"}
 
 
-def test_scoring_multi_step_example(monkeypatch):
+def test_scoring_multi_step_example(monkeypatch) -> None:
     # The joined step replies satisfy the mode and the loop finished.
     monkeypatch.setattr("peter.agent.AgentLoop", _DoneLoop)
     result = run_prompt(_StubAssistant(), _multi_step_prompt(), runs=1)
@@ -229,7 +228,7 @@ def test_scoring_multi_step_example(monkeypatch):
         "time", "date"]
 
 
-def test_multi_step_status_gate(monkeypatch):
+def test_multi_step_status_gate(monkeypatch) -> None:
     # The replies contain every expected value, but the loop stopped
     # early (needs_clarification) — the prompt must still fail.
     monkeypatch.setattr("peter.agent.AgentLoop", _ClarificationLoop)
@@ -240,7 +239,7 @@ def test_multi_step_status_gate(monkeypatch):
         result["attempts"][0]["detail"]
 
 
-def test_multi_step_live_loop():
+def test_multi_step_live_loop() -> None:
     """One real multi-step prompt through the real AgentLoop, plus one
     known loop limitation (ms39: arithmetic clauses cannot be placed
     by the loop's router, so it must fail).
@@ -268,7 +267,7 @@ def test_multi_step_live_loop():
             os.environ["PETER_PROFILE_DIR"] = old_profile_dir
 
 
-def test_prompt_set_has_no_real_personal_data():
+def test_prompt_set_has_no_real_personal_data() -> None:
     with open(PROMPTS_PATH, encoding="utf-8") as handle:
         raw = handle.read().lower()
     for forbidden in ("__real_person_name__", "__real_person_hometown__", "__real_person_university__"):

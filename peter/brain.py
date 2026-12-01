@@ -29,6 +29,8 @@ the user can always see where an answer came from.
 
 from __future__ import annotations
 
+import sqlite3
+
 from . import claude as _claude
 from . import gemini as _gemini
 
@@ -142,14 +144,14 @@ class Brain:
         if self._token_ledger is not None:
             try:
                 allowed, _reason = self._token_ledger.check_before_call()
-            except Exception:
+            except (sqlite3.Error, OSError, RuntimeError, ValueError, AttributeError, TypeError):
                 allowed = True
             if not allowed:
                 self.last_cap_blocked = True
                 return None
         try:
             answer = self._router.ask(prompt)
-        except Exception:
+        except (OSError, RuntimeError, ValueError, AttributeError, TypeError):
             return None
         if answer:
             self.last_provider = self._router.last_provider
@@ -165,7 +167,7 @@ class Brain:
                 if provider is not None:
                     self._token_ledger.record_from_provider(
                         provider, source="brain")
-            except Exception:
+            except (sqlite3.Error, OSError, RuntimeError, ValueError, AttributeError, TypeError):
                 pass
         return answer or None
 
@@ -182,6 +184,6 @@ class Brain:
             try:
                 payload["token_cap"] = self._token_ledger.cap_status()
                 payload["last_cap_blocked"] = self.last_cap_blocked
-            except Exception:
+            except (sqlite3.Error, OSError, RuntimeError, ValueError, AttributeError, TypeError):
                 pass
         return payload

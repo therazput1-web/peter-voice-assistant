@@ -333,7 +333,7 @@ class PiperSpeaker:
             from piper import PiperVoice
 
             self._voice = PiperVoice.load(self.voice_path)
-        except Exception as exc:  # noqa: BLE001 - missing package or bad model
+        except (ImportError, OSError, RuntimeError, ValueError, AttributeError, TypeError) as exc:
             log.warning("Could not load the Piper voice (%s).", exc)
             self._voice = None
 
@@ -409,7 +409,7 @@ class PiperSpeaker:
                             syn_config=self._synth_config(rate)):
                         wav.writeframes(chunk.audio_int16_bytes)
             return buffer.getvalue()
-        except Exception:
+        except (RuntimeError, OSError, ValueError, AttributeError, TypeError):
             log.exception("Piper SSML synthesis failed.")
             return None
 
@@ -429,7 +429,7 @@ class PiperSpeaker:
             return self.synthesize_ssml(text, speech_rate=speech_rate)
         try:
             return self._synthesize_plain(text, speech_rate)
-        except Exception:
+        except (RuntimeError, OSError, ValueError, AttributeError, TypeError):
             log.exception("Piper synthesis failed.")
             return None
 

@@ -154,7 +154,8 @@ def generate_suggestions(message: str, brain=None,
             answer = brain.ask(
                 _LLM_PROMPT.format(n=max_suggestions, message=message))
             provider = getattr(brain, "last_provider", None)
-        except Exception:  # noqa: BLE001 — brain failure falls back
+        except (OSError, RuntimeError, ValueError, AttributeError, TypeError):
+            # Brain failure falls back.
             answer = None
         if answer:
             replies = _parse_llm_replies(answer)
@@ -230,7 +231,7 @@ class SmartReplySession:
                     "reason": "proposal did not match — nothing sent"}
         try:
             send(reply)
-        except Exception as exc:  # noqa: BLE001 — report, do not crash
+        except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: send is an injected callable; ANY send failure is reported, never a crash
             return {"ok": False, "sent": None,
                     "reason": f"send failed: {exc}"}
         return {"ok": True, "sent": reply}

@@ -30,7 +30,7 @@ def _mock_response(payload):
 
 # -- verify_release_file ------------------------------------------------------
 
-def test_signed_artefact_verifies(tmp_path):
+def test_signed_artefact_verifies(tmp_path) -> None:
     artefact = tmp_path / "Peter-Setup-4.0.0.exe"
     artefact.write_bytes(b"fictional installer bytes")
     expected = hashlib.sha256(b"fictional installer bytes").hexdigest()
@@ -40,7 +40,7 @@ def test_signed_artefact_verifies(tmp_path):
     assert "matches" in result.message
 
 
-def test_tampered_artefact_fails(tmp_path):
+def test_tampered_artefact_fails(tmp_path) -> None:
     artefact = tmp_path / "Peter-Setup-4.0.0.exe"
     artefact.write_bytes(b"fictional installer bytes")
     expected = hashlib.sha256(b"fictional installer bytes").hexdigest()
@@ -51,7 +51,7 @@ def test_tampered_artefact_fails(tmp_path):
     assert result.checksum != expected
 
 
-def test_unsigned_artefact_reports_unavailable(tmp_path):
+def test_unsigned_artefact_reports_unavailable(tmp_path) -> None:
     artefact = tmp_path / "Peter-Setup-4.0.0.exe"
     artefact.write_bytes(b"fictional installer bytes")
     result = verify_release_file(str(artefact))
@@ -60,7 +60,7 @@ def test_unsigned_artefact_reports_unavailable(tmp_path):
     assert "unsigned" in result.message
 
 
-def test_signature_without_trusted_key_is_unverifiable(tmp_path):
+def test_signature_without_trusted_key_is_unverifiable(tmp_path) -> None:
     artefact = tmp_path / "Peter-Setup-4.0.0.exe"
     artefact.write_bytes(b"fictional installer bytes")
     sig = tmp_path / "Peter-Setup-4.0.0.exe.sig"
@@ -71,7 +71,7 @@ def test_signature_without_trusted_key_is_unverifiable(tmp_path):
     assert "NOT verified" in result.message
 
 
-def test_missing_signature_file_raises(tmp_path):
+def test_missing_signature_file_raises(tmp_path) -> None:
     artefact = tmp_path / "Peter-Setup-4.0.0.exe"
     artefact.write_bytes(b"fictional installer bytes")
     with pytest.raises(FileNotFoundError):
@@ -79,14 +79,14 @@ def test_missing_signature_file_raises(tmp_path):
                             signature_path=str(tmp_path / "nope.sig"))
 
 
-def test_malformed_checksum_raises(tmp_path):
+def test_malformed_checksum_raises(tmp_path) -> None:
     artefact = tmp_path / "Peter-Setup-4.0.0.exe"
     artefact.write_bytes(b"fictional installer bytes")
     with pytest.raises(ValueError, match="not a SHA-256 hex digest"):
         verify_release_file(str(artefact), expected_sha256="xyz")
 
 
-def test_missing_artefact_raises(tmp_path):
+def test_missing_artefact_raises(tmp_path) -> None:
     with pytest.raises(FileNotFoundError):
         verify_release_file(str(tmp_path / "nope.exe"),
                             expected_sha256="0" * 64)
@@ -94,7 +94,7 @@ def test_missing_artefact_raises(tmp_path):
 
 # -- find_verification_assets ---------------------------------------------------
 
-def test_asset_scan_finds_checksums_and_signatures():
+def test_asset_scan_finds_checksums_and_signatures() -> None:
     found = find_verification_assets([
         {"name": "Peter-Setup-4.0.0.exe"},
         {"name": "SHA256SUMS"},
@@ -106,7 +106,7 @@ def test_asset_scan_finds_checksums_and_signatures():
     assert found["checksums"] == []
 
 
-def test_asset_scan_empty_when_nothing_published():
+def test_asset_scan_empty_when_nothing_published() -> None:
     assert find_verification_assets([]) == {
         "sha256sums": None, "checksums": [], "signatures": []}
     assert find_verification_assets(None) == {
@@ -117,7 +117,7 @@ def test_asset_scan_empty_when_nothing_published():
 
 # -- check_for_update verification posture --------------------------------------
 
-def test_update_with_checksums_is_not_checked_not_verified():
+def test_update_with_checksums_is_not_checked_not_verified() -> None:
     payload = {"tag_name": "v3.9.0",
                "html_url": "https://example.com/r",
                "assets": [{"name": "SHA256SUMS"},
@@ -131,7 +131,7 @@ def test_update_with_checksums_is_not_checked_not_verified():
     assert "NOT verified" in result.verification_message
 
 
-def test_update_without_assets_is_unsigned():
+def test_update_without_assets_is_unsigned() -> None:
     payload = {"tag_name": "v3.9.0",
                "html_url": "https://example.com/r",
                "assets": [{"name": "Peter-Setup-3.9.0.exe"}]}
@@ -144,7 +144,7 @@ def test_update_without_assets_is_unsigned():
     assert "verification is unavailable" in result.verification_message
 
 
-def test_update_with_signature_only_is_unverifiable():
+def test_update_with_signature_only_is_unverifiable() -> None:
     payload = {"tag_name": "v3.9.0",
                "html_url": "https://example.com/r",
                "assets": [{"name": "Peter-Setup-3.9.0.exe"},
@@ -156,7 +156,7 @@ def test_update_with_signature_only_is_unverifiable():
     assert "NOT verified" in result.verification_message
 
 
-def test_check_never_reports_verified_even_when_up_to_date():
+def test_check_never_reports_verified_even_when_up_to_date() -> None:
     payload = {"tag_name": "v3.8.1",
                "html_url": "https://example.com/r",
                "assets": [{"name": "SHA256SUMS"}]}
@@ -167,7 +167,7 @@ def test_check_never_reports_verified_even_when_up_to_date():
     assert result.verification != "verified"
 
 
-def test_result_defaults_to_unknown_when_check_fails():
+def test_result_defaults_to_unknown_when_check_fails() -> None:
     result = UpdateCheckResult("error", "3.8.1", None, None, "boom")
     assert result.verification == "unknown"
     assert result.verification_message == ""

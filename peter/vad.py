@@ -82,7 +82,7 @@ class VoiceActivityDetector:
 
             self._vad = webrtcvad.Vad(int(aggressiveness))
             self.backend = "webrtcvad"
-        except Exception:
+        except (ImportError, OSError, RuntimeError, ValueError, AttributeError, TypeError):
             log.warning(
                 "webrtcvad is not installed — using the RMS energy fallback "
                 "for speech detection (pip install webrtcvad for real VAD)."
@@ -95,7 +95,7 @@ class VoiceActivityDetector:
                 return False
             try:
                 return bool(self._vad.is_speech(frame, self.sample_rate))
-            except Exception:
+            except Exception:  # noqa: BLE001 - DELIBERATE broad (verified by probe): is_speech raises webrtcvad.Error, which the public webrtcvad package does not export (only _webrtcvad.Error)
                 log.warning("webrtcvad rejected a frame; falling back to RMS.")
                 self._vad = None
                 self.backend = "energy"

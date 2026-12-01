@@ -11,11 +11,11 @@ from peter.tools import all_tools
 from peter.tools.registry import PERMISSIONS
 
 
-def test_registry_has_76_tools():
+def test_registry_has_76_tools() -> None:
     assert len(all_tools()) == 77
 
 
-def test_every_tool_has_schema_and_handler():
+def test_every_tool_has_schema_and_handler() -> None:
     names = set()
     for tool in all_tools():
         assert tool.name not in names, f"duplicate tool: {tool.name}"
@@ -38,7 +38,7 @@ def test_every_tool_has_schema_and_handler():
         )
 
 
-def test_write_tools_need_confirmation_semantics():
+def test_write_tools_need_confirmation_semantics() -> None:
     from peter.tools import get_tool
 
     assert get_tool("remember").read_only is False
@@ -48,7 +48,7 @@ def test_write_tools_need_confirmation_semantics():
     assert get_tool("weather").read_only is True
 
 
-def test_router_routes_new_tools():
+def test_router_routes_new_tools() -> None:
     cases = {
         "set a timer for 5 minutes": "timer",
         "set an alarm for 6:30": "alarm",
@@ -90,7 +90,7 @@ def test_router_routes_new_tools():
         )
 
 
-def test_gbnf_lists_every_tool():
+def test_gbnf_lists_every_tool() -> None:
     grammar = generate()
     for tool in all_tools():
         assert f'"{tool.name}"' in grammar

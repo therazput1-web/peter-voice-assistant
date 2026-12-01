@@ -130,7 +130,7 @@ def pair(paired, creds):
 
 # --- clipboard over the real channel --------------------------------------------
 
-def test_clipboard_set_loopback(pair):
+def test_clipboard_set_loopback(pair) -> None:
     phone = ClipboardSync(pair.client, "Alex-Phone")
     laptop = ClipboardSync(pair.server_channel, "Alex-Laptop")
     phone.send_text("https://example.com/shared-link")
@@ -139,7 +139,7 @@ def test_clipboard_set_loopback(pair):
     assert laptop.current_text == "https://example.com/shared-link"
 
 
-def test_clipboard_clear_loopback(pair):
+def test_clipboard_clear_loopback(pair) -> None:
     phone = ClipboardSync(pair.client, "Alex-Phone")
     laptop = ClipboardSync(pair.server_channel, "Alex-Laptop")
     phone.send_text("something")
@@ -151,7 +151,7 @@ def test_clipboard_clear_loopback(pair):
     assert laptop.current_text == ""
 
 
-def test_clipboard_both_directions(pair):
+def test_clipboard_both_directions(pair) -> None:
     """Laptop -> phone works too: sync is bidirectional, not one-way."""
     laptop = ClipboardSync(pair.server_channel, "Alex-Laptop")
     phone = ClipboardSync(pair.client, "Alex-Phone")
@@ -162,7 +162,7 @@ def test_clipboard_both_directions(pair):
     assert phone.current_text == "copied on the laptop"
 
 
-def test_clipboard_message_validation():
+def test_clipboard_message_validation() -> None:
     with pytest.raises(ValueError):
         ClipboardMessage(kind="clipboard.explode", text="x")
     with pytest.raises(ValueError):
@@ -173,7 +173,7 @@ def test_clipboard_message_validation():
     assert msg.verify() is False
 
 
-def test_clipboard_send_rejects_empty():
+def test_clipboard_send_rejects_empty() -> None:
     class _Stub:
         def send_message(self, *args, **kwargs):
             raise AssertionError("must not send")
@@ -198,7 +198,7 @@ def _envelope(msg_type, payload):
     return {"type": msg_type, "payload": payload}
 
 
-def test_clipboard_duplicate_ignored():
+def test_clipboard_duplicate_ignored() -> None:
     sync = ClipboardSync(_FakeChannel(), "Alex-Laptop")
     msg = ClipboardMessage(kind=CLIPBOARD_SET, text="hello", seq=1)
     env = _envelope(CLIPBOARD_SET, msg.to_payload())
@@ -207,7 +207,7 @@ def test_clipboard_duplicate_ignored():
     assert sync.current_text == "hello"
 
 
-def test_clipboard_stale_ignored():
+def test_clipboard_stale_ignored() -> None:
     sync = ClipboardSync(_FakeChannel(), "Alex-Laptop")
     newer = ClipboardMessage(kind=CLIPBOARD_SET, text="newer", seq=5)
     older = ClipboardMessage(kind=CLIPBOARD_SET, text="older", seq=3)
@@ -216,7 +216,7 @@ def test_clipboard_stale_ignored():
     assert sync.current_text == "newer"
 
 
-def test_clipboard_hash_mismatch_rejected():
+def test_clipboard_hash_mismatch_rejected() -> None:
     sync = ClipboardSync(_FakeChannel(), "Alex-Laptop")
     msg = ClipboardMessage(kind=CLIPBOARD_SET, text="real", seq=1)
     payload = msg.to_payload()
@@ -225,14 +225,14 @@ def test_clipboard_hash_mismatch_rejected():
     assert sync.current_text == ""
 
 
-def test_clipboard_unknown_type_rejected():
+def test_clipboard_unknown_type_rejected() -> None:
     sync = ClipboardSync(_FakeChannel(), "Alex-Laptop")
     assert sync.handle_envelope({"type": "clipboard.explode", "payload": {}}) == "rejected"
 
 
 # --- notifications over the real channel ----------------------------------------
 
-def test_notify_loopback(pair):
+def test_notify_loopback(pair) -> None:
     phone = NotificationHub(pair.client, "Alex-Phone")
     laptop = NotificationHub(pair.server_channel, "Alex-Laptop")
     phone.send("reminder", "Study session", "Flashcards at 7 pm")
@@ -245,7 +245,7 @@ def test_notify_loopback(pair):
     assert note.body == "Flashcards at 7 pm"
 
 
-def test_notify_levels_validated():
+def test_notify_levels_validated() -> None:
     with pytest.raises(ValueError):
         Notification(level="urgent!!!", title="x")
     with pytest.raises(ValueError):
@@ -254,7 +254,7 @@ def test_notify_levels_validated():
         Notification(level="info", title="t", body="b" * 2001)
 
 
-def test_notify_duplicate_and_stale():
+def test_notify_duplicate_and_stale() -> None:
     hub = NotificationHub(_FakeChannel(), "Alex-Laptop")
     note = Notification(level="info", title="one", seq=2)
     env = {"type": NOTIFY, "payload": note.to_payload()}
@@ -265,6 +265,6 @@ def test_notify_duplicate_and_stale():
     assert [n.title for n in hub.unread()] == ["one"]
 
 
-def test_notify_wrong_type_rejected():
+def test_notify_wrong_type_rejected() -> None:
     hub = NotificationHub(_FakeChannel(), "Alex-Laptop")
     assert hub.handle_envelope({"type": "clipboard.set", "payload": {}}) == "rejected"

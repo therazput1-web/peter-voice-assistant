@@ -80,7 +80,7 @@ def small_area():
 
 # ------------------------------------------------------------- tile math
 
-def test_latlon_to_tile_known_values():
+def test_latlon_to_tile_known_values() -> None:
     assert latlon_to_tile(0.0, 0.0, 0) == (0, 0)
     assert latlon_to_tile(0.0, 0.0, 1) == (1, 1)
     assert latlon_to_tile(85.0511, -180.0, 2) == (0, 0)
@@ -91,7 +91,7 @@ def test_latlon_to_tile_known_values():
     assert min_lon <= 77.33 <= max_lon
 
 
-def test_tile_to_bbox_round_trip():
+def test_tile_to_bbox_round_trip() -> None:
     for z, x, y in ((0, 0, 0), (5, 10, 12), (15, 23200, 14200)):
         min_lat, min_lon, max_lat, max_lon = tile_to_bbox(x, y, z)
         assert min_lat < max_lat and min_lon < max_lon
@@ -100,12 +100,12 @@ def test_tile_to_bbox_round_trip():
         assert (cx, cy) == (x, y)
 
 
-def test_tile_url_format():
+def test_tile_url_format() -> None:
     assert tile_url(15, 23200, 14200) == (
         "https://tile.openstreetmap.org/15/23200/14200.png")
 
 
-def test_invalid_zoom_and_tiles_rejected():
+def test_invalid_zoom_and_tiles_rejected() -> None:
     with pytest.raises(ValueError):
         latlon_to_tile(0.0, 0.0, 20)
     with pytest.raises(ValueError):
@@ -120,7 +120,7 @@ def test_invalid_zoom_and_tiles_rejected():
         tile_url(1, 0, 2)  # y out of range at zoom 1
 
 
-def test_attribution_and_user_agent():
+def test_attribution_and_user_agent() -> None:
     assert "OpenStreetMap" in ATTRIBUTION
     assert "PETER" in USER_AGENT
     # The module documents the gap explicitly: tiles are not routing.
@@ -131,14 +131,14 @@ def test_attribution_and_user_agent():
 
 # ------------------------------------------------------------- cache hits
 
-def test_cache_miss_offline_returns_none_and_never_fetches(cache):
+def test_cache_miss_offline_returns_none_and_never_fetches(cache) -> None:
     cache.fetcher = ExplodingFetcher()
     assert cache.get_tile(15, 23200, 14200, allow_network=False) is None
     assert cache.fetcher.calls == 0
     assert not cache.has_tile(15, 23200, 14200)
 
 
-def test_download_stores_then_cache_hit_serves_offline(cache):
+def test_download_stores_then_cache_hit_serves_offline(cache) -> None:
     fetcher = cache.fetcher
     data = cache.get_tile(15, 23200, 14200)
     assert data == FAKE_PNG
@@ -151,14 +151,14 @@ def test_download_stores_then_cache_hit_serves_offline(cache):
     assert cache.fetcher.calls == 0
 
 
-def test_failed_download_returns_none_and_caches_nothing(tmp_path):
+def test_failed_download_returns_none_and_caches_nothing(tmp_path) -> None:
     cache = TileCache(cache_dir=str(tmp_path / "m"), fetcher=FailingFetcher())
     assert cache.get_tile(10, 100, 100) is None
     assert cache.tile_count() == 0
     assert cache.cache_size_bytes() == 0
 
 
-def test_non_png_response_is_never_cached(tmp_path):
+def test_non_png_response_is_never_cached(tmp_path) -> None:
     cache = TileCache(cache_dir=str(tmp_path / "m"),
                       fetcher=FakeFetcher(payload=GARBAGE))
     assert cache.get_tile(10, 100, 100) is None
@@ -193,7 +193,7 @@ def test_default_fetcher_sends_identifying_user_agent(monkeypatch):
 
 # ------------------------------------------------------------- eviction
 
-def test_eviction_under_the_cap(tmp_path):
+def test_eviction_under_the_cap(tmp_path) -> None:
     # 108-byte tiles, 250-byte cap: two tiles fit (216), a third (324)
     # forces eviction of the oldest.
     cache = TileCache(cache_dir=str(tmp_path / "m"), max_bytes=250,
@@ -209,7 +209,7 @@ def test_eviction_under_the_cap(tmp_path):
     assert cache.has_tile(10, 3, 3)
 
 
-def test_recently_used_tile_survives_eviction(tmp_path):
+def test_recently_used_tile_survives_eviction(tmp_path) -> None:
     cache = TileCache(cache_dir=str(tmp_path / "m"), max_bytes=250,
                       fetcher=FakeFetcher())
     cache.get_tile(10, 1, 1)
@@ -226,7 +226,7 @@ def test_recently_used_tile_survives_eviction(tmp_path):
     assert cache.has_tile(10, 3, 3)
 
 
-def test_single_tile_larger_than_cap_is_not_retained(tmp_path):
+def test_single_tile_larger_than_cap_is_not_retained(tmp_path) -> None:
     cache = TileCache(cache_dir=str(tmp_path / "m"), max_bytes=50,
                       fetcher=FakeFetcher())
     assert cache.get_tile(10, 1, 1) == FAKE_PNG  # download still served
@@ -234,7 +234,7 @@ def test_single_tile_larger_than_cap_is_not_retained(tmp_path):
     assert cache.cache_size_bytes() == 0
 
 
-def test_clear_removes_everything(cache):
+def test_clear_removes_everything(cache) -> None:
     cache.get_tile(10, 1, 1)
     cache.get_tile(10, 2, 2)
     assert cache.clear() == 2
@@ -244,7 +244,7 @@ def test_clear_removes_everything(cache):
 
 # ------------------------------------------------------------- areas
 
-def test_tiles_for_area_covers_bbox_corners(small_area):
+def test_tiles_for_area_covers_bbox_corners(small_area) -> None:
     tiles = tiles_for_area(small_area)
     assert tiles
     assert all(z in (14, 15) for z, _x, _y in tiles)
@@ -255,14 +255,14 @@ def test_tiles_for_area_covers_bbox_corners(small_area):
             assert (zoom, x, y) in tiles
 
 
-def test_area_tile_count_guard():
+def test_area_tile_count_guard() -> None:
     huge = CachedArea("too-big", 0.0, 0.0, 1.0, 1.0,
                       min_zoom=14, max_zoom=16)
     with pytest.raises(ValueError, match="over the .* cap"):
         tiles_for_area(huge)
 
 
-def test_cached_area_validation():
+def test_cached_area_validation() -> None:
     with pytest.raises(ValueError):
         CachedArea("x", 28.61, 77.32, 28.59, 77.34)  # min_lat > max_lat
     with pytest.raises(ValueError):
@@ -274,7 +274,7 @@ def test_cached_area_validation():
         CachedArea("", 28.59, 77.32, 28.61, 77.34)
 
 
-def test_predownload_and_coverage(cache, small_area):
+def test_predownload_and_coverage(cache, small_area) -> None:
     total = len(tiles_for_area(small_area))
     before = coverage(small_area, cache)
     assert before == {"area": "example city-test", "total": total, "cached": 0,
@@ -299,7 +299,7 @@ def test_predownload_and_coverage(cache, small_area):
     assert again["downloaded"] == 0
 
 
-def test_partial_coverage_fraction(cache, small_area):
+def test_partial_coverage_fraction(cache, small_area) -> None:
     tiles = tiles_for_area(small_area)
     z, x, y = tiles[0]
     cache.get_tile(z, x, y)
@@ -309,7 +309,7 @@ def test_partial_coverage_fraction(cache, small_area):
     assert cov["missing"] == len(tiles) - 1
 
 
-def test_predownload_offline_counts_missing_as_failed(cache, small_area):
+def test_predownload_offline_counts_missing_as_failed(cache, small_area) -> None:
     total = len(tiles_for_area(small_area))
     report = predownload_area(small_area, cache, allow_network=False)
     assert report["downloaded"] == 0
@@ -317,7 +317,7 @@ def test_predownload_offline_counts_missing_as_failed(cache, small_area):
     assert cache.tile_count() == 0
 
 
-def test_area_save_list_load_round_trip(cache, small_area):
+def test_area_save_list_load_round_trip(cache, small_area) -> None:
     path = save_area(small_area, cache)
     assert os.path.isfile(path)
     assert json.load(open(path, encoding="utf-8"))["name"] == "example city-test"
@@ -330,6 +330,6 @@ def test_area_save_list_load_round_trip(cache, small_area):
     assert load_area("no-such-area", cache) is None
 
 
-def test_default_cache_root_uses_profile_dir(monkeypatch, tmp_path):
+def test_default_cache_root_uses_profile_dir(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("PETER_PROFILE_DIR", str(tmp_path / "profile"))
     assert default_cache_root() == str(tmp_path / "profile" / "offline_maps")

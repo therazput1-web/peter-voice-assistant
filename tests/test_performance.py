@@ -22,14 +22,14 @@ def _budget(fn, calls, limit_s):
     return elapsed
 
 
-def test_route_budget():
+def test_route_budget() -> None:
     # 200 routed queries in under 1s (measured ~0.01s on this VM).
     queries = ["what is the time", "weather in Delhi", "tell me a joke",
                "who are you", "what is photosynthesis", "hello"] * 34
     _budget(lambda: [route(q) for q in queries], 1, 1.0)
 
 
-def test_store_memory_budget(tmp_path):
+def test_store_memory_budget(tmp_path) -> None:
     store = PeterStore(str(tmp_path / "peter.db"))
     _budget(lambda: store.add_memory("I like chai", category="preference"),
             100, 2.0)
@@ -37,7 +37,7 @@ def test_store_memory_budget(tmp_path):
     store.close()
 
 
-def test_embedding_budget():
+def test_embedding_budget() -> None:
     notes = [{"path": f"n{i}.md", "title": "train",
               "snippet": "train leaves six morning", "score": float(i)}
              for i in range(50)]

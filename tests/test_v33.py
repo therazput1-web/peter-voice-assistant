@@ -76,28 +76,28 @@ class _Ctx:
 # ------------------------------------------------------------- did-you-mean
 
 
-def test_suggest_typo_time():
+def test_suggest_typo_time() -> None:
     commands = [("time", "Tell the time"), ("weather", "Tell the weather")]
     assert suggest_command("tine", commands) == "time"
 
 
-def test_suggest_typo_weather():
+def test_suggest_typo_weather() -> None:
     commands = [("time", "Tell the time"), ("weather", "Tell the weather")]
     assert suggest_command("wether", commands) == "weather"
 
 
-def test_suggest_phrase_typo():
+def test_suggest_phrase_typo() -> None:
     commands = [("set a timer", "Set a timer"), ("time", "Tell the time")]
     assert suggest_command("set a timr", commands) == "set a timer"
 
 
-def test_suggest_nothing_close():
+def test_suggest_nothing_close() -> None:
     commands = [("time", "Tell the time"), ("weather", "Tell the weather")]
     assert suggest_command("xqzwkj", commands) is None
     assert suggest_command("", commands) is None
 
 
-def test_suggest_no_generic_word_misfire():
+def test_suggest_no_generic_word_misfire() -> None:
     # b24/b26 (30 Nov 2026): a lone "tell"/"how" exactly matched a
     # token in a command phrase ("tell me about me", "how many
     # words") and suggested it confidently. Generic function words
@@ -113,7 +113,7 @@ def test_suggest_no_generic_word_misfire():
     assert suggest_command("wether", commands) == "weather"
 
 
-def test_assistant_suggests_instead_of_unknown(tmp_path, capsys):
+def test_assistant_suggests_instead_of_unknown(tmp_path, capsys) -> None:
     assistant = Assistant(Config.load(None), str(tmp_path), text_mode=True)
     assistant.handle("tine")
     out = capsys.readouterr().out
@@ -121,7 +121,7 @@ def test_assistant_suggests_instead_of_unknown(tmp_path, capsys):
     assert "did not understand" not in out.lower()
 
 
-def test_assistant_unknown_when_nothing_close(tmp_path, capsys):
+def test_assistant_unknown_when_nothing_close(tmp_path, capsys) -> None:
     # The LLM is off on purpose: this test is about the unknown-input
     # recovery path ("did not understand"), not about the model. With
     # a model present (downloaded in Phase 2, ~/.peter/models/), the
@@ -139,14 +139,14 @@ def test_assistant_unknown_when_nothing_close(tmp_path, capsys):
 # ------------------------------------------------------------- contacts
 
 
-def test_parse_contact_call():
+def test_parse_contact_call() -> None:
     assert parse_contact_call("call mom") == "mom"
     assert parse_contact_call("mom ko call karo") == "mom"
     assert parse_contact_call("call") is None
     assert parse_contact_call("call 9876543210") is None
 
 
-def test_find_contacts_fuzzy(tmp_path):
+def test_find_contacts_fuzzy(tmp_path) -> None:
     path = tmp_path / "contacts.json"
     path.write_text(json.dumps([
         {"name": "Mom", "number": "+91 11111 11111"},
@@ -158,7 +158,7 @@ def test_find_contacts_fuzzy(tmp_path):
     assert find_contacts("momm", contacts)[0]["name"] == "Mom"
 
 
-def test_call_contact_handler(tmp_path):
+def test_call_contact_handler(tmp_path) -> None:
     (tmp_path / "contacts.json").write_text(json.dumps([
         {"name": "Mom", "number": "+91 11111 11111"},
     ]))
@@ -167,7 +167,7 @@ def test_call_contact_handler(tmp_path):
     assert any("11111" in line for line in ctx.said)
 
 
-def test_call_contact_no_match(tmp_path):
+def test_call_contact_no_match(tmp_path) -> None:
     (tmp_path / "contacts.json").write_text(json.dumps([
         {"name": "Mom", "number": "+91 11111 11111"},
     ]))
@@ -176,7 +176,7 @@ def test_call_contact_no_match(tmp_path):
     assert any("couldn't find" in line.lower() or "not find" in line.lower() for line in ctx.said)
 
 
-def test_call_contact_empty_file(tmp_path):
+def test_call_contact_empty_file(tmp_path) -> None:
     ctx = _Ctx(str(tmp_path))
     skills.call_contact(ctx, "call mom")
     assert any("contacts file is empty" in line.lower() for line in ctx.said)
@@ -185,7 +185,7 @@ def test_call_contact_empty_file(tmp_path):
 # ------------------------------------------------------------- SMS (laptop)
 
 
-def test_sms_not_on_laptop(tmp_path):
+def test_sms_not_on_laptop(tmp_path) -> None:
     ctx = _Ctx(str(tmp_path))
     skills.sms_laptop(ctx, "read my messages")
     assert any("phone" in line.lower() for line in ctx.said)
@@ -194,13 +194,13 @@ def test_sms_not_on_laptop(tmp_path):
 # ------------------------------------------------------------- expenses
 
 
-def test_parse_expense():
+def test_parse_expense() -> None:
     assert parse_expense("kharcha 100 chai") == (100.0, "chai")
     assert parse_expense("100 rupay kharcha likh lo") == (100.0, "")
     assert parse_expense("aaj ka kharcha") is None
 
 
-def test_expense_add_today_month_summary(tmp_path):
+def test_expense_add_today_month_summary(tmp_path) -> None:
     path = str(tmp_path / "expenses.json")
     assert add_expense(path, 100, "chai") is not None
     assert add_expense(path, 50, "samosa") is not None
@@ -211,7 +211,7 @@ def test_expense_add_today_month_summary(tmp_path):
     assert summary["by_note"] == {"chai": 100.0, "samosa": 50.0}
 
 
-def test_expense_delete_by_index(tmp_path):
+def test_expense_delete_by_index(tmp_path) -> None:
     path = str(tmp_path / "expenses.json")
     add_expense(path, 100, "chai")
     add_expense(path, 50, "samosa")
@@ -220,7 +220,7 @@ def test_expense_delete_by_index(tmp_path):
     assert delete_expense(path, 99) is None
 
 
-def test_expense_handler_flow(tmp_path):
+def test_expense_handler_flow(tmp_path) -> None:
     ctx = _Ctx(str(tmp_path))
     skills.expenses_handler(ctx, "kharcha 100 chai")
     assert any("100" in line and "chai" in line for line in ctx.said)
@@ -238,7 +238,7 @@ def test_expense_handler_flow(tmp_path):
 # ------------------------------------------------------------- deadlines + exam
 
 
-def test_parse_date():
+def test_parse_date() -> None:
     today = datetime.date(2026, 11, 29)
     assert parse_date("10 december", today) == datetime.date(2026, 12, 10)
     assert parse_date("10 dec", today) == datetime.date(2026, 12, 10)
@@ -249,14 +249,14 @@ def test_parse_date():
     assert parse_date("no date here", today) is None
 
 
-def test_parse_deadline():
+def test_parse_deadline() -> None:
     subject, date = parse_deadline("assignment dbms 10 december note rakhna")
     assert subject == "dbms"
     assert date == datetime.date(2026, 12, 10)
     assert parse_deadline("assignment") is None
 
 
-def test_deadline_add_and_upcoming(tmp_path):
+def test_deadline_add_and_upcoming(tmp_path) -> None:
     path = str(tmp_path / "deadlines.json")
     add_deadline(path, "dbms", datetime.date(2026, 12, 10))
     upcoming = upcoming_deadlines(path, today=datetime.date(2026, 11, 29))
@@ -265,7 +265,7 @@ def test_deadline_add_and_upcoming(tmp_path):
     assert upcoming[0]["days_left"] == 11
 
 
-def test_exam_countdown(tmp_path):
+def test_exam_countdown(tmp_path) -> None:
     path = str(tmp_path / "deadlines.json")
     assert exam_countdown(path) is None
     set_exam(path, datetime.date(2026, 12, 15))
@@ -274,7 +274,7 @@ def test_exam_countdown(tmp_path):
     assert result["subject"] == "exam"
 
 
-def test_deadline_handlers(tmp_path):
+def test_deadline_handlers(tmp_path) -> None:
     ctx = _Ctx(str(tmp_path))
     skills.deadline_add(ctx, "assignment dbms 10 december note rakhna")
     assert any("dbms" in line for line in ctx.said)
@@ -295,7 +295,7 @@ def test_deadline_handlers(tmp_path):
     assert any("exam" in line.lower() for line in ctx.said)
 
 
-def test_hotword_detector_finds_repo_model(tmp_path):
+def test_hotword_detector_finds_repo_model(tmp_path) -> None:
     # The shipped model lives in models/ next to the code; the
     # Assistant must pass project_root or it is never found.
     # The decoded models/hey-peter.onnx is a gitignored build
@@ -317,7 +317,7 @@ def test_hotword_detector_finds_repo_model(tmp_path):
 # ------------------------------------------------------------- study mode
 
 
-def test_pomodoro_records_a_session(tmp_path):
+def test_pomodoro_records_a_session(tmp_path) -> None:
     path = str(tmp_path / "study.json")
     done = []
     pom = Pomodoro(path, on_focus_done=lambda: done.append("focus"),
@@ -333,7 +333,7 @@ def test_pomodoro_records_a_session(tmp_path):
     assert pom.state == "done"
 
 
-def test_pomodoro_stop(tmp_path):
+def test_pomodoro_stop(tmp_path) -> None:
     path = str(tmp_path / "study.json")
     pom = Pomodoro(path, focus_seconds=60, break_seconds=60)
     pom.start()
@@ -342,14 +342,14 @@ def test_pomodoro_stop(tmp_path):
     assert pomodoros_today(path) == 0
 
 
-def test_record_pomodoro_counts_today(tmp_path):
+def test_record_pomodoro_counts_today(tmp_path) -> None:
     path = str(tmp_path / "study.json")
     assert record_pomodoro(path) == 1
     assert record_pomodoro(path) == 2
     assert pomodoros_today(path) == 2
 
 
-def test_study_handlers(tmp_path):
+def test_study_handlers(tmp_path) -> None:
     ctx = _Ctx(str(tmp_path))
     skills.study_mode(ctx, "study mode")
     assert any("25" in line for line in ctx.said)
@@ -364,25 +364,25 @@ def test_study_handlers(tmp_path):
 # ------------------------------------------------------------- Bhojpuri
 
 
-def test_translate_bhojpuri():
+def test_translate_bhojpuri() -> None:
     assert "time" in translate_bhojpuri("time ka ba")
     assert "hello" in translate_bhojpuri("ka haal ba")
     assert "expense" in translate_bhojpuri("kharcha 100")
 
 
-def test_bhojpuri_time_and_date():
+def test_bhojpuri_time_and_date() -> None:
     moment = datetime.datetime(2026, 11, 29, 17, 21)  # a Sunday evening
     assert format_time_bhojpuri(moment) == "shaam 5:21"
     assert format_date_bhojpuri(moment) == "Ravivaar, 29 November 2026"
 
 
-def test_bhojpuri_strings_parity():
+def test_bhojpuri_strings_parity() -> None:
     assert set(STRINGS["en"]) == set(STRINGS["hi"]) == set(STRINGS["bho"])
     assert get("did_you_mean", "bho", suggestion="time").startswith("Ka tohar matlab")
     assert get("greet", "bho", part="Suprabhat", name="Alex", assistant="Peter")
 
 
-def test_language_switch_handler(tmp_path):
+def test_language_switch_handler(tmp_path) -> None:
     ctx = _Ctx(str(tmp_path))
     skills.switch_bhojpuri(ctx, "bhojpuri")
     assert ctx.lang == "bho"
@@ -393,7 +393,7 @@ def test_language_switch_handler(tmp_path):
     assert ctx.config.recognition_language == ""
 
 
-def test_assistant_bhojpuri_mode(tmp_path, capsys):
+def test_assistant_bhojpuri_mode(tmp_path, capsys) -> None:
     config = Config.load(None)
     config.language = "bho-IN"
     assistant = Assistant(config, str(tmp_path), text_mode=True)
@@ -414,14 +414,14 @@ def _sine_clip(freq=440.0, seconds=1.0):
     return (0.5 * np.sin(2 * np.pi * freq * t) * 32767).astype(np.int16)
 
 
-def test_hotword_detector_without_model(tmp_path):
+def test_hotword_detector_without_model(tmp_path) -> None:
     detector = HotwordDetector(project_root=str(tmp_path))
     assert detector.available() is False
     assert detector.score(b"\x00" * 3200) == 0.0
     assert detector.is_wake_word(b"\x00" * 3200) is False
 
 
-def test_hotword_train_save_and_load(tmp_path):
+def test_hotword_train_save_and_load(tmp_path) -> None:
     pytest.importorskip("openwakeword")
     pytest.importorskip("sklearn")
     # save_hotword_onnx writes the model with the `onnx` package —
@@ -450,7 +450,7 @@ def test_hotword_train_save_and_load(tmp_path):
 # ------------------------------------------------------------- Piper
 
 
-def test_piper_unavailable_without_model(monkeypatch, tmp_path):
+def test_piper_unavailable_without_model(monkeypatch, tmp_path) -> None:
     # Hermetic: the fallback searches ~/.peter/piper, where the real
     # Hindi voice now lives (Phase 4). Point it at the empty tmp dir
     # and clear any env override so "no model" really means no model.
@@ -492,7 +492,7 @@ def test_dashboard_renders_and_serves(tmp_path):
         server.server_close()
 
 
-def test_assistant_dashboard_url(tmp_path):
+def test_assistant_dashboard_url(tmp_path) -> None:
     assistant = Assistant(Config.load(None), str(tmp_path), text_mode=True)
     url = assistant.start_web_dashboard()
     assert url.startswith("http://127.0.0.1:")
@@ -503,7 +503,7 @@ def test_assistant_dashboard_url(tmp_path):
     assistant._dashboard_server.server_close()
 
 
-def test_web_dashboard_handler(tmp_path):
+def test_web_dashboard_handler(tmp_path) -> None:
     assistant = Assistant(Config.load(None), str(tmp_path), text_mode=True)
     skills.web_dashboard(assistant, "web dashboard")
     assistant._dashboard_server.shutdown()
@@ -513,7 +513,7 @@ def test_web_dashboard_handler(tmp_path):
 # ------------------------------------------------------------- voiceprint
 
 
-def test_fbank_shape():
+def test_fbank_shape() -> None:
     import numpy as np
 
     pcm = (np.random.default_rng(0).normal(0, 1000, 16000).astype(np.int16)).tobytes()
@@ -523,7 +523,7 @@ def test_fbank_shape():
     assert features.shape[0] > 10
 
 
-def test_cosine_similarity():
+def test_cosine_similarity() -> None:
     assert cosine_similarity([1.0, 0.0], [1.0, 0.0]) == pytest.approx(1.0)
     assert cosine_similarity([1.0, 0.0], [0.0, 1.0]) == pytest.approx(0.0)
 
@@ -546,18 +546,18 @@ def test_voiceprint_stub_enroll_and_verify():
     assert matched is False
 
 
-def test_voiceprint_without_model():
+def test_voiceprint_without_model() -> None:
     vp = Voiceprint(model_path="/nonexistent/model.onnx")
     assert vp.available() is False
     assert vp.enroll([b"\x00" * 3200]) is None
 
 
-def test_check_speaker_allows_when_not_enrolled(tmp_path):
+def test_check_speaker_allows_when_not_enrolled(tmp_path) -> None:
     assistant = Assistant(Config.load(None), str(tmp_path), text_mode=True)
     assert assistant.check_speaker() is True
 
 
-def test_check_speaker_fails_closed_when_enrolled_no_model(tmp_path):
+def test_check_speaker_fails_closed_when_enrolled_no_model(tmp_path) -> None:
     import json as _json
 
     (tmp_path / "voiceprint.json").write_text(
@@ -570,7 +570,7 @@ def test_check_speaker_fails_closed_when_enrolled_no_model(tmp_path):
 # ------------------------------------------------------------- sync (v3.3.0)
 
 
-def test_sync_build_includes_expenses_and_deadlines():
+def test_sync_build_includes_expenses_and_deadlines() -> None:
     payload = build_sync_data(
         {}, [], [], expenses=[{"amount": 100}], deadlines=[{"subject": "dbms"}]
     )
@@ -578,7 +578,7 @@ def test_sync_build_includes_expenses_and_deadlines():
     assert payload["deadlines"] == [{"subject": "dbms"}]
 
 
-def test_sync_merge_lists_dedupes():
+def test_sync_merge_lists_dedupes() -> None:
     local = [{"date": "2026-11-29", "time": "07:00", "amount": 100, "note": "chai"}]
     merged, added = merge_expense_lists(
         local, [{"date": "2026-11-29", "time": "07:00", "amount": 100, "note": "chai"},
@@ -597,7 +597,7 @@ def test_sync_merge_lists_dedupes():
 # ------------------------------------------------------------- CLI + config
 
 
-def test_main_parser_v33_flags():
+def test_main_parser_v33_flags() -> None:
     args = main_module.build_parser().parse_args(
         ["--lang", "bho", "--tts", "piper", "--dashboard"]
     )
@@ -606,7 +606,7 @@ def test_main_parser_v33_flags():
     assert args.dashboard is True
 
 
-def test_config_tts_engine_default():
+def test_config_tts_engine_default() -> None:
     config = Config.load(None)
     assert config.tts_engine == "auto"
     assert config.recognition_language == ""

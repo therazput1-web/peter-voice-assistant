@@ -57,7 +57,7 @@ def _fall_samples():
 
 # ------------------------------------------------------------- autopilot: the flag
 
-def test_autopilot_default_off_when_file_missing(tmp_path):
+def test_autopilot_default_off_when_file_missing(tmp_path) -> None:
     flag = tmp_path / "sms_autopilot.json"
     assert not sms_autopilot.is_autopilot_enabled(str(flag))
     status, entry = sms_autopilot.autopilot_apply(
@@ -67,7 +67,7 @@ def test_autopilot_default_off_when_file_missing(tmp_path):
     assert not (tmp_path / "expenses.json").exists()
 
 
-def test_autopilot_off_when_flag_false_or_broken(tmp_path):
+def test_autopilot_off_when_flag_false_or_broken(tmp_path) -> None:
     flag = tmp_path / "sms_autopilot.json"
     flag.write_text(json.dumps({"enabled": False}))
     assert not sms_autopilot.is_autopilot_enabled(str(flag))
@@ -79,7 +79,7 @@ def test_autopilot_off_when_flag_false_or_broken(tmp_path):
     assert not sms_autopilot.is_autopilot_enabled(str(flag))
 
 
-def test_autopilot_enable_and_disable_roundtrip(tmp_path):
+def test_autopilot_enable_and_disable_roundtrip(tmp_path) -> None:
     flag = tmp_path / "sms_autopilot.json"
     assert sms_autopilot.set_autopilot_enabled(str(flag), True) is True
     assert sms_autopilot.is_autopilot_enabled(str(flag)) is True
@@ -92,7 +92,7 @@ def test_autopilot_enable_and_disable_roundtrip(tmp_path):
 
 # ------------------------------------------------------------- autopilot: applying
 
-def test_autopilot_applies_debit_when_enabled(tmp_path):
+def test_autopilot_applies_debit_when_enabled(tmp_path) -> None:
     flag = tmp_path / "sms_autopilot.json"
     expenses_path = str(tmp_path / "expenses.json")
     sms_autopilot.set_autopilot_enabled(str(flag), True)
@@ -107,7 +107,7 @@ def test_autopilot_applies_debit_when_enabled(tmp_path):
     assert stored[0]["amount"] == 250.0
 
 
-def test_autopilot_disabled_keeps_everything_pending(tmp_path):
+def test_autopilot_disabled_keeps_everything_pending(tmp_path) -> None:
     flag = tmp_path / "sms_autopilot.json"
     expenses_path = str(tmp_path / "expenses.json")
     # Default (no flag file at all): v3.7.0 behaviour — nothing applied.
@@ -117,7 +117,7 @@ def test_autopilot_disabled_keeps_everything_pending(tmp_path):
     assert load_expenses(expenses_path) == []
 
 
-def test_autopilot_never_applies_credits(tmp_path):
+def test_autopilot_never_applies_credits(tmp_path) -> None:
     flag = tmp_path / "sms_autopilot.json"
     expenses_path = str(tmp_path / "expenses.json")
     sms_autopilot.set_autopilot_enabled(str(flag), True)
@@ -128,7 +128,7 @@ def test_autopilot_never_applies_credits(tmp_path):
     assert load_expenses(expenses_path) == []
 
 
-def test_autopilot_rejects_otp_and_personal_even_when_enabled(tmp_path):
+def test_autopilot_rejects_otp_and_personal_even_when_enabled(tmp_path) -> None:
     flag = tmp_path / "sms_autopilot.json"
     expenses_path = str(tmp_path / "expenses.json")
     sms_autopilot.set_autopilot_enabled(str(flag), True)
@@ -143,7 +143,7 @@ def test_autopilot_rejects_otp_and_personal_even_when_enabled(tmp_path):
     assert load_expenses(expenses_path) == []
 
 
-def test_apply_pending_expense_direct(tmp_path):
+def test_apply_pending_expense_direct(tmp_path) -> None:
     expenses_path = str(tmp_path / "expenses.json")
     # Not pending / not a dict / zero amount / credit: all refused.
     assert sms_autopilot.apply_pending_expense(expenses_path, None) is None
@@ -166,7 +166,7 @@ def test_apply_pending_expense_direct(tmp_path):
 
 # ------------------------------------------------------------- fall detection
 
-def test_fall_detected_on_simulated_fall():
+def test_fall_detected_on_simulated_fall() -> None:
     result = fall_detect.detect_fall(_fall_samples())
     assert result is not None
     assert result["fall"] is True
@@ -175,32 +175,32 @@ def test_fall_detected_on_simulated_fall():
     assert result["stillness_seconds"] >= 2.0
 
 
-def test_no_fall_when_walking():
+def test_no_fall_when_walking() -> None:
     # Normal walking: magnitude wobbles around 1 g, never free-falls.
     samples = _samples([(3.0, 1.0), (0.5, 1.15), (0.5, 0.9), (2.0, 1.0)])
     assert fall_detect.detect_fall(samples) is None
 
 
-def test_no_fall_without_impact():
+def test_no_fall_without_impact() -> None:
     # Free-fall then caught gently (no spike): phone dropped onto a bed.
     samples = _samples([(1.0, 1.0), (0.3, 0.05), (2.5, 1.0)])
     assert fall_detect.detect_fall(samples) is None
 
 
-def test_no_fall_without_freefall():
+def test_no_fall_without_freefall() -> None:
     # A hard bump with no free-fall first (e.g. phone knocked on a table).
     samples = _samples([(1.0, 1.0), (0.02, 4.5), (2.5, 1.0)])
     assert fall_detect.detect_fall(samples) is None
 
 
-def test_no_fall_without_stillness():
+def test_no_fall_without_stillness() -> None:
     # Fall + impact, but the person keeps moving afterwards.
     samples = _samples([(1.0, 1.0), (0.3, 0.05), (0.02, 4.5),
                         (0.5, 1.0), (0.5, 1.6), (0.5, 0.7), (1.0, 1.4)])
     assert fall_detect.detect_fall(samples) is None
 
 
-def test_fall_detector_empty_and_short_input():
+def test_fall_detector_empty_and_short_input() -> None:
     assert fall_detect.detect_fall([]) is None
     assert fall_detect.detect_fall([(0.0, 0.0, 0.0, 1.0)]) is None
     assert fall_detect.magnitude((0.0, 0.0, 0.0, 1.0)) == pytest.approx(1.0)
@@ -209,7 +209,7 @@ def test_fall_detector_empty_and_short_input():
 
 # ------------------------------------------------------------- SOS cancel-countdown
 
-def test_countdown_states_and_cancel():
+def test_countdown_states_and_cancel() -> None:
     cd = fall_detect.SosCountdown(duration_s=30.0)
     assert cd.state() == "idle"
     assert cd.remaining() == 0.0
@@ -223,7 +223,7 @@ def test_countdown_states_and_cancel():
     assert cd.should_send_sos(now=1040.0) is False
 
 
-def test_countdown_expires_only_when_uncancelled():
+def test_countdown_expires_only_when_uncancelled() -> None:
     cd = fall_detect.SosCountdown(duration_s=30.0)
     cd.start(now=2000.0)
     assert cd.state(now=2029.9) == "counting"

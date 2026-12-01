@@ -11,21 +11,21 @@ import sys
 from peter.computer import desktop
 
 
-def test_launch_app_missing_name_reports_honestly():
+def test_launch_app_missing_name_reports_honestly() -> None:
     result = desktop.launch_app("definitely-not-a-real-app-xyz")
     assert result["ok"] is False
     assert "no application named" in result["error"]
     assert desktop.launch_app("  ")["ok"] is False
 
 
-def test_launch_app_starts_a_real_executable():
+def test_launch_app_starts_a_real_executable() -> None:
     result = desktop.launch_app("true")
     assert result["ok"] is True
     assert result["app"] == "true"
     assert isinstance(result["pid"], int) and result["pid"] > 0
 
 
-def test_list_processes_includes_this_process():
+def test_list_processes_includes_this_process() -> None:
     result = desktop.list_processes()
     assert result["ok"] is True
     pids = [p["pid"] for p in result["processes"]]
@@ -34,7 +34,7 @@ def test_list_processes_includes_this_process():
     assert any(n for n in names)
 
 
-def test_kill_process_needs_explicit_confirmation():
+def test_kill_process_needs_explicit_confirmation() -> None:
     proc = subprocess.Popen([sys.executable, "-c",
                              "import time; time.sleep(30)"])
     try:
@@ -52,7 +52,7 @@ def test_kill_process_needs_explicit_confirmation():
             proc.kill()
 
 
-def test_kill_process_refuses_self_and_unknown_pid():
+def test_kill_process_refuses_self_and_unknown_pid() -> None:
     result = desktop.kill_process(os.getpid(), confirm=True)
     assert result["ok"] is False
     assert "itself" in result["error"]

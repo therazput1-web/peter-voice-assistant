@@ -23,26 +23,26 @@ def _config(gemini_enabled=False):
     return SimpleNamespace(gemini_enabled=gemini_enabled)
 
 
-def test_cloud_off_by_default():
+def test_cloud_off_by_default() -> None:
     assert cloud_allowed(_config(False), ".") is False
     reason = cloud_block_reason(_config(False), ".")
     assert "opt-in" in reason
 
 
-def test_cloud_needs_key_even_when_opted_in(tmp_path, monkeypatch):
+def test_cloud_needs_key_even_when_opted_in(tmp_path, monkeypatch) -> None:
     # Opt-in on, but no key anywhere: still off.
     monkeypatch.delenv("PETER_GEMINI_API_KEY", raising=False)
     assert cloud_allowed(_config(True), str(tmp_path)) is False
     assert "API key" in cloud_block_reason(_config(True), str(tmp_path))
 
 
-def test_cloud_allowed_with_opt_in_and_key(tmp_path, monkeypatch):
+def test_cloud_allowed_with_opt_in_and_key(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("PETER_GEMINI_API_KEY", "test-key-not-real")
     assert cloud_allowed(_config(True), str(tmp_path)) is True
     assert cloud_block_reason(_config(True), str(tmp_path)) == ""
 
 
-def test_brain_local_first_default():
+def test_brain_local_first_default() -> None:
     local = _FakeProvider("local", "local answer")
     brain = Brain(local=local, config=_config(False))
     assert brain.mode == "local-first"
@@ -51,7 +51,7 @@ def test_brain_local_first_default():
     assert brain.cloud_enabled is False
 
 
-def test_brain_cloud_first_without_opt_in_becomes_local():
+def test_brain_cloud_first_without_opt_in_becomes_local() -> None:
     local = _FakeProvider("local", "local answer")
     cloud = _FakeProvider("gemini", "cloud answer")
     brain = Brain(local=local, cloud=cloud, config=_config(False),
@@ -61,7 +61,7 @@ def test_brain_cloud_first_without_opt_in_becomes_local():
     assert cloud.asked == []  # cloud never consulted
 
 
-def test_brain_cloud_first_with_opt_in_and_key(monkeypatch):
+def test_brain_cloud_first_with_opt_in_and_key(monkeypatch) -> None:
     monkeypatch.setenv("PETER_GEMINI_API_KEY", "test-key-not-real")
     local = _FakeProvider("local", "local answer")
     cloud = _FakeProvider("gemini", "cloud answer")
@@ -72,7 +72,7 @@ def test_brain_cloud_first_with_opt_in_and_key(monkeypatch):
     assert brain.last_provider == "gemini"
 
 
-def test_brain_falls_back_to_local_when_cloud_fails(monkeypatch):
+def test_brain_falls_back_to_local_when_cloud_fails(monkeypatch) -> None:
     monkeypatch.setenv("PETER_GEMINI_API_KEY", "test-key-not-real")
     local = _FakeProvider("local", "local answer")
     cloud = _FakeProvider("gemini", fail=True)
@@ -82,7 +82,7 @@ def test_brain_falls_back_to_local_when_cloud_fails(monkeypatch):
     assert brain.last_provider == "local"
 
 
-def test_brain_no_provider_returns_none():
+def test_brain_no_provider_returns_none() -> None:
     brain = Brain(local=None, cloud=None, config=_config(False))
     assert brain.ask("hello") is None
     status = brain.status()
@@ -90,6 +90,6 @@ def test_brain_no_provider_returns_none():
     assert status["cloud_allowed"] is False
 
 
-def test_brain_status_names_the_block_reason():
+def test_brain_status_names_the_block_reason() -> None:
     brain = Brain(local=_FakeProvider("local", "x"), config=_config(False))
     assert "opt-in" in brain.status()["cloud_block_reason"]

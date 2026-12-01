@@ -199,7 +199,7 @@ def replay_task(name: str, runner, confirm=None, run_id: str | None = None,
             if callable(confirm):
                 try:
                     allowed = bool(confirm(step))
-                except Exception as exc:  # noqa: BLE001 — a broken
+                except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: confirm is an injected callback; ANY confirm failure must not execute the step
                     # confirm callback must not execute the step.
                     results.append({**step, "status": "skipped",
                                     "reply": f"confirmation failed: {exc}"})
@@ -214,7 +214,7 @@ def replay_task(name: str, runner, confirm=None, run_id: str | None = None,
                 continue
         try:
             reply = runner(step["tool"], step["query"])
-        except Exception as exc:  # noqa: BLE001 — a failed step is a
+        except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: the runner is an injected callable; a failed step is a result, not a crash of the whole replay
             # result, not a crash of the whole replay.
             results.append({**step, "status": "failed",
                             "reply": f"{type(exc).__name__}: {exc}"})

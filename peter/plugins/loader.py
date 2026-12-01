@@ -149,7 +149,7 @@ def _load_module(plugin_dir: Path, manifest: PluginManifest) -> Any:
     sys.modules[module_name] = module
     try:
         spec.loader.exec_module(module)
-    except Exception:
+    except Exception:  # noqa: BLE001 - DELIBERATE broad: plugin code is arbitrary third-party code; ANY import-time failure unloads the module and re-raises
         sys.modules.pop(module_name, None)
         raise
     return module
@@ -185,7 +185,7 @@ def load_plugin(
         )
     try:
         register(api)
-    except Exception:
+    except Exception:  # noqa: BLE001 - DELIBERATE broad: a plugin's register() is arbitrary third-party code; ANY failure unloads the module and re-raises
         sys.modules.pop(module.__name__, None)
         raise
     registered = set(api.tools)

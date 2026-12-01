@@ -22,7 +22,7 @@ from peter.proactive.planner import (
 ALEX_DAY = dt.date(2026, 12, 1)
 
 
-def test_overdue_task_scheduled_first():
+def test_overdue_task_scheduled_first() -> None:
     tasks = [
         TaskInput("Read chapter 5", 60, due=ALEX_DAY + dt.timedelta(days=5),
                   priority=5),
@@ -35,7 +35,7 @@ def test_overdue_task_scheduled_first():
     assert "overdue" in plan.blocks[0].reason
 
 
-def test_task_due_today_before_future_task():
+def test_task_due_today_before_future_task() -> None:
     tasks = [
         TaskInput("Plan weekend trip", 30,
                   due=ALEX_DAY + dt.timedelta(days=6), priority=5),
@@ -46,7 +46,7 @@ def test_task_due_today_before_future_task():
     assert titles[0] == "Pay library fine"
 
 
-def test_blocks_do_not_overlap_and_fit_day_window():
+def test_blocks_do_not_overlap_and_fit_day_window() -> None:
     tasks = [
         TaskInput("Study maths", 120, priority=4),
         TaskInput("Write essay draft", 90, priority=3),
@@ -63,7 +63,7 @@ def test_blocks_do_not_overlap_and_fit_day_window():
         assert block.end.time() <= dt.time(21, 0)
 
 
-def test_habit_anchored_at_preferred_time_when_free():
+def test_habit_anchored_at_preferred_time_when_free() -> None:
     habits = [HabitInput("Evening run", "18:00", minutes=30)]
     plan = build_day_plan(ALEX_DAY, habits=habits)
     habit_blocks = [b for b in plan.blocks if b.kind == "habit"]
@@ -72,7 +72,7 @@ def test_habit_anchored_at_preferred_time_when_free():
     assert habit_blocks[0].end.time() == dt.time(18, 30)
 
 
-def test_oversized_task_reported_unscheduled_not_dropped():
+def test_oversized_task_reported_unscheduled_not_dropped() -> None:
     tasks = [TaskInput("Write whole thesis", 60 * 20, priority=5)]
     plan = build_day_plan(ALEX_DAY, tasks=tasks,
                           day_start="09:00", day_end="10:00")
@@ -82,7 +82,7 @@ def test_oversized_task_reported_unscheduled_not_dropped():
     assert "does not fit" in plan.unscheduled[0]["reason"]
 
 
-def test_empty_inputs_give_empty_plan():
+def test_empty_inputs_give_empty_plan() -> None:
     plan = build_day_plan(ALEX_DAY)
     assert isinstance(plan, DayPlan)
     assert plan.blocks == []
@@ -90,7 +90,7 @@ def test_empty_inputs_give_empty_plan():
     assert plan.scheduled_minutes == 0
 
 
-def test_breaks_inserted_between_blocks():
+def test_breaks_inserted_between_blocks() -> None:
     tasks = [
         TaskInput("Task A", 60, priority=5),
         TaskInput("Task B", 60, priority=4),
@@ -101,7 +101,7 @@ def test_breaks_inserted_between_blocks():
     assert isinstance(breaks[0], TimeBlock)
 
 
-def test_summary_mentions_blocks_and_unscheduled():
+def test_summary_mentions_blocks_and_unscheduled() -> None:
     tasks = [TaskInput("Huge task", 60 * 20, priority=5)]
     plan = build_day_plan(ALEX_DAY, tasks=tasks,
                           day_start="09:00", day_end="10:00")
@@ -110,7 +110,7 @@ def test_summary_mentions_blocks_and_unscheduled():
     assert "Not scheduled: Huge task" in summary
 
 
-def test_invalid_inputs_rejected():
+def test_invalid_inputs_rejected() -> None:
     with pytest.raises(ValueError):
         TaskInput("", 30)
     with pytest.raises(ValueError):

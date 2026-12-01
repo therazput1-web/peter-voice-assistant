@@ -56,7 +56,7 @@ def _client_and_fake():
 
 # --- send_email -----------------------------------------------------------------
 
-def test_send_email_success():
+def test_send_email_success() -> None:
     client, holder, factory = _client_and_fake()
     assert client.send_email(
         "bob@example.com", "Hello", "body text",
@@ -74,7 +74,7 @@ def test_send_email_success():
     assert fake.quit_called is True
 
 
-def test_send_email_uses_15s_timeout_with_default_factory(monkeypatch):
+def test_send_email_uses_15s_timeout_with_default_factory(monkeypatch) -> None:
     seen = {}
 
     class _RecordingSMTPSSL(_FakeSMTP):
@@ -122,7 +122,7 @@ def test_send_email_send_failure_returns_false():
 
 # --- propose / confirm flow -------------------------------------------------------
 
-def test_propose_send_returns_nonce_and_arms_manager():
+def test_propose_send_returns_nonce_and_arms_manager() -> None:
     client = GmailClient("alex@example.com", "app-password-xxxx")
     manager = ConfirmationManager()
     nonce = client.propose_send(
@@ -137,7 +137,7 @@ def test_propose_send_returns_nonce_and_arms_manager():
     assert pending.source_query == "bob ko email bhejo"
 
 
-def test_propose_send_rejects_bad_input():
+def test_propose_send_rejects_bad_input() -> None:
     client = GmailClient("alex@example.com", "app-password-xxxx")
     manager = ConfirmationManager()
     with pytest.raises(ValueError):
@@ -151,7 +151,7 @@ def test_propose_send_rejects_bad_input():
     assert manager.pending is None  # nothing armed on bad input
 
 
-def test_send_confirmed_sends_on_yes_nonce():
+def test_send_confirmed_sends_on_yes_nonce() -> None:
     client, holder, factory = _client_and_fake()
     manager = ConfirmationManager()
     nonce = client.propose_send(
@@ -162,7 +162,7 @@ def test_send_confirmed_sends_on_yes_nonce():
     assert manager.pending is None  # single-use nonce consumed
 
 
-def test_send_confirmed_rejects_bare_yes_and_wrong_nonce():
+def test_send_confirmed_rejects_bare_yes_and_wrong_nonce() -> None:
     client, holder, factory = _client_and_fake()
     manager = ConfirmationManager()
     nonce = client.propose_send(
@@ -179,7 +179,7 @@ def test_send_confirmed_rejects_bare_yes_and_wrong_nonce():
     assert manager.pending is None
 
 
-def test_send_confirmed_rejects_expired_proposal():
+def test_send_confirmed_rejects_expired_proposal() -> None:
     client, holder, factory = _client_and_fake()
     manager = ConfirmationManager()
     nonce = client.propose_send(
@@ -191,7 +191,7 @@ def test_send_confirmed_rejects_expired_proposal():
     assert manager.pending is None
 
 
-def test_send_confirmed_ignores_other_action_proposals():
+def test_send_confirmed_ignores_other_action_proposals() -> None:
     client, holder, factory = _client_and_fake()
     manager = ConfirmationManager()
     nonce = manager.propose("delete_everything", {})

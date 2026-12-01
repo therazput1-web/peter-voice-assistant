@@ -37,7 +37,7 @@ def _load_alex(tmp_path, monkeypatch):
     return load_knowledge(str(tmp_path))
 
 
-def test_knowledge_file_has_facts(tmp_path, monkeypatch):
+def test_knowledge_file_has_facts(tmp_path, monkeypatch) -> None:
     knowledge = _load_alex(tmp_path, monkeypatch)
     assert knowledge["name"] == "Alex Sharma"
     assert knowledge["college"] == "Example University"
@@ -49,7 +49,7 @@ def test_knowledge_file_has_facts(tmp_path, monkeypatch):
     assert knowledge["gemini_ambassador_gid"] == "00000"
 
 
-def test_example_file_has_no_sensitive_data():
+def test_example_file_has_no_sensitive_data() -> None:
     """The shipped knowledge.example.json must never hold the phone
     number, date of birth or email addresses.
 
@@ -70,7 +70,7 @@ def test_example_file_has_no_sensitive_data():
     assert "gmail.com" not in text
 
 
-def test_answer_about_user_returns_facts(tmp_path, monkeypatch):
+def test_answer_about_user_returns_facts(tmp_path, monkeypatch) -> None:
     knowledge = _load_alex(tmp_path, monkeypatch)
     assert "Alex Sharma" in answer_about_user("mera naam kya hai", knowledge)
     assert "Example University" in answer_about_user(
@@ -83,20 +83,20 @@ def test_answer_about_user_returns_facts(tmp_path, monkeypatch):
     assert "@alex_bot" in answer_about_user("mere bots kaunse hain", knowledge)
 
 
-def test_answer_about_user_never_invents(tmp_path, monkeypatch):
+def test_answer_about_user_never_invents(tmp_path, monkeypatch) -> None:
     knowledge = _load_alex(tmp_path, monkeypatch)
     assert answer_about_user("what is my favourite food", knowledge) is None
     assert answer_about_user("mera favourite colour kya hai", knowledge) is None
 
 
-def test_short_bio_is_empty_without_facts(tmp_path, monkeypatch):
+def test_short_bio_is_empty_without_facts(tmp_path, monkeypatch) -> None:
     assert short_bio({}) == ""
     assert short_bio({"name": "Alex Sharma"}) == ""  # college missing
     bio = short_bio(_load_alex(tmp_path, monkeypatch))
     assert "Alex Sharma" in bio and "Example University" in bio
 
 
-def test_private_file_is_gitignored():
+def test_private_file_is_gitignored() -> None:
     path = os.path.join(PROJECT_ROOT, ".gitignore")
     with open(path, encoding="utf-8") as f:
         text = f.read()
@@ -107,7 +107,7 @@ def test_private_file_is_gitignored():
     assert "config.json" in text
 
 
-def test_assistant_answers_about_user_in_text_mode(tmp_path, monkeypatch, capsys):
+def test_assistant_answers_about_user_in_text_mode(tmp_path, monkeypatch, capsys) -> None:
     _load_alex(tmp_path, monkeypatch)
     assistant = Assistant(
         Config(user_name="Alex"), project_root=str(tmp_path), text_mode=True
@@ -117,7 +117,7 @@ def test_assistant_answers_about_user_in_text_mode(tmp_path, monkeypatch, capsys
     assert "Alex Sharma" in out
 
 
-def test_assistant_introduces_itself(tmp_path, monkeypatch, capsys):
+def test_assistant_introduces_itself(tmp_path, monkeypatch, capsys) -> None:
     _load_alex(tmp_path, monkeypatch)
     assistant = Assistant(
         Config(user_name="Alex"), project_root=str(tmp_path), text_mode=True
@@ -128,7 +128,7 @@ def test_assistant_introduces_itself(tmp_path, monkeypatch, capsys):
     assert "Alex" in out
 
 
-def test_assistant_hindi_time_command(capsys):
+def test_assistant_hindi_time_command(capsys) -> None:
     assistant = Assistant(Config.load(None), project_root=PROJECT_ROOT, text_mode=True)
     assistant.handle("samay kya hai")
     out = capsys.readouterr().out

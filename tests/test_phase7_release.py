@@ -12,7 +12,7 @@ from scripts.make_release import (
 )
 
 
-def test_sha256_and_checksums(tmp_path):
+def test_sha256_and_checksums(tmp_path) -> None:
     release = tmp_path / "release"
     release.mkdir()
     (release / "peter.apk").write_bytes(b"fake-apk-bytes")
@@ -27,7 +27,7 @@ def test_sha256_and_checksums(tmp_path):
         checksums(empty)
 
 
-def test_write_release_writes_sums_and_notes(tmp_path):
+def test_write_release_writes_sums_and_notes(tmp_path) -> None:
     release = tmp_path / "release"
     release.mkdir()
     (release / "peter.apk").write_bytes(b"fake-apk-bytes")
@@ -40,13 +40,13 @@ def test_write_release_writes_sums_and_notes(tmp_path):
     assert "peter.apk" in notes
 
 
-def test_changelog_section_found_and_missing():
+def test_changelog_section_found_and_missing() -> None:
     section = changelog_section("4.0.0")
     assert section  # the real 4.0.0 section exists
     assert changelog_section("9.9.9") == ""
 
 
-def test_update_check_module_is_check_only():
+def test_update_check_module_is_check_only() -> None:
     # peter.update never installs: its public surface is check-only.
     from peter.update import check_for_update
 

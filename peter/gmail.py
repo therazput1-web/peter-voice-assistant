@@ -138,7 +138,7 @@ class GmailClient:
             self._imap.login(self.address, self.app_password)
             status, _ = self._imap.select("INBOX")
             return status == "OK"
-        except Exception:
+        except (imaplib.IMAP4.error, OSError, ValueError, AttributeError, TypeError):
             log.warning("Gmail IMAP login failed.")
             self._imap = None
             return False
@@ -158,7 +158,7 @@ class GmailClient:
                 return None
             ids = (data[0] or b"").split()
             return len(ids)
-        except Exception:
+        except (imaplib.IMAP4.error, OSError, ValueError, AttributeError, TypeError):
             log.warning("Gmail unread search failed.")
             return None
 
@@ -190,12 +190,12 @@ class GmailClient:
                     raw = first[1] if isinstance(first, tuple) and len(first) > 1 else b""
                     if raw:
                         out.append(parse_message_headers(raw))
-                except Exception:
+                except (imaplib.IMAP4.error, OSError, ValueError, AttributeError, TypeError):
                     # One bad message must not lose the whole list.
                     log.warning("Gmail fetch failed for one message.")
                     continue
             return out
-        except Exception:
+        except (imaplib.IMAP4.error, OSError, ValueError, AttributeError, TypeError):
             log.warning("Gmail fetch failed.")
             return None
 
@@ -204,11 +204,11 @@ class GmailClient:
         if self._imap is not None:
             try:
                 self._imap.close()
-            except Exception:
+            except (imaplib.IMAP4.error, OSError, AttributeError):
                 pass
             try:
                 self._imap.logout()
-            except Exception:
+            except (imaplib.IMAP4.error, OSError, AttributeError):
                 pass
             self._imap = None
 
@@ -271,9 +271,9 @@ class GmailClient:
             finally:
                 try:
                     smtp.quit()
-                except Exception:
+                except (smtplib.SMTPException, OSError, AttributeError):
                     pass
-        except Exception:
+        except (smtplib.SMTPException, OSError, ValueError, AttributeError, TypeError):
             log.warning("Gmail SMTP send failed.")
             return False
         return True

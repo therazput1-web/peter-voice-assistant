@@ -116,11 +116,11 @@ class _FakeResponse:
 # ------------------------------------------------------------- version + flags
 
 
-def test_version_is_3_8_0():
+def test_version_is_3_8_0() -> None:
     assert ja.__version__ == "3.8.1"
 
 
-def test_parser_v34_flags():
+def test_parser_v34_flags() -> None:
     args = ja.build_parser().parse_args(["--telegram", "--battery-saver"])
     assert args.telegram is True
     assert args.battery_saver is True
@@ -129,7 +129,7 @@ def test_parser_v34_flags():
     assert defaults.battery_saver is False
 
 
-def test_new_string_keys_in_all_languages():
+def test_new_string_keys_in_all_languages() -> None:
     for key in ("train_no_key", "quiz_how", "ocr_no_tesseract", "sos_sent",
                 "alarm_daily_set", "habit_added", "diary_empty", "nudges_off",
                 "telegram_no_token", "youtube_no_key", "gmail_no_creds",
@@ -143,7 +143,7 @@ def test_new_string_keys_in_all_languages():
 # ------------------------------------------------------------- train
 
 
-def test_parse_pnr_status():
+def test_parse_pnr_status() -> None:
     data = {
         "response_code": 200, "pnr": FAKE_PNR,
         "train": {"name": "Lichchivi Exp", "number": "14006"},
@@ -161,7 +161,7 @@ def test_parse_pnr_status():
     assert ja.parse_pnr_status({"pnr": "123"}) is None
 
 
-def test_parse_live_status():
+def test_parse_live_status() -> None:
     data = {"response_code": 200,
             "train": {"name": "Lichchivi Exp", "number": "14006"},
             "position": "Train is at Gorakhpur",
@@ -171,7 +171,7 @@ def test_parse_live_status():
     assert ja.parse_live_status({"train": {}}) is None
 
 
-def test_fetch_pnr_status_fake_http(monkeypatch):
+def test_fetch_pnr_status_fake_http(monkeypatch) -> None:
     payload = {"response_code": 200, "pnr": FAKE_PNR,
                "train": {"name": "Lichchivi Exp", "number": "14006"},
                "from_station": {"name": "Anand Vihar"},
@@ -187,7 +187,7 @@ def test_fetch_pnr_status_fake_http(monkeypatch):
     assert ja.fetch_pnr_status(FAKE_PNR, "") is None
 
 
-def test_my_train_save_load(tmp_path, monkeypatch):
+def test_my_train_save_load(tmp_path, monkeypatch) -> None:
     path = str(tmp_path / "my_train.json")
     monkeypatch.setattr(ja, "MY_TRAIN_PATH", path)
     saved = ja.save_my_train(path, pnr=FAKE_PNR)
@@ -198,7 +198,7 @@ def test_my_train_save_load(tmp_path, monkeypatch):
     assert saved["train_no"] == "14006"
 
 
-def test_train_handler_saves_pnr(tmp_path, monkeypatch):
+def test_train_handler_saves_pnr(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "MY_TRAIN_PATH", str(tmp_path / "my_train.json"))
     ctx = FakeCtx()
     ja.train_status(ctx, f"my train pnr {FAKE_PNR}")
@@ -206,7 +206,7 @@ def test_train_handler_saves_pnr(tmp_path, monkeypatch):
     assert ja.load_my_train(str(tmp_path / "my_train.json"))["pnr"] == FAKE_PNR
 
 
-def test_train_handler_needs_key(tmp_path, monkeypatch):
+def test_train_handler_needs_key(tmp_path, monkeypatch) -> None:
     monkeypatch.delenv("PETER_TRAIN_API_KEY", raising=False)
     monkeypatch.setattr(ja, "BASE_DIR", str(tmp_path))
     ctx = FakeCtx()
@@ -214,7 +214,7 @@ def test_train_handler_needs_key(tmp_path, monkeypatch):
     assert any("API key" in line for line in ctx.said)
 
 
-def test_train_handler_fetches_with_fake_http(monkeypatch):
+def test_train_handler_fetches_with_fake_http(monkeypatch) -> None:
     payload = {"response_code": 200, "pnr": FAKE_PNR,
                "train": {"name": "Lichchivi Exp", "number": "14006"},
                "from_station": {"name": "Anand Vihar"},
@@ -234,7 +234,7 @@ def test_train_handler_fetches_with_fake_http(monkeypatch):
 # ------------------------------------------------------------- quiz
 
 
-def test_quiz_bank_and_matching(tmp_path):
+def test_quiz_bank_and_matching(tmp_path) -> None:
     quiz_dir = _bank(tmp_path)
     assert ja.list_subjects(quiz_dir) == ["dbms"]
     bank = ja.load_bank("dbms", quiz_dir)
@@ -256,7 +256,7 @@ def test_quiz_bank_and_matching(tmp_path):
     assert ja.check_answer(question, "") is False
 
 
-def test_quiz_session_flow(tmp_path):
+def test_quiz_session_flow(tmp_path) -> None:
     bank = ja.load_bank("dbms", _bank(tmp_path))
     session = ja.QuizSession("dbms", bank)
     assert session.total == 2
@@ -268,7 +268,7 @@ def test_quiz_session_flow(tmp_path):
     assert session.score_line() == "1 out of 2"
 
 
-def test_quiz_handler_full_run(tmp_path, monkeypatch):
+def test_quiz_handler_full_run(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "QUIZ_DIR", _bank(tmp_path))
     ctx = FakeCtx(answers=["a", "c"])
     ja.quiz_mode(ctx, "quiz me on dbms")
@@ -276,7 +276,7 @@ def test_quiz_handler_full_run(tmp_path, monkeypatch):
     assert any("Quiz over" in line and "2" in line for line in ctx.said)
 
 
-def test_quiz_handler_stop_and_banao(tmp_path, monkeypatch):
+def test_quiz_handler_stop_and_banao(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "QUIZ_DIR", _bank(tmp_path))
     ctx = FakeCtx(answers=["stop"])
     ja.quiz_mode(ctx, "quiz me on dbms")
@@ -286,7 +286,7 @@ def test_quiz_handler_stop_and_banao(tmp_path, monkeypatch):
     assert any("quiz/python.json" in line for line in ctx.said)
 
 
-def test_quiz_handler_no_bank(tmp_path, monkeypatch):
+def test_quiz_handler_no_bank(tmp_path, monkeypatch) -> None:
     empty = tmp_path / "empty"
     empty.mkdir()
     monkeypatch.setattr(ja, "QUIZ_DIR", str(empty))
@@ -295,7 +295,7 @@ def test_quiz_handler_no_bank(tmp_path, monkeypatch):
     assert any("don't have questions" in line for line in ctx.said)
 
 
-def test_quiz_not_exam_prep():
+def test_quiz_not_exam_prep() -> None:
     assert ja.find_handler("exam prep") is not ja.quiz_mode
     assert ja.find_handler("quiz me on dbms") is ja.quiz_mode
 
@@ -303,7 +303,7 @@ def test_quiz_not_exam_prep():
 # ------------------------------------------------------------- OCR
 
 
-def test_ocr_image_fake_runner(tmp_path):
+def test_ocr_image_fake_runner(tmp_path) -> None:
     path = tmp_path / "note.jpg"
     path.write_bytes(b"fake image")
     assert ja.ocr_image(
@@ -315,7 +315,7 @@ def test_ocr_image_fake_runner(tmp_path):
     assert ja.ocr_image(str(tmp_path / "missing.jpg")) is None
 
 
-def test_latest_photo_and_find_image(tmp_path):
+def test_latest_photo_and_find_image(tmp_path) -> None:
     camera = tmp_path / "camera"
     camera.mkdir()
     old = camera / "IMG_001.jpg"
@@ -330,14 +330,14 @@ def test_latest_photo_and_find_image(tmp_path):
     assert ja.latest_photo([str(tmp_path / "missing")]) is None
 
 
-def test_ocr_handler_no_tesseract(monkeypatch):
+def test_ocr_handler_no_tesseract(monkeypatch) -> None:
     monkeypatch.setattr(ja, "tesseract_available", lambda: False)
     ctx = FakeCtx()
     ja.ocr_photo(ctx, "read this photo")
     assert any("pkg install tesseract" in line for line in ctx.said)
 
 
-def test_ocr_handler_reads_latest_photo(tmp_path, monkeypatch):
+def test_ocr_handler_reads_latest_photo(tmp_path, monkeypatch) -> None:
     camera = tmp_path / "camera"
     camera.mkdir()
     (camera / "IMG_001.jpg").write_bytes(b"x")
@@ -352,7 +352,7 @@ def test_ocr_handler_reads_latest_photo(tmp_path, monkeypatch):
     assert any("hello world" in line for line in ctx.said)
 
 
-def test_ocr_translate_via_translate(monkeypatch):
+def test_ocr_translate_via_translate(monkeypatch) -> None:
     monkeypatch.setattr(
         urllib.request, "urlopen",
         lambda *a, **k: _FakeResponse(
@@ -370,7 +370,7 @@ def test_ocr_translate_via_translate(monkeypatch):
 # ------------------------------------------------------------- SOS
 
 
-def test_sos_parse_save_load(tmp_path):
+def test_sos_parse_save_load(tmp_path) -> None:
     path = str(tmp_path / "emergency_contact.json")
     assert ja.parse_emergency_contact("emergency contact mom 1111111111") == (
         "mom", "1111111111")
@@ -383,7 +383,7 @@ def test_sos_parse_save_load(tmp_path):
     assert ja.load_emergency_contact(str(tmp_path / "missing.json")) is None
 
 
-def test_sos_routing_order():
+def test_sos_routing_order() -> None:
     assert ja.find_handler("emergency contact mom 1111111111") is ja.sos_set_contact
     assert ja.find_handler("emergency") is ja.sos_emergency
     assert ja.find_handler("sos") is ja.sos_emergency
@@ -400,7 +400,7 @@ def _sos_run_cmd(seen):
     return fake_run_cmd
 
 
-def test_sos_handler_sends_with_location(tmp_path, monkeypatch):
+def test_sos_handler_sends_with_location(tmp_path, monkeypatch) -> None:
     path = str(tmp_path / "emergency_contact.json")
     monkeypatch.setattr(ja, "SOS_PATH", path)
     ja.save_emergency_contact(path, "mom", FAKE_NUMBER)
@@ -417,7 +417,7 @@ def test_sos_handler_sends_with_location(tmp_path, monkeypatch):
     assert not any("EMERGENCY SOS" in line for line in ctx.said)
 
 
-def test_sos_handler_abhi_skips_confirm(tmp_path, monkeypatch):
+def test_sos_handler_abhi_skips_confirm(tmp_path, monkeypatch) -> None:
     path = str(tmp_path / "emergency_contact.json")
     monkeypatch.setattr(ja, "SOS_PATH", path)
     ja.save_emergency_contact(path, "mom", FAKE_NUMBER)
@@ -429,7 +429,7 @@ def test_sos_handler_abhi_skips_confirm(tmp_path, monkeypatch):
     assert any(a[0] == "termux-sms-send" for a in seen)
 
 
-def test_sos_handler_cancel_and_no_contact(tmp_path, monkeypatch):
+def test_sos_handler_cancel_and_no_contact(tmp_path, monkeypatch) -> None:
     path = str(tmp_path / "emergency_contact.json")
     monkeypatch.setattr(ja, "SOS_PATH", path)
     ja.save_emergency_contact(path, "mom", FAKE_NUMBER)
@@ -448,7 +448,7 @@ def test_sos_handler_cancel_and_no_contact(tmp_path, monkeypatch):
 # ------------------------------------------------------------- alarms
 
 
-def test_daily_alarms_pure(tmp_path):
+def test_daily_alarms_pure(tmp_path) -> None:
     path = str(tmp_path / "alarms.json")
     entry = ja.add_daily_alarm(path, 7, 0, "subah")
     assert entry["time"] == "07:00"
@@ -465,7 +465,7 @@ def test_daily_alarms_pure(tmp_path):
     assert ja.next_alarm_time(7, 0, now) == datetime.datetime(2026, 12, 1, 7, 0)
 
 
-def test_set_alarm_delegates_daily_list_cancel(tmp_path, monkeypatch):
+def test_set_alarm_delegates_daily_list_cancel(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "ALARMS_PATH", str(tmp_path / "alarms.json"))
     ctx = FakeCtx()
     ja.set_alarm(ctx, "roz subah 7 baje alarm")
@@ -481,7 +481,7 @@ def test_set_alarm_delegates_daily_list_cancel(tmp_path, monkeypatch):
     assert any("no daily alarm" in line.lower() for line in ctx.said)
 
 
-def test_fire_due_alarms(tmp_path, monkeypatch, capsys):
+def test_fire_due_alarms(tmp_path, monkeypatch, capsys) -> None:
     now = datetime.datetime.now()
     entry = {"time": now.strftime("%H:%M"), "label": "test alarm",
              "last_fired": ""}
@@ -502,7 +502,7 @@ def test_fire_due_alarms(tmp_path, monkeypatch, capsys):
 # ------------------------------------------------------------- habits + diary
 
 
-def test_habits_pure(tmp_path):
+def test_habits_pure(tmp_path) -> None:
     path = str(tmp_path / "habits.json")
     assert ja.add_habit(path, "exercise") is True
     assert ja.add_habit(path, "exercise") is False  # already exists
@@ -516,7 +516,7 @@ def test_habits_pure(tmp_path):
     assert ja.streak(path, "exercise", day) == 1
 
 
-def test_habit_handlers_and_order(tmp_path, monkeypatch):
+def test_habit_handlers_and_order(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "HABITS_PATH", str(tmp_path / "habits.json"))
     assert ja.find_handler("habit list") is ja.habits_list
     assert ja.find_handler("habit exercise add karo") is ja.habit_add
@@ -540,7 +540,7 @@ def test_habit_handlers_and_order(tmp_path, monkeypatch):
     assert any("exercise: 1" in line for line in ctx.said)
 
 
-def test_diary_build_and_handler(tmp_path, monkeypatch):
+def test_diary_build_and_handler(tmp_path, monkeypatch) -> None:
     today = datetime.date.today()
     expenses = tmp_path / "expenses.json"
     expenses.write_text(json.dumps([
@@ -579,7 +579,7 @@ def test_diary_build_and_handler(tmp_path, monkeypatch):
 # ------------------------------------------------------------- nudges
 
 
-def test_due_nudges():
+def test_due_nudges() -> None:
     now = datetime.datetime(2026, 11, 30, 10, 0)
     # classes_today() uses the real current weekday, so key the
     # timetable by today, not by the fixed `now` above.
@@ -601,7 +601,7 @@ def test_due_nudges():
     assert ja.due_nudges(now, {}, [], exam_today)[0]["key"] == "nudge_exam_today"
 
 
-def test_fire_nudges_once_per_day(tmp_path, monkeypatch):
+def test_fire_nudges_once_per_day(tmp_path, monkeypatch) -> None:
     deadlines = tmp_path / "deadlines.json"
     tomorrow = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
     deadlines.write_text(json.dumps([
@@ -623,7 +623,7 @@ def test_fire_nudges_once_per_day(tmp_path, monkeypatch):
     assert said == []
 
 
-def test_nudges_toggle_via_stop(tmp_path, monkeypatch):
+def test_nudges_toggle_via_stop(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "HISTORY_PATH", str(tmp_path / "history.json"))
     monkeypatch.setattr(ja, "MEMORY_PATH", str(tmp_path / "memory.json"))
     assistant = ja.AndroidAssistant(text_mode=True, lang="en")
@@ -640,7 +640,7 @@ def test_nudges_toggle_via_stop(tmp_path, monkeypatch):
 # ------------------------------------------------------------- Telegram
 
 
-def test_load_telegram_token_env(monkeypatch, tmp_path):
+def test_load_telegram_token_env(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("PETER_TELEGRAM_TOKEN", "fake-token-123")
     assert ja.load_telegram_token(str(tmp_path)) == "fake-token-123"
     monkeypatch.delenv("PETER_TELEGRAM_TOKEN", raising=False)
@@ -669,7 +669,7 @@ def test_telegram_bridge_poll_once():
     assert any("Voice notes" in text for _chat, text in sent)
 
 
-def test_telegram_bridge_send_failure():
+def test_telegram_bridge_send_failure() -> None:
     bridge = ja.TelegramBridge(
         "fake-token", lambda text: "hi",
         opener=lambda req, timeout=35: _FakeResponse({"ok": False}),
@@ -678,7 +678,7 @@ def test_telegram_bridge_send_failure():
     assert bridge.poll_once() == 0
 
 
-def test_start_stop_telegram(monkeypatch, tmp_path):
+def test_start_stop_telegram(monkeypatch, tmp_path) -> None:
     created = {}
 
     class FakeBridge:
@@ -707,7 +707,7 @@ def test_start_stop_telegram(monkeypatch, tmp_path):
     assert assistant.start_telegram() is False
 
 
-def test_telegram_reply_collects_and_shortcircuits_ask(tmp_path, monkeypatch):
+def test_telegram_reply_collects_and_shortcircuits_ask(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "HISTORY_PATH", str(tmp_path / "history.json"))
     monkeypatch.setattr(ja, "MEMORY_PATH", str(tmp_path / "memory.json"))
     assistant = ja.AndroidAssistant(text_mode=True, lang="en")
@@ -722,7 +722,7 @@ def test_telegram_reply_collects_and_shortcircuits_ask(tmp_path, monkeypatch):
 # ------------------------------------------------------------- YouTube stats
 
 
-def test_parse_channel_stats_hidden_subs():
+def test_parse_channel_stats_hidden_subs() -> None:
     data = {"items": [{"snippet": {"title": "alex-plays"},
                        "statistics": {"viewCount": "5000",
                                       "videoCount": "42"}}]}
@@ -734,7 +734,7 @@ def test_parse_channel_stats_hidden_subs():
     assert ja.parse_channel_stats({}) is None
 
 
-def test_youtube_handler_with_fake_http(monkeypatch):
+def test_youtube_handler_with_fake_http(monkeypatch) -> None:
     payload = {"items": [{"snippet": {"title": "alex-plays"},
                           "statistics": {"subscriberCount": "1234",
                                          "viewCount": "5000",
@@ -749,7 +749,7 @@ def test_youtube_handler_with_fake_http(monkeypatch):
     assert any("alex-plays" in line for line in ctx.said)
 
 
-def test_youtube_handler_no_key(tmp_path, monkeypatch):
+def test_youtube_handler_no_key(tmp_path, monkeypatch) -> None:
     monkeypatch.delenv("PETER_YOUTUBE_API_KEY", raising=False)
     monkeypatch.setattr(ja, "BASE_DIR", str(tmp_path))
     ctx = FakeCtx()
@@ -789,7 +789,7 @@ class _FakeIMAP:
         return "OK", []
 
 
-def test_gmail_parse_headers():
+def test_gmail_parse_headers() -> None:
     raw = (b"From: =?UTF-8?B?VGVzdA==?= <sender@example.com>\r\n"
            b"Subject: Hello test\r\n"
            b"Date: Mon, 30 Nov 2026 10:00:00 +0000\r\n\r\n")
@@ -798,7 +798,7 @@ def test_gmail_parse_headers():
     assert parsed["subject"] == "Hello test"
 
 
-def test_gmail_client_fake_imap():
+def test_gmail_client_fake_imap() -> None:
     client = ja.GmailClient("alex@example.com", "fake-app-password",
                             imap_factory=_FakeIMAP)
     assert client.unread_count() == 3
@@ -808,7 +808,7 @@ def test_gmail_client_fake_imap():
     client.close()
 
 
-def test_gmail_handler_fake_imap(monkeypatch):
+def test_gmail_handler_fake_imap(monkeypatch) -> None:
     monkeypatch.setenv("PETER_GMAIL_EMAIL", "alex@example.com")
     monkeypatch.setenv("PETER_GMAIL_APP_PASSWORD", "fake-app-password")
     monkeypatch.setattr(imaplib, "IMAP4_SSL", _FakeIMAP)
@@ -821,7 +821,7 @@ def test_gmail_handler_fake_imap(monkeypatch):
     assert any("sender@example.com" in line for line in ctx.said)
 
 
-def test_gmail_handler_no_creds(tmp_path, monkeypatch):
+def test_gmail_handler_no_creds(tmp_path, monkeypatch) -> None:
     monkeypatch.delenv("PETER_GMAIL_EMAIL", raising=False)
     monkeypatch.delenv("PETER_GMAIL_APP_PASSWORD", raising=False)
     monkeypatch.setattr(ja, "BASE_DIR", str(tmp_path))
@@ -830,7 +830,7 @@ def test_gmail_handler_no_creds(tmp_path, monkeypatch):
     assert any("app password" in line.lower() for line in ctx.said)
 
 
-def test_gmail_routing_no_collision_with_about_user():
+def test_gmail_routing_no_collision_with_about_user() -> None:
     assert ja.find_handler("my email") is ja.about_user
     assert ja.find_handler("mere email") is ja.gmail_unread
     assert ja.find_handler("kitne email aaye") is ja.gmail_unread
@@ -839,7 +839,7 @@ def test_gmail_routing_no_collision_with_about_user():
 # ------------------------------------------------------------- battery saver
 
 
-def test_battery_saver_set_and_short_replies(capsys):
+def test_battery_saver_set_and_short_replies(capsys) -> None:
     assistant = ja.AndroidAssistant(text_mode=True, lang="en")
     assistant.wake_word = True
     assistant.set_battery_saver(True)
@@ -861,7 +861,7 @@ def test_battery_saver_set_and_short_replies(capsys):
     assert "100.5 rupees today." in out
 
 
-def test_maybe_suggest_battery_saver(monkeypatch):
+def test_maybe_suggest_battery_saver(monkeypatch) -> None:
     assistant = ja.AndroidAssistant(text_mode=True, lang="en")
     assistant.text_mode = False
     said = []
@@ -879,7 +879,7 @@ def test_maybe_suggest_battery_saver(monkeypatch):
     assert said == []
 
 
-def test_battery_handler_delegates_saver(monkeypatch):
+def test_battery_handler_delegates_saver(monkeypatch) -> None:
     monkeypatch.setattr(
         ja, "run_cmd",
         lambda args, timeout=15: (_ for _ in ()).throw(AssertionError("must not run")),
@@ -897,13 +897,13 @@ def test_battery_handler_delegates_saver(monkeypatch):
 # ------------------------------------------------------------- snooze
 
 
-def test_snooze_none():
+def test_snooze_none() -> None:
     ctx = FakeCtx()
     ja._snooze(ctx, "snooze")
     assert any("nothing to snooze" in line.lower() for line in ctx.said)
 
 
-def test_snooze_sets_and_fires():
+def test_snooze_sets_and_fires() -> None:
     ctx = FakeCtx()
     ctx._last_fired = {"kind": "reminder", "text": "call mom"}
     ja._snooze(ctx, "snooze 1 second")
@@ -913,7 +913,7 @@ def test_snooze_sets_and_fires():
     assert ctx._last_fired == {"kind": "snooze", "text": "call mom"}
 
 
-def test_take_note_delegates_snooze(tmp_path, monkeypatch):
+def test_take_note_delegates_snooze(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "HISTORY_PATH", str(tmp_path / "history.json"))
     monkeypatch.setattr(ja, "MEMORY_PATH", str(tmp_path / "memory.json"))
     assistant = ja.AndroidAssistant(text_mode=True, lang="en")
@@ -925,7 +925,7 @@ def test_take_note_delegates_snooze(tmp_path, monkeypatch):
 # ------------------------------------------------------------- multi-turn
 
 
-def test_conversation_resolve_exact_only():
+def test_conversation_resolve_exact_only() -> None:
     ctx = ja.ConversationContext()
     ctx.add("user", "what is the time")
     assert ctx.resolve("aur batao") == ("repeat", "what is the time")
@@ -947,7 +947,7 @@ def test_conversation_resolve_exact_only():
     assert ctx.resolve("uske baad kya?") == ("repeat", "what is the time")
 
 
-def test_handle_repeats_last_command(tmp_path, monkeypatch, capsys):
+def test_handle_repeats_last_command(tmp_path, monkeypatch, capsys) -> None:
     monkeypatch.setattr(ja, "HISTORY_PATH", str(tmp_path / "history.json"))
     monkeypatch.setattr(ja, "MEMORY_PATH", str(tmp_path / "memory.json"))
     assistant = ja.AndroidAssistant(text_mode=True, lang="en")
@@ -962,7 +962,7 @@ def test_handle_repeats_last_command(tmp_path, monkeypatch, capsys):
     assert ":" in out2  # the time was said again
 
 
-def test_handle_remember_that_not_swallowed(tmp_path, monkeypatch):
+def test_handle_remember_that_not_swallowed(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "HISTORY_PATH", str(tmp_path / "history.json"))
     memory_path = tmp_path / "memory.json"
     monkeypatch.setattr(ja, "MEMORY_PATH", str(memory_path))
@@ -972,7 +972,7 @@ def test_handle_remember_that_not_swallowed(tmp_path, monkeypatch):
     assert memory.get("my favourite colour") == "blue"
 
 
-def test_note_records_city_for_followup():
+def test_note_records_city_for_followup() -> None:
     ctx = FakeCtx()
     ctx.context = ja.ConversationContext()
     ja._note(ctx, topic="Example City", city="Example City")
@@ -984,7 +984,7 @@ def test_note_records_city_for_followup():
 # ------------------------------------------------------------- sync
 
 
-def test_sync_habits_alarms_roundtrip(tmp_path, monkeypatch):
+def test_sync_habits_alarms_roundtrip(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "MEMORY_PATH", str(tmp_path / "memory.json"))
     monkeypatch.setattr(ja, "SCHEDULES_PATH", str(tmp_path / "schedules.json"))
     monkeypatch.setattr(ja, "REMINDERS_PATH", str(tmp_path / "reminders.txt"))
@@ -1015,7 +1015,7 @@ def test_sync_habits_alarms_roundtrip(tmp_path, monkeypatch):
         "exercise"]["done"] == ["2026-11-30"]
 
 
-def test_merge_habit_and_alarm_data():
+def test_merge_habit_and_alarm_data() -> None:
     merged, added = ja.merge_habit_data(
         {"exercise": {"done": ["2026-11-29"]}},
         {"exercise": {"done": ["2026-11-29", "2026-11-30"]},
@@ -1032,7 +1032,7 @@ def test_merge_habit_and_alarm_data():
     assert added == 1
 
 
-def test_build_sync_data_includes_habits_alarms():
+def test_build_sync_data_includes_habits_alarms() -> None:
     payload = ja.build_sync_data(
         {"a": "b"}, [], habits={"exercise": {"done": []}},
         alarms=[{"time": "07:00"}])

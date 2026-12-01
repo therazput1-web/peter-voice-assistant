@@ -29,7 +29,7 @@ def ledger(tmp_path):
 # ledger: recording + monthly totals
 # ---------------------------------------------------------------------------
 
-def test_record_and_monthly_totals(ledger):
+def test_record_and_monthly_totals(ledger) -> None:
     ledger.record("gemini", model="gemini-2.0-flash",
                   prompt_tokens=120, completion_tokens=80)
     ledger.record("gemini", model="gemini-2.0-flash",
@@ -46,14 +46,14 @@ def test_record_and_monthly_totals(ledger):
     assert totals["note"] is not None
 
 
-def test_record_rejects_negative_counts(ledger):
+def test_record_rejects_negative_counts(ledger) -> None:
     with pytest.raises(ValueError):
         ledger.record("gemini", prompt_tokens=-1)
     with pytest.raises(ValueError):
         ledger.record("gemini", completion_tokens=-5)
 
 
-def test_usage_from_provider():
+def test_usage_from_provider() -> None:
     class _Provider:
         name = "gemini"
         last_usage = {"prompt_tokens": 10, "completion_tokens": 4}
@@ -68,7 +68,7 @@ def test_usage_from_provider():
     assert usage_from_provider(object()) == (None, None)
 
 
-def test_record_from_provider_with_and_without_usage(ledger):
+def test_record_from_provider_with_and_without_usage(ledger) -> None:
     class _Reporting:
         name = "gemini"
         last_usage = {"prompt_tokens": 50, "completion_tokens": 25}
@@ -87,7 +87,7 @@ def test_record_from_provider_with_and_without_usage(ledger):
 # ledger: cap, alert, enforcement
 # ---------------------------------------------------------------------------
 
-def test_cap_status_no_cap(ledger):
+def test_cap_status_no_cap(ledger) -> None:
     ledger.record("gemini", prompt_tokens=10, completion_tokens=5)
     status = ledger.cap_status()
     assert status["cap"] is None
@@ -96,7 +96,7 @@ def test_cap_status_no_cap(ledger):
     assert status["used"] == 15
 
 
-def test_cap_alert_and_exceeded(ledger):
+def test_cap_alert_and_exceeded(ledger) -> None:
     ledger.set_monthly_cap(100)
     assert ledger.monthly_cap == 100
     ledger.record("gemini", prompt_tokens=50, completion_tokens=29)
@@ -117,7 +117,7 @@ def test_cap_alert_and_exceeded(ledger):
     assert status["remaining"] == 0
 
 
-def test_check_before_call(ledger):
+def test_check_before_call(ledger) -> None:
     assert ledger.check_before_call() == (True, "")  # no cap set
     ledger.set_monthly_cap(10)
     assert ledger.check_before_call()[0] is True
@@ -131,12 +131,12 @@ def test_check_before_call(ledger):
     assert ledger.check_before_call()[0] is True
 
 
-def test_set_cap_rejects_negative(ledger):
+def test_set_cap_rejects_negative(ledger) -> None:
     with pytest.raises(ValueError):
         ledger.set_monthly_cap(-1)
 
 
-def test_alert_fraction_validation(ledger):
+def test_alert_fraction_validation(ledger) -> None:
     with pytest.raises(ValueError):
         ledger.set_alert_fraction(0.0)
     with pytest.raises(ValueError):
@@ -149,7 +149,7 @@ def test_alert_fraction_validation(ledger):
 # ledger: cost (rates configured only — never invented)
 # ---------------------------------------------------------------------------
 
-def test_monthly_cost_without_rates_is_unknown(ledger):
+def test_monthly_cost_without_rates_is_unknown(ledger) -> None:
     ledger.record("gemini", prompt_tokens=1000, completion_tokens=500)
     cost = ledger.monthly_cost()
     assert cost["cost_usd"] is None  # unknown, not zero
@@ -159,7 +159,7 @@ def test_monthly_cost_without_rates_is_unknown(ledger):
     assert cost["note"] is not None
 
 
-def test_monthly_cost_with_configured_rates(ledger):
+def test_monthly_cost_with_configured_rates(ledger) -> None:
     ledger.set_rates({"gemini": {"prompt_per_1k": 0.10,
                                  "completion_per_1k": 0.40}})
     ledger.record("gemini", prompt_tokens=1000, completion_tokens=500)
@@ -173,7 +173,7 @@ def test_monthly_cost_with_configured_rates(ledger):
     assert cost["unpriced_providers"] == ["local"]
 
 
-def test_monthly_cost_zero_when_no_calls(ledger):
+def test_monthly_cost_zero_when_no_calls(ledger) -> None:
     ledger.set_rates({"gemini": {"prompt_per_1k": 0.10,
                                  "completion_per_1k": 0.40}})
     cost = ledger.monthly_cost()
@@ -201,7 +201,7 @@ class _FakeProvider:
         return self._answer
 
 
-def test_brain_records_reported_usage(ledger):
+def test_brain_records_reported_usage(ledger) -> None:
     local = _FakeProvider("local", "hello", 40, 12)
     brain = Brain(local=local, token_ledger=ledger)
     assert brain.ask("hi") == "hello"
@@ -228,7 +228,7 @@ def test_brain_records_call_without_usage(ledger):
     assert totals["total_tokens"] == 0
 
 
-def test_brain_refuses_when_cap_exceeded(ledger):
+def test_brain_refuses_when_cap_exceeded(ledger) -> None:
     ledger.set_monthly_cap(10)
     ledger.record("gemini", prompt_tokens=10, completion_tokens=0)
     local = _FakeProvider("local", "hello")
@@ -241,7 +241,7 @@ def test_brain_refuses_when_cap_exceeded(ledger):
     assert status["token_cap"]["exceeded"] is True
 
 
-def test_brain_without_ledger_is_unchanged():
+def test_brain_without_ledger_is_unchanged() -> None:
     local = _FakeProvider("local", "hello")
     brain = Brain(local=local)
     assert brain.ask("hi") == "hello"
@@ -249,7 +249,7 @@ def test_brain_without_ledger_is_unchanged():
     assert "token_cap" not in brain.status()
 
 
-def test_brain_ledger_failure_never_breaks_answer(ledger, monkeypatch):
+def test_brain_ledger_failure_never_breaks_answer(ledger, monkeypatch) -> None:
     local = _FakeProvider("local", "hello")
 
     def _boom(*args, **kwargs):
@@ -265,7 +265,7 @@ def test_brain_ledger_failure_never_breaks_answer(ledger, monkeypatch):
 # analytics: ledger section rides along only when asked for
 # ---------------------------------------------------------------------------
 
-def test_analytics_monthly_tokens_section(ledger):
+def test_analytics_monthly_tokens_section(ledger) -> None:
     ledger.record("gemini", prompt_tokens=100, completion_tokens=50)
     ledger.set_monthly_cap(1000)
     payload = summarize([], ledger=ledger)
@@ -279,7 +279,7 @@ def test_analytics_monthly_tokens_section(ledger):
     assert "Monthly cost: unknown" in text
 
 
-def test_analytics_without_ledger_is_unchanged():
+def test_analytics_without_ledger_is_unchanged() -> None:
     payload = summarize([])
     assert "monthly_tokens" not in payload
     assert payload["tokens"]["turns_recorded"] == 0

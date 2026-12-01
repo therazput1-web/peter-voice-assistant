@@ -88,7 +88,7 @@ def server(tmp_path, monkeypatch):
     handler_server.shutdown()
 
 
-def test_analytics_requires_token(server):
+def test_analytics_requires_token(server) -> None:
     url, _ = server
     status, _ = _get(url + "analytics", auth=False)
     assert status == 401
@@ -98,7 +98,7 @@ def test_analytics_requires_token(server):
     assert payload["tokens"]["turns_recorded"] == 0
 
 
-def test_activity_payload_from_trace_log(tmp_path, monkeypatch):
+def test_activity_payload_from_trace_log(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("PETER_TRACE_FILE", str(tmp_path / "traces.jsonl"))
     trace = tmp_path / "traces.jsonl"
     trace.write_text(json.dumps({
@@ -114,7 +114,7 @@ def test_activity_payload_from_trace_log(tmp_path, monkeypatch):
     assert payload["turns"][0]["query"] == "what is the time"
 
 
-def test_activity_endpoint_requires_token(server):
+def test_activity_endpoint_requires_token(server) -> None:
     url, _ = server
     assert _get(url + "activity", auth=False)[0] == 401
     status, payload = _get(url + "activity")
@@ -122,7 +122,7 @@ def test_activity_endpoint_requires_token(server):
     assert payload["count"] == 0
 
 
-def test_diagnostics_payload_and_endpoint(server):
+def test_diagnostics_payload_and_endpoint(server) -> None:
     payload = diagnostics_payload(_getter)
     assert payload["version"]
     assert payload["python"]
@@ -135,7 +135,7 @@ def test_diagnostics_payload_and_endpoint(server):
     assert body["trace_turns"] == 0
 
 
-def test_memory_delete_and_edit_over_dashboard(server):
+def test_memory_delete_and_edit_over_dashboard(server) -> None:
     url, store = server
     assert _post(url + "memories/delete", {"id": 1}, auth=False)[0] == 401
     status, body = _post(url + "memories/delete", {"id": 999})
@@ -150,7 +150,7 @@ def test_memory_delete_and_edit_over_dashboard(server):
     assert store.list_memories() == []
 
 
-def test_workflows_page_and_run_endpoint(server):
+def test_workflows_page_and_run_endpoint(server) -> None:
     from peter.workflows import save_workflow
 
     save_workflow({"name": "say-hello", "description": "Hi.",
@@ -169,7 +169,7 @@ def test_workflows_page_and_run_endpoint(server):
     assert [w["name"] for w in body["workflows"]] == ["say-hello"]
 
 
-def test_dashboard_bind_host_option(tmp_path):
+def test_dashboard_bind_host_option(tmp_path) -> None:
     # 0.0.0.0 binds (Docker case); an invalid host is refused outright.
     # Note: these servers never serve_forever, so close them with
     # server_close() — shutdown() would wait forever for a loop that

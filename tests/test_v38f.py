@@ -45,14 +45,14 @@ def _normalise(text):
     return re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).strip()
 
 
-def test_new_bank_files_exist_and_are_listed():
+def test_new_bank_files_exist_and_are_listed() -> None:
     subjects = list_subjects(QUIZ_DIR)
     for _subject, stem, _count in NEW_BANKS:
         assert stem in subjects, stem
         assert os.path.isfile(os.path.join(QUIZ_DIR, f"{stem}.json"))
 
 
-def test_new_banks_have_fifty_questions_each():
+def test_new_banks_have_fifty_questions_each() -> None:
     total = 0
     for subject, stem, expected in NEW_BANKS:
         bank = load_bank(subject, QUIZ_DIR)
@@ -61,7 +61,7 @@ def test_new_banks_have_fifty_questions_each():
     assert total == 250
 
 
-def test_new_banks_validate_format():
+def test_new_banks_validate_format() -> None:
     for subject, stem, _count in NEW_BANKS:
         raw = _raw_bank(stem)
         assert isinstance(raw, list), stem
@@ -84,7 +84,7 @@ def test_new_banks_validate_format():
             seen_questions.add(question)
 
 
-def test_new_banks_answerable_by_correct_option():
+def test_new_banks_answerable_by_correct_option() -> None:
     for subject, stem, _count in NEW_BANKS:
         bank = load_bank(subject, QUIZ_DIR)
         for entry in bank:
@@ -92,7 +92,7 @@ def test_new_banks_answerable_by_correct_option():
             assert check_answer(entry, correct) is True, (stem, entry["q"])
 
 
-def test_new_banks_have_no_text_collision_between_options():
+def test_new_banks_have_no_text_collision_between_options() -> None:
     """A wrong option must not be indistinguishable from the correct
     one to the loose matcher: its normalised text must neither
     contain nor be contained in the correct option's normalised

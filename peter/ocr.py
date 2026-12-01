@@ -32,7 +32,7 @@ def _default_runner(args, timeout: int = 30):
             args, capture_output=True, text=True, timeout=timeout
         )
         return result.returncode, result.stdout, result.stderr
-    except Exception:
+    except (OSError, subprocess.SubprocessError, ValueError):
         return 1, "", ""
 
 

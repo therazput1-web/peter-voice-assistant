@@ -35,7 +35,7 @@ def _raw_bank(subject):
         return json.load(f)
 
 
-def test_new_banks_exist_and_load():
+def test_new_banks_exist_and_load() -> None:
     subjects = list_subjects(QUIZ_DIR)
     for subject, count in NEW_BANKS:
         assert subject in subjects
@@ -43,7 +43,7 @@ def test_new_banks_exist_and_load():
         assert len(bank) == count
 
 
-def test_new_banks_raw_shape():
+def test_new_banks_raw_shape() -> None:
     """Raw JSON: 50 entries, 4 distinct options, answer in range,
     every question has an explanation, no duplicate questions."""
     for subject, count in NEW_BANKS:
@@ -63,7 +63,7 @@ def test_new_banks_raw_shape():
             assert entry["explain"].strip()
 
 
-def test_new_banks_answers_matchable():
+def test_new_banks_answers_matchable() -> None:
     """Every correct answer is reachable by its letter and by its
     full option text through the quiz answer checker."""
     for subject, _ in NEW_BANKS:
@@ -77,7 +77,7 @@ def test_new_banks_answers_matchable():
             assert not check_answer(question, wrong)
 
 
-def test_new_banks_cover_expected_topics():
+def test_new_banks_cover_expected_topics() -> None:
     """Spot-checks that each bank covers its assigned syllabus area
     (CIA triad / service models / ML concepts)."""
     cyber = load_bank("cybersecurityfundamentals", QUIZ_DIR)

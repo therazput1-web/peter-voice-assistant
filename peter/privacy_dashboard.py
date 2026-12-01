@@ -9,6 +9,7 @@ returned (counts only); nothing here leaves the device.
 from __future__ import annotations
 
 import os
+import sqlite3
 
 from .features import load_json_file
 from .store import PeterStore
@@ -48,7 +49,7 @@ def privacy_summary(project_root: str, store: PeterStore | None = None) -> dict:
             try:
                 db_counts[table] = store.conn.execute(
                     f"SELECT COUNT(*) FROM {table}").fetchone()[0]
-            except Exception:
+            except (sqlite3.Error, AttributeError, TypeError, ValueError):
                 db_counts[table] = None
         summary["database"] = {"path": store.db_path, "tables": db_counts}
     return summary

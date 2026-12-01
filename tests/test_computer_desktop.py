@@ -26,7 +26,7 @@ def _installed_backend(name: str) -> str | None:
     return name if importlib.util.find_spec(name) is not None else None
 
 
-def test_status_reports_headless_honestly(monkeypatch):
+def test_status_reports_headless_honestly(monkeypatch) -> None:
     monkeypatch.delenv("DISPLAY", raising=False)
     monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
     status = desktop.desktop_status()
@@ -70,7 +70,7 @@ def test_status_reports_no_backend_when_backends_absent(monkeypatch):
     assert status["reasons"]
 
 
-def test_actions_fail_cleanly_when_headless():
+def test_actions_fail_cleanly_when_headless() -> None:
     for result in (
         desktop.list_windows(),
         desktop.focus_window("Alex - Notes"),
@@ -85,13 +85,13 @@ def test_actions_fail_cleanly_when_headless():
         assert "not available in this environment" in result["error"]
 
 
-def test_close_window_needs_explicit_confirmation():
+def test_close_window_needs_explicit_confirmation() -> None:
     result = desktop.close_window("Alex - Notes")
     assert result["ok"] is False
     assert "confirm=True" in result["error"]
 
 
-def test_close_window_without_confirmation_closes_nothing(monkeypatch):
+def test_close_window_without_confirmation_closes_nothing(monkeypatch) -> None:
     # Even with a backend present, no confirm means no close call.
     closed: list[str] = []
 
@@ -113,7 +113,7 @@ def test_close_window_without_confirmation_closes_nothing(monkeypatch):
     assert closed == []
 
 
-def test_validation_rejects_bad_input_before_any_backend():
+def test_validation_rejects_bad_input_before_any_backend() -> None:
     assert desktop.click(-1, 5)["ok"] is False
     assert desktop.click(5, -2)["ok"] is False
     assert desktop.click(1.5, 5)["ok"] is False
@@ -167,7 +167,7 @@ def fake_backends(monkeypatch):
             "moved": moved, "windows": windows}
 
 
-def test_mocked_backend_lists_and_focuses_windows(fake_backends):
+def test_mocked_backend_lists_and_focuses_windows(fake_backends) -> None:
     listed = desktop.list_windows()
     assert listed["ok"] is True
     assert [w["title"] for w in listed["windows"]] == [
@@ -178,13 +178,13 @@ def test_mocked_backend_lists_and_focuses_windows(fake_backends):
     assert fake_backends["windows"][0].activated is True
 
 
-def test_mocked_backend_reports_no_match(fake_backends):
+def test_mocked_backend_reports_no_match(fake_backends) -> None:
     result = desktop.focus_window("nothing here")
     assert result["ok"] is False
     assert "no window matching" in result["error"]
 
 
-def test_mocked_backend_keyboard_and_mouse(fake_backends):
+def test_mocked_backend_keyboard_and_mouse(fake_backends) -> None:
     assert desktop.type_text("hi Alex")["typed_chars"] == 7
     assert desktop.press_key("ENTER")["key"] == "enter"
     assert desktop.click(100, 200, button="right")["ok"] is True
@@ -195,7 +195,7 @@ def test_mocked_backend_keyboard_and_mouse(fake_backends):
     assert fake_backends["moved"] == [(3, 4)]
 
 
-def test_mocked_backend_close_with_confirmation(fake_backends):
+def test_mocked_backend_close_with_confirmation(fake_backends) -> None:
     result = desktop.close_window("Browser", confirm=True)
     assert result["ok"] is True
     assert fake_backends["windows"][1].closed is True

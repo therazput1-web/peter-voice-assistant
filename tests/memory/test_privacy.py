@@ -102,7 +102,7 @@ def _repo_files():
                 yield os.path.join(root, name)
 
 
-def test_no_secrets_in_repo():
+def test_no_secrets_in_repo() -> None:
     findings = []
     for path in _repo_files():
         try:
@@ -116,7 +116,7 @@ def test_no_secrets_in_repo():
     assert findings == [], f"secret-looking values in the repo: {findings[:5]}"
 
 
-def test_local_only_files_are_gitignored():
+def test_local_only_files_are_gitignored() -> None:
     """The working copy may hold runtime data files (this VM runs
     Peter), but every local-only name must be in .gitignore so none
     of them can ever be committed or pushed. (This is not a git repo
@@ -129,7 +129,7 @@ def test_local_only_files_are_gitignored():
     assert missing == [], f"local-only files missing from .gitignore: {missing}"
 
 
-def test_gitignore_covers_new_local_only_files():
+def test_gitignore_covers_new_local_only_files() -> None:
     with open(os.path.join(REPO_ROOT, ".gitignore"), encoding="utf-8") as f:
         ignored = f.read()
     for name in (
@@ -141,7 +141,7 @@ def test_gitignore_covers_new_local_only_files():
         assert name in ignored, f".gitignore is missing {name}"
 
 
-def test_scrub_log_text_redacts_secrets():
+def test_scrub_log_text_redacts_secrets() -> None:
     assert scrub_log_text("check password strength hunter2") == (
         "check password strength [redacted]"
     )
@@ -157,7 +157,7 @@ def test_scrub_log_text_redacts_secrets():
     assert "hunter2" not in scrub_log_text("check password strength hunter2")
 
 
-def test_scan_text_for_secrets_flags_real_looking_values():
+def test_scan_text_for_secrets_flags_real_looking_values() -> None:
     assert scan_text_for_secrets('api_key = "sk-abcdefghij1234567890"')
     # A real-looking (non-placeholder) 10-digit number is flagged.
     assert scan_text_for_secrets("my number is 9812345670")
@@ -169,7 +169,7 @@ def test_scan_text_for_secrets_flags_real_looking_values():
     assert scan_text_for_secrets("what is the time") == []
 
 
-def test_private_files_are_0600(tmp_path):
+def test_private_files_are_0600(tmp_path) -> None:
     path = str(tmp_path / "secret.txt")
     assert privacy.write_private_file(path, "do not share")
     assert oct(os.stat(path).st_mode & 0o777) == "0o600"
@@ -187,13 +187,13 @@ def test_private_files_are_0600(tmp_path):
     assert privacy.ensure_private(str(tmp_path / "missing.txt")) is False
 
 
-def test_save_json_file_is_0600(tmp_path):
+def test_save_json_file_is_0600(tmp_path) -> None:
     path = str(tmp_path / "data.json")
     save_json_file(path, {"a": 1})
     assert oct(os.stat(path).st_mode & 0o777) == "0o600"
 
 
-def test_scripted_session_never_logs_secrets(tmp_path, caplog):
+def test_scripted_session_never_logs_secrets(tmp_path, caplog) -> None:
     """A spoken password check and OTP must not appear in any log
     record, including the 'Heard:' and latency lines."""
     assistant = Assistant(Config.load(None), str(tmp_path), text_mode=True)

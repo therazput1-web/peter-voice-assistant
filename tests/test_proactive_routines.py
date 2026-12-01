@@ -35,7 +35,7 @@ def _alex_records():
     return records
 
 
-def test_consistent_routine_detected_with_typical_hour():
+def test_consistent_routine_detected_with_typical_hour() -> None:
     result = detect_patterns(_alex_records())
     walk = next(p for p in result["patterns"] if p.action == "Morning walk")
     assert walk.occurrences == 5
@@ -46,32 +46,32 @@ def test_consistent_routine_detected_with_typical_hour():
     assert walk.last_seen == dt.date(2026, 11, 28)
 
 
-def test_consistent_routine_has_higher_confidence_than_scattered():
+def test_consistent_routine_has_higher_confidence_than_scattered() -> None:
     result = detect_patterns(_alex_records())
     by_action = {p.action: p for p in result["patterns"]}
     assert by_action["Morning walk"].confidence > \
         by_action["Evening reading"].confidence
 
 
-def test_too_few_occurrences_reported_not_invented():
+def test_too_few_occurrences_reported_not_invented() -> None:
     result = detect_patterns(_alex_records())
     assert "Weekend cycling" in result["too_few"]
     assert all(p.action != "Weekend cycling" for p in result["patterns"])
 
 
-def test_min_occurrences_threshold_respected():
+def test_min_occurrences_threshold_respected() -> None:
     result = detect_patterns(_alex_records(), min_occurrences=6)
     assert result["patterns"] == []
     assert "Morning walk" in result["too_few"]
 
 
-def test_empty_records_give_empty_result():
+def test_empty_records_give_empty_result() -> None:
     result = detect_patterns([])
     assert result == {"patterns": [], "too_few": []}
     assert pattern_summary(result) == "No routine records to learn from."
 
 
-def test_streak_breaks_on_gap():
+def test_streak_breaks_on_gap() -> None:
     records = [
         RoutineRecord("Gym", dt.datetime(2026, 11, 24, 18, 0)),
         RoutineRecord("Gym", dt.datetime(2026, 11, 25, 18, 0)),
@@ -83,7 +83,7 @@ def test_streak_breaks_on_gap():
     assert result["patterns"][0].streak == 3  # 28th-30th, not 5
 
 
-def test_summary_names_patterns_and_too_few():
+def test_summary_names_patterns_and_too_few() -> None:
     summary = pattern_summary(detect_patterns(_alex_records()))
     assert "Morning walk: usually around 07:00" in summary
     assert "Not enough data yet for: Weekend cycling." in summary

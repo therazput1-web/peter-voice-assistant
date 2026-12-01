@@ -29,7 +29,7 @@ def no_network(monkeypatch):
     monkeypatch.setattr(socket, "create_connection", _blocked)
 
 
-def test_routing_guard_store_pin_offline(tmp_path, monkeypatch):
+def test_routing_guard_store_pin_offline(tmp_path, monkeypatch) -> None:
     assert route("what is the time").tool.name == "time"
     assert is_personal_question("What is my phone number?")
     assert not contains_instruction("please call me back")
@@ -44,7 +44,7 @@ def test_routing_guard_store_pin_offline(tmp_path, monkeypatch):
     store.close()
 
 
-def test_assistant_turn_offline(tmp_path, monkeypatch, capsys):
+def test_assistant_turn_offline(tmp_path, monkeypatch, capsys) -> None:
     """A text-mode turn answers locally with the network blocked."""
     monkeypatch.setenv("PETER_DB_PATH", str(tmp_path / "peter.db"))
     assistant = Assistant(Config.load(None), project_root=str(tmp_path),

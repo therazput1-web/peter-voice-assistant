@@ -124,8 +124,7 @@ def run_benchmark(assistant, commands=None) -> list[dict]:
         timer = StageTimer()
         try:
             assistant.handle(command)
-        except Exception:
-            # A benchmark command must never crash the harness.
+        except Exception:  # noqa: BLE001 - DELIBERATE broad: the benchmarked command is arbitrary; a benchmark command must never crash the harness
             pass
         finally:
             assistant.say = original_say  # type: ignore[method-assign]

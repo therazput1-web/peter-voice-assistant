@@ -41,19 +41,19 @@ class _Ctx:
         return None
 
 
-def test_set_alarm_handler():
+def test_set_alarm_handler() -> None:
     ctx = _Ctx()
     skills.set_alarm(ctx, "set alarm 7 am")
     assert any("Alarm set for 07:00" in line for line in ctx.said)
 
 
-def test_set_alarm_handler_needs_a_time():
+def test_set_alarm_handler_needs_a_time() -> None:
     ctx = _Ctx()
     skills.set_alarm(ctx, "set alarm")
     assert any("At what time" in line for line in ctx.said)
 
 
-def test_good_morning_routine(monkeypatch, tmp_path, capsys):
+def test_good_morning_routine(monkeypatch, tmp_path, capsys) -> None:
     monkeypatch.setattr(skills, "_fetch_news_titles", lambda limit=3: ["Headline one", "Headline two"])
     monkeypatch.setattr(skills, "_fetch_weather_text", lambda city: "Sunny +28°C")
     assistant = Assistant(Config.load(None), project_root=str(tmp_path), text_mode=True)
@@ -65,7 +65,7 @@ def test_good_morning_routine(monkeypatch, tmp_path, capsys):
     assert "Your timetable is empty" in out
 
 
-def test_briefing_command(monkeypatch, tmp_path, capsys):
+def test_briefing_command(monkeypatch, tmp_path, capsys) -> None:
     monkeypatch.setattr(skills, "_fetch_news_titles", lambda limit=3: [])
     monkeypatch.setattr(skills, "_fetch_weather_text", lambda city: None)
     assistant = Assistant(Config.load(None), project_root=str(tmp_path), text_mode=True)
@@ -76,7 +76,7 @@ def test_briefing_command(monkeypatch, tmp_path, capsys):
     assert "You have no reminders today" in out
 
 
-def test_gemini_on_without_key_warns(monkeypatch, tmp_path, capsys):
+def test_gemini_on_without_key_warns(monkeypatch, tmp_path, capsys) -> None:
     monkeypatch.delenv("PETER_GEMINI_API_KEY", raising=False)
     assistant = Assistant(Config.load(None), project_root=str(tmp_path), text_mode=True)
     assistant.handle("gemini on")
@@ -87,7 +87,7 @@ def test_gemini_on_without_key_warns(monkeypatch, tmp_path, capsys):
     assert "Gemini AI is off" in out
 
 
-def test_offline_mode_on_without_model(monkeypatch, tmp_path, capsys):
+def test_offline_mode_on_without_model(monkeypatch, tmp_path, capsys) -> None:
     import peter.offline
 
     monkeypatch.setattr(peter.offline, "MODEL_BASE", str(tmp_path / "no-models"))
@@ -97,7 +97,7 @@ def test_offline_mode_on_without_model(monkeypatch, tmp_path, capsys):
     assert "Vosk model" in out
 
 
-def test_assistant_hindi_replies(monkeypatch, tmp_path, capsys):
+def test_assistant_hindi_replies(monkeypatch, tmp_path, capsys) -> None:
     config = Config.load(None)
     config.language = "hi-IN"
     assistant = Assistant(config, project_root=str(tmp_path), text_mode=True)
@@ -106,7 +106,7 @@ def test_assistant_hindi_replies(monkeypatch, tmp_path, capsys):
     assert "अभी" in out and "बजे हैं" in out
 
 
-def test_speaker_fallback_chain():
+def test_speaker_fallback_chain() -> None:
     speaker = Speaker(Config.load(None))
     speaker._fallback_speakers = [("fake", lambda text: True)]
     speaker._ensure_engine = lambda: (_ for _ in ()).throw(RuntimeError("no engine"))
@@ -120,7 +120,7 @@ def test_speaker_fallback_chain():
     assert speaker2.last_engine_used == "none"
 
 
-def test_config_env_flags(monkeypatch):
+def test_config_env_flags(monkeypatch) -> None:
     monkeypatch.setenv("PETER_OFFLINE", "1")
     monkeypatch.setenv("PETER_GEMINI", "true")
     monkeypatch.setenv("PETER_VAD", "0")
@@ -130,7 +130,7 @@ def test_config_env_flags(monkeypatch):
     assert config.vad_enabled is False
 
 
-def test_main_parser_flags():
+def test_main_parser_flags() -> None:
     args = main_module.build_parser().parse_args(
         ["--offline", "--gemini", "--lang", "hi", "--wake-word"]
     )
@@ -140,7 +140,7 @@ def test_main_parser_flags():
     assert args.wake_word is True
 
 
-def test_main_sync_cli_round_trip(monkeypatch, tmp_path):
+def test_main_sync_cli_round_trip(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(main_module, "PROJECT_ROOT", str(tmp_path))
     memory_path = tmp_path / "memory.json"
     memory_path.write_text(json.dumps({"my colour": "blue"}), encoding="utf-8")

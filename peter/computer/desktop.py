@@ -116,7 +116,8 @@ def _keyboard() -> object | None:
         import pyautogui  # noqa: F401  (guarded optional import)
 
         return pyautogui
-    except Exception:  # noqa: BLE001 - any backend failure = unavailable
+    except (ImportError, OSError, RuntimeError, AttributeError, ValueError):
+        # Import-time backend failure = unavailable.
         return None
 
 
@@ -131,7 +132,8 @@ def _windows() -> object | None:
         import pygetwindow  # noqa: F401  (guarded optional import)
 
         return pygetwindow
-    except Exception:  # noqa: BLE001 - any backend failure = unavailable
+    except (ImportError, OSError, RuntimeError, AttributeError, ValueError):
+        # Import-time backend failure = unavailable.
         return None
 
 
@@ -146,7 +148,7 @@ def list_windows() -> dict:
         return _unavailable("list_windows")
     try:
         titles = backend.getAllTitles()  # type: ignore[attr-defined]
-    except Exception as exc:  # noqa: BLE001 - backend errors are results
+    except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: the backend is an optional third-party module (pyautogui/pygetwindow, may not be installed); its exception taxonomy is external, so ANY backend failure is a result dict
         return {"ok": False, "available": False, "action": "list_windows",
                 "error": f"window backend failed: {exc}"}
     return {"ok": True, "available": True,
@@ -167,7 +169,7 @@ def focus_window(title: str) -> dict:
         return _unavailable("focus_window")
     try:
         matches = backend.getWindowsWithTitle(title)  # type: ignore[attr-defined]
-    except Exception as exc:  # noqa: BLE001 - backend errors are results
+    except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: the backend is an optional third-party module (pyautogui/pygetwindow, may not be installed); its exception taxonomy is external, so ANY backend failure is a result dict
         return {"ok": False, "available": False, "action": "focus_window",
                 "error": f"window backend failed: {exc}"}
     if not matches:
@@ -175,7 +177,7 @@ def focus_window(title: str) -> dict:
                 "error": f"no window matching {title!r}"}
     try:
         matches[0].activate()
-    except Exception as exc:  # noqa: BLE001 - backend errors are results
+    except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: the backend is an optional third-party module (pyautogui/pygetwindow, may not be installed); its exception taxonomy is external, so ANY backend failure is a result dict
         return {"ok": False, "available": False, "action": "focus_window",
                 "error": f"could not focus window: {exc}"}
     return {"ok": True, "available": True, "title": matches[0].title}
@@ -200,7 +202,7 @@ def close_window(title: str, confirm: bool = False) -> dict:
         return _unavailable("close_window")
     try:
         matches = backend.getWindowsWithTitle(title)  # type: ignore[attr-defined]
-    except Exception as exc:  # noqa: BLE001 - backend errors are results
+    except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: the backend is an optional third-party module (pyautogui/pygetwindow, may not be installed); its exception taxonomy is external, so ANY backend failure is a result dict
         return {"ok": False, "available": False, "action": "close_window",
                 "error": f"window backend failed: {exc}"}
     if not matches:
@@ -208,7 +210,7 @@ def close_window(title: str, confirm: bool = False) -> dict:
                 "error": f"no window matching {title!r}"}
     try:
         matches[0].close()
-    except Exception as exc:  # noqa: BLE001 - backend errors are results
+    except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: the backend is an optional third-party module (pyautogui/pygetwindow, may not be installed); its exception taxonomy is external, so ANY backend failure is a result dict
         return {"ok": False, "available": False, "action": "close_window",
                 "error": f"could not close window: {exc}"}
     return {"ok": True, "available": True, "title": matches[0].title}
@@ -228,7 +230,7 @@ def type_text(text: str, interval: float = 0.0) -> dict:
         return _unavailable("type_text")
     try:
         backend.typewrite(text, interval=interval)  # type: ignore[attr-defined]
-    except Exception as exc:  # noqa: BLE001 - backend errors are results
+    except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: the backend is an optional third-party module (pyautogui/pygetwindow, may not be installed); its exception taxonomy is external, so ANY backend failure is a result dict
         return {"ok": False, "available": False, "action": "type_text",
                 "error": f"keyboard backend failed: {exc}"}
     return {"ok": True, "available": True, "typed_chars": len(text)}
@@ -244,7 +246,7 @@ def press_key(key: str) -> dict:
         return _unavailable("press_key")
     try:
         backend.press(key.strip().lower())  # type: ignore[attr-defined]
-    except Exception as exc:  # noqa: BLE001 - backend errors are results
+    except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: the backend is an optional third-party module (pyautogui/pygetwindow, may not be installed); its exception taxonomy is external, so ANY backend failure is a result dict
         return {"ok": False, "available": False, "action": "press_key",
                 "error": f"keyboard backend failed: {exc}"}
     return {"ok": True, "available": True, "key": key.strip().lower()}
@@ -272,7 +274,7 @@ def click(x: int, y: int, button: str = "left") -> dict:
         return _unavailable("click")
     try:
         backend.click(x, y, button=button)  # type: ignore[attr-defined]
-    except Exception as exc:  # noqa: BLE001 - backend errors are results
+    except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: the backend is an optional third-party module (pyautogui/pygetwindow, may not be installed); its exception taxonomy is external, so ANY backend failure is a result dict
         return {"ok": False, "available": False, "action": "click",
                 "error": f"mouse backend failed: {exc}"}
     return {"ok": True, "available": True, "x": x, "y": y, "button": button}
@@ -288,7 +290,7 @@ def move_mouse(x: int, y: int) -> dict:
         return _unavailable("move_mouse")
     try:
         backend.moveTo(x, y)  # type: ignore[attr-defined]
-    except Exception as exc:  # noqa: BLE001 - backend errors are results
+    except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: the backend is an optional third-party module (pyautogui/pygetwindow, may not be installed); its exception taxonomy is external, so ANY backend failure is a result dict
         return {"ok": False, "available": False, "action": "move_mouse",
                 "error": f"mouse backend failed: {exc}"}
     return {"ok": True, "available": True, "x": x, "y": y}
@@ -305,13 +307,13 @@ def screenshot(path: str | None = None) -> dict:
         return _unavailable("screenshot")
     try:
         image = backend.screenshot()  # type: ignore[attr-defined]
-    except Exception as exc:  # noqa: BLE001 - backend errors are results
+    except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: the backend is an optional third-party module (pyautogui/pygetwindow, may not be installed); its exception taxonomy is external, so ANY backend failure is a result dict
         return {"ok": False, "available": False, "action": "screenshot",
                 "error": f"screenshot failed: {exc}"}
     if path:
         try:
             image.save(path)
-        except Exception as exc:  # noqa: BLE001 - save errors are results
+        except (OSError, ValueError, AttributeError, TypeError) as exc:
             return {"ok": False, "available": True, "action": "screenshot",
                     "error": f"could not save screenshot: {exc}"}
         return {"ok": True, "available": True, "path": path}
@@ -368,7 +370,8 @@ def list_processes() -> dict:
     for proc in psutil.process_iter(["pid", "name"]):
         try:
             info = proc.info
-        except Exception:  # noqa: BLE001 — a process may exit mid-scan
+        except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+            # A process may exit mid-scan.
             continue
         processes.append({"pid": info["pid"], "name": info.get("name") or ""})
     processes.sort(key=lambda p: (p["name"].lower(), p["pid"]))

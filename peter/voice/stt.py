@@ -229,7 +229,7 @@ class SherpaIndicConformerEngine:
         except ImportError:
             self._error = "no-sherpa-onnx"
             log.warning("sherpa-onnx is not installed — STT unavailable.")
-        except Exception as exc:  # noqa: BLE001 - bad model, report it
+        except (OSError, RuntimeError, ValueError, AttributeError, TypeError) as exc:
             self._error = f"model-error: {exc}"
             log.warning("Could not load the STT model: %s", exc)
 
@@ -305,7 +305,7 @@ class SraVaaniEngine:
         except ImportError:
             self._error = "no-sherpa-onnx"
             log.warning("sherpa-onnx is not installed — STT unavailable.")
-        except Exception as exc:  # noqa: BLE001 - bad model, report it
+        except (OSError, RuntimeError, ValueError, AttributeError, TypeError) as exc:
             self._error = f"model-error: {exc}"
             log.warning("Could not load the SraVaani model: %s", exc)
 

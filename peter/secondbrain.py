@@ -109,21 +109,26 @@ def _read_pdf_file(path: str) -> str | None:
     Returns "" (not None) when the file is readable but has no text.
     """
     reader_cls = None
+    pdf_error = None
     try:
         from pypdf import PdfReader
+        from pypdf.errors import PdfReadError
 
         reader_cls = PdfReader
+        pdf_error = PdfReadError
     except ImportError:
         try:
             from PyPDF2 import PdfReader
+            from PyPDF2.errors import PdfReadError
 
             reader_cls = PdfReader
+            pdf_error = PdfReadError
         except ImportError:
             return None
     try:
         reader = reader_cls(path)
         return "\n".join((page.extract_text() or "") for page in reader.pages)
-    except Exception:
+    except (OSError, RuntimeError, ValueError, AttributeError, TypeError, pdf_error):
         log.warning("Could not read PDF: %s", path)
         return ""
 
@@ -451,7 +456,7 @@ class SecondBrain:
         if llm is not None:
             try:
                 available = llm.available()
-            except Exception:
+            except (OSError, RuntimeError, ValueError, AttributeError, TypeError):
                 available = False
             if available:
                 context = "\n---\n".join(

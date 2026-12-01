@@ -25,13 +25,13 @@ class _Result:
         self.returncode = code
 
 
-def test_default_is_off_missing_file(tmp_path):
+def test_default_is_off_missing_file(tmp_path) -> None:
     consent = str(tmp_path / "consent.json")
     assert is_crash_reporting_enabled(consent) is False
     assert crash_reporting_status(consent)["opted_in"] is False
 
 
-def test_corrupt_consent_file_is_not_consent(tmp_path):
+def test_corrupt_consent_file_is_not_consent(tmp_path) -> None:
     consent = tmp_path / "consent.json"
     consent.write_text("{not json")
     assert is_crash_reporting_enabled(str(consent)) is False
@@ -41,7 +41,7 @@ def test_corrupt_consent_file_is_not_consent(tmp_path):
     assert is_crash_reporting_enabled(str(consent)) is True
 
 
-def test_opt_in_and_opt_out_round_trip(tmp_path):
+def test_opt_in_and_opt_out_round_trip(tmp_path) -> None:
     consent = str(tmp_path / "consent.json")
     assert set_crash_reporting_opt_in(True, consent) is True
     assert is_crash_reporting_enabled(consent) is True
@@ -50,13 +50,13 @@ def test_opt_in_and_opt_out_round_trip(tmp_path):
     assert is_crash_reporting_enabled(consent) is False
 
 
-def test_status_says_local_only(tmp_path):
+def test_status_says_local_only(tmp_path) -> None:
     status = crash_reporting_status(str(tmp_path / "consent.json"))
     assert status["opted_in"] is False
     assert "nothing is sent anywhere" in status["reporting"]
 
 
-def test_gated_recorder_writes_nothing_without_consent(tmp_path):
+def test_gated_recorder_writes_nothing_without_consent(tmp_path) -> None:
     log = str(tmp_path / "c.jsonl")
     consent = str(tmp_path / "consent.json")
     entry, collected = record_crash_if_consented(
@@ -67,7 +67,7 @@ def test_gated_recorder_writes_nothing_without_consent(tmp_path):
     assert read_crashes(log) == []
 
 
-def test_gated_recorder_writes_when_opted_in(tmp_path):
+def test_gated_recorder_writes_when_opted_in(tmp_path) -> None:
     log = str(tmp_path / "c.jsonl")
     consent = str(tmp_path / "consent.json")
     set_crash_reporting_opt_in(True, consent)
@@ -82,7 +82,7 @@ def test_gated_recorder_writes_when_opted_in(tmp_path):
     assert len(read_crashes(log)) == 1
 
 
-def test_supervisor_default_off_writes_no_log_but_still_supervises(tmp_path):
+def test_supervisor_default_off_writes_no_log_but_still_supervises(tmp_path) -> None:
     log = str(tmp_path / "c.jsonl")
     consent = str(tmp_path / "consent.json")  # missing: not opted in
     result = run_supervised(["peter"], max_restarts=2,
@@ -97,7 +97,7 @@ def test_supervisor_default_off_writes_no_log_but_still_supervises(tmp_path):
     assert not os.path.exists(log)
 
 
-def test_supervisor_opted_in_writes_log(tmp_path):
+def test_supervisor_opted_in_writes_log(tmp_path) -> None:
     log = str(tmp_path / "c.jsonl")
     result = run_supervised(["peter"], max_restarts=2,
                             run=lambda cmd: _Result(1),
@@ -107,7 +107,7 @@ def test_supervisor_opted_in_writes_log(tmp_path):
     assert len(read_crashes(log)) == 3
 
 
-def test_supervisor_opted_out_via_flag_file(tmp_path):
+def test_supervisor_opted_out_via_flag_file(tmp_path) -> None:
     log = str(tmp_path / "c.jsonl")
     consent = str(tmp_path / "consent.json")
     set_crash_reporting_opt_in(True, consent)

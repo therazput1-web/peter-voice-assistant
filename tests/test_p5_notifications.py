@@ -77,7 +77,7 @@ class _Ctx:
 
 # --- dismiss ----------------------------------------------------------------
 
-def test_dismiss_removes_locally_and_tells_peer():
+def test_dismiss_removes_locally_and_tells_peer() -> None:
     hub, note = _hub_with_note()
     result = hub.dismiss(note.msg_id)
     assert result == {"ok": True, "dismissed": True, "title": "Study session"}
@@ -85,7 +85,7 @@ def test_dismiss_removes_locally_and_tells_peer():
     assert hub.channel.sent == [(NOTIFY_DISMISS, {"msg_id": note.msg_id})]
 
 
-def test_dismiss_unknown_id_reports_it():
+def test_dismiss_unknown_id_reports_it() -> None:
     hub, _note = _hub_with_note()
     result = hub.dismiss("no-such-id")
     assert result["ok"] is False
@@ -94,7 +94,7 @@ def test_dismiss_unknown_id_reports_it():
     assert len(hub.unread()) == 1
 
 
-def test_incoming_dismiss_removes_from_inbox():
+def test_incoming_dismiss_removes_from_inbox() -> None:
     hub, note = _hub_with_note()
     assert hub.handle_envelope(
         {"type": NOTIFY_DISMISS,
@@ -107,7 +107,7 @@ def test_incoming_dismiss_removes_from_inbox():
 
 # --- act-on -----------------------------------------------------------------
 
-def test_act_on_offered_action_sends_request():
+def test_act_on_offered_action_sends_request() -> None:
     hub, note = _hub_with_note(actions=["Reply", "Mark read"])
     result = hub.act_on(note.msg_id, "Mark read")
     assert result == {"ok": True, "action": "Mark read",
@@ -116,7 +116,7 @@ def test_act_on_offered_action_sends_request():
         (NOTIFY_ACTION, {"msg_id": note.msg_id, "action": "Mark read"})]
 
 
-def test_act_on_unoffered_action_is_refused():
+def test_act_on_unoffered_action_is_refused() -> None:
     hub, note = _hub_with_note(actions=["Reply", "Mark read"])
     result = hub.act_on(note.msg_id, "Delete")
     assert result["ok"] is False
@@ -124,18 +124,18 @@ def test_act_on_unoffered_action_is_refused():
     assert hub.channel.sent == []
 
 
-def test_act_on_unknown_notification_is_refused():
+def test_act_on_unknown_notification_is_refused() -> None:
     hub, _note = _hub_with_note()
     assert hub.act_on("no-such-id", "Reply")["ok"] is False
     assert hub.channel.sent == []
 
 
-def test_act_on_empty_action_is_refused():
+def test_act_on_empty_action_is_refused() -> None:
     hub, note = _hub_with_note(actions=["Reply"])
     assert hub.act_on(note.msg_id, "   ")["ok"] is False
 
 
-def test_incoming_action_ack_is_recorded():
+def test_incoming_action_ack_is_recorded() -> None:
     hub, note = _hub_with_note(actions=["Mark read"])
     assert hub.handle_envelope(
         {"type": NOTIFY_ACTION,
@@ -149,7 +149,7 @@ def test_incoming_action_ack_is_recorded():
 
 # --- reply: approval flow ---------------------------------------------------
 
-def test_reply_right_nonce_sends():
+def test_reply_right_nonce_sends() -> None:
     hub, note = _hub_with_note()
     manager = ConfirmationManager()
     proposed = hub.propose_reply(note.msg_id, "On my way", manager)
@@ -163,7 +163,7 @@ def test_reply_right_nonce_sends():
         (NOTIFY_REPLY, {"msg_id": note.msg_id, "text": "On my way"})]
 
 
-def test_reply_wrong_nonce_sends_nothing():
+def test_reply_wrong_nonce_sends_nothing() -> None:
     hub, note = _hub_with_note()
     manager = ConfirmationManager()
     proposed = hub.propose_reply(note.msg_id, "On my way", manager)
@@ -174,7 +174,7 @@ def test_reply_wrong_nonce_sends_nothing():
     assert hub.channel.sent == []
 
 
-def test_reply_bare_yes_sends_nothing():
+def test_reply_bare_yes_sends_nothing() -> None:
     hub, note = _hub_with_note()
     manager = ConfirmationManager()
     hub.propose_reply(note.msg_id, "On my way", manager)
@@ -182,7 +182,7 @@ def test_reply_bare_yes_sends_nothing():
     assert hub.channel.sent == []
 
 
-def test_reply_expired_nonce_sends_nothing():
+def test_reply_expired_nonce_sends_nothing() -> None:
     hub, note = _hub_with_note()
     manager = ConfirmationManager()
     proposed = hub.propose_reply(note.msg_id, "On my way", manager)
@@ -192,7 +192,7 @@ def test_reply_expired_nonce_sends_nothing():
     assert hub.channel.sent == []
 
 
-def test_reply_nonce_is_single_use():
+def test_reply_nonce_is_single_use() -> None:
     hub, note = _hub_with_note()
     manager = ConfirmationManager()
     proposed = hub.propose_reply(note.msg_id, "On my way", manager)
@@ -201,7 +201,7 @@ def test_reply_nonce_is_single_use():
     assert len(hub.channel.sent) == 1
 
 
-def test_propose_reply_unknown_notification():
+def test_propose_reply_unknown_notification() -> None:
     hub, _note = _hub_with_note()
     manager = ConfirmationManager()
     result = hub.propose_reply("no-such-id", "hi", manager)
@@ -209,13 +209,13 @@ def test_propose_reply_unknown_notification():
     assert result["nonce"] is None
 
 
-def test_propose_reply_empty_text():
+def test_propose_reply_empty_text() -> None:
     hub, note = _hub_with_note()
     manager = ConfirmationManager()
     assert hub.propose_reply(note.msg_id, "   ", manager)["ok"] is False
 
 
-def test_send_reply_direct_after_caller_confirmation():
+def test_send_reply_direct_after_caller_confirmation() -> None:
     hub, note = _hub_with_note()
     result = hub.send_reply(note.msg_id, "On my way")
     assert result["ok"] is True
@@ -223,12 +223,12 @@ def test_send_reply_direct_after_caller_confirmation():
         (NOTIFY_REPLY, {"msg_id": note.msg_id, "text": "On my way"})]
 
 
-def test_send_reply_unknown_notification():
+def test_send_reply_unknown_notification() -> None:
     hub, _note = _hub_with_note()
     assert hub.send_reply("no-such-id", "hi")["ok"] is False
 
 
-def test_incoming_reply_ack_is_recorded():
+def test_incoming_reply_ack_is_recorded() -> None:
     hub, note = _hub_with_note()
     assert hub.handle_envelope(
         {"type": NOTIFY_REPLY,
@@ -236,7 +236,7 @@ def test_incoming_reply_ack_is_recorded():
     assert hub.peer_replies == [{"msg_id": note.msg_id, "text": "Got it"}]
 
 
-def test_notification_actions_round_trip_in_payload():
+def test_notification_actions_round_trip_in_payload() -> None:
     note = Notification(level="info", title="Chat", actions=["Reply"])
     rebuilt = Notification.from_payload(note.to_payload())
     assert rebuilt.actions == ["Reply"]
@@ -325,7 +325,7 @@ def pair(paired, creds):
     pair.close()
 
 
-def test_dismiss_loopback(pair):
+def test_dismiss_loopback(pair) -> None:
     phone = NotificationHub(pair.client, "Alex-Phone")
     laptop = NotificationHub(pair.server_channel, "Alex-Laptop")
     phone.send("reminder", "Study session", "Flashcards at 7 pm")
@@ -344,7 +344,7 @@ def test_dismiss_loopback(pair):
     assert phone.handle_envelope(envelope) == "unknown"
 
 
-def test_act_on_loopback(pair):
+def test_act_on_loopback(pair) -> None:
     phone = NotificationHub(pair.client, "Alex-Phone")
     laptop = NotificationHub(pair.server_channel, "Alex-Laptop")
     phone.send("info", "New message", "Hi there")
@@ -363,7 +363,7 @@ def test_act_on_loopback(pair):
     assert phone.handle_envelope(envelope) == "unknown"
 
 
-def test_reply_loopback_after_nonce(pair):
+def test_reply_loopback_after_nonce(pair) -> None:
     phone = NotificationHub(pair.client, "Alex-Phone")
     laptop = NotificationHub(pair.server_channel, "Alex-Laptop")
     phone.send("info", "New message", "Hi there")
@@ -386,7 +386,7 @@ def test_reply_loopback_after_nonce(pair):
 
 # --- tool handler -----------------------------------------------------------
 
-def test_tool_dismiss_by_title():
+def test_tool_dismiss_by_title() -> None:
     hub, note = _hub_with_note()
     link = SimpleNamespace(connected=True, notifications=hub)
     ctx = _Ctx(link)
@@ -395,7 +395,7 @@ def test_tool_dismiss_by_title():
     assert hub.unread() == []
 
 
-def test_tool_dismiss_unknown_title():
+def test_tool_dismiss_unknown_title() -> None:
     hub, _note = _hub_with_note()
     link = SimpleNamespace(connected=True, notifications=hub)
     ctx = _Ctx(link)
@@ -404,7 +404,7 @@ def test_tool_dismiss_unknown_title():
     assert len(hub.unread()) == 1
 
 
-def test_tool_act_on_offered_action():
+def test_tool_act_on_offered_action() -> None:
     hub, note = _hub_with_note(actions=["Reply", "Mark read"])
     link = SimpleNamespace(connected=True, notifications=hub)
     ctx = _Ctx(link)
@@ -415,7 +415,7 @@ def test_tool_act_on_offered_action():
         (NOTIFY_ACTION, {"msg_id": note.msg_id, "action": "Mark read"})]
 
 
-def test_tool_act_on_without_action_lists_offers():
+def test_tool_act_on_without_action_lists_offers() -> None:
     hub, _note = _hub_with_note(actions=["Reply", "Mark read"])
     link = SimpleNamespace(connected=True, notifications=hub)
     ctx = _Ctx(link)
@@ -424,7 +424,7 @@ def test_tool_act_on_without_action_lists_offers():
     assert hub.channel.sent == []
 
 
-def test_tool_reply_without_confirm_sends_nothing():
+def test_tool_reply_without_confirm_sends_nothing() -> None:
     hub, _note = _hub_with_note()
     link = SimpleNamespace(connected=True, notifications=hub)
     ctx = _Ctx(link)
@@ -434,7 +434,7 @@ def test_tool_reply_without_confirm_sends_nothing():
     assert hub.channel.sent == []
 
 
-def test_tool_reply_with_confirm_sends():
+def test_tool_reply_with_confirm_sends() -> None:
     hub, note = _hub_with_note()
     link = SimpleNamespace(connected=True, notifications=hub)
     ctx = _Ctx(link)
@@ -445,7 +445,7 @@ def test_tool_reply_with_confirm_sends():
         (NOTIFY_REPLY, {"msg_id": note.msg_id, "text": "On my way"})]
 
 
-def test_tool_no_link_reports_not_paired():
+def test_tool_no_link_reports_not_paired() -> None:
     ctx = _Ctx(None)
     _device_notifications_handler(ctx, "notifications from my phone")
     assert "No phone is paired" in ctx.replies[0]

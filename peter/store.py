@@ -323,6 +323,45 @@ def table_has_rows(store: "PeterStore", table: str) -> bool:
         return False
 
 
+def check_db_integrity(db_path: str) -> dict:
+    """Run ``PRAGMA integrity_check`` on the database at ``db_path``.
+
+    Opens the file read-only (``mode=ro``) so the check itself can
+    never modify it, and returns ``{"ok", "result", "errors"}``:
+
+    - ``ok`` — True only when the check returns exactly ``"ok"``.
+    - ``result`` — the raw first row (``"ok"`` or the first error).
+    - ``errors`` — every error row (empty when healthy).
+
+    A missing file, an unreadable file, or a database SQLite cannot
+    open at all is reported as ``ok: False`` with the error in
+    ``errors`` — never raised. Callers checking a WAL database
+    should checkpoint it first (``PeterStore.checkpoint``): a
+    read-only connection cannot recover a ``-wal`` file with
+    uncheckpointed frames, so an uncheckpointed copy can report
+    as unreadable instead of corrupt. Corruption itself is still
+    detected: a checkpointed copy with a damaged page fails the
+    check (see ``tests/test_p6_wal.py``).
+    """
+    if not os.path.isfile(db_path):
+        return {"ok": False, "result": "missing file",
+                "errors": [f"no such database file: {db_path}"]}
+    try:
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        try:
+            rows = conn.execute("PRAGMA integrity_check").fetchall()
+        finally:
+            conn.close()
+    except sqlite3.Error as exc:
+        return {"ok": False, "result": "unreadable",
+                "errors": [str(exc)]}
+    errors = [row[0] for row in rows]
+    if errors == ["ok"]:
+        return {"ok": True, "result": "ok", "errors": []}
+    return {"ok": False, "result": errors[0] if errors else "unknown",
+            "errors": errors}
+
+
 def default_db_path() -> str:
     """``<profile dir>/peter.db`` (``PETER_DB_PATH`` overrides, for tests)."""
     override = os.environ.get("PETER_DB_PATH")
@@ -445,6 +484,53 @@ class PeterStore:
             except sqlite3.Error:
                 pass
         self._local.conn = None
+
+    # -- WAL reliability (PETER 4.1 P6 item 141) -------------------
+    def integrity_check(self) -> dict:
+        """Run ``PRAGMA integrity_check`` on this store's connection.
+
+        Same ``{"ok", "result", "errors"}`` shape as
+        :func:`check_db_integrity`, but against the live (read-write)
+        connection, so it also works on a WAL database with
+        uncheckpointed frames. Read-only: the pragma itself writes
+        nothing. A healthy database returns ``ok: True``; any
+        corruption SQLite can see returns ``ok: False`` with the
+        error rows. This detects corruption; it does not repair it
+        (repair/restore-from-backup is item 173, P9).
+        """
+        rows = self.conn.execute("PRAGMA integrity_check").fetchall()
+        errors = [row[0] for row in rows]
+        if errors == ["ok"]:
+            return {"ok": True, "result": "ok", "errors": []}
+        return {"ok": False, "result": errors[0] if errors else "unknown",
+                "errors": errors}
+
+    def checkpoint(self, mode: str = "TRUNCATE") -> dict:
+        """Checkpoint the WAL file (``PRAGMA wal_checkpoint(mode)``).
+
+        ``mode`` is one of ``PASSIVE``, ``FULL``, ``RESTART``,
+        ``TRUNCATE`` (default): ``TRUNCATE`` checkpoints every
+        frame and then truncates the ``-wal`` file to zero bytes,
+        so the ``.db`` file alone is a complete, self-consistent
+        copy afterwards — the state backups and integrity checks
+        need. Returns ``{"busy", "log_frames",
+        "checkpointed_frames"}`` from SQLite's single result row.
+        The numbers describe the WAL *after* the checkpoint: after
+        a successful ``TRUNCATE`` both frame counts are 0 because
+        the log was truncated to zero bytes, not because nothing
+        was checkpointed (the ``.db`` file grows by the checkpointed
+        pages and the ``-wal`` file becomes 0 bytes). ``busy`` is 1
+        when another connection blocked the checkpoint. Raises
+        ValueError on an unknown mode.
+        """
+        if mode not in ("PASSIVE", "FULL", "RESTART", "TRUNCATE"):
+            raise ValueError(
+                f"unknown wal_checkpoint mode: {mode!r} "
+                "(expected PASSIVE, FULL, RESTART or TRUNCATE)")
+        row = self.conn.execute(
+            f"PRAGMA wal_checkpoint({mode})").fetchone()
+        return {"busy": row[0], "log_frames": row[1],
+                "checkpointed_frames": row[2]}
 
     # -- meta ------------------------------------------------------
     def meta_get(self, key: str) -> str | None:

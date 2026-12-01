@@ -23,6 +23,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import sqlite3
 from collections import Counter
 from pathlib import Path
 
@@ -178,7 +179,7 @@ def summarize(entries: list[dict], ledger=None) -> dict:
                 "cap": ledger.cap_status(),
                 "cost": ledger.monthly_cost(),
             }
-        except Exception:
+        except (sqlite3.Error, OSError, RuntimeError, ValueError, AttributeError, TypeError):
             pass
     return payload
 

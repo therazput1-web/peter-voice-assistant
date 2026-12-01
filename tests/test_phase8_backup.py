@@ -14,7 +14,7 @@ def _store(tmp_path, name="peter.db"):
     return str(tmp_path / name)
 
 
-def test_backup_create_verify_restore_round_trip(tmp_path):
+def test_backup_create_verify_restore_round_trip(tmp_path) -> None:
     db_path = _store(tmp_path)
     profile = tmp_path / "profile"
     profile.mkdir()
@@ -42,12 +42,12 @@ def test_backup_create_verify_restore_round_trip(tmp_path):
         '{"user_name": "Alex"}'
 
 
-def test_backup_requires_existing_database(tmp_path):
+def test_backup_requires_existing_database(tmp_path) -> None:
     with pytest.raises(FileNotFoundError):
         create_backup(str(tmp_path / "nope.db"), str(tmp_path / "b"))
 
 
-def test_verify_detects_tampering(tmp_path):
+def test_verify_detects_tampering(tmp_path) -> None:
     db_path = _store(tmp_path)
     result = create_backup(db_path, str(tmp_path / "backups"))
     assert verify_backup(result["path"])["ok"] is True
@@ -58,7 +58,7 @@ def test_verify_detects_tampering(tmp_path):
     assert any("hash mismatch" in p for p in check["problems"])
 
 
-def test_restore_refuses_unverified_backup(tmp_path):
+def test_restore_refuses_unverified_backup(tmp_path) -> None:
     db_path = _store(tmp_path)
     result = create_backup(db_path, str(tmp_path / "backups"))
     with open(result["path"] + "/peter.db", "ab") as handle:
@@ -67,7 +67,7 @@ def test_restore_refuses_unverified_backup(tmp_path):
         restore_backup(result["path"], str(tmp_path / "restored.db"))
 
 
-def test_list_backups_newest_first(tmp_path):
+def test_list_backups_newest_first(tmp_path) -> None:
     db_path = _store(tmp_path)
     dest = str(tmp_path / "backups")
     first = create_backup(db_path, dest)

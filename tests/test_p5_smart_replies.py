@@ -33,7 +33,7 @@ class _FakeBrain:
 
 # --- suggestion generation ------------------------------------------------
 
-def test_template_greeting():
+def test_template_greeting() -> None:
     result = generate_suggestions("Hello!")
     assert result["ok"] is True
     assert result["source"] == "template"
@@ -41,24 +41,24 @@ def test_template_greeting():
     assert all(len(s) <= 120 for s in result["suggestions"])
 
 
-def test_template_thanks():
+def test_template_thanks() -> None:
     result = generate_suggestions("Thank you so much")
     assert result["source"] == "template"
     assert any("welcome" in s.lower() for s in result["suggestions"])
 
 
-def test_template_hindi_greeting():
+def test_template_hindi_greeting() -> None:
     result = generate_suggestions("Namaste, kaise ho?")
     assert result["source"] == "template"
 
 
-def test_template_how_are_you():
+def test_template_how_are_you() -> None:
     result = generate_suggestions("How are you?")
     assert result["source"] == "template"
     assert result["suggestions"]
 
 
-def test_llm_used_when_no_template_matches():
+def test_llm_used_when_no_template_matches() -> None:
     brain = _FakeBrain("Sure, I will check.\nSounds good.\nOkay, done.")
     result = generate_suggestions(
         "Can you send me the quarterly report by Friday?", brain=brain)
@@ -70,21 +70,21 @@ def test_llm_used_when_no_template_matches():
     assert "quarterly report" in brain.asked[0]
 
 
-def test_llm_numbered_lines_parsed():
+def test_llm_numbered_lines_parsed() -> None:
     brain = _FakeBrain("1. Yes, of course.\n2) Let me check.\n- Will do.")
     result = generate_suggestions("Will you attend the meeting?", brain=brain)
     assert result["suggestions"] == [
         "Yes, of course.", "Let me check.", "Will do."]
 
 
-def test_generic_fallback_when_no_brain():
+def test_generic_fallback_when_no_brain() -> None:
     result = generate_suggestions(
         "Can you send me the quarterly report by Friday?")
     assert result["source"] == "generic"
     assert result["suggestions"] == list(GENERIC_REPLIES)
 
 
-def test_generic_fallback_when_brain_fails():
+def test_generic_fallback_when_brain_fails() -> None:
     brain = _FakeBrain(fail=True)
     result = generate_suggestions(
         "Can you send me the quarterly report by Friday?", brain=brain)
@@ -92,20 +92,20 @@ def test_generic_fallback_when_brain_fails():
     assert result["suggestions"]
 
 
-def test_generic_fallback_when_brain_returns_nothing():
+def test_generic_fallback_when_brain_returns_nothing() -> None:
     brain = _FakeBrain(answer="")
     result = generate_suggestions(
         "Can you send me the quarterly report by Friday?", brain=brain)
     assert result["source"] == "generic"
 
 
-def test_empty_message_is_an_error():
+def test_empty_message_is_an_error() -> None:
     result = generate_suggestions("   ")
     assert result["ok"] is False
     assert result["suggestions"] == []
 
 
-def test_at_most_three_suggestions():
+def test_at_most_three_suggestions() -> None:
     brain = _FakeBrain("One.\nTwo.\nThree.\nFour.\nFive.")
     result = generate_suggestions("Something unusual here, please?", brain=brain)
     assert len(result["suggestions"]) == 3
@@ -121,7 +121,7 @@ class _Sender:
         self.sent.append(text)
 
 
-def test_confirm_with_right_nonce_sends():
+def test_confirm_with_right_nonce_sends() -> None:
     session = SmartReplySession()
     sender = _Sender()
     proposed = session.propose("Hello!", "Hi! Kaise ho?")
@@ -133,7 +133,7 @@ def test_confirm_with_right_nonce_sends():
     assert sender.sent == ["Hi! Kaise ho?"]
 
 
-def test_wrong_nonce_sends_nothing():
+def test_wrong_nonce_sends_nothing() -> None:
     session = SmartReplySession()
     sender = _Sender()
     proposed = session.propose("Hello!", "Hi! Kaise ho?")
@@ -144,7 +144,7 @@ def test_wrong_nonce_sends_nothing():
     assert sender.sent == []
 
 
-def test_bare_yes_sends_nothing():
+def test_bare_yes_sends_nothing() -> None:
     session = SmartReplySession()
     sender = _Sender()
     session.propose("Hello!", "Hi! Kaise ho?")
@@ -153,7 +153,7 @@ def test_bare_yes_sends_nothing():
     assert sender.sent == []
 
 
-def test_nonce_is_single_use():
+def test_nonce_is_single_use() -> None:
     session = SmartReplySession()
     sender = _Sender()
     proposed = session.propose("Hello!", "Hi! Kaise ho?")
@@ -164,7 +164,7 @@ def test_nonce_is_single_use():
     assert sender.sent == ["Hi! Kaise ho?"]
 
 
-def test_expired_nonce_sends_nothing():
+def test_expired_nonce_sends_nothing() -> None:
     session = SmartReplySession()
     sender = _Sender()
     proposed = session.propose("Hello!", "Hi! Kaise ho?")
@@ -175,7 +175,7 @@ def test_expired_nonce_sends_nothing():
     assert sender.sent == []
 
 
-def test_cancel_drops_proposal():
+def test_cancel_drops_proposal() -> None:
     session = SmartReplySession()
     sender = _Sender()
     proposed = session.propose("Hello!", "Hi! Kaise ho?")
@@ -185,18 +185,18 @@ def test_cancel_drops_proposal():
     assert sender.sent == []
 
 
-def test_empty_reply_is_not_proposed():
+def test_empty_reply_is_not_proposed() -> None:
     session = SmartReplySession()
     assert session.propose("Hello!", "   ")["ok"] is False
     assert session.pending_reply is None
 
 
-def test_overlong_reply_is_not_proposed():
+def test_overlong_reply_is_not_proposed() -> None:
     session = SmartReplySession()
     assert session.propose("Hello!", "x" * 121)["ok"] is False
 
 
-def test_send_failure_is_reported_not_crash():
+def test_send_failure_is_reported_not_crash() -> None:
     session = SmartReplySession()
 
     def _failing_send(_text):
@@ -208,7 +208,7 @@ def test_send_failure_is_reported_not_crash():
     assert "send failed" in result["reason"]
 
 
-def test_session_uses_supplied_manager():
+def test_session_uses_supplied_manager() -> None:
     manager = ConfirmationManager()
     session = SmartReplySession(manager)
     assert session.manager is manager

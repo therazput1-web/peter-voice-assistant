@@ -40,7 +40,7 @@ def show_hud(assistant) -> bool:
     def _run() -> None:
         try:
             root = tk.Tk()
-        except Exception:
+        except (tk.TclError, RuntimeError, OSError):
             log.warning("Could not open a window (no display); HUD disabled.")
             failed.set()
             return
@@ -93,5 +93,5 @@ def _stop(assistant, root) -> None:
     assistant.stop_requested = True
     try:
         root.destroy()
-    except Exception:
+    except Exception:  # noqa: BLE001 - DELIBERATE broad: window cleanup must never raise
         pass

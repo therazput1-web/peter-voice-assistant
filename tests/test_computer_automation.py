@@ -27,7 +27,7 @@ def _fake_runner(calls):
     return runner
 
 
-def test_record_and_list_and_get(store):
+def test_record_and_list_and_get(store) -> None:
     assert automation.record_task("morning", [
         {"tool": "time", "query": "what is the time"},
         {"tool": "quote", "query": "motivate me"},
@@ -39,7 +39,7 @@ def test_record_and_list_and_get(store):
     assert got["task"]["steps"][0]["tool"] == "time"
 
 
-def test_record_rejects_unknown_tool_and_bad_name(store):
+def test_record_rejects_unknown_tool_and_bad_name(store) -> None:
     result = automation.record_task("morning", [
         {"tool": "no_such_tool", "query": "do it"}])
     assert result["ok"] is False
@@ -50,7 +50,7 @@ def test_record_rejects_unknown_tool_and_bad_name(store):
     assert automation.get_task("missing")["ok"] is False
 
 
-def test_replay_runs_read_steps(store):
+def test_replay_runs_read_steps(store) -> None:
     automation.record_task("morning", [
         {"tool": "time", "query": "what is the time"},
         {"tool": "quote", "query": "motivate me"},
@@ -64,7 +64,7 @@ def test_replay_runs_read_steps(store):
     assert all(r["status"] == "done" for r in result["results"])
 
 
-def test_replay_skips_write_steps_without_confirmation(store):
+def test_replay_skips_write_steps_without_confirmation(store) -> None:
     # "remember" is a write tool; without confirm it must not run.
     assert get_tool("remember") is not None
     assert get_tool("remember").read_only is False
@@ -80,7 +80,7 @@ def test_replay_skips_write_steps_without_confirmation(store):
     assert "confirmation" in result["results"][1]["reply"]
 
 
-def test_replay_confirms_write_steps_per_step(store):
+def test_replay_confirms_write_steps_per_step(store) -> None:
     automation.record_task("mixed", [
         {"tool": "time", "query": "what is the time"},
         {"tool": "remember", "query": "remember that my colour is blue"},
@@ -95,7 +95,7 @@ def test_replay_confirms_write_steps_per_step(store):
     assert all(r["status"] == "done" for r in result["results"])
 
 
-def test_replay_with_same_run_id_is_idempotent(store):
+def test_replay_with_same_run_id_is_idempotent(store) -> None:
     automation.record_task("morning", [
         {"tool": "time", "query": "what is the time"}])
     calls: list = []
@@ -112,7 +112,7 @@ def test_replay_with_same_run_id_is_idempotent(store):
     assert third["replayed"] is True and len(calls) == 2
 
 
-def test_replay_failed_step_is_reported_not_a_crash(store):
+def test_replay_failed_step_is_reported_not_a_crash(store) -> None:
     automation.record_task("broken", [
         {"tool": "time", "query": "what is the time"}])
 
@@ -125,7 +125,7 @@ def test_replay_failed_step_is_reported_not_a_crash(store):
     assert "kaboom" in result["results"][0]["reply"]
 
 
-def test_delete_task(store):
+def test_delete_task(store) -> None:
     automation.record_task("morning", [
         {"tool": "time", "query": "what is the time"}])
     assert automation.delete_task("morning")["ok"] is True

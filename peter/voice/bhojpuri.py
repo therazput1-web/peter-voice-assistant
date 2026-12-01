@@ -159,7 +159,7 @@ class BhojpuriSpeaker:
         if self._synthesize_fn is not None:
             try:
                 return self._synthesize_fn(text)
-            except Exception:
+            except Exception:  # noqa: BLE001 - DELIBERATE broad: the synthesiser is injected; ANY injected failure means "no audio"
                 log.exception("Injected Bhojpuri synthesiser failed.")
                 return None
         from ..piper_tts import PiperSpeaker

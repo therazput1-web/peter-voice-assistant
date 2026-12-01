@@ -35,6 +35,7 @@ Peter's cloud answers are short voice replies, not long documents.
 
 from __future__ import annotations
 
+import http.client
 import json
 import logging
 import os
@@ -160,7 +161,7 @@ def ask_claude(
     try:
         with open_url(req, timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-    except Exception:
+    except (OSError, ValueError, AttributeError, TypeError, http.client.HTTPException):
         log.warning("Claude request failed.")
         return None
     try:

@@ -23,7 +23,7 @@ class _Ctx:
         return key
 
 
-def test_devsec_tool_registers_and_counts():
+def test_devsec_tool_registers_and_counts() -> None:
     names = {t.name for t in all_tools()}
     assert "devsec" in names
     assert len(all_tools()) == 77
@@ -33,7 +33,7 @@ def test_devsec_tool_registers_and_counts():
     assert "devsec" in AGENT_SPECS["security"]["tools"]
 
 
-def test_devsec_tool_analyses_a_repo(tmp_path, monkeypatch):
+def test_devsec_tool_analyses_a_repo(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("HOME", str(tmp_path))
     repo = tmp_path / "my-app"
     repo.mkdir()
@@ -46,7 +46,7 @@ def test_devsec_tool_analyses_a_repo(tmp_path, monkeypatch):
     assert "has tests" in ctx.said[0]
 
 
-def test_devsec_tool_review_checklist(tmp_path, monkeypatch):
+def test_devsec_tool_review_checklist(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("HOME", str(tmp_path))
     repo = tmp_path / "my-app"
     repo.mkdir()
@@ -57,7 +57,7 @@ def test_devsec_tool_review_checklist(tmp_path, monkeypatch):
     assert "need attention" in ctx.said[0]
 
 
-def test_devsec_tool_log_summary_and_env(tmp_path, monkeypatch):
+def test_devsec_tool_log_summary_and_env(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("HOME", str(tmp_path))
     log = tmp_path / "app.log"
     log.write_text("2026-12-01 10:00:00 ERROR something failed\n"
@@ -70,7 +70,7 @@ def test_devsec_tool_log_summary_and_env(tmp_path, monkeypatch):
     assert ctx2.said and "Python" in ctx2.said[0]
 
 
-def test_devsec_tool_snippet_and_scan(tmp_path, monkeypatch):
+def test_devsec_tool_snippet_and_scan(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("HOME", str(tmp_path))
     ctx = _Ctx()
     get_tool("devsec").handler(ctx, "code snippet python function")
@@ -82,7 +82,7 @@ def test_devsec_tool_snippet_and_scan(tmp_path, monkeypatch):
     assert ctx2.said and "1 finding" in ctx2.said[0]
 
 
-def test_devsec_tool_refuses_outside_home_and_profile(tmp_path, monkeypatch):
+def test_devsec_tool_refuses_outside_home_and_profile(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("PETER_PROFILE_DIR", str(tmp_path / ".peter"))
     ctx = _Ctx()
@@ -94,7 +94,7 @@ def test_devsec_tool_refuses_outside_home_and_profile(tmp_path, monkeypatch):
     assert ctx2.said and "profile directory" in ctx2.said[0]
 
 
-def test_devsec_tool_usage_line():
+def test_devsec_tool_usage_line() -> None:
     ctx = _Ctx()
     get_tool("devsec").handler(ctx, "devsec")
     assert ctx.said and "analyse repo" in ctx.said[0]
@@ -120,7 +120,7 @@ class _RateLimitError(Exception):
         self.retry_after = retry_after
 
 
-def test_router_records_429_in_tracker():
+def test_router_records_429_in_tracker() -> None:
     tracker = RateLimitTracker()
     provider = _FlakyProvider(
         [_RateLimitError("429 Too Many Requests", retry_after=45),
@@ -137,7 +137,7 @@ def test_router_records_429_in_tracker():
     assert router.health_status()["gemini"]["rate_limited"] is True
 
 
-def test_router_clears_limit_on_success():
+def test_router_clears_limit_on_success() -> None:
     tracker = RateLimitTracker()
     provider = _FlakyProvider(
         [_RateLimitError("rate limit exceeded: retry_after=10")])
@@ -148,7 +148,7 @@ def test_router_clears_limit_on_success():
     assert tracker.status() == {}
 
 
-def test_router_without_tracker_behaves_as_before():
+def test_router_without_tracker_behaves_as_before() -> None:
     provider = _FlakyProvider([RuntimeError("boom")])
     router = ProviderRouter(provider, retry=RetryPolicy(max_retries=0),
                             breaker=CircuitBreaker(failure_threshold=99),

@@ -40,7 +40,7 @@ def builder(tmp_path, monkeypatch):
     return module, staging
 
 
-def test_filtered_requirements_drops_webrtcvad_requirement(builder):
+def test_filtered_requirements_drops_webrtcvad_requirement(builder) -> None:
     module, staging = builder
     dst = module.write_filtered_requirements()
     assert dst == os.path.join(str(staging), "requirements-install.txt")
@@ -56,7 +56,7 @@ def test_filtered_requirements_drops_webrtcvad_requirement(builder):
     assert "webrtcvad==2.0.10" in open(original, encoding="utf-8").read()
 
 
-def test_filtered_requirements_keeps_other_specifiers(builder):
+def test_filtered_requirements_keeps_other_specifiers(builder) -> None:
     module, staging = builder
     repo_req = os.path.join(module.REPO_ROOT, "requirements.txt")
     with open(repo_req, "a", encoding="utf-8") as handle:
@@ -70,7 +70,7 @@ def test_filtered_requirements_keeps_other_specifiers(builder):
     assert not any("webrtcvad" in line for line in requirement_lines)
 
 
-def test_install_deps_bat_uses_filtered_requirements(builder):
+def test_install_deps_bat_uses_filtered_requirements(builder) -> None:
     module, staging = builder
     module.write_launchers()
     bat = (staging / "install_deps.bat").read_text()

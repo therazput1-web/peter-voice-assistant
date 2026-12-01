@@ -17,7 +17,7 @@ from peter.sync import (
 )
 
 
-def test_build_sync_data_marks_app_and_version():
+def test_build_sync_data_marks_app_and_version() -> None:
     payload = build_sync_data({"my colour": "blue"}, [{"time": "07:00", "task": "study"}])
     assert payload["app"] == "peter-sync"
     assert payload["version"] == 1
@@ -26,7 +26,7 @@ def test_build_sync_data_marks_app_and_version():
     assert payload["schedules"][0]["task"] == "study"
 
 
-def test_merge_newest_wins_and_schedules_dedupe():
+def test_merge_newest_wins_and_schedules_dedupe() -> None:
     local_memory = {"my colour": "blue", "my pet": "dog"}
     local_schedules = [{"time": "07:00", "task": "study", "last_fired": ""}]
     incoming = build_sync_data(
@@ -50,7 +50,7 @@ def test_merge_newest_wins_and_schedules_dedupe():
     assert counts["schedules"] == 1
 
 
-def test_merge_rejects_wrong_app():
+def test_merge_rejects_wrong_app() -> None:
     memory, schedules, reminders, counts = merge_sync_data(
         {"a": "b"}, [], {"app": "something-else", "memory": {}}
     )
@@ -60,7 +60,7 @@ def test_merge_rejects_wrong_app():
     assert counts == {"memory": 0, "schedules": 0, "reminders": 0}
 
 
-def test_export_import_round_trip(tmp_path):
+def test_export_import_round_trip(tmp_path) -> None:
     memory_path = tmp_path / "memory.json"
     schedules_path = tmp_path / "schedules.json"
     memory_path.write_text(
@@ -88,7 +88,7 @@ def test_export_import_round_trip(tmp_path):
     assert merged["my pet"] == "dog"
 
 
-def test_import_rejects_broken_file(tmp_path):
+def test_import_rejects_broken_file(tmp_path) -> None:
     bad = tmp_path / "bad.json"
     bad.write_text("{not json", encoding="utf-8")
     memory_path = tmp_path / "memory.json"

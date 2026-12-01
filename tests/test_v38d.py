@@ -103,7 +103,7 @@ def _said(ctx):
 
 # ------------------------------------------------------------- password
 
-def test_generate_password_defaults():
+def test_generate_password_defaults() -> None:
     pwd = extras.generate_password(rng=random.Random(7))
     assert len(pwd) == 12
     assert any(c.islower() for c in pwd)
@@ -112,7 +112,7 @@ def test_generate_password_defaults():
     assert any(c in extras._PASSWORD_SYMBOLS for c in pwd)
 
 
-def test_generate_password_length_and_clamps():
+def test_generate_password_length_and_clamps() -> None:
     assert len(extras.generate_password(16, rng=random.Random(1))) == 16
     assert len(extras.generate_password(100, rng=random.Random(1))) == 32
     assert len(extras.generate_password(2, rng=random.Random(1))) == 8
@@ -120,17 +120,17 @@ def test_generate_password_length_and_clamps():
                                         rng=random.Random(2))) == 20
 
 
-def test_generate_password_no_symbols_option():
+def test_generate_password_no_symbols_option() -> None:
     pwd = extras.generate_password(20, symbols=False, rng=random.Random(3))
     assert not any(c in extras._PASSWORD_SYMBOLS for c in pwd)
     assert all(c.isalnum() for c in pwd)
 
 
-def test_generate_password_not_reproducible_by_default():
+def test_generate_password_not_reproducible_by_default() -> None:
     assert extras.generate_password() != extras.generate_password()
 
 
-def test_password_handler_says_it_once_via_say_private():
+def test_password_handler_says_it_once_via_say_private() -> None:
     ctx = PrivateFakeCtx()
     extras.password_generator(ctx, "generate password")
     assert len(ctx.said) == 1
@@ -141,7 +141,7 @@ def test_password_handler_says_it_once_via_say_private():
     assert ctx.private[0] not in ctx.said[0]
 
 
-def test_password_handler_length_and_simple():
+def test_password_handler_length_and_simple() -> None:
     ctx = PrivateFakeCtx()
     extras.password_generator(ctx, "generate password 16")
     assert len(ctx.private[0]) == 16
@@ -151,7 +151,7 @@ def test_password_handler_length_and_simple():
     assert all(c.isalnum() for c in ctx.private[0])
 
 
-def test_password_handler_falls_back_to_say_without_say_private():
+def test_password_handler_falls_back_to_say_without_say_private() -> None:
     ctx = FakeCtx()
     extras.password_generator(ctx, "generate password")
     assert len(ctx.said) == 2
@@ -160,20 +160,20 @@ def test_password_handler_falls_back_to_say_without_say_private():
 
 # ------------------------------------------------------------- chance
 
-def test_flip_coin_seeded():
+def test_flip_coin_seeded() -> None:
     assert extras.flip_coin(random.Random(0)) in ("heads", "tails")
     assert extras.flip_coin(random.Random(0)) == extras.flip_coin(random.Random(0))
     seen = {extras.flip_coin(random.Random(seed)) for seed in range(20)}
     assert seen == {"heads", "tails"}
 
 
-def test_coin_flip_handler():
+def test_coin_flip_handler() -> None:
     ctx = FakeCtx()
     extras.coin_flip(ctx, "flip a coin")
     assert _said(ctx) in ("Heads!", "Tails!")
 
 
-def test_roll_dice_ranges():
+def test_roll_dice_ranges() -> None:
     rng = random.Random(5)
     values = extras.roll_dice(3, rng=rng)
     assert len(values) == 3
@@ -182,7 +182,7 @@ def test_roll_dice_ranges():
         1, rng=random.Random(5))
 
 
-def test_dice_handler_single_and_many():
+def test_dice_handler_single_and_many() -> None:
     ctx = FakeCtx()
     extras.dice_roll(ctx, "roll a dice")
     assert re.fullmatch(r"You rolled a [1-6]\.", _said(ctx))
@@ -194,14 +194,14 @@ def test_dice_handler_single_and_many():
     assert _said(ctx).count(",") == 4
 
 
-def test_random_number_bounds_and_swap():
+def test_random_number_bounds_and_swap() -> None:
     assert extras.random_number(5, 5) == 5
     for _ in range(20):
         assert 1 <= extras.random_number(1, 10) <= 10
         assert 1 <= extras.random_number(10, 1) <= 10
 
 
-def test_random_number_handler():
+def test_random_number_handler() -> None:
     ctx = FakeCtx()
     extras.random_number_cmd(ctx, "random number between 5 and 5")
     assert _said(ctx) == "A random number between 5 and 5 is 5."
@@ -211,7 +211,7 @@ def test_random_number_handler():
     assert 1 <= value <= 10
 
 
-def test_random_choice_and_handler():
+def test_random_choice_and_handler() -> None:
     assert extras.random_choice([], rng=random.Random(1)) is None
     assert extras.random_choice(["a", "b"], rng=random.Random(1)) in ("a", "b")
     ctx = FakeCtx()
@@ -222,7 +222,7 @@ def test_random_choice_and_handler():
     assert "pick between tea and coffee" in _said(ctx)
 
 
-def test_random_fact_from_local_list():
+def test_random_fact_from_local_list() -> None:
     assert extras.FACTS, "the fact list must not be empty"
     assert all(isinstance(f, str) and f for f in extras.FACTS)
     assert extras.random_fact(random.Random(2)) in extras.FACTS
@@ -258,7 +258,7 @@ def test_stopwatch_states():
     assert not sw.running
 
 
-def test_stopwatch_handler_flow():
+def test_stopwatch_handler_flow() -> None:
     extras._STOPWATCH.reset()
     ctx = FakeCtx()
     extras.stopwatch_cmd(ctx, "stopwatch")
@@ -283,7 +283,7 @@ def test_stopwatch_handler_flow():
 
 # ------------------------------------------------------------- dates
 
-def test_find_dates_all_forms():
+def test_find_dates_all_forms() -> None:
     today = datetime.date(2026, 11, 30)
     dates = extras._find_dates("days between 1 jan and 1 feb", today)
     assert dates == [datetime.date(2027, 1, 1), datetime.date(2027, 2, 1)]
@@ -294,14 +294,14 @@ def test_find_dates_all_forms():
     assert extras._find_dates("no date here", today) == []
 
 
-def test_days_until_arithmetic():
+def test_days_until_arithmetic() -> None:
     today = datetime.date(2026, 11, 30)
     assert extras.days_until(datetime.date(2026, 12, 25), today) == 25
     assert extras.days_until(datetime.date(2026, 11, 30), today) == 0
     assert extras.days_until(datetime.date(2026, 11, 1), today) == -29
 
 
-def test_days_until_handler():
+def test_days_until_handler() -> None:
     today = datetime.date.today()
     ctx = FakeCtx()
     extras.days_until_cmd(ctx, "how many days until 25 december")
@@ -328,14 +328,14 @@ def test_days_until_handler():
     assert "how many days until 25 december" in _said(ctx)
 
 
-def test_find_city_longest_match():
+def test_find_city_longest_match() -> None:
     assert extras.find_city("time in new york") == "new york"
     assert extras.find_city("time in delhi") == "delhi"
     assert extras.find_city("time in atlantis") is None
     assert extras.find_city("time in new delhi") == "new delhi"
 
 
-def test_time_in_city_zones_dst():
+def test_time_in_city_zones_dst() -> None:
     now = datetime.datetime(2026, 11, 30, 12, 0, tzinfo=datetime.timezone.utc)
     london = extras.time_in_city("london", now)
     assert london.hour == 12  # GMT in November
@@ -349,7 +349,7 @@ def test_time_in_city_zones_dst():
     assert extras.time_in_city("atlantis", now) is None
 
 
-def test_time_in_city_handler():
+def test_time_in_city_handler() -> None:
     ctx = FakeCtx()
     extras.time_in_city_cmd(ctx, "time in london")
     assert "London" in _said(ctx) and "it is" in _said(ctx)
@@ -363,7 +363,7 @@ def test_time_in_city_handler():
 
 # ------------------------------------------------------------- BMI
 
-def test_bmi_values_and_categories():
+def test_bmi_values_and_categories() -> None:
     assert extras.bmi(70, 1.75) == pytest.approx(22.857, abs=0.01)
     assert extras.bmi(70, 0) is None
     assert extras.bmi(0, 1.75) is None
@@ -375,7 +375,7 @@ def test_bmi_values_and_categories():
     assert extras.bmi_category(30.0) == "obese"
 
 
-def test_parse_bmi_forms():
+def test_parse_bmi_forms() -> None:
     assert extras._parse_bmi("bmi 70 kg 175 cm") == (70.0, 1.75)
     assert extras._parse_bmi("bmi 70 1.75") == (70.0, 1.75)
     weight, height = extras._parse_bmi("bmi 70 kg 5 feet 6 inches")
@@ -387,7 +387,7 @@ def test_parse_bmi_forms():
     assert extras._parse_bmi("bmi") is None
 
 
-def test_bmi_handler():
+def test_bmi_handler() -> None:
     ctx = FakeCtx()
     extras.bmi_cmd(ctx, "bmi 70 kg 175 cm")
     assert _said(ctx) == "Your BMI is 22.9 — normal."
@@ -401,7 +401,7 @@ def test_bmi_handler():
 
 # ------------------------------------------------------------- words / numbers
 
-def test_is_palindrome():
+def test_is_palindrome() -> None:
     assert extras.is_palindrome("madam")
     assert extras.is_palindrome("Madam")
     assert extras.is_palindrome("A man, a plan, a canal: Panama")
@@ -412,7 +412,7 @@ def test_is_palindrome():
     assert not extras.is_palindrome("  ")
 
 
-def test_palindrome_handler_and_wiki_delegation():
+def test_palindrome_handler_and_wiki_delegation() -> None:
     ctx = FakeCtx()
     extras.palindrome_cmd(ctx, "palindrome madam")
     assert _said(ctx) == "madam is a palindrome."
@@ -430,14 +430,14 @@ def test_palindrome_handler_and_wiki_delegation():
     assert "could not find anything" in _said(ctx)
 
 
-def test_count_words():
+def test_count_words() -> None:
     assert extras.count_words("hello world") == (2, 11)
     assert extras.count_words("hello") == (1, 5)
     assert extras.count_words("") == (0, 0)
     assert extras.count_words("  one   two  ") == (2, 13)
 
 
-def test_word_count_handler():
+def test_word_count_handler() -> None:
     ctx = FakeCtx()
     extras.word_count_cmd(ctx, "word count hello world")
     assert _said(ctx) == '"hello world" has 2 words and 11 characters.'
@@ -453,7 +453,7 @@ def test_word_count_handler():
     assert "word count hello world" in _said(ctx)
 
 
-def test_is_even_and_handler():
+def test_is_even_and_handler() -> None:
     assert extras.is_even(42) and extras.is_even(0) and extras.is_even(-4)
     assert not extras.is_even(7) and not extras.is_even(-3)
     ctx = FakeCtx()
@@ -467,14 +467,14 @@ def test_is_even_and_handler():
     assert "42 even or odd" in _said(ctx)
 
 
-def test_is_prime():
+def test_is_prime() -> None:
     for prime in (2, 3, 5, 17, 97, 999983):
         assert extras.is_prime(prime), prime
     for composite in (0, 1, -7, 4, 9, 100, 999984):
         assert not extras.is_prime(composite), composite
 
 
-def test_prime_handler():
+def test_prime_handler() -> None:
     ctx = FakeCtx()
     extras.prime_cmd(ctx, "is 17 a prime number")
     assert _said(ctx) == "17 is a prime number."
@@ -491,7 +491,7 @@ def test_prime_handler():
 
 # ------------------------------------------------------------- money
 
-def test_interest_math():
+def test_interest_math() -> None:
     assert extras.simple_interest(10000, 5, 2) == (1000.0, 11000.0)
     interest, total = extras.compound_interest(10000, 5, 2)
     assert interest == pytest.approx(1025.0)
@@ -499,7 +499,7 @@ def test_interest_math():
     assert extras.simple_interest(10000, 0, 2) == (0.0, 10000.0)
 
 
-def test_interest_handler():
+def test_interest_handler() -> None:
     ctx = FakeCtx()
     extras.interest_cmd(ctx, "simple interest 10000 at 5 percent for 2 years")
     assert _said(ctx) == "Simple interest is 1,000. Total amount: 11,000."
@@ -511,7 +511,7 @@ def test_interest_handler():
     assert "simple interest 10000" in _said(ctx)
 
 
-def test_emi_math():
+def test_emi_math() -> None:
     payment, interest, total = extras.emi(500000, 10, 60)
     assert payment == pytest.approx(10623.53, abs=0.5)
     assert total == pytest.approx(payment * 60, abs=0.01)
@@ -522,7 +522,7 @@ def test_emi_math():
         extras.emi(1000, 10, 0)
 
 
-def test_emi_handler():
+def test_emi_handler() -> None:
     ctx = FakeCtx()
     extras.emi_cmd(ctx, "emi 500000 at 10 percent for 5 years")
     assert "EMI is 10,623" in _said(ctx)
@@ -535,7 +535,7 @@ def test_emi_handler():
     assert "EMI 500000" in _said(ctx)
 
 
-def test_percentage_math():
+def test_percentage_math() -> None:
     assert extras.percent_of(20, 500) == 100.0
     assert extras.what_percent(50, 200) == 25.0
     assert extras.what_percent(5, 0) is None
@@ -544,7 +544,7 @@ def test_percentage_math():
     assert extras.percent_change(0, 50) is None
 
 
-def test_percentage_handler():
+def test_percentage_handler() -> None:
     ctx = FakeCtx()
     extras.percentage_cmd(ctx, "20 percent of 500")
     assert _said(ctx) == "20 percent of 500 is 100."
@@ -570,7 +570,7 @@ def test_percentage_handler():
 
 # ------------------------------------------------------------- age / dates
 
-def test_age_on():
+def test_age_on() -> None:
     assert extras.age_on(
         datetime.date(2010, 8, 15), datetime.date(2026, 11, 30)) == (16, 3, 15)
     assert extras.age_on(
@@ -583,7 +583,7 @@ def test_age_on():
         datetime.date(2020, 1, 31), datetime.date(2026, 11, 30)) == (6, 9, 30)
 
 
-def test_age_handler():
+def test_age_handler() -> None:
     today = datetime.date.today()
     born = datetime.date(2010, 8, 15)
     years, months, days = extras.age_on(born, today)
@@ -599,7 +599,7 @@ def test_age_handler():
     assert _said(ctx) == "That date is in the future."
 
 
-def test_temperature_math_and_handler():
+def test_temperature_math_and_handler() -> None:
     assert extras.convert_temperature(0, "celsius", "fahrenheit") == 32.0
     assert extras.convert_temperature(100, "celsius", "fahrenheit") == 212.0
     assert extras.convert_temperature(32, "f", "c") == 0.0
@@ -618,7 +618,7 @@ def test_temperature_math_and_handler():
 
 # ------------------------------------------------------------- ascii / calendar
 
-def test_ascii_helpers():
+def test_ascii_helpers() -> None:
     assert extras.ascii_code("A") == 65
     assert extras.ascii_code("a") == 97
     assert extras.ascii_code(" ") == 32
@@ -631,7 +631,7 @@ def test_ascii_helpers():
     assert extras.char_from_code(127) is None
 
 
-def test_ascii_handler():
+def test_ascii_handler() -> None:
     ctx = FakeCtx()
     extras.ascii_cmd(ctx, "ascii of a")
     assert _said(ctx) == "The ASCII code of a is 97."
@@ -649,7 +649,7 @@ def test_ascii_handler():
     assert "could not find anything" in _said(ctx)
 
 
-def test_is_leap_year():
+def test_is_leap_year() -> None:
     assert extras.is_leap_year(2028)
     assert extras.is_leap_year(2024)
     assert extras.is_leap_year(2000)
@@ -658,7 +658,7 @@ def test_is_leap_year():
     assert not extras.is_leap_year(2026)
 
 
-def test_leap_year_handler():
+def test_leap_year_handler() -> None:
     ctx = FakeCtx()
     extras.leap_year_cmd(ctx, "is 2028 a leap year")
     assert _said(ctx) == "2028 is a leap year."
@@ -670,7 +670,7 @@ def test_leap_year_handler():
     assert "is 2028 a leap year" in _said(ctx)
 
 
-def test_days_in_month():
+def test_days_in_month() -> None:
     assert extras.days_in_month(2028, 2) == 29
     assert extras.days_in_month(2026, 2) == 28
     assert extras.days_in_month(2026, 4) == 30
@@ -678,7 +678,7 @@ def test_days_in_month():
     assert extras.days_in_month(2026, 13) is None
 
 
-def test_days_in_month_handler():
+def test_days_in_month_handler() -> None:
     ctx = FakeCtx()
     extras.days_in_month_cmd(ctx, "how many days in february 2028")
     assert _said(ctx) == "February 2028 has 29 days."
@@ -693,7 +693,7 @@ def test_days_in_month_handler():
     assert "how many days in February 2028" in _said(ctx)
 
 
-def test_power_helpers():
+def test_power_helpers() -> None:
     assert extras.square(12) == 144
     assert extras.cube(5) == 125
     assert extras.sqrt(144) == 12.0
@@ -702,7 +702,7 @@ def test_power_helpers():
     assert extras.cbrt(-8) == pytest.approx(-2.0)
 
 
-def test_power_handler():
+def test_power_handler() -> None:
     ctx = FakeCtx()
     extras.power_cmd(ctx, "square of 12")
     assert _said(ctx) == "Square of 12 is 144."
@@ -723,7 +723,7 @@ def test_power_handler():
     assert "square root of 144" in _said(ctx)
 
 
-def test_tip_math_and_handler():
+def test_tip_math_and_handler() -> None:
     assert extras.tip(500, 15) == (75.0, 575.0)
     assert extras.tip(500, 0) == (0.0, 500.0)
     ctx = FakeCtx()
@@ -737,7 +737,7 @@ def test_tip_math_and_handler():
     assert "tip 15 percent on 500" in _said(ctx)
 
 
-def test_weekday_handler():
+def test_weekday_handler() -> None:
     target = datetime.date(2027, 8, 15)
     ctx = FakeCtx()
     extras.weekday_cmd(ctx, "what day is 15 august 2027")
@@ -750,7 +750,7 @@ def test_weekday_handler():
 
 # ------------------------------------------------------------- parsing utils
 
-def test_numbers_and_fmt_and_strip():
+def test_numbers_and_fmt_and_strip() -> None:
     assert extras._numbers("emi 500,000 10 percent") == [500000.0, 10.0]
     assert extras._numbers("no numbers") == []
     assert extras._first_int("square root of -9") == -9
@@ -766,7 +766,7 @@ def test_numbers_and_fmt_and_strip():
 
 # ------------------------------------------------------------- laptop routing
 
-def test_extras_registered_once_and_all_described():
+def test_extras_registered_once_and_all_described() -> None:
     from peter import skills
 
     names = [e["handler"].__name__ for e in skills.COMMANDS]
@@ -784,7 +784,7 @@ def test_extras_registered_once_and_all_described():
         assert order.index(name) < order.index("tell_time")
 
 
-def test_laptop_routing_table():
+def test_laptop_routing_table() -> None:
     from peter import skills
 
     cases = {
@@ -828,7 +828,7 @@ def test_laptop_routing_table():
         assert handler.__name__ == want, (query, handler.__name__)
 
 
-def test_extras_find_handler_for_calculate_routing():
+def test_extras_find_handler_for_calculate_routing() -> None:
     assert extras.find_handler(
         "calculate tip 15 percent on 500").__name__ == "tip_cmd"
     assert extras.find_handler(
@@ -842,7 +842,7 @@ def test_extras_find_handler_for_calculate_routing():
 
 # ------------------------------------------------------------- laptop robustness
 
-def test_safe_calculate_divide_by_zero_is_value_error():
+def test_safe_calculate_divide_by_zero_is_value_error() -> None:
     # Found already fixed on disk (utils normalises it); this locks it in.
     with pytest.raises(ValueError):
         safe_calculate("1/0")
@@ -855,7 +855,7 @@ def test_safe_calculate_divide_by_zero_is_value_error():
     assert safe_calculate("5/2") == 2.5
 
 
-def test_assistant_handles_empty_and_unknown_gracefully(tmp_path, capsys):
+def test_assistant_handles_empty_and_unknown_gracefully(tmp_path, capsys) -> None:
     # LLM off: with the on-device model present, unknown input gets
     # a model answer instead of the recovery reply this test checks.
     config = Config.load(None)
@@ -869,7 +869,7 @@ def test_assistant_handles_empty_and_unknown_gracefully(tmp_path, capsys):
     assert "did not understand" in out or "Did you mean" in out
 
 
-def test_assistant_calculate_divide_by_zero(tmp_path, capsys):
+def test_assistant_calculate_divide_by_zero(tmp_path, capsys) -> None:
     assistant = Assistant(Config.load(None), project_root=str(tmp_path),
                           text_mode=True)
     assistant.handle("calculate 1/0")  # must not raise / kill the loop
@@ -879,7 +879,7 @@ def test_assistant_calculate_divide_by_zero(tmp_path, capsys):
     assert "540" in capsys.readouterr().out
 
 
-def test_assistant_calculate_routing_to_extras(tmp_path, capsys):
+def test_assistant_calculate_routing_to_extras(tmp_path, capsys) -> None:
     extras._STOPWATCH.reset()  # bare "stopwatch" must hit the how-reply
     assistant = Assistant(Config.load(None), project_root=str(tmp_path),
                           text_mode=True)
@@ -896,7 +896,7 @@ def test_assistant_calculate_routing_to_extras(tmp_path, capsys):
     assert "Heads!" in out or "Tails!" in out
 
 
-def test_say_private_never_logs_or_grounds(tmp_path, caplog):
+def test_say_private_never_logs_or_grounds(tmp_path, caplog) -> None:
     assistant = Assistant(Config.load(None), project_root=str(tmp_path),
                           text_mode=True)
     with caplog.at_level(logging.INFO, logger="peter.assistant"):
@@ -908,7 +908,7 @@ def test_say_private_never_logs_or_grounds(tmp_path, caplog):
     assert any("hello there" in turn for turn in texts)
 
 
-def test_hindi_replies_for_extras():
+def test_hindi_replies_for_extras() -> None:
     ctx = FakeCtx(lang="hi")
     extras.even_odd_cmd(ctx, "42 even or odd")
     assert _said(ctx) == "42 सम है।"
@@ -925,7 +925,7 @@ def test_hindi_replies_for_extras():
 
 # ------------------------------------------------------------- android parity
 
-def test_android_routing_table():
+def test_android_routing_table() -> None:
     cases = {
         "stopwatch": "stopwatch_cmd",
         "time in london": "time_in_city_cmd",
@@ -965,7 +965,7 @@ def test_android_routing_table():
         assert handler.__name__ == want, (query, handler.__name__)
 
 
-def test_android_extras_registered_once():
+def test_android_extras_registered_once() -> None:
     names = [e["handler"].__name__ for e in ja.COMMANDS]
     assert len(names) == len(set(names)), "duplicate handler in registry"
     assert len(ja.EXTRA_COMMANDS) + len(ja._PRIORITY_COMMANDS) == 25
@@ -973,7 +973,7 @@ def test_android_extras_registered_once():
         assert entry["description"], entry["keywords"]
 
 
-def test_android_safe_calculate_divide_by_zero():
+def test_android_safe_calculate_divide_by_zero() -> None:
     with pytest.raises(ValueError):
         ja.safe_calculate("1/0")
     with pytest.raises(ValueError):
@@ -985,7 +985,7 @@ def test_android_safe_calculate_divide_by_zero():
     assert ja.safe_calculate("5/2") == 2.5
 
 
-def test_android_pure_helpers_match_laptop():
+def test_android_pure_helpers_match_laptop() -> None:
     assert ja.generate_password(12, rng=random.Random(7)) == (
         extras.generate_password(12, rng=random.Random(7)))
     assert ja.is_prime(97) and not ja.is_prime(100)
@@ -1007,7 +1007,7 @@ def test_android_pure_helpers_match_laptop():
     assert ja.char_from_code(65) == "A"
 
 
-def test_android_handlers_spot_check():
+def test_android_handlers_spot_check() -> None:
     ctx = AndroidFakeCtx()
     ja.bmi_cmd(ctx, "bmi 70 kg 175 cm")
     assert _said(ctx) == "Your BMI is 22.9 — normal."
@@ -1064,7 +1064,7 @@ def test_android_handlers_spot_check():
     assert _said(ctx) == f"15 August 2027 is a {target.strftime('%A')}."
 
 
-def test_android_password_handler_private_path():
+def test_android_password_handler_private_path() -> None:
     ctx = AndroidPrivateFakeCtx()
     ja.password_generator(ctx, "generate password")
     assert len(ctx.said) == 1
@@ -1076,7 +1076,7 @@ def test_android_password_handler_private_path():
     assert len(ctx.said) == 2 and len(ctx.said[1]) == 16
 
 
-def test_android_stopwatch_handler_flow():
+def test_android_stopwatch_handler_flow() -> None:
     ja._EXTRA_STOPWATCH.reset()
     ctx = AndroidFakeCtx()
     ja.stopwatch_cmd(ctx, "start stopwatch")
@@ -1090,7 +1090,7 @@ def test_android_stopwatch_handler_flow():
     ja._EXTRA_STOPWATCH.reset()
 
 
-def test_android_assistant_calculate_routing(monkeypatch, tmp_path, capsys):
+def test_android_assistant_calculate_routing(monkeypatch, tmp_path, capsys) -> None:
     ja._EXTRA_STOPWATCH.reset()  # bare "stopwatch" must hit the how-reply
     monkeypatch.setattr(ja, "HISTORY_PATH", str(tmp_path / "history.json"))
     assistant = ja.AndroidAssistant(text_mode=True, lang="en")

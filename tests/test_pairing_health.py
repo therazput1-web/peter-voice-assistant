@@ -18,7 +18,7 @@ from peter.pairing.health import (
 )
 
 
-def test_storage_always_reports_real_numbers(tmp_path):
+def test_storage_always_reports_real_numbers(tmp_path) -> None:
     info = read_storage(str(tmp_path))
     assert info.available is True
     assert info.total_bytes > 0
@@ -27,14 +27,14 @@ def test_storage_always_reports_real_numbers(tmp_path):
     assert info.used_bytes + info.free_bytes <= info.total_bytes + 1024 * 1024
 
 
-def test_storage_bad_path_is_unavailable_not_invented():
+def test_storage_bad_path_is_unavailable_not_invented() -> None:
     info = read_storage("/definitely/not/a/real/path/xyz")
     assert info.available is False
     assert info.total_bytes == 0
     assert info.reason  # the reason is recorded, not swallowed
 
 
-def test_memory_reports_real_numbers_on_linux():
+def test_memory_reports_real_numbers_on_linux() -> None:
     info = read_memory()
     # This VM is Linux: /proc/meminfo exists, so a reading is expected.
     assert info.available is True
@@ -43,7 +43,7 @@ def test_memory_reports_real_numbers_on_linux():
     assert 0 <= info.available_bytes <= info.total_bytes
 
 
-def test_battery_is_either_real_or_honestly_unavailable():
+def test_battery_is_either_real_or_honestly_unavailable() -> None:
     info = read_battery()
     if info.available:
         assert info.percent is not None
@@ -54,7 +54,7 @@ def test_battery_is_either_real_or_honestly_unavailable():
         assert info.reason  # why it is unavailable is stated
 
 
-def test_collect_health_report_shape():
+def test_collect_health_report_shape() -> None:
     report = collect_health("Alex-Laptop")
     assert report.device_name == "Alex-Laptop"
     assert report.platform  # e.g. "Linux"
@@ -68,7 +68,7 @@ def test_collect_health_report_shape():
         assert report.unavailable_reasons
 
 
-def test_report_round_trips_through_json():
+def test_report_round_trips_through_json() -> None:
     report = collect_health("Alex-Phone")
     data = json.loads(json.dumps(report.to_dict()))
     from peter.pairing.health import DeviceHealthReport
@@ -82,7 +82,7 @@ def test_report_round_trips_through_json():
     assert restored.status == report.status
 
 
-def test_report_never_invents_battery():
+def test_report_never_invents_battery() -> None:
     """If the platform has no battery API, percent stays None -- not 100."""
     report = collect_health("Alex-Laptop")
     if not report.battery.available:

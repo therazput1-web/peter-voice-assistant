@@ -266,7 +266,7 @@ def status_payload(getter) -> dict:
     def _count(key: str) -> int | None:
         try:
             value = getter(key)
-        except Exception:  # noqa: BLE001 — a failed read is "unknown"
+        except Exception:  # noqa: BLE001 - DELIBERATE broad: the getter is an injected callable; ANY failed read is unknown
             return None
         if isinstance(value, list):
             return len(value)
@@ -276,7 +276,7 @@ def status_payload(getter) -> dict:
 
     try:
         month_total = getter("month_total")
-    except Exception:  # noqa: BLE001 — a failed read is "unknown"
+    except Exception:  # noqa: BLE001 - DELIBERATE broad: the getter is an injected callable; ANY failed read is unknown
         month_total = None
 
     return {
@@ -742,7 +742,7 @@ def make_handler(getter, command_handler=None, token=None,
                 return
             try:
                 reply = command_handler(text)
-            except Exception:  # the handler already logs; do not leak it
+            except Exception:  # noqa: BLE001 - DELIBERATE broad: the command handler is injected; ANY handler failure is a 500 without leaking it
                 self._send_json(500, {"error": "command failed"})
                 return
             self._send_json(200, {"reply": reply if reply is not None else ""})

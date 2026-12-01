@@ -32,7 +32,7 @@ def seeded(store):
     return store
 
 
-def test_encrypted_export_round_trip(tmp_path, seeded):
+def test_encrypted_export_round_trip(tmp_path, seeded) -> None:
     path = str(tmp_path / "memories.enc.json")
     assert seeded.export_memories_encrypted(path, "test-passphrase") == 2
 
@@ -56,7 +56,7 @@ def test_encrypted_export_round_trip(tmp_path, seeded):
         fresh.close()
 
 
-def test_encrypted_export_round_trip_is_idempotent(tmp_path, seeded):
+def test_encrypted_export_round_trip_is_idempotent(tmp_path, seeded) -> None:
     path = str(tmp_path / "memories.enc.json")
     seeded.export_memories_encrypted(path, "test-passphrase")
     fresh = PeterStore(str(tmp_path / "fresh.db"))
@@ -68,7 +68,7 @@ def test_encrypted_export_round_trip_is_idempotent(tmp_path, seeded):
         fresh.close()
 
 
-def test_wrong_passphrase_fails_and_imports_nothing(tmp_path, seeded):
+def test_wrong_passphrase_fails_and_imports_nothing(tmp_path, seeded) -> None:
     path = str(tmp_path / "memories.enc.json")
     seeded.export_memories_encrypted(path, "correct-passphrase")
     fresh = PeterStore(str(tmp_path / "fresh.db"))
@@ -80,7 +80,7 @@ def test_wrong_passphrase_fails_and_imports_nothing(tmp_path, seeded):
         fresh.close()
 
 
-def test_tampered_export_fails_integrity_check(tmp_path, seeded):
+def test_tampered_export_fails_integrity_check(tmp_path, seeded) -> None:
     path = str(tmp_path / "memories.enc.json")
     seeded.export_memories_encrypted(path, "test-passphrase")
     envelope = json.loads((tmp_path / "memories.enc.json").read_text())
@@ -98,28 +98,28 @@ def test_tampered_export_fails_integrity_check(tmp_path, seeded):
         fresh.close()
 
 
-def test_plaintext_export_warns(tmp_path, seeded):
+def test_plaintext_export_warns(tmp_path, seeded) -> None:
     path = str(tmp_path / "memories.json")
     with pytest.warns(UserWarning, match="Plaintext memory export"):
         assert seeded.export_memories_plaintext(path) == 2
     assert "teal" in (tmp_path / "memories.json").read_text()
 
 
-def test_plaintext_import_refuses_encrypted_file(tmp_path, seeded):
+def test_plaintext_import_refuses_encrypted_file(tmp_path, seeded) -> None:
     path = str(tmp_path / "memories.enc.json")
     seeded.export_memories_encrypted(path, "test-passphrase")
     with pytest.raises(ValueError, match="encrypted Peter memory export"):
         seeded.import_memories(path)
 
 
-def test_encrypted_import_refuses_plaintext_file(tmp_path, seeded):
+def test_encrypted_import_refuses_plaintext_file(tmp_path, seeded) -> None:
     path = str(tmp_path / "memories.json")
     seeded.export_memories(path)
     with pytest.raises(ValueError, match="not an encrypted"):
         seeded.import_memories_encrypted(path, "test-passphrase")
 
 
-def test_empty_passphrase_refused(tmp_path, seeded):
+def test_empty_passphrase_refused(tmp_path, seeded) -> None:
     path = str(tmp_path / "memories.enc.json")
     with pytest.raises(ValueError, match="passphrase is required"):
         seeded.export_memories_encrypted(path, "")

@@ -17,25 +17,25 @@ def _cfg(**kw):
     return SimpleNamespace(**d)
 
 
-def test_claude_key_only_with_opt_in_allows_cloud(monkeypatch):
+def test_claude_key_only_with_opt_in_allows_cloud(monkeypatch) -> None:
     monkeypatch.setattr(brain._gemini, "load_api_key", lambda root: None)
     monkeypatch.setattr(brain._claude, "load_api_key", lambda root: "fake-claude-key")
     assert brain.cloud_allowed(_cfg(gemini_enabled=True)) is True
 
 
-def test_gemini_key_only_with_opt_in_allows_cloud(monkeypatch):
+def test_gemini_key_only_with_opt_in_allows_cloud(monkeypatch) -> None:
     monkeypatch.setattr(brain._gemini, "load_api_key", lambda root: "fake-gemini-key")
     monkeypatch.setattr(brain._claude, "load_api_key", lambda root: None)
     assert brain.cloud_allowed(_cfg(gemini_enabled=True)) is True
 
 
-def test_no_opt_in_blocks_both_keys(monkeypatch):
+def test_no_opt_in_blocks_both_keys(monkeypatch) -> None:
     monkeypatch.setattr(brain._gemini, "load_api_key", lambda root: "fake-gemini-key")
     monkeypatch.setattr(brain._claude, "load_api_key", lambda root: "fake-claude-key")
     assert brain.cloud_allowed(_cfg()) is False
 
 
-def test_opt_in_but_no_key_blocks(monkeypatch):
+def test_opt_in_but_no_key_blocks(monkeypatch) -> None:
     monkeypatch.setattr(brain._gemini, "load_api_key", lambda root: None)
     monkeypatch.setattr(brain._claude, "load_api_key", lambda root: None)
     assert brain.cloud_allowed(_cfg(gemini_enabled=True)) is False

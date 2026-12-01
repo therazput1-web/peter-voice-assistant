@@ -37,7 +37,7 @@ COMPOSE = """services:
 """
 
 
-def test_parse_dockerfile(tmp_path):
+def test_parse_dockerfile(tmp_path) -> None:
     target = tmp_path / "Dockerfile"
     target.write_text(DOCKERFILE, encoding="utf-8")
     result = devsec_docker.parse_dockerfile(target)
@@ -53,7 +53,7 @@ def test_parse_dockerfile(tmp_path):
     assert result["has_cmd"] is True
 
 
-def test_parse_dockerfile_defaults_to_root(tmp_path):
+def test_parse_dockerfile_defaults_to_root(tmp_path) -> None:
     target = tmp_path / "Dockerfile"
     target.write_text("FROM alpine:3.20\nRUN echo hi\n", encoding="utf-8")
     result = devsec_docker.parse_dockerfile(target)
@@ -63,7 +63,7 @@ def test_parse_dockerfile_defaults_to_root(tmp_path):
     assert result["has_healthcheck"] is False
 
 
-def test_parse_compose_extracts_services(tmp_path):
+def test_parse_compose_extracts_services(tmp_path) -> None:
     target = tmp_path / "docker-compose.yml"
     target.write_text(COMPOSE, encoding="utf-8")
     result = devsec_docker.parse_compose(target)
@@ -75,12 +75,12 @@ def test_parse_compose_extracts_services(tmp_path):
     assert result["services"]["db"]["ports"] == ["5432:5432"]
 
 
-def test_parse_functions_reject_bad_paths(tmp_path):
+def test_parse_functions_reject_bad_paths(tmp_path) -> None:
     assert devsec_docker.parse_dockerfile(tmp_path / "missing")["ok"] is False
     assert devsec_docker.parse_compose(tmp_path / "missing")["ok"] is False
 
 
-def test_docker_unavailable_when_cli_missing(monkeypatch):
+def test_docker_unavailable_when_cli_missing(monkeypatch) -> None:
     monkeypatch.setattr(devsec_docker.shutil, "which", lambda _: None)
     available = devsec_docker.docker_available()
     assert available == {"available": False, "reason": "docker CLI not found on PATH"}
@@ -96,7 +96,7 @@ def _fake_run_factory(stdout: str):
     return _fake_run
 
 
-def test_list_images_with_fake_docker(monkeypatch):
+def test_list_images_with_fake_docker(monkeypatch) -> None:
     monkeypatch.setattr(devsec_docker.shutil, "which", lambda _: "/usr/bin/docker")
     monkeypatch.setattr(
         devsec_docker.subprocess, "run",
@@ -110,7 +110,7 @@ def test_list_images_with_fake_docker(monkeypatch):
     assert len(result["images"]) == 2
 
 
-def test_list_containers_with_fake_docker(monkeypatch):
+def test_list_containers_with_fake_docker(monkeypatch) -> None:
     monkeypatch.setattr(devsec_docker.shutil, "which", lambda _: "/usr/bin/docker")
     monkeypatch.setattr(
         devsec_docker.subprocess, "run",
@@ -122,7 +122,7 @@ def test_list_containers_with_fake_docker(monkeypatch):
     assert result["containers"][0]["status"] == "Up 2 hours"
 
 
-def test_docker_available_reports_real_state():
+def test_docker_available_reports_real_state() -> None:
     # No assertion on presence — Docker may or may not exist here —
     # but the shape must always be well-formed.
     result = devsec_docker.docker_available()

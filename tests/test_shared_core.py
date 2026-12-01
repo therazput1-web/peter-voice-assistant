@@ -11,7 +11,7 @@ LAPTOP_PIN = os.path.join(REPO_ROOT, "peter", "pin.py")
 PHONE_PIN = os.path.join(REPO_ROOT, "android", "pa_core", "pin.py")
 
 
-def test_shared_core_copies_are_identical():
+def test_shared_core_copies_are_identical() -> None:
     """peter/core.py and android/pa_core/core.py must not drift.
 
     If this fails, run `python scripts/sync_android_core.py`.
@@ -20,7 +20,7 @@ def test_shared_core_copies_are_identical():
     assert open(LAPTOP_PIN, "rb").read() == open(PHONE_PIN, "rb").read()
 
 
-def test_shared_core_agrees_on_samples():
+def test_shared_core_agrees_on_samples() -> None:
     from peter.core import (
         extract_topic,
         parse_phone_number,
@@ -36,7 +36,7 @@ def test_shared_core_agrees_on_samples():
         safe_calculate("__import__('os').system('x')")
 
 
-def test_utils_reexports_shared_core():
+def test_utils_reexports_shared_core() -> None:
     from peter import utils
     from peter.core import extract_topic, safe_calculate
 

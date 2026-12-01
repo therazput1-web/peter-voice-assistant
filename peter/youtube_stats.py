@@ -13,6 +13,7 @@ The channel ID is the user's public alex-plays channel (UC0000000000000000000000
 
 from __future__ import annotations
 
+import http.client
 import json
 import logging
 import os
@@ -88,7 +89,7 @@ def fetch_channel_stats(channel_id: str, api_key: str, opener=None) -> dict | No
         req = urllib.request.Request(url, headers={"User-Agent": "Peter/3.4"})
         with open_url(req, timeout=15) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-    except Exception:
+    except (OSError, ValueError, AttributeError, TypeError, http.client.HTTPException):
         log.warning("YouTube API request failed.")
         return None
     return parse_channel_stats(data)

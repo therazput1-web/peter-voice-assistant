@@ -137,7 +137,8 @@ def describe_frame(frame: RemoteVisionFrame) -> dict:
     tmp_path = None
     try:
         from ..ocr import ocr_image
-    except Exception:  # noqa: BLE001 — OCR is optional
+    except (ImportError, OSError, RuntimeError, AttributeError, ValueError):
+        # OCR is optional.
         result["ocr_note"] = "OCR unavailable in this environment."
         return result
     try:
@@ -220,7 +221,8 @@ def understand_frame(frame: RemoteVisionFrame, snapshot=None,
         try:
             node_text = snapshot.describe()
             app = getattr(snapshot, "package_name", "") or ""
-        except Exception:  # noqa: BLE001 — node tree is optional
+        except (AttributeError, ValueError, TypeError, RuntimeError, OSError, KeyError, IndexError):
+            # Node tree is optional.
             node_text = None
     base = {
         "ok": True,
@@ -242,7 +244,7 @@ def understand_frame(frame: RemoteVisionFrame, snapshot=None,
         return base
     try:
         answer = brain.ask(_understanding_prompt(ocr_text, node_text, app))
-    except Exception:  # noqa: BLE001 — brain failure is not a description
+    except Exception:  # noqa: BLE001 - DELIBERATE broad: the brain is a pluggable provider; ANY brain failure means "no description", never a crash
         answer = None
     if not answer or not str(answer).strip():
         base["ok"] = False
@@ -273,7 +275,8 @@ def understand_screen(snapshot, brain=None, frame=None) -> dict:
         try:
             node_text = snapshot.describe()
             app = getattr(snapshot, "package_name", "") or ""
-        except Exception:  # noqa: BLE001 — snapshot is the input
+        except (AttributeError, ValueError, TypeError, RuntimeError, OSError, KeyError, IndexError):
+            # Snapshot is the input.
             node_text = None
     ocr_text = None
     if frame is not None:
@@ -297,7 +300,7 @@ def understand_screen(snapshot, brain=None, frame=None) -> dict:
         return result
     try:
         answer = brain.ask(_understanding_prompt(ocr_text, node_text, app))
-    except Exception:  # noqa: BLE001 — brain failure is not a description
+    except Exception:  # noqa: BLE001 - DELIBERATE broad: the brain is a pluggable provider; ANY brain failure means "no description", never a crash
         answer = None
     if not answer or not str(answer).strip():
         result["ok"] = False

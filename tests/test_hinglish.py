@@ -5,7 +5,7 @@ from peter.config import Config
 from peter.hinglish import detect, mixed_intent, normalize
 
 
-def test_normalize_mixed_verb_phrases():
+def test_normalize_mixed_verb_phrases() -> None:
     assert normalize("time batao") == "time"
     assert normalize("joke sunao") == "tell me a joke"
     assert normalize("mausam kaisa hai") == "weather"
@@ -14,23 +14,23 @@ def test_normalize_mixed_verb_phrases():
     assert normalize("alarm lagao 7 baje") == "set alarm 7 o'clock"
 
 
-def test_normalize_number_words():
+def test_normalize_number_words() -> None:
     assert normalize("paanch minute ka timer lagao") == "5 minute ka set timer"
     assert normalize("timer paanch minute") == "timer 5 minute"
     assert normalize("saat baje alarm") == "7 o'clock alarm"
 
 
-def test_normalize_pure_english_unchanged():
+def test_normalize_pure_english_unchanged() -> None:
     assert normalize("what is the time") == "what is the time"
     assert normalize("tell me a joke") == "tell me a joke"
 
 
-def test_normalize_empty():
+def test_normalize_empty() -> None:
     assert normalize("") == ""
     assert normalize("   ") == ""
 
 
-def test_detect_mixed():
+def test_detect_mixed() -> None:
     assert detect("time batao") == "mixed"
     assert detect("weather kaisa hai Delhi ka") == "mixed"
     assert detect("mera expense kitna hua") == "mixed"
@@ -39,19 +39,19 @@ def test_detect_mixed():
     assert detect("mera kharcha kitna hua") == "hi"
 
 
-def test_detect_english_and_hindi():
+def test_detect_english_and_hindi() -> None:
     assert detect("what is the time") == "en"
     assert detect("samay kya hai") == "hi"
     assert detect("ka haal ba") == "bho"
 
 
-def test_mixed_intent_only_for_mixed():
+def test_mixed_intent_only_for_mixed() -> None:
     assert mixed_intent("time batao") == "time"
     assert mixed_intent("what is the time") is None
     assert mixed_intent("samay kya hai") is None  # pure Hindi, not mixed
 
 
-def test_normalize_joke_and_date_regression():
+def test_normalize_joke_and_date_regression() -> None:
     # 30 Nov 2026 regression (b24/b25): "mujhe" mapped to "me" while
     # "hasao" and "tareekh" had no mapping at all, so the hybrids
     # ("me hasao", "today ki tareekh tell") matched no tool and fell
@@ -65,7 +65,7 @@ def test_normalize_joke_and_date_regression():
     assert normalize("paanch plus teen kitna hai") == "5 plus 3 how much"
 
 
-def test_regression_mujhe_hasao_tells_joke_locally(tmp_path, capsys):
+def test_regression_mujhe_hasao_tells_joke_locally(tmp_path, capsys) -> None:
     """b25: "mujhe hasao" must tell a joke locally — no suggestion,
     no LLM fallback, no "did not understand"."""
     assistant = Assistant(Config.load(None), str(tmp_path), text_mode=True)
@@ -78,7 +78,7 @@ def test_regression_mujhe_hasao_tells_joke_locally(tmp_path, capsys):
     assert "did not understand" not in out
 
 
-def test_regression_aaj_ki_tareekh_batao_gives_date(tmp_path, capsys):
+def test_regression_aaj_ki_tareekh_batao_gives_date(tmp_path, capsys) -> None:
     """b24: "aaj ki tareekh batao" must give the date locally."""
     assistant = Assistant(Config.load(None), str(tmp_path), text_mode=True)
     assistant.handle("aaj ki tareekh batao")
@@ -89,7 +89,7 @@ def test_regression_aaj_ki_tareekh_batao_gives_date(tmp_path, capsys):
     assert "from on-device ai" not in out
 
 
-def test_regression_paanch_plus_teen_is_eight(tmp_path, capsys):
+def test_regression_paanch_plus_teen_is_eight(tmp_path, capsys) -> None:
     """b26: the spoken sum must reach the calculator (8), not a
     "did you mean" suggestion."""
     assistant = Assistant(Config.load(None), str(tmp_path), text_mode=True)
@@ -99,7 +99,7 @@ def test_regression_paanch_plus_teen_is_eight(tmp_path, capsys):
     assert "8" in out
 
 
-def test_is_arithmetic_tolerates_question_tail(tmp_path):
+def test_is_arithmetic_tolerates_question_tail(tmp_path) -> None:
     assistant = Assistant(Config.load(None), str(tmp_path), text_mode=True)
     assert assistant._is_arithmetic("5 plus 3 how much") is True
     assert assistant._is_arithmetic("5 plus 3") is True
@@ -108,7 +108,7 @@ def test_is_arithmetic_tolerates_question_tail(tmp_path):
     assert assistant._is_arithmetic("how many words") is False
 
 
-def test_do_is_not_a_number_in_english():
+def test_do_is_not_a_number_in_english() -> None:
     # "do" is the Hindi 2 AND the English auxiliary: only the Hindi
     # reading maps it. A regression here broke every "do" question.
     assert normalize("what do you remember") == "what do you remember"
@@ -116,7 +116,7 @@ def test_do_is_not_a_number_in_english():
     assert normalize("do minute ka timer lagao") == "2 minute ka set timer"
 
 
-def test_normalize_devanagari_commands():
+def test_normalize_devanagari_commands() -> None:
     # Phase 4 (V3.6): on-device STT transcribes Hindi in Devanagari.
     # These must route exactly like their Roman forms.
     assert normalize("समय क्या है") == "time"
@@ -126,20 +126,20 @@ def test_normalize_devanagari_commands():
     assert normalize("कल मेरी परीक्षा है") == "tomorrow my exam"
 
 
-def test_normalize_devanagari_words():
+def test_normalize_devanagari_words() -> None:
     assert normalize("समय बताओ") == "time"
     assert normalize("मौसम बताओ") == "weather"
     assert normalize("मुझे हंसाओ") == "tell me a joke"
     assert normalize("पाँच मिनट का टाइमर लगाओ") == "5 minute set timer"
 
 
-def test_detect_devanagari():
+def test_detect_devanagari() -> None:
     assert detect("समय क्या है") == "hi"
     assert detect("रउरा कइसे बानी") == "bho"
     assert detect("आज का मौसम कैसा है") == "hi"
 
 
-def test_devanagari_time_question_is_answered(tmp_path):
+def test_devanagari_time_question_is_answered(tmp_path) -> None:
     # The Phase 4 integration gap: a Devanagari "what time is it"
     # used to fall through to the LLM, which answered nonsense.
     # The legacy handler must answer it like the English form.

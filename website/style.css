@@ -1,0 +1,123 @@
+/* Peter project website — plain CSS, no external dependencies. */
+
+:root {
+  --bg: #ffffff;
+  --fg: #1a1a1a;
+  --muted: #555555;
+  --accent: #2e7d32;
+  --accent-dark: #1b5e20;
+  --surface: #f6f8f6;
+  --border: #dddddd;
+  --code-bg: #f0f0f0;
+  --max-width: 760px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+a { color: var(--accent-dark); }
+a:hover { text-decoration: none; }
+
+.site-header {
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.nav {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 0.6rem 1rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  font-size: 1.15rem;
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.nav-links { margin-left: auto; display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
+.nav-links a { text-decoration: none; }
+.nav-links a:hover { text-decoration: underline; }
+
+main {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 1rem 1rem 2rem;
+}
+
+section { margin-top: 2.5rem; }
+section:first-child { margin-top: 1rem; }
+
+.hero { text-align: center; }
+.hero img { display: block; margin: 1rem auto 0.5rem; }
+.hero h1 { font-size: 2.6rem; margin: 0.25rem 0; }
+.tagline { font-size: 1.2rem; font-weight: 600; color: var(--muted); }
+
+.cta { margin: 1.5rem 0 0.5rem; display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; }
+.button {
+  display: inline-block;
+  padding: 0.6rem 1.25rem;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #ffffff;
+  text-decoration: none;
+  font-weight: 600;
+}
+.button:hover { background: var(--accent-dark); }
+.button.secondary { background: var(--surface); color: var(--fg); border: 1px solid var(--border); }
+.button.secondary:hover { border-color: var(--accent); }
+
+.version { color: var(--muted); font-size: 0.95rem; }
+
+h2 { font-size: 1.6rem; border-bottom: 1px solid var(--border); padding-bottom: 0.3rem; }
+h3 { font-size: 1.2rem; margin-top: 1.5rem; }
+
+code {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 0.9em;
+  background: var(--code-bg);
+  padding: 0.1em 0.3em;
+  border-radius: 4px;
+}
+
+pre {
+  background: var(--code-bg);
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  overflow-x: auto;
+}
+pre code { background: none; padding: 0; }
+
+ul, ol { padding-left: 1.5rem; }
+li { margin: 0.35rem 0; }
+
+footer {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 1.5rem 1rem 2rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+@media (max-width: 560px) {
+  body { font-size: 16px; }
+  .hero h1 { font-size: 2.1rem; }
+  .nav-links { margin-left: 0; }
+}

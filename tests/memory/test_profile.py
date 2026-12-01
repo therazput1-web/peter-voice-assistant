@@ -97,7 +97,7 @@ def _profile_with(tmp_path, knowledge=None, config=None, private=None):
 # ------------------------------------------------------------- loader order
 
 
-def test_loader_prefers_local_profile_over_example(tmp_path, monkeypatch):
+def test_loader_prefers_local_profile_over_example(tmp_path, monkeypatch) -> None:
     repo = _repo_with_example(tmp_path)
     profile = _profile_with(tmp_path, knowledge=ALEX_KNOWLEDGE)
     monkeypatch.setenv(PROFILE_ENV_VAR, str(profile))
@@ -106,7 +106,7 @@ def test_loader_prefers_local_profile_over_example(tmp_path, monkeypatch):
     assert knowledge["college"] == "Example University"
 
 
-def test_loader_falls_back_to_example_when_local_absent(tmp_path, monkeypatch):
+def test_loader_falls_back_to_example_when_local_absent(tmp_path, monkeypatch) -> None:
     repo = _repo_with_example(tmp_path)
     empty_profile = tmp_path / "empty-profile"
     empty_profile.mkdir()
@@ -116,7 +116,7 @@ def test_loader_falls_back_to_example_when_local_absent(tmp_path, monkeypatch):
     assert knowledge["college"] == "Your College"
 
 
-def test_loader_prefers_repo_local_file_over_example(tmp_path, monkeypatch):
+def test_loader_prefers_repo_local_file_over_example(tmp_path, monkeypatch) -> None:
     repo = _repo_with_example(tmp_path)
     _write_json(str(repo / "knowledge.json"), ALEX_KNOWLEDGE)
     empty_profile = tmp_path / "empty-profile"
@@ -126,7 +126,7 @@ def test_loader_prefers_repo_local_file_over_example(tmp_path, monkeypatch):
     assert knowledge["name"] == "Alex Sharma"
 
 
-def test_loader_returns_empty_when_nothing_present(tmp_path, monkeypatch):
+def test_loader_returns_empty_when_nothing_present(tmp_path, monkeypatch) -> None:
     repo = tmp_path / "repo"
     repo.mkdir()
     empty_profile = tmp_path / "empty-profile"
@@ -135,7 +135,7 @@ def test_loader_returns_empty_when_nothing_present(tmp_path, monkeypatch):
     assert load_knowledge(str(repo)) == {}
 
 
-def test_loader_skips_unreadable_profile_file(tmp_path, monkeypatch):
+def test_loader_skips_unreadable_profile_file(tmp_path, monkeypatch) -> None:
     repo = _repo_with_example(tmp_path)
     profile = tmp_path / "profile"
     profile.mkdir()
@@ -145,7 +145,7 @@ def test_loader_skips_unreadable_profile_file(tmp_path, monkeypatch):
     assert knowledge["name"] == "Your Name"
 
 
-def test_private_info_prefers_profile_over_repo(tmp_path, monkeypatch):
+def test_private_info_prefers_profile_over_repo(tmp_path, monkeypatch) -> None:
     repo = tmp_path / "repo"
     repo.mkdir()
     _write_json(str(repo / "my_info_private.json"), {"phone": "9111111111"})
@@ -154,12 +154,12 @@ def test_private_info_prefers_profile_over_repo(tmp_path, monkeypatch):
     assert load_private_info(str(repo))["phone"] == "9000000001"
 
 
-def test_profile_dir_honours_env_override(tmp_path, monkeypatch):
+def test_profile_dir_honours_env_override(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv(PROFILE_ENV_VAR, str(tmp_path / "custom"))
     assert profile_dir() == str(tmp_path / "custom")
 
 
-def test_profile_dir_default_is_outside_repo(monkeypatch):
+def test_profile_dir_default_is_outside_repo(monkeypatch) -> None:
     monkeypatch.delenv(PROFILE_ENV_VAR, raising=False)
     assert profile_dir().endswith(os.path.join(".peter", "profile"))
     assert PROJECT_ROOT not in profile_dir()
@@ -170,7 +170,7 @@ def test_profile_dir_default_is_outside_repo(monkeypatch):
 
 def test_config_resolver_prefers_profile_over_repo_and_example(
     tmp_path, monkeypatch
-):
+) -> None:
     repo = _repo_with_example(tmp_path)
     _write_json(str(repo / "config.json"), {"user_name": "RepoUser"})
     profile = _profile_with(tmp_path, config=ALEX_CONFIG)
@@ -180,7 +180,7 @@ def test_config_resolver_prefers_profile_over_repo_and_example(
     assert Config.load(None, project_root=str(repo)).user_name == "Alex"
 
 
-def test_config_resolver_falls_back_to_example(tmp_path, monkeypatch):
+def test_config_resolver_falls_back_to_example(tmp_path, monkeypatch) -> None:
     repo = _repo_with_example(tmp_path)
     empty_profile = tmp_path / "empty-profile"
     empty_profile.mkdir()
@@ -190,7 +190,7 @@ def test_config_resolver_falls_back_to_example(tmp_path, monkeypatch):
     assert Config.load(None, project_root=str(repo)).user_name == "Your Name"
 
 
-def test_config_resolver_prefers_repo_file_over_example(tmp_path, monkeypatch):
+def test_config_resolver_prefers_repo_file_over_example(tmp_path, monkeypatch) -> None:
     repo = _repo_with_example(tmp_path)
     _write_json(str(repo / "config.json"), {"user_name": "RepoUser"})
     empty_profile = tmp_path / "empty-profile"
@@ -199,7 +199,7 @@ def test_config_resolver_prefers_repo_file_over_example(tmp_path, monkeypatch):
     assert Config.load(None, project_root=str(repo)).user_name == "RepoUser"
 
 
-def test_config_resolver_explicit_path_wins(tmp_path, monkeypatch):
+def test_config_resolver_explicit_path_wins(tmp_path, monkeypatch) -> None:
     repo = _repo_with_example(tmp_path)
     profile = _profile_with(tmp_path, config=ALEX_CONFIG)
     monkeypatch.setenv(PROFILE_ENV_VAR, str(profile))
@@ -210,7 +210,7 @@ def test_config_resolver_explicit_path_wins(tmp_path, monkeypatch):
     assert Config.load(str(explicit)).user_name == "Explicit"
 
 
-def test_config_resolver_returns_none_when_nothing_present(tmp_path, monkeypatch):
+def test_config_resolver_returns_none_when_nothing_present(tmp_path, monkeypatch) -> None:
     repo = tmp_path / "repo"
     repo.mkdir()
     empty_profile = tmp_path / "empty-profile"
@@ -238,7 +238,7 @@ def _example_config():
         return json.load(f)
 
 
-def test_example_files_hold_placeholders_only():
+def test_example_files_hold_placeholders_only() -> None:
     knowledge = _example_knowledge()
     assert knowledge["name"] == "Your Name"
     assert knowledge["college"] == "Your College"
@@ -285,7 +285,7 @@ def _profile_values():
     return [v for v in values if len(v) >= 3 and v not in generic]
 
 
-def test_example_files_contain_no_local_profile_values(monkeypatch):
+def test_example_files_contain_no_local_profile_values(monkeypatch) -> None:
     monkeypatch.delenv(PROFILE_ENV_VAR, raising=False)
     forbidden = _profile_values()
     if not forbidden:
@@ -301,7 +301,7 @@ def test_example_files_contain_no_local_profile_values(monkeypatch):
         assert value not in config_text, f"profile value in example: {value!r}"
 
 
-def test_shipped_profile_files_are_placeholders_only():
+def test_shipped_profile_files_are_placeholders_only() -> None:
     """The knowledge.json / config.json in the working copy (what the
     push ships) must be the placeholder template, not personal data.
 
@@ -325,7 +325,7 @@ def test_shipped_profile_files_are_placeholders_only():
         assert shipped == example, f"{filename} differs from its example template"
 
 
-def test_profile_files_are_gitignored():
+def test_profile_files_are_gitignored() -> None:
     with open(os.path.join(PROJECT_ROOT, ".gitignore"), encoding="utf-8") as f:
         text = f.read()
     assert "knowledge.json" in text
@@ -335,7 +335,7 @@ def test_profile_files_are_gitignored():
 # ------------------------------------------------------------- end to end
 
 
-def test_assistant_answers_from_local_profile(tmp_path, monkeypatch, capsys):
+def test_assistant_answers_from_local_profile(tmp_path, monkeypatch, capsys) -> None:
     repo = _repo_with_example(tmp_path)
     profile = _profile_with(tmp_path, knowledge=ALEX_KNOWLEDGE)
     monkeypatch.setenv(PROFILE_ENV_VAR, str(profile))
@@ -349,7 +349,7 @@ def test_assistant_answers_from_local_profile(tmp_path, monkeypatch, capsys):
 
 def test_assistant_falls_back_to_example_without_profile(
     tmp_path, monkeypatch, capsys
-):
+) -> None:
     repo = _repo_with_example(tmp_path)
     empty_profile = tmp_path / "empty-profile"
     empty_profile.mkdir()

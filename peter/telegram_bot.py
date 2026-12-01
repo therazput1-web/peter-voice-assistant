@@ -20,6 +20,7 @@ of pretending to have heard it. Text first.
 
 from __future__ import annotations
 
+import http.client
 import json
 import logging
 import os
@@ -81,7 +82,7 @@ class TelegramBridge:
         try:
             with self.opener(req, timeout=35) as resp:
                 return json.loads(resp.read().decode("utf-8"))
-        except Exception:
+        except (OSError, ValueError, AttributeError, TypeError, http.client.HTTPException):
             log.warning("Telegram request failed: %s", method)
             return None
 
@@ -112,7 +113,7 @@ class TelegramBridge:
             # skip it and keep answering the rest.
             try:
                 handled += self._handle_update(update)
-            except Exception:
+            except (KeyError, IndexError, ValueError, TypeError, AttributeError, OSError, RuntimeError):
                 log.exception("Telegram update failed; skipping it.")
         return handled
 
@@ -139,7 +140,7 @@ class TelegramBridge:
             return 0
         try:
             reply = self.handler(text)
-        except Exception:
+        except Exception:  # noqa: BLE001 - DELIBERATE broad: the handler is an injected callable; ANY handler failure means "no reply", never a dropped update
             log.exception("Telegram handler failed.")
             reply = None
         if reply:
@@ -157,7 +158,7 @@ class TelegramBridge:
         while not self._stop.is_set():
             try:
                 handled = self.poll_once()
-            except Exception:
+            except (OSError, RuntimeError, ValueError, AttributeError, TypeError, KeyError, IndexError):
                 log.exception("Telegram poll failed; retrying.")
                 handled = 0
             if handled == 0:

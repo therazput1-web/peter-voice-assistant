@@ -10,8 +10,11 @@ it says so instead of pretending to sync.
 
 from __future__ import annotations
 
+import sqlite3
+
 from ..android.link import get_link
 from ..android.sync import DeviceSync
+from ..pairing.channel import ChannelError
 from .registry import Tool, register
 
 
@@ -37,7 +40,8 @@ def _device_sync_handler(ctx, query):
     )
     try:
         reply = sync.push()
-    except Exception as exc:  # noqa: BLE001 — report, do not crash the turn
+    except (ChannelError, sqlite3.Error, OSError, ValueError, AttributeError, TypeError) as exc:
+        # Report, do not crash the turn.
         ctx.say(f"Sync failed: {exc}")
         return
     if not reply.get("ok"):

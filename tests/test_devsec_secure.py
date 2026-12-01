@@ -26,7 +26,7 @@ def _make_codebase(tmp_path):
     return tmp_path
 
 
-def test_scan_secrets_finds_patterns_without_values(tmp_path):
+def test_scan_secrets_finds_patterns_without_values(tmp_path) -> None:
     root = _make_codebase(tmp_path)
     result = devsec_secure.scan_secrets(root)
     assert result["ok"] is True
@@ -45,7 +45,7 @@ def test_scan_secrets_finds_patterns_without_values(tmp_path):
         assert "AKIA" not in finding["preview"]
 
 
-def test_scan_secrets_never_reads_credential_files(tmp_path):
+def test_scan_secrets_never_reads_credential_files(tmp_path) -> None:
     root = _make_codebase(tmp_path)
     result = devsec_secure.scan_secrets(root)
     # The .env contents must not produce a finding (it is never read).
@@ -53,14 +53,14 @@ def test_scan_secrets_never_reads_credential_files(tmp_path):
     assert env_findings == []
 
 
-def test_scan_secrets_clean_codebase(tmp_path):
+def test_scan_secrets_clean_codebase(tmp_path) -> None:
     (tmp_path / "clean.py").write_text("x = 1\n", encoding="utf-8")
     result = devsec_secure.scan_secrets(tmp_path)
     assert result["ok"] is True
     assert result["findings"] == []
 
 
-def test_check_permissions_flags_world_writable(tmp_path):
+def test_check_permissions_flags_world_writable(tmp_path) -> None:
     target = tmp_path / "loose.py"
     target.write_text("x = 1\n", encoding="utf-8")
     os.chmod(target, 0o777)
@@ -71,7 +71,7 @@ def test_check_permissions_flags_world_writable(tmp_path):
     assert "world-writable" in flagged["loose.py"]["issue"]
 
 
-def test_check_permissions_flags_readable_credential_file(tmp_path):
+def test_check_permissions_flags_readable_credential_file(tmp_path) -> None:
     root = _make_codebase(tmp_path)
     result = devsec_secure.check_permissions(root)
     flagged = {f["file"]: f for f in result["findings"]}
@@ -79,7 +79,7 @@ def test_check_permissions_flags_readable_credential_file(tmp_path):
     assert "0600" in flagged[".env"]["issue"]
 
 
-def test_find_credential_files_lists_names_only(tmp_path):
+def test_find_credential_files_lists_names_only(tmp_path) -> None:
     root = _make_codebase(tmp_path)
     (root / "id_rsa").write_text("fake-key-content\n", encoding="utf-8")
     os.chmod(root / "id_rsa", 0o600)
@@ -92,7 +92,7 @@ def test_find_credential_files_lists_names_only(tmp_path):
     assert "fake-key-content" not in repr(result)
 
 
-def test_secure_review_combines_checks(tmp_path):
+def test_secure_review_combines_checks(tmp_path) -> None:
     root = _make_codebase(tmp_path)
     result = devsec_secure.secure_review(root)
     assert result["ok"] is True
@@ -102,7 +102,7 @@ def test_secure_review_combines_checks(tmp_path):
     assert "AKIAIOSFODNN7EXAMPLE" not in repr(result)
 
 
-def test_secure_functions_reject_bad_paths(tmp_path):
+def test_secure_functions_reject_bad_paths(tmp_path) -> None:
     assert devsec_secure.scan_secrets(tmp_path / "missing")["ok"] is False
     assert devsec_secure.check_permissions(tmp_path / "missing")["ok"] is False
     assert devsec_secure.find_credential_files(tmp_path / "missing")["ok"] is False

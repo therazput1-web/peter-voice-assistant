@@ -39,19 +39,19 @@ def browser(driver):
     return BrowserAutomation(driver)
 
 
-def test_validate_url_accepts_http_and_https():
+def test_validate_url_accepts_http_and_https() -> None:
     assert validate_url("https://example.test/x") == "https://example.test/x"
     assert validate_url("  http://example.test/  ") == "http://example.test/"
 
 
-def test_validate_url_rejects_non_http():
+def test_validate_url_rejects_non_http() -> None:
     for bad in ("", "file:///etc/passwd", "javascript:alert(1)",
                 "https://", "example.test/no-scheme"):
         with pytest.raises(ValueError):
             validate_url(bad)
 
 
-def test_open_known_and_unknown_pages(browser, driver):
+def test_open_known_and_unknown_pages(browser, driver) -> None:
     result = browser.open_url(SITE)
     assert result["ok"] is True
     assert result["known_page"] is True
@@ -63,14 +63,14 @@ def test_open_known_and_unknown_pages(browser, driver):
     assert other["text"] == ""
 
 
-def test_open_rejects_bad_url(browser):
+def test_open_rejects_bad_url(browser) -> None:
     result = browser.open_url("file:///etc/passwd")
     assert result["ok"] is False
     assert "only http/https" in result["error"]
     assert browser.current_url() == ""
 
 
-def test_find_click_fill_read_round_trip(browser, driver):
+def test_find_click_fill_read_round_trip(browser, driver) -> None:
     browser.open_url(SITE)
     found = browser.find_element("#search")
     assert found["ok"] is True
@@ -100,7 +100,7 @@ def test_find_click_fill_read_round_trip(browser, driver):
     assert browser.read_text("#missing")["ok"] is False
 
 
-def test_actions_before_any_page_are_errors():
+def test_actions_before_any_page_are_errors() -> None:
     browser = BrowserAutomation(MockBrowserDriver())
     assert browser.find_element("#x")["ok"] is False
     assert browser.click("#x")["ok"] is False
@@ -108,7 +108,7 @@ def test_actions_before_any_page_are_errors():
     assert browser.read_text()["ok"] is False
 
 
-def test_close_marks_driver_closed(browser, driver):
+def test_close_marks_driver_closed(browser, driver) -> None:
     browser.open_url(SITE)
     assert browser.close()["ok"] is True
     assert driver.closed is True
@@ -116,7 +116,7 @@ def test_close_marks_driver_closed(browser, driver):
     assert browser.click("#save")["ok"] is False
 
 
-def test_real_driver_factories():
+def test_real_driver_factories() -> None:
     # Phase 3 (3B.8): the Playwright factory returns a real driver
     # when the package is installed, and reports "not installed"
     # when it is not. Selenium is still not wired up.
@@ -133,7 +133,7 @@ def test_real_driver_factories():
         create_selenium_driver()
 
 
-def test_default_driver_is_the_mock():
+def test_default_driver_is_the_mock() -> None:
     browser = BrowserAutomation()
     assert isinstance(browser.driver, MockBrowserDriver)
     assert browser.current_url() == ""

@@ -70,7 +70,7 @@ def bridge_ctx():
     return ctx, bridge
 
 
-def test_router_routes_phase5_tools():
+def test_router_routes_phase5_tools() -> None:
     cases = {
         "describe my phone screen": "phone_screen",
         "sync with my phone": "device_sync",
@@ -92,7 +92,7 @@ def test_router_routes_phase5_tools():
             f"{query!r}: got {result.tool.name}, want {expected}")
 
 
-def test_all_phase5_tools_registered():
+def test_all_phase5_tools_registered() -> None:
     names = {tool.name for tool in all_tools()}
     for name in ("phone_screen", "screen_control", "device_sync",
                  "device_control", "clipboard_sync", "device_notifications",
@@ -102,7 +102,7 @@ def test_all_phase5_tools_registered():
     assert len(all_tools()) == 77
 
 
-def test_phone_screen_describes_and_proposes(bridge_ctx):
+def test_phone_screen_describes_and_proposes(bridge_ctx) -> None:
     ctx, _bridge = bridge_ctx
     get_tool("phone_screen").handler(ctx, "describe my phone screen")
     assert "Open WhatsApp" in ctx.replies[-1]
@@ -112,26 +112,26 @@ def test_phone_screen_describes_and_proposes(bridge_ctx):
     assert "0/0" in ctx.replies[-1]
 
 
-def test_phone_screen_without_phone_says_so():
+def test_phone_screen_without_phone_says_so() -> None:
     ctx = _Ctx()
     get_tool("phone_screen").handler(ctx, "describe my phone screen")
     assert "No phone is connected" in ctx.replies[-1]
 
 
-def test_screen_control_tap_opens_app(bridge_ctx):
+def test_screen_control_tap_opens_app(bridge_ctx) -> None:
     ctx, bridge = bridge_ctx
     get_tool("screen_control").handler(ctx, "tap on my phone 0/0")
     assert "Done on your phone" in ctx.replies[-1]
     assert bridge.describe().package_name == "com.whatsapp"
 
 
-def test_screen_control_unknown_element_refused(bridge_ctx):
+def test_screen_control_unknown_element_refused(bridge_ctx) -> None:
     ctx, _bridge = bridge_ctx
     get_tool("screen_control").handler(ctx, "tap on my phone 9/9")
     assert "no element" in ctx.replies[-1].lower()
 
 
-def test_screen_control_type_needs_confirm(bridge_ctx):
+def test_screen_control_type_needs_confirm(bridge_ctx) -> None:
     ctx, bridge = bridge_ctx
     bridge.screens["com.whatsapp"] = [ScreenElement(
         id="0/1", package_name="com.whatsapp",
@@ -144,7 +144,7 @@ def test_screen_control_type_needs_confirm(bridge_ctx):
     assert "Done on your phone" in ctx.replies[-1]
 
 
-def test_screen_control_scroll_and_back(bridge_ctx):
+def test_screen_control_scroll_and_back(bridge_ctx) -> None:
     ctx, _bridge = bridge_ctx
     get_tool("screen_control").handler(ctx, "scroll down on my phone")
     assert "Done on your phone" in ctx.replies[-1]
@@ -204,13 +204,13 @@ def link_ctx(tmp_path, creds):
     link.close()
 
 
-def test_device_sync_without_link_says_so():
+def test_device_sync_without_link_says_so() -> None:
     ctx = _Ctx()
     get_tool("device_sync").handler(ctx, "sync with my phone")
     assert "No phone is paired" in ctx.replies[-1]
 
 
-def test_clipboard_sync_roundtrip_via_link(link_ctx):
+def test_clipboard_sync_roundtrip_via_link(link_ctx) -> None:
     ctx, link = link_ctx
     get_tool("clipboard_sync").handler(
         ctx, "share clipboard https://example.com")
@@ -220,21 +220,21 @@ def test_clipboard_sync_roundtrip_via_link(link_ctx):
     assert "empty" in ctx.replies[-1]
 
 
-def test_device_notifications_send(link_ctx):
+def test_device_notifications_send(link_ctx) -> None:
     ctx, _link = link_ctx
     get_tool("device_notifications").handler(
         ctx, "send notification to my phone Dinner is ready")
     assert "Notification sent" in ctx.replies[-1]
 
 
-def test_device_health_reports_this_device(link_ctx):
+def test_device_health_reports_this_device(link_ctx) -> None:
     ctx, _link = link_ctx
     get_tool("device_health").handler(ctx, "device health")
     assert "This device" in ctx.replies[-1]
     assert "Your phone" in ctx.replies[-1]
 
 
-def test_pairing_tool_lists_sessions(monkeypatch, tmp_path):
+def test_pairing_tool_lists_sessions(monkeypatch, tmp_path) -> None:
     store, _session = _paired_store(tmp_path)
     monkeypatch.setattr(
         "peter.tools.pairing.default_store", lambda: store)
@@ -244,7 +244,7 @@ def test_pairing_tool_lists_sessions(monkeypatch, tmp_path):
     assert "paired" in ctx.replies[-1].lower()
 
 
-def test_sms_autopilot_tool_status_and_toggle(tmp_path, monkeypatch):
+def test_sms_autopilot_tool_status_and_toggle(tmp_path, monkeypatch) -> None:
     from peter import sms_autopilot as _autopilot
 
     flag = tmp_path / "sms_autopilot.json"

@@ -69,11 +69,8 @@ from .alarms import ALARMS_FILE, add_daily_alarm, cancel_alarm, list_alarms
 from .contacts import CONTACTS_FILE, find_contacts, load_contacts, parse_contact_call
 from .deadlines import (
     DEADLINES_FILE,
-    add_deadline,
-    exam_countdown,
     parse_date,
     parse_deadline,
-    set_exam,
     upcoming_deadlines,
 )
 from .diary import build_diary
@@ -98,10 +95,8 @@ from .habits import (
 )
 from .knowledge import answer_about_user, short_bio
 from .ocr import find_image_file, latest_photo, ocr_image, tesseract_available
-from .quiz import QUIZ_DIR, QuizSession, list_subjects, load_bank
 from .sos import SOS_FILE, parse_emergency_contact, save_emergency_contact
 from .strings import daypart
-from .study import STUDY_FILE, Pomodoro, pomodoros_today
 from .sync import DEFAULT_SYNC_FILE, export_sync_file, import_sync_file
 from .train import (
     PNR_RE,
@@ -139,34 +134,12 @@ def _note(ctx, topic: str | None = None, city: str | None = None) -> None:
     if city:
         context.note_city(city)
 
-COMMANDS: list[dict] = []
-
-
-def command(keywords, description=""):
-    """Register a handler for the given trigger words."""
-    def decorator(fn):
-        COMMANDS.append(
-            {"keywords": tuple(keywords), "description": description, "handler": fn}
-        )
-        return fn
-    return decorator
-
-
-def find_handler(query: str):
-    """Return the first handler whose trigger words appear in the query."""
-    for entry in COMMANDS:
-        if any(word in query for word in entry["keywords"]):
-            return entry["handler"]
-    return None
-
-
-def list_commands():
-    """(trigger words, description) for every registered skill."""
-    return [(entry["keywords"], entry["description"]) for entry in COMMANDS]
-
-
-class StopAssistant(Exception):
-    """Raised by a handler when Peter should exit."""
+# Command registry lives in skill_registry (moved verbatim, P6 item 130).
+# COMMANDS / find_handler / list_commands are re-exported (``as`` form)
+# so ``skills.COMMANDS`` etc. keep working for assistants, extras and tests.
+from .skill_registry import COMMANDS as COMMANDS
+from .skill_registry import StopAssistant as StopAssistant
+from .skill_registry import command, find_handler as find_handler, list_commands
 
 
 # ------------------------------------------------------------- small talk
@@ -1738,112 +1711,18 @@ def expenses_handler(ctx, query):
     ctx.say(ctx.t("expense_how"))
 
 
-# ------------------------------------------------------------- study mode
-
-
-def _study_focus_done(ctx) -> None:
-    ctx.say(ctx.t("study_focus_done"))
-
-
-def _study_break_done(ctx) -> None:
-    ctx.say(ctx.t("study_break_done"))
-
-
-@command(["study mode", "padhai mode", "focus mode"], "Start a 25-minute Pomodoro focus timer")
-def study_mode(ctx, query):
-    pomodoro = getattr(ctx, "_pomodoro", None)
-    if pomodoro is not None and pomodoro.state in ("focus", "break"):
-        ctx.say(ctx.t("study_already"))
-        return
-    pomodoro = Pomodoro(
-        os.path.join(ctx.project_root, STUDY_FILE),
-        on_focus_done=lambda: _study_focus_done(ctx),
-        on_break_done=lambda: _study_break_done(ctx),
-    )
-    ctx._pomodoro = pomodoro
-    pomodoro.start()
-    ctx.say(ctx.t("study_started", minutes=pomodoro.focus_seconds // 60))
-
-
-@command(["study stop", "stop study", "padhai band"], "Stop the focus timer")
-def study_stop(ctx, query):
-    pomodoro = getattr(ctx, "_pomodoro", None)
-    if pomodoro is None or pomodoro.state not in ("focus", "break"):
-        ctx.say(ctx.t("study_stopped"))
-        return
-    pomodoro.stop()
-    ctx.say(ctx.t("study_stopped"))
-
-
-@command(["pomodoro", "kitne pomodoro"], "How many focus sessions completed today")
-def study_today(ctx, query):
-    count = pomodoros_today(os.path.join(ctx.project_root, STUDY_FILE))
-    ctx.say(ctx.t("study_today", count=count))
-
-
-# ------------------------------------------------------------- deadlines + exam
-
-
-@command(["assignment", "deadline", "yaad rakhna"], "Remember an assignment deadline")
-def deadline_add(ctx, query):
-    parsed = parse_deadline(query)
-    if not parsed:
-        # "my deadlines" / "deadlines" with no date is a list request,
-        # not a new deadline (it contains the "deadline" keyword too).
-        if (
-            any(word in query for word in ("my deadlines", "upcoming", "list", "show"))
-            or query.strip() in ("deadline", "deadlines")
-        ):
-            return deadline_list(ctx, query)
-        ctx.say(ctx.t("deadline_how"))
-        return
-    subject, date = parsed
-    path = os.path.join(ctx.project_root, DEADLINES_FILE)
-    if add_deadline(path, subject, date,
-                    store=getattr(ctx, "store", None)) is None:
-        ctx.say(ctx.t("deadline_how"))
-        return
-    ctx.say(ctx.t("deadline_saved", subject=subject, date=date.isoformat()))
-
-
-@command(["my deadlines", "upcoming deadlines", "deadlines list"], "List upcoming deadlines")
-def deadline_list(ctx, query):
-    items = upcoming_deadlines(os.path.join(ctx.project_root, DEADLINES_FILE),
-                               store=getattr(ctx, "store", None))
-    if not items:
-        ctx.say(ctx.t("deadlines_empty"))
-        return
-    text = "; ".join(f"{d['subject']} ({d['date']})" for d in items)
-    ctx.say(ctx.t("deadlines_list", items=text))
-
-
-@command(["exam countdown", "exam kitne din"], "Days left to the exam")
-def exam_countdown_handler(ctx, query):
-    result = exam_countdown(os.path.join(ctx.project_root, DEADLINES_FILE),
-                            store=getattr(ctx, "store", None))
-    if result is None:
-        ctx.say(ctx.t("exam_none"))
-        return
-    days = result.get("days_left", 0)
-    subject = result.get("subject", "exam")
-    date = result.get("date", "")
-    if days == 0:
-        ctx.say(ctx.t("exam_countdown_today", subject=subject))
-    else:
-        ctx.say(ctx.t("exam_countdown", days=days, subject=subject, date=date))
-
-
-@command(["exam date", "set exam", "mera exam", "exam on", "exam "], "Store the exam date")
-def exam_set(ctx, query):
-    date = parse_date(query)
-    if date is None:
-        ctx.say(ctx.t("deadline_how"))
-        return
-    path = os.path.join(ctx.project_root, DEADLINES_FILE)
-    if set_exam(path, date, store=getattr(ctx, "store", None)) is None:
-        ctx.say(ctx.t("deadline_how"))
-        return
-    ctx.say(ctx.t("exam_set", subject="exam", date=date.isoformat()))
+# Study + deadlines handlers live in skills_study (moved verbatim, P6 item 130).
+# Re-exported (``as`` form) so ``skills.study_mode`` etc. keep working.
+from . import skills_study  # noqa: F401,E402
+from .skills_study import _study_break_done as _study_break_done
+from .skills_study import _study_focus_done as _study_focus_done
+from .skills_study import deadline_add as deadline_add
+from .skills_study import deadline_list as deadline_list
+from .skills_study import exam_countdown_handler as exam_countdown_handler
+from .skills_study import exam_set as exam_set
+from .skills_study import study_mode as study_mode
+from .skills_study import study_stop as study_stop
+from .skills_study import study_today as study_today
 
 
 # ------------------------------------------------------------- Piper voice
@@ -2170,86 +2049,10 @@ def train_status(ctx, query):
     ctx.say(ctx.t("train_my_train_empty"))
 
 
-# ------------------------------------------------------------- quiz
-
-
-@command(["quiz", "sawal poocho", "mujhse sawal"], "Quiz mode / exam prep from local question banks")
-def quiz_mode(ctx, query):
-    quiz_dir = os.path.join(ctx.project_root, QUIZ_DIR)
-    subjects = list_subjects(quiz_dir)
-    if "banao" in query or "make" in query or "create" in query:
-        words = (
-            query.replace("quiz banao", " ")
-            .replace("banao", " ")
-            .replace("quiz", " ")
-            .replace("make", " ")
-            .replace("create", " ")
-            .split()
-        )
-        subject = words[0] if words else "new"
-        ctx.say(ctx.t("quiz_make_how", subject=subject))
-        return
-    if "kaun se" in query or "which" in query or "subjects" in query:
-        ctx.say(ctx.t("quiz_how", subjects=", ".join(subjects)))
-        return
-    subject = None
-    for name in subjects:
-        if name in query:
-            subject = name
-            break
-    if subject is None:
-        reply = ctx.ask("Which subject should I quiz you on?").strip().lower()
-        if not reply:
-            return
-        subject = reply
-    bank = load_bank(subject, quiz_dir)
-    if not bank:
-        ctx.say(
-            ctx.t(
-                "quiz_no_bank",
-                subject=subject,
-                subjects=", ".join(subjects),
-            )
-        )
-        return
-    session = QuizSession(subject, bank)
-    ctx._quiz = session
-    letters = "abcd"
-    empty_replies = 0
-    while not session.finished:
-        question = session.current()
-        options = " ".join(
-            f"{letters[i]}: {opt}" for i, opt in enumerate(question["options"])
-        )
-        reply = ctx.ask(
-            ctx.t(
-                "quiz_question",
-                number=session.index + 1,
-                total=session.total,
-                question=question["q"],
-                options=options,
-            )
-        )
-        reply = (reply or "").strip().lower()
-        if not reply:
-            # No answer heard (e.g. Telegram mode, where ask() cannot
-            # listen): ask once more, then stop instead of looping.
-            empty_replies += 1
-            if empty_replies >= 2:
-                ctx.say(ctx.t("quiz_stopped", score=session.score_line()))
-                return
-            ctx.say(ctx.t("quiz_no_answer"))
-            continue
-        empty_replies = 0
-        if reply in ("stop", "quit", "ruk", "band", "exit", "bas"):
-            ctx.say(ctx.t("quiz_stopped", score=session.score_line()))
-            return
-        correct, answer_text = session.answer(reply)
-        if correct:
-            ctx.say(ctx.t("quiz_correct"))
-        else:
-            ctx.say(ctx.t("quiz_wrong", answer=answer_text))
-    ctx.say(ctx.t("quiz_done", score=session.score_line()))
+# Quiz handler lives in skills_quiz (moved verbatim, P6 item 130).
+# Re-exported (``as`` form) so ``skills.quiz_mode`` keeps working.
+from . import skills_quiz  # noqa: F401,E402
+from .skills_quiz import quiz_mode as quiz_mode
 
 
 # ------------------------------------------------------------- OCR
@@ -2331,69 +2134,9 @@ def ocr_translate(ctx, query):
     ctx.say(ctx.t("ocr_translated", text=translated))
 
 
-# ------------------------------------------------------------- snooze
-
-
-def _snooze(ctx, query):
-    """Snooze the reminder/alarm that just fired (v3.4.0)."""
-    last = getattr(ctx, "_last_fired", None)
-    if not last:
-        ctx.say(ctx.t("alarm_snooze_none"))
-        return
-    seconds = parse_timer(query) or 5 * 60
-    label = format_duration(seconds, ctx.lang)
-    text = last.get("text") or "reminder"
-
-    def _fire():
-        ctx._last_fired = {"kind": "snooze", "text": text}
-        ctx.say(ctx.t("reminder_fired", task=text))
-
-    timer = threading.Timer(seconds, _fire)
-    timer.daemon = True  # never block exiting the program
-    timer.start()
-    ctx.say(ctx.t("alarm_snoozed", label=label))
-
-
-@command(["snooze"], "Snooze the last reminder/alarm (default 5 minutes)")
-def snooze(ctx, query):
-    _snooze(ctx, query)
-
-
-# ------------------------------------------------------------- nudges
-
-
-def _nudges_toggle(ctx, query):
-    """Switch proactive nudges on/off (v3.4.0)."""
-    if "off" in query or "stop" in query:
-        ctx.nudges_enabled = False
-        ctx.say(ctx.t("nudges_off"))
-    else:
-        ctx.nudges_enabled = True
-        ctx.say(ctx.t("nudges_on"))
-
-
-@command(["nudges on", "nudges off", "nudge on", "nudge off"], "Turn proactive nudges on/off")
-def nudges_toggle(ctx, query):
-    _nudges_toggle(ctx, query)
-
-
-# ------------------------------------------------------------- Telegram
-
-
-@command(["telegram"], "Start/stop Peter on Telegram")
-def telegram_toggle(ctx, query):
-    if "off" in query or "stop" in query:
-        stopper = getattr(ctx, "stop_telegram", None)
-        if callable(stopper):
-            stopper()
-        else:
-            ctx.say(ctx.t("telegram_stopped"))
-        return
-    starter = getattr(ctx, "start_telegram", None)
-    if callable(starter):
-        starter()
-    else:
-        ctx.say(ctx.t("telegram_no_token"))
+# Service handlers live in skills_services (moved verbatim, P6 item 130).
+# Re-exported (``as`` form) so ``skills.snooze`` etc. keep working.
+from . import skills_services  # noqa: F401,E402
 
 
 # ------------------------------------------------------------- YouTube stats
@@ -2464,29 +2207,12 @@ def gmail_unread(ctx, query):
             ctx.say(ctx.t("gmail_unread", count=count))
     finally:
         client.close()
-
-
-# ------------------------------------------------------------- battery saver
-
-
-def _battery_saver_command(ctx, query):
-    """Battery saver on/off/status (v3.4.0). Called from system_status."""
-    setter = getattr(ctx, "set_battery_saver", None)
-    if "off" in query:
-        if callable(setter):
-            setter(False)
-        else:
-            ctx.battery_saver = False
-        ctx.say(ctx.t("battery_saver_off"))
-    elif "on" in query:
-        if callable(setter):
-            setter(True)
-        else:
-            ctx.battery_saver = True
-        ctx.say(ctx.t("battery_saver_on"))
-    else:
-        state = getattr(ctx, "battery_saver", False)
-        ctx.say(ctx.t("battery_saver_status", state="on" if state else "off"))
+from .skills_services import _battery_saver_command as _battery_saver_command
+from .skills_services import _nudges_toggle as _nudges_toggle
+from .skills_services import _snooze as _snooze
+from .skills_services import nudges_toggle as nudges_toggle
+from .skills_services import snooze as snooze
+from .skills_services import telegram_toggle as telegram_toggle
 
 
 # ------------------------------------------------------------- v3.8.0 (Worker E)

@@ -24,7 +24,7 @@ from peter.features import (
 )
 
 
-def test_parse_timer():
+def test_parse_timer() -> None:
     assert parse_timer("set a timer for 5 minutes") == 300
     assert parse_timer("remind me in 1 hour 30 minutes") == 5400
     assert parse_timer("alarm in 90 seconds") == 90
@@ -32,54 +32,54 @@ def test_parse_timer():
     assert parse_timer("hello") is None
 
 
-def test_format_duration():
+def test_format_duration() -> None:
     assert format_duration(90) == "1 minute 30 seconds"
     assert format_duration(3600) == "1 hour"
     assert format_duration(65) == "1 minute 5 seconds"
     assert format_duration(45) == "45 seconds"
 
 
-def test_parse_unit_command():
+def test_parse_unit_command() -> None:
     assert parse_unit_command("convert 5 km to miles") == (5.0, "km", "miles")
     assert parse_unit_command("convert 10 kg in pounds") == (10.0, "kg", "pounds")
     assert parse_unit_command("hello") is None
 
 
-def test_convert_units_length():
+def test_convert_units_length() -> None:
     assert convert_units(5, "km", "miles") == pytest.approx(3.10686, abs=0.001)
     assert convert_units(1, "mile", "km") == pytest.approx(1.60934, abs=0.001)
     assert convert_units(100, "cm", "m") == pytest.approx(1.0)
 
 
-def test_convert_units_weight():
+def test_convert_units_weight() -> None:
     assert convert_units(10, "kg", "pounds") == pytest.approx(22.0462, abs=0.001)
     assert convert_units(16, "oz", "lb") == pytest.approx(1.0)
 
 
-def test_convert_units_temperature():
+def test_convert_units_temperature() -> None:
     assert convert_units(32, "f", "celsius") == pytest.approx(0.0)
     assert convert_units(0, "celsius", "f") == pytest.approx(32.0)
     assert convert_units(100, "celsius", "kelvin") == pytest.approx(373.15)
 
 
-def test_convert_units_incompatible_returns_none():
+def test_convert_units_incompatible_returns_none() -> None:
     assert convert_units(5, "km", "kg") is None
     assert convert_units(5, "km", "rupees") is None
 
 
-def test_parse_currency_command():
+def test_parse_currency_command() -> None:
     assert parse_currency_command("convert 100 usd to inr") == (100.0, "USD", "INR")
     assert parse_currency_command("100 dollars in rupees") == (100.0, "USD", "INR")
     assert parse_currency_command("convert usd to inr") == (1.0, "USD", "INR")
     assert parse_currency_command("hello") is None
 
 
-def test_format_currency():
+def test_format_currency() -> None:
     assert format_currency(100, "USD", "INR", {"INR": 83.5}) == "100 USD is 8,350.00 INR."
     assert format_currency(1, "USD", "EUR", {"INR": 83.5}) is None
 
 
-def test_parse_dictionary_response():
+def test_parse_dictionary_response() -> None:
     data = [
         {
             "word": "serendipity",
@@ -104,7 +104,7 @@ def test_parse_dictionary_response():
     assert parse_dictionary_response([{"word": "x"}]) is None
 
 
-def test_parse_news_rss():
+def test_parse_news_rss() -> None:
     xml = """<?xml version="1.0"?>
     <rss><channel><title>Top stories</title>
     <item><title>First headline</title></item>
@@ -115,12 +115,12 @@ def test_parse_news_rss():
     assert parse_news_rss("not xml at all") == []
 
 
-def test_random_quote_comes_from_the_list():
+def test_random_quote_comes_from_the_list() -> None:
     assert random_quote() in QUOTES
     assert len(QUOTES) >= 10
 
 
-def test_translate_hindi():
+def test_translate_hindi() -> None:
     assert translate_hindi("samay kya hai") == "time kya "
     assert translate_hindi("mausam kaisa hai") == "weather  "
     assert translate_hindi("kholo youtube") == "open youtube"
@@ -129,7 +129,7 @@ def test_translate_hindi():
     assert translate_hindi("shukriya") == "thanks"
 
 
-def test_greeting_for_hour():
+def test_greeting_for_hour() -> None:
     assert greeting_for_hour(9) == "Good morning"
     assert greeting_for_hour(14) == "Good afternoon"
     assert greeting_for_hour(19) == "Good evening"
@@ -137,7 +137,7 @@ def test_greeting_for_hour():
     assert greeting_for_hour(3) == "Good night"
 
 
-def test_find_file_by_name(tmp_path):
+def test_find_file_by_name(tmp_path) -> None:
     (tmp_path / "my-report-2026.txt").write_text("hello")
     (tmp_path / "other.pdf").write_text("x")
     found = find_file_by_name("report", search_roots=[str(tmp_path)])
@@ -239,14 +239,14 @@ from peter.hud import build_hud_text, show_hud
 from peter.speech import STOP_SPEAKING, Speaker
 
 
-def test_contains_wake_word():
+def test_contains_wake_word() -> None:
     assert contains_wake_word("hey peter")
     assert contains_wake_word("Hey Peter, what is the time")
     assert not contains_wake_word("hello")
     assert not contains_wake_word("")
 
 
-def test_parse_remember_and_recall():
+def test_parse_remember_and_recall() -> None:
     assert parse_remember("remember that my favourite colour is blue") == (
         "my favourite colour",
         "blue",
@@ -264,14 +264,14 @@ def test_parse_remember_and_recall():
     assert answer_from_memory("what is my favourite food", {"my favourite colour": "blue"}) is None
 
 
-def test_memory_json_roundtrip(tmp_path):
+def test_memory_json_roundtrip(tmp_path) -> None:
     path = str(tmp_path / "memory.json")
     assert load_json_file(path) == {}
     assert save_json_file(path, {"my favourite colour": "blue"})
     assert load_json_file(path) == {"my favourite colour": "blue"}
 
 
-def test_history_append_and_read(tmp_path):
+def test_history_append_and_read(tmp_path) -> None:
     path = str(tmp_path / "history.json")
     append_history(path, "what is the time")
     append_history(path, "tell me a joke")
@@ -280,7 +280,7 @@ def test_history_append_and_read(tmp_path):
     assert all("time" in e for e in entries)
 
 
-def test_parse_schedule_and_due():
+def test_parse_schedule_and_due() -> None:
     assert parse_schedule("remind me every day at 7 am to study") == ("07:00", "study")
     assert parse_schedule("remind me every day at 19:30 to revise") == ("19:30", "revise")
     assert parse_schedule("remind me every day at 12 pm to eat") == ("12:00", "eat")
@@ -294,7 +294,7 @@ def test_parse_schedule_and_due():
     assert due_schedules(schedules, now) == [schedules[0]]
 
 
-def test_is_question_and_duckduckgo_parse():
+def test_is_question_and_duckduckgo_parse() -> None:
     assert is_question("what is the capital of France?")
     assert is_question("who wrote the Ramayana")
     assert not is_question("open youtube")
@@ -308,14 +308,14 @@ def test_is_question_and_duckduckgo_parse():
     assert parse_duckduckgo_response({"AbstractText": "", "RelatedTopics": []}) is None
 
 
-def test_format_help_lists_skills():
+def test_format_help_lists_skills() -> None:
     text = format_help(skills.list_commands())
     assert text.startswith("I can do these things:")
     assert "time" in text.lower()
     assert "what can you do" in text
 
 
-def test_find_music_file(tmp_path):
+def test_find_music_file(tmp_path) -> None:
     (tmp_path / "arijit - tum hi ho.mp3").write_text("fake")
     (tmp_path / "notes.txt").write_text("not music")
     assert find_music_file("tum hi ho", str(tmp_path)).endswith("tum hi ho.mp3")
@@ -323,14 +323,14 @@ def test_find_music_file(tmp_path):
     assert find_music_file("tum hi ho", str(tmp_path / "missing")) is None
 
 
-def test_format_speed_and_ping_parse():
+def test_format_speed_and_ping_parse() -> None:
     assert format_speed(1_000_000, 2.0) == "4.00 Mbps"
     assert format_speed(0, 0) is None
     assert parse_ping_output("64 bytes from 8.8.8.8: icmp_seq=1 ttl=115 time=23.4 ms") == 23.4
     assert parse_ping_output("Request timed out.") is None
 
 
-def test_parse_brightness():
+def test_parse_brightness() -> None:
     assert parse_brightness("brightness 70") == 70
     assert parse_brightness("brightness 70%") == 70
     assert parse_brightness("set brightness to 150") == 100
@@ -340,7 +340,7 @@ def test_parse_brightness():
     assert parse_brightness("hello") is None
 
 
-def test_parse_window_command():
+def test_parse_window_command() -> None:
     assert parse_window_command("minimise window") == ("minimise", None)
     assert parse_window_command("minimize the window") == ("minimise", None)
     assert parse_window_command("switch to chrome") == ("switch", "chrome")
@@ -348,13 +348,13 @@ def test_parse_window_command():
     assert parse_window_command("hello") is None
 
 
-def test_build_directions_url():
+def test_build_directions_url() -> None:
     url = build_directions_url("Example University")
     assert url.startswith("https://www.google.com/maps/dir/?api=1&destination=")
     assert "Example+University" in url
 
 
-def test_parse_translate_and_mymemory():
+def test_parse_translate_and_mymemory() -> None:
     assert parse_translate_command("translate hello to hindi") == ("hello", "hindi")
     assert parse_translate_command("translate good morning to spanish") == ("good morning", "spanish")
     assert parse_translate_command("hello") is None
@@ -365,7 +365,7 @@ def test_parse_translate_and_mymemory():
     assert parse_mymemory_response({}) is None
 
 
-def test_parse_netsh_and_wifi_info():
+def test_parse_netsh_and_wifi_info() -> None:
     sample = (
         "Name                   : Wi-Fi\n"
         "SSID                   : HomeNet\n"
@@ -379,7 +379,7 @@ def test_parse_netsh_and_wifi_info():
     assert parse_wifi_connectioninfo("not a dict") is None
 
 
-def test_search_notes(tmp_path):
+def test_search_notes(tmp_path) -> None:
     notes = tmp_path / "notes.txt"
     notes.write_text("[2026-11-29] buy milk tomorrow\n[2026-11-29] call mom\n")
     assert search_notes(str(notes), "milk") == ["[2026-11-29] buy milk tomorrow"]
@@ -387,7 +387,7 @@ def test_search_notes(tmp_path):
     assert search_notes(str(tmp_path / "missing.txt"), "milk") == []
 
 
-def test_split_sentences_and_next_voice():
+def test_split_sentences_and_next_voice() -> None:
     assert split_sentences("Hello world. How are you? I am fine!") == [
         "Hello world.",
         "How are you?",
@@ -427,14 +427,14 @@ class FakeEngine:
             STOP_SPEAKING.set()
 
 
-def test_speaker_cycles_voices():
+def test_speaker_cycles_voices() -> None:
     speaker = Speaker(Config.load(None))
     speaker._engine = FakeEngine()
     assert speaker.cycle_voice() == "Voice Two"
     assert speaker.cycle_voice() == "Voice One"
 
 
-def test_speaker_stops_between_chunks():
+def test_speaker_stops_between_chunks() -> None:
     speaker = Speaker(Config.load(None))
     speaker._engine = FakeEngine(stop_after_first=True)
     speaker.speak("One. Two. Three.")
@@ -442,7 +442,7 @@ def test_speaker_stops_between_chunks():
     assert speaker._engine.spoken == ["One."]
 
 
-def test_hud_text_and_headless_graceful():
+def test_hud_text_and_headless_graceful() -> None:
     text = build_hud_text("Running", "what is the time")
     assert text["title"].startswith("Peter")
     assert "what is the time" in text["last_command"]
@@ -459,7 +459,7 @@ def test_hud_text_and_headless_graceful():
     assert isinstance(show_hud(FakeAssistant()), bool)
 
 
-def test_assistant_remember_and_recall(tmp_path, capsys):
+def test_assistant_remember_and_recall(tmp_path, capsys) -> None:
     assistant = Assistant(Config.load(None), project_root=str(tmp_path), text_mode=True)
     assistant.handle("remember that my favourite colour is blue")
     assert "will remember" in capsys.readouterr().out
@@ -469,7 +469,7 @@ def test_assistant_remember_and_recall(tmp_path, capsys):
     assert "favourite colour is blue" in capsys.readouterr().out
 
 
-def test_assistant_help_and_history(tmp_path, capsys):
+def test_assistant_help_and_history(tmp_path, capsys) -> None:
     assistant = Assistant(Config.load(None), project_root=str(tmp_path), text_mode=True)
     assistant.handle("what is the time")
     assistant.handle("what can you do")
@@ -481,7 +481,7 @@ def test_assistant_help_and_history(tmp_path, capsys):
     assert "what can you do" in out
 
 
-def test_assistant_password_not_in_history(tmp_path):
+def test_assistant_password_not_in_history(tmp_path) -> None:
     assistant = Assistant(Config.load(None), project_root=str(tmp_path), text_mode=True)
     assistant.handle("what is the time")
     history = load_json_file(str(tmp_path / "history.json"))
@@ -510,7 +510,7 @@ def test_assistant_web_fallback_with_mock(monkeypatch, tmp_path, capsys):
     assert "From the web: Paris is the capital of France." in out
 
 
-def test_assistant_unknown_non_question(tmp_path, capsys):
+def test_assistant_unknown_non_question(tmp_path, capsys) -> None:
     # LLM off: with the on-device model present, unknown input gets
     # a model answer instead of the "did not understand" recovery.
     config = Config.load(None)
@@ -520,7 +520,7 @@ def test_assistant_unknown_non_question(tmp_path, capsys):
     assert "did not understand" in capsys.readouterr().out
 
 
-def test_assistant_schedule_handler(tmp_path, capsys):
+def test_assistant_schedule_handler(tmp_path, capsys) -> None:
     assistant = Assistant(Config.load(None), project_root=str(tmp_path), text_mode=True)
     assistant.handle("remind me every day at 7 am to study")
     out = capsys.readouterr().out
@@ -529,7 +529,7 @@ def test_assistant_schedule_handler(tmp_path, capsys):
     assert schedules == [{"time": "07:00", "task": "study", "last_fired": ""}]
 
 
-def test_new_routing():
+def test_new_routing() -> None:
     cases = {
         "remember that my favourite colour is blue": "remember",
         "what do you remember": "recall",

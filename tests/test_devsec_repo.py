@@ -27,7 +27,7 @@ def sample_repo(tmp_path):
     return tmp_path
 
 
-def test_analyse_repo_counts_files_and_languages(sample_repo):
+def test_analyse_repo_counts_files_and_languages(sample_repo) -> None:
     result = devsec_repo.analyse_repo(sample_repo)
     assert result["ok"] is True
     assert result["total_files"] == 7
@@ -45,7 +45,7 @@ def test_analyse_repo_counts_files_and_languages(sample_repo):
     assert ".coveragerc" in result["coverage_markers"]
 
 
-def test_analyse_repo_skips_cache_dirs(tmp_path):
+def test_analyse_repo_skips_cache_dirs(tmp_path) -> None:
     cache = tmp_path / "__pycache__"
     cache.mkdir()
     (cache / "junk.py").write_text("x = 1\n", encoding="utf-8")
@@ -56,14 +56,14 @@ def test_analyse_repo_skips_cache_dirs(tmp_path):
     assert result["by_language"] == {"Python": 1}
 
 
-def test_analyse_repo_rejects_bad_paths(tmp_path):
+def test_analyse_repo_rejects_bad_paths(tmp_path) -> None:
     assert devsec_repo.analyse_repo(tmp_path / "missing")["ok"] is False
     target = tmp_path / "file.txt"
     target.write_text("hi", encoding="utf-8")
     assert devsec_repo.analyse_repo(target)["ok"] is False
 
 
-def test_review_checklist_flags_missing_pieces(tmp_path):
+def test_review_checklist_flags_missing_pieces(tmp_path) -> None:
     (tmp_path / "only.py").write_text("x = 1\n", encoding="utf-8")
     analysis = devsec_repo.analyse_repo(tmp_path)
     checklist = devsec_repo.review_checklist(analysis)
@@ -75,7 +75,7 @@ def test_review_checklist_flags_missing_pieces(tmp_path):
     assert by_item["Primary language identified"]["status"] == "pass"
 
 
-def test_review_checklist_passes_complete_repo(sample_repo):
+def test_review_checklist_passes_complete_repo(sample_repo) -> None:
     analysis = devsec_repo.analyse_repo(sample_repo)
     checklist = devsec_repo.review_checklist(analysis)
     by_item = {item["item"]: item for item in checklist["items"]}
@@ -85,6 +85,6 @@ def test_review_checklist_passes_complete_repo(sample_repo):
     assert by_item["README present"]["status"] == "pass"
 
 
-def test_review_checklist_rejects_bad_analysis():
+def test_review_checklist_rejects_bad_analysis() -> None:
     assert devsec_repo.review_checklist({"ok": False})["ok"] is False
     assert devsec_repo.review_checklist("nope")["ok"] is False

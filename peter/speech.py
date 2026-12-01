@@ -135,15 +135,15 @@ class _PyAudioMicStream:
     def close(self) -> None:
         try:
             self._stream.stop_stream()
-        except Exception:
+        except (OSError, RuntimeError, AttributeError):
             pass
         try:
             self._stream.close()
-        except Exception:
+        except (OSError, RuntimeError, AttributeError):
             pass
         try:
             self._audio.terminate()
-        except Exception:
+        except (OSError, RuntimeError, AttributeError):
             pass
 
 
@@ -184,7 +184,7 @@ class PyAudioMicSource(MicSource):
                 input_device_index=device_index,
                 frames_per_buffer=self.frames_per_buffer,
             )
-        except Exception:
+        except (OSError, ValueError, RuntimeError, TypeError):
             audio.terminate()
             raise
         return _PyAudioMicStream(stream, audio, self.frames_per_buffer)
@@ -210,7 +210,7 @@ def open_mic_with_recovery(source: MicSource,
     if devices is None:
         try:
             devices = source.list_input_devices()
-        except Exception as exc:
+        except (OSError, RuntimeError, AttributeError, ValueError) as exc:
             log.warning("Could not list microphones: %s", exc)
             devices = []
     if not devices:
@@ -229,7 +229,7 @@ def open_mic_with_recovery(source: MicSource,
                     "errors": errors,
                 })
                 return stream, dev.get("index"), report
-            except Exception as exc:  # noqa: BLE001 - every open error counts
+            except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: MicSource is an injected interface; ANY open failure counts as a failed attempt and moves to the next device
                 errors.append(str(exc) or exc.__class__.__name__)
                 if attempt < config.attempts_per_device:
                     delay = min(
@@ -290,7 +290,7 @@ class ResilientMic:
         """Open the mic (retry + reselection). True when a stream is live."""
         try:
             self._devices = self.source.list_input_devices() or []
-        except Exception:
+        except (OSError, RuntimeError, AttributeError, ValueError):
             self._devices = []
         stream, index, report = open_mic_with_recovery(
             self.source, self.config, sleep=self._sleep,
@@ -315,13 +315,13 @@ class ResilientMic:
             return None
         try:
             return self.stream.read(n_frames)
-        except Exception as exc:  # noqa: BLE001 - any read failure recovers
+        except (OSError, RuntimeError, ValueError, AttributeError) as exc:
             log.warning("Microphone read failed (%s); reselecting device.",
                         exc)
             self.report.mid_listen_failures += 1
             try:
                 self.stream.close()
-            except Exception:
+            except (OSError, RuntimeError, AttributeError):
                 pass
             self.stream = None
             remaining = self._devices[self._device_pos + 1:]
@@ -342,7 +342,7 @@ class ResilientMic:
                     self.report.device_name = retry.device_name
                     try:
                         return self.stream.read(n_frames)
-                    except Exception:
+                    except (OSError, RuntimeError, ValueError, AttributeError):
                         self.report.mid_listen_failures += 1
                         return None
             self._deliver_prompt()
@@ -353,7 +353,7 @@ class ResilientMic:
         if self.stream is not None:
             try:
                 self.stream.close()
-            except Exception:
+            except (OSError, RuntimeError, AttributeError):
                 pass
             self.stream = None
 
@@ -427,9 +427,9 @@ class Speaker:
 
                 playsound.playsound(path)
                 return True
-            except Exception:
+            except (OSError, RuntimeError, ValueError, AttributeError, ImportError):
                 return False
-        except Exception:
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError, ImportError):
             return False
         finally:
             if path:
@@ -461,7 +461,7 @@ class Speaker:
                 [espeak_cmd, text], capture_output=True, timeout=10
             )
             return result.returncode == 0
-        except Exception:
+        except (OSError, subprocess.SubprocessError, ValueError):
             return False
 
     def _speak_gtts(self, text: str) -> bool:
@@ -473,7 +473,7 @@ class Speaker:
 
         def _work():
             try:
-                from gtts import gTTS
+                from gtts import gTTS, gTTSError
 
                 lang = "hi" if str(self._config.language).lower().startswith("hi") else "en"
                 with tempfile.NamedTemporaryFile(
@@ -489,7 +489,7 @@ class Speaker:
                             import playsound
 
                             playsound.playsound(path)
-                        except Exception:
+                        except (OSError, RuntimeError, ValueError, AttributeError, ImportError):
                             return
                     result["ok"] = True
                 finally:
@@ -497,7 +497,7 @@ class Speaker:
                         os.remove(path)
                     except OSError:
                         pass
-            except Exception:
+            except (OSError, RuntimeError, ValueError, AttributeError, ImportError, gTTSError):
                 result["ok"] = False
             finally:
                 done.set()
@@ -514,7 +514,7 @@ class Speaker:
 
         try:
             engine = pyttsx3.init("sapi5")
-        except Exception:
+        except (RuntimeError, OSError, ValueError):
             engine = pyttsx3.init()
         voices = engine.getProperty("voices")
         if voices:
@@ -539,7 +539,7 @@ class Speaker:
         engine = None
         try:
             engine = self._ensure_engine()
-        except Exception:
+        except (RuntimeError, ImportError, OSError, ValueError, AttributeError):
             log.exception("Primary text-to-speech failed; trying a fallback.")
         if engine is not None:
             STOP_SPEAKING.clear()
@@ -551,7 +551,7 @@ class Speaker:
                     engine.runAndWait()
                 self.last_engine_used = "pyttsx3"
                 return
-            except Exception:
+            except (RuntimeError, OSError, ValueError, AttributeError):
                 log.exception("Primary text-to-speech failed; trying a fallback.")
         for name, speak_fn in self._fallbacks():
             try:
@@ -559,7 +559,7 @@ class Speaker:
                     self.last_engine_used = name
                     log.info("Spoke with fallback TTS engine: %s", name)
                     return
-            except Exception:
+            except (OSError, RuntimeError, ValueError, AttributeError, subprocess.SubprocessError):
                 log.exception("Fallback TTS engine %s failed.", name)
         self.last_engine_used = "none"
         log.warning("All text-to-speech engines failed; continuing in text mode.")
@@ -584,7 +584,7 @@ class Speaker:
             voice = voices[self._voice_index]
             engine.setProperty("voice", voice.id)
             return voice.name
-        except Exception:
+        except (RuntimeError, ImportError, OSError, ValueError, AttributeError):
             log.exception("Could not change voice.")
             return None
 
@@ -603,12 +603,14 @@ class Listener:
         return getattr(self._config, "recognition_language", "") or self._config.language
 
     def _recognize_configured(self, recogniser, audio) -> str:
+        import speech_recognition as sr
+
         try:
             text = recogniser.recognize_google(
                 audio, language=self._recognition_language()
             )
             return text.lower()
-        except Exception:
+        except (sr.UnknownValueError, sr.RequestError):
             return ""
 
     def record_pcm(self, seconds: int = 2) -> bytes | None:
@@ -627,20 +629,20 @@ class Listener:
                 format=pyaudio.paInt16, channels=1, rate=16000,
                 input=True, frames_per_buffer=320,
             )
-        except Exception:
+        except (OSError, ValueError, RuntimeError):
             audio.terminate()
             return None
         frames: list[bytes] = []
         try:
             for _ in range(int(seconds * 16000 / 320)):
                 frames.append(stream.read(320, exception_on_overflow=False))
-        except Exception:
+        except (OSError, RuntimeError, ValueError):
             return None
         finally:
             try:
                 stream.stop_stream()
                 stream.close()
-            except Exception:
+            except (OSError, RuntimeError, AttributeError):
                 pass
             audio.terminate()
         return b"".join(frames)
@@ -700,7 +702,7 @@ class Listener:
         if recognize_fn is not None:
             try:
                 return (recognize_fn(pcm) or "").lower()
-            except Exception:
+            except Exception:  # noqa: BLE001 - DELIBERATE broad: recognize_fn is an injected callable; ANY failure means recognition failed and the caller falls back to ""
                 log.exception("Injected recogniser failed.")
                 return ""
         import speech_recognition as sr
@@ -717,7 +719,7 @@ class Listener:
         except sr.RequestError:
             log.warning("Speech recognition unreachable (no internet?).")
             return ""
-        except Exception:
+        except (OSError, RuntimeError, ValueError, AttributeError):
             log.exception("Listening failed.")
             return ""
 
@@ -761,7 +763,7 @@ class Listener:
         if getattr(self._config, "vad_enabled", True):
             try:
                 vad_text = self.listen_vad()
-            except Exception:
+            except (OSError, RuntimeError, ValueError, AttributeError, ImportError):
                 log.exception("VAD listening failed; falling back.")
                 vad_text = None
         if vad_text is not None:
@@ -784,7 +786,7 @@ class Listener:
         except sr.RequestError:
             log.warning("Speech recognition unreachable (no internet?).")
             return ""
-        except Exception:
+        except (OSError, RuntimeError, ValueError, AttributeError):
             log.exception("Listening failed.")
             return ""
 
@@ -828,7 +830,7 @@ class Listener:
             try:
                 stream.stop_stream()
                 stream.close()
-            except Exception:
+            except (OSError, RuntimeError, AttributeError):
                 pass
             audio.terminate()
         log.info("VAD listen stopped: %s (%d frames)", reason, len(frames))
@@ -847,7 +849,7 @@ class Listener:
         except sr.RequestError:
             log.warning("Speech recognition unreachable (no internet?).")
             return ""
-        except Exception:
+        except (OSError, RuntimeError, ValueError, AttributeError):
             log.exception("Listening failed.")
             return ""
 
@@ -862,7 +864,7 @@ class Listener:
                 recogniser.energy_threshold = 300
                 audio = recogniser.listen(source, phrase_time_limit=seconds)
             return self._recognize_configured(recogniser, audio)
-        except Exception:
+        except (OSError, RuntimeError, ValueError, AttributeError):
             log.exception("Wake-word listen failed.")
             return ""
 
@@ -883,7 +885,7 @@ class Listener:
                 except sr.WaitTimeoutError:
                     return ""
             return self._recognize_configured(recogniser, audio)
-        except Exception:
+        except (OSError, RuntimeError, ValueError, AttributeError):
             log.exception("Short listen failed.")
             return ""
 
@@ -924,7 +926,7 @@ class Listener:
             try:
                 stream.stop_stream()
                 stream.close()
-            except Exception:
+            except (OSError, RuntimeError, AttributeError):
                 pass
             audio.terminate()
         if not frames or reason == "no-speech":

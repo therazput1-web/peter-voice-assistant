@@ -35,6 +35,9 @@ security = ["argon2-cffi>=23.1.0"]
 dev = [
     "pytest==8.3.4",
     "ruff==0.6.9",
+    "mypy==2.4.1",
+    "pytest-cov==7.1.0",
+    "pip-audit==2.10.1",
     "numpy",
     "pypdf",
 ]
@@ -61,6 +64,32 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
+
+[tool.coverage.run]
+source = ["peter"]
+
+[tool.coverage.report]
+# P6 item 137: baseline measured 1 Dec 2026 = 76.98% (16,988/22,069
+# lines, full suite: 2,327 passed, 5 failed (all 5 re-run green —
+# live-network/timing flakes under load), 9 skipped). The threshold
+# sits below the baseline so normal run-to-run variation from those
+# flaky tests does not trip the gate; raise it only after real
+# coverage work lands, never by lowering the measurement.
+fail_under = 76
+show_missing = true
+
+[tool.mypy]
+# P6 item 135: mypy type-checking. Start lenient (the codebase is
+# ~82% return-annotated, ~76% arg-annotated in peter/ + main.py):
+# missing imports are ignored (heavy optional deps ship no stubs)
+# and untyped defs are allowed, so the check reports real errors
+# (wrong arg/return types, missing attributes) without failing on
+# every unannotated helper. Tighten (disallow_untyped_defs etc.)
+# only after the error count is driven to zero.
+python_version = "3.11"
+ignore_missing_imports = true
+show_error_codes = true
+exclude = "(?x)^(tests/|scripts/|evals/|android/|quiz/|installer/)"
 
 [tool.ruff.lint]
 # E402 is ignored on purpose: the codebase uses lazy (function-level)

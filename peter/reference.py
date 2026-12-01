@@ -29,6 +29,7 @@ Reference forms handled (Roman Hindi + English):
 from __future__ import annotations
 
 import re
+import sqlite3
 
 #: Pronouns that refer to "the person/thing just mentioned".
 _PERSON_PRONOUNS = ("usko", "use", "isko", "ise", "usey", "him", "her", "them")
@@ -92,7 +93,7 @@ class RecentState:
             ).fetchall()
             if rows:
                 state.last_deadline = {"id": rows[0]["id"], "title": rows[0]["title"], "due": rows[0]["due"]}
-        except Exception:
+        except (sqlite3.Error, AttributeError, TypeError, ValueError):
             # A store error must never break a turn: empty state.
             return cls(
                 last_city=state.last_city, last_topic=state.last_topic

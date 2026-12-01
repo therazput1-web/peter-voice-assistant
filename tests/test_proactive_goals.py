@@ -42,14 +42,14 @@ def _alex_goal():
     )
 
 
-def test_progress_percent_and_milestones():
+def test_progress_percent_and_milestones() -> None:
     goal = _alex_goal()
     assert progress_percent(goal) == 25.0
     assert milestone_progress(goal) == {"done": 1, "total": 3,
                                         "percent": 33.3}
 
 
-def test_add_progress_and_cap_at_100():
+def test_add_progress_and_cap_at_100() -> None:
     goal = _alex_goal().add_progress(2)
     assert goal.current == 5
     assert progress_percent(goal) == 41.7
@@ -58,14 +58,14 @@ def test_add_progress_and_cap_at_100():
     assert goal_status(finished, TODAY) == "completed"
 
 
-def test_complete_milestone_and_unknown_name():
+def test_complete_milestone_and_unknown_name() -> None:
     goal = _alex_goal().complete_milestone("finish book 6")
     assert milestone_progress(goal)["done"] == 2
     with pytest.raises(ValueError):
         _alex_goal().complete_milestone("No such milestone")
 
 
-def test_statuses_on_track_at_risk_overdue():
+def test_statuses_on_track_at_risk_overdue() -> None:
     assert goal_status(_alex_goal(), TODAY) == "on_track"
     at_risk = Goal("Finish course", target=10, current=2,
                    deadline=dt.date(2026, 12, 5))
@@ -76,7 +76,7 @@ def test_statuses_on_track_at_risk_overdue():
     assert days_remaining(overdue, TODAY) == -11
 
 
-def test_behind_when_progress_lags_elapsed_time():
+def test_behind_when_progress_lags_elapsed_time() -> None:
     goal = Goal("Run 100 km", target=100, current=5, unit="km",
                 deadline=dt.date(2026, 12, 31),
                 created=dt.date(2026, 11, 1))
@@ -84,13 +84,13 @@ def test_behind_when_progress_lags_elapsed_time():
     assert goal_status(goal, TODAY) == "behind"
 
 
-def test_no_deadline_never_overdue_or_at_risk():
+def test_no_deadline_never_overdue_or_at_risk() -> None:
     goal = Goal("Learn guitar", target=100, current=1)
     assert days_remaining(goal, TODAY) is None
     assert goal_status(goal, TODAY) == "on_track"
 
 
-def test_goal_report_is_json_friendly():
+def test_goal_report_is_json_friendly() -> None:
     report = goal_report(_alex_goal(), TODAY)
     assert report["title"] == "Read 12 books"
     assert report["progress_percent"] == 25.0
@@ -101,14 +101,14 @@ def test_goal_report_is_json_friendly():
     assert report["milestones_total"] == 3
 
 
-def test_goals_summary_and_empty():
+def test_goals_summary_and_empty() -> None:
     summary = goals_summary([_alex_goal()], TODAY)
     assert "Read 12 books: 25.0% (3/12 books)" in summary
     assert "30 days left" in summary
     assert goals_summary([], TODAY) == "No goals yet."
 
 
-def test_invalid_goals_rejected():
+def test_invalid_goals_rejected() -> None:
     with pytest.raises(ValueError):
         Goal("", target=10)
     with pytest.raises(ValueError):
@@ -121,7 +121,7 @@ def test_invalid_goals_rejected():
         _alex_goal().add_progress(-1)
 
 
-def test_schema_defines_goals_tables():
+def test_schema_defines_goals_tables() -> None:
     assert "CREATE TABLE IF NOT EXISTS goals" in GOALS_TABLE_SCHEMA
     assert "CREATE TABLE IF NOT EXISTS goal_milestones" in \
         GOALS_TABLE_SCHEMA

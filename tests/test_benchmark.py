@@ -29,7 +29,7 @@ PROMPTS_PATH = os.path.join(ROOT, "evals", "benchmarks", "prompts.json")
 NOW = datetime.datetime(2026, 11, 30, 16, 14)  # Monday, 30 November 2026
 
 
-def test_score_contains_all_expected():
+def test_score_contains_all_expected() -> None:
     prompt = {"mode": "contains", "expected": ["540"]}
     assert score_reply(prompt, "The answer is 540.")[0] is True
     assert score_reply(prompt, "The answer is 541.")[0] is False
@@ -38,7 +38,7 @@ def test_score_contains_all_expected():
     assert score_reply(prompt, "set a timer — Set a timer")[0] is False
 
 
-def test_score_any_of():
+def test_score_any_of() -> None:
     prompt = {"mode": "any_of",
               "expected": ["good morning", "good afternoon", "good evening"]}
     assert score_reply(prompt, "Good afternoon, friend.")[0] is True
@@ -47,7 +47,7 @@ def test_score_any_of():
     assert score_reply(prompt, "Heads!")[0] is True
 
 
-def test_score_time_matches_now_within_one_minute():
+def test_score_time_matches_now_within_one_minute() -> None:
     prompt = {"mode": "time"}
     assert score_reply(prompt, "It is 04:14 PM.", NOW)[0] is True
     # The clock ticking mid-command is tolerated.
@@ -59,13 +59,13 @@ def test_score_time_matches_now_within_one_minute():
     assert score_reply(prompt, "I do not know the time.", NOW)[0] is False
 
 
-def test_score_date_matches_today():
+def test_score_date_matches_today() -> None:
     prompt = {"mode": "date"}
     assert score_reply(prompt, "Today is Monday, 30 November 2026.", NOW)[0] is True
     assert score_reply(prompt, "Today is Tuesday, 1 December 2026.", NOW)[0] is False
 
 
-def test_score_fallback_needs_a_marker():
+def test_score_fallback_needs_a_marker() -> None:
     prompt = {"mode": "fallback"}
     assert score_reply(prompt, "It seems like you're talking gibberish.")[0] is True
     assert score_reply(prompt, "Can you please clarify what you meant?")[0] is True
@@ -74,7 +74,7 @@ def test_score_fallback_needs_a_marker():
     assert score_reply(prompt, "")[0] is False
 
 
-def test_score_replied_and_absent_guard():
+def test_score_replied_and_absent_guard() -> None:
     prompt = {"mode": "replied"}
     assert score_reply(prompt, "Why did the chicken cross the road?")[0] is True
     assert score_reply(prompt, "")[0] is False
@@ -87,7 +87,7 @@ def test_score_replied_and_absent_guard():
     assert score_reply(prompt, "Did you mean 'percent kitna'? 50")[0] is False
 
 
-def test_score_unknown_mode_raises():
+def test_score_unknown_mode_raises() -> None:
     try:
         score_reply({"mode": "fuzzy-similarity"}, "anything")
     except ValueError:
@@ -95,7 +95,7 @@ def test_score_unknown_mode_raises():
     raise AssertionError("unknown scoring mode must raise ValueError")
 
 
-def test_classify_path_from_prefix():
+def test_classify_path_from_prefix() -> None:
     assert classify_path("From the web: The capital of Japan is Tokyo.") == "web"
     assert classify_path("From on-device AI: The capital is Paris.") == "llm"
     assert classify_path("It is 04:14 PM.") == "local"
@@ -103,7 +103,7 @@ def test_classify_path_from_prefix():
     assert classify_path("   ") == "none"
 
 
-def test_median_and_percentile():
+def test_median_and_percentile() -> None:
     assert median_ms([1.0, 2.0, 3.0]) == 2.0
     assert median_ms([1.0, 2.0]) == 1.5
     assert median_ms([]) is None
@@ -124,7 +124,7 @@ class StubAssistant:
         self.say(self.replies.get(query, ""))
 
 
-def test_run_prompt_majority_and_median():
+def test_run_prompt_majority_and_median() -> None:
     stub = StubAssistant({"calculate 45 * 12": "The answer is 540."})
     prompt = {"id": "b04", "category": "arithmetic", "mode": "contains",
               "expected": ["540"], "prompt": "calculate 45 * 12"}
@@ -136,7 +136,7 @@ def test_run_prompt_majority_and_median():
     assert len(result["attempts"]) == 3
 
 
-def test_run_prompt_failing_prompt_and_crash():
+def test_run_prompt_failing_prompt_and_crash() -> None:
     stub = StubAssistant({"aaj ki tareekh batao": "Did you mean 'tell me about me'?"})
     prompt = {"id": "b24", "category": "hinglish", "mode": "date",
               "prompt": "aaj ki tareekh batao"}
@@ -153,7 +153,7 @@ def test_run_prompt_failing_prompt_and_crash():
     assert "RuntimeError" in result["attempts"][0]["detail"]
 
 
-def test_summarize_roll_up():
+def test_summarize_roll_up() -> None:
     results = [
         {"category": "arithmetic", "passed": True, "over_budget": False,
          "path": "local",
@@ -173,7 +173,7 @@ def test_summarize_roll_up():
     assert summary["max_latency_ms"] == 13000.0
 
 
-def test_filter_prompts_skip_llm_fallback():
+def test_filter_prompts_skip_llm_fallback() -> None:
     prompts = [
         {"id": "b01", "prompt": "what is the time"},
         {"id": "b25", "prompt": "mujhe hasao", "llm_fallback": True},
@@ -187,13 +187,13 @@ def test_filter_prompts_skip_llm_fallback():
     assert skipped == []
 
 
-def test_prompt_set_llm_fallback_flags():
+def test_prompt_set_llm_fallback_flags() -> None:
     prompts = load_prompts(PROMPTS_PATH)
     flagged = sorted(p["id"] for p in prompts if p.get("llm_fallback"))
     assert flagged == ["b25", "b26", "b27", "b28", "b29", "b30"]
 
 
-def test_prompt_set_structure():
+def test_prompt_set_structure() -> None:
     prompts = load_prompts(PROMPTS_PATH)
     # P1 expansion (tracker 29): 30 -> 205 prompts (v2). The count is
     # pinned exactly in tests/test_benchmark_p1.py; here it must only
@@ -215,14 +215,14 @@ def test_prompt_set_structure():
     assert "unknown" in categories
 
 
-def test_prompt_set_has_no_real_personal_data():
+def test_prompt_set_has_no_real_personal_data() -> None:
     with open(PROMPTS_PATH, encoding="utf-8") as handle:
         raw = handle.read().lower()
     for forbidden in ("__real_person_name__", "__real_person_hometown__", "__real_person_university__"):
         assert forbidden not in raw, f"prompt set must not contain {forbidden!r}"
 
 
-def test_fictional_profile_is_fictional():
+def test_fictional_profile_is_fictional() -> None:
     # The fixture ships as fictional-profile.json: a file named
     # knowledge.json would match the `knowledge.json` gitignore rule
     # (local-only profile data) and never reach a fresh clone.

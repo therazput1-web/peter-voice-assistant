@@ -8,7 +8,7 @@ prompt text and the gate state.
 import pytest
 
 from peter import model_selector as ms
-from peter.providers import ProviderRouter, RetryPolicy, TaskAwareRouter
+from peter.providers import RetryPolicy, TaskAwareRouter
 
 
 class _Config:
@@ -42,14 +42,14 @@ def gated_env(tmp_path, monkeypatch):
 # --- classify_task ----------------------------------------------------------
 
 
-def test_classify_simple_prompt_is_low_and_latency_sensitive():
+def test_classify_simple_prompt_is_low_and_latency_sensitive() -> None:
     task = ms.classify_task("what time is it?")
     assert task["complexity"] == "low"
     assert task["latency_sensitive"] is True
     assert task["privacy"] == "low"
 
 
-def test_classify_complex_prompt_is_high():
+def test_classify_complex_prompt_is_high() -> None:
     task = ms.classify_task(
         "Explain the difference between TCP and UDP and compare them.")
     assert task["complexity"] == "high"
@@ -57,24 +57,24 @@ def test_classify_complex_prompt_is_high():
     assert "explain" in task["signals"]
 
 
-def test_classify_long_prompt_is_high_even_without_keywords():
+def test_classify_long_prompt_is_high_even_without_keywords() -> None:
     task = ms.classify_task("word " * 300)
     assert task["complexity"] == "high"
     assert task["length_chars"] > 1000
 
 
-def test_classify_medium_prompt_by_length():
+def test_classify_medium_prompt_by_length() -> None:
     task = ms.classify_task("please tell me about the weather " * 20)
     assert task["complexity"] == "medium"
 
 
-def test_classify_private_prompt_is_high_privacy():
+def test_classify_private_prompt_is_high_privacy() -> None:
     task = ms.classify_task("remember my password is hunter2")
     assert task["privacy"] == "high"
     assert "password" in task["signals"]
 
 
-def test_classify_empty_prompt_is_medium_not_crash():
+def test_classify_empty_prompt_is_medium_not_crash() -> None:
     task = ms.classify_task("")
     assert task["complexity"] == "medium"
     assert task["privacy"] == "low"
@@ -83,7 +83,7 @@ def test_classify_empty_prompt_is_medium_not_crash():
 # --- score_providers --------------------------------------------------------
 
 
-def test_scores_local_wins_simple_task_when_cloud_gated():
+def test_scores_local_wins_simple_task_when_cloud_gated() -> None:
     task = ms.classify_task("what time is it?")
     scores = ms.score_providers(task, config=_Config(), project_root=".")
     assert scores["local"]["available"] is True
@@ -93,7 +93,7 @@ def test_scores_local_wins_simple_task_when_cloud_gated():
     assert scores["claude"]["score"] == 0.0
 
 
-def test_scores_cloud_beats_local_on_complex_task(gated_env):
+def test_scores_cloud_beats_local_on_complex_task(gated_env) -> None:
     config = _Config(gemini_enabled=True)
     task = ms.classify_task("Write an essay comparing TCP and UDP.")
     scores = ms.score_providers(task, config=config,
@@ -103,7 +103,7 @@ def test_scores_cloud_beats_local_on_complex_task(gated_env):
     assert "complex task" in " ".join(scores["gemini"]["reasons"])
 
 
-def test_scores_local_beats_cloud_on_private_task(gated_env):
+def test_scores_local_beats_cloud_on_private_task(gated_env) -> None:
     config = _Config(gemini_enabled=True, claude_enabled=True)
     task = ms.classify_task("remember my diary entry about my bank account")
     scores = ms.score_providers(task, config=config,
@@ -113,7 +113,7 @@ def test_scores_local_beats_cloud_on_private_task(gated_env):
     assert "on-device" in " ".join(scores["local"]["reasons"])
 
 
-def test_scores_local_wins_simple_task_even_when_cloud_allowed(gated_env):
+def test_scores_local_wins_simple_task_even_when_cloud_allowed(gated_env) -> None:
     config = _Config(gemini_enabled=True, claude_enabled=True)
     task = ms.classify_task("what time is it?")
     scores = ms.score_providers(task, config=config,
@@ -122,7 +122,7 @@ def test_scores_local_wins_simple_task_even_when_cloud_allowed(gated_env):
     assert scores["local"]["score"] > scores["claude"]["score"]
 
 
-def test_scores_unknown_candidate_ignored():
+def test_scores_unknown_candidate_ignored() -> None:
     task = ms.classify_task("hello")
     scores = ms.score_providers(task, candidates=["local", "openai"])
     assert set(scores) == {"local"}
@@ -131,7 +131,7 @@ def test_scores_unknown_candidate_ignored():
 # --- route_for_task ---------------------------------------------------------
 
 
-def test_route_simple_task_is_local_with_no_fallback_when_gated():
+def test_route_simple_task_is_local_with_no_fallback_when_gated() -> None:
     decision = ms.route_for_task("what time is it?", config=_Config(),
                                  project_root=".")
     assert decision["provider"] == "local"
@@ -140,7 +140,7 @@ def test_route_simple_task_is_local_with_no_fallback_when_gated():
         "reason"].lower()
 
 
-def test_route_complex_task_is_cloud_with_local_fallback(gated_env):
+def test_route_complex_task_is_cloud_with_local_fallback(gated_env) -> None:
     decision = ms.route_for_task(
         "Explain how TCP congestion control works and compare it with UDP.",
         config=_Config(gemini_enabled=True), project_root=str(gated_env))
@@ -149,7 +149,7 @@ def test_route_complex_task_is_cloud_with_local_fallback(gated_env):
     assert decision["scores"][decision["provider"]]["available"] is True
 
 
-def test_route_private_task_stays_local_even_when_cloud_allowed(gated_env):
+def test_route_private_task_stays_local_even_when_cloud_allowed(gated_env) -> None:
     decision = ms.route_for_task(
         "remember my password is hunter2",
         config=_Config(gemini_enabled=True, claude_enabled=True),
@@ -158,7 +158,7 @@ def test_route_private_task_stays_local_even_when_cloud_allowed(gated_env):
     assert decision["fallback"] in ("gemini", "claude")
 
 
-def test_route_never_picks_gated_off_cloud(gated_env):
+def test_route_never_picks_gated_off_cloud(gated_env) -> None:
     # Gemini key present but Claude key removed: claude can never win.
     import os
     os.environ.pop("PETER_ANTHROPIC_API_KEY", None)
@@ -171,7 +171,7 @@ def test_route_never_picks_gated_off_cloud(gated_env):
         or decision["fallback"] is None
 
 
-def test_route_respects_candidate_restriction():
+def test_route_respects_candidate_restriction() -> None:
     decision = ms.route_for_task(
         "Write a detailed essay comparing TCP and UDP protocols.",
         candidates=["local"])
@@ -179,7 +179,7 @@ def test_route_respects_candidate_restriction():
     assert decision["fallback"] is None
 
 
-def test_route_stored_mode_does_not_override_task_policy(gated_env):
+def test_route_stored_mode_does_not_override_task_policy(gated_env) -> None:
     # The task policy REPLACES the stored-mode-only choice: a stored
     # "gemini" does not drag a private prompt to the cloud, and a
     # stored "local" does not keep a complex prompt local.
@@ -199,7 +199,7 @@ def test_route_stored_mode_does_not_override_task_policy(gated_env):
     assert complex_task["provider"] in ("gemini", "claude")
 
 
-def test_route_returns_task_scores_and_reason():
+def test_route_returns_task_scores_and_reason() -> None:
     decision = ms.route_for_task("what time is it?")
     assert decision["task"]["complexity"] == "low"
     assert set(decision["scores"]) >= {"local", "gemini", "claude"}
@@ -207,7 +207,7 @@ def test_route_returns_task_scores_and_reason():
     assert decision["model"] is None
 
 
-def test_route_local_model_comes_from_stored_selection():
+def test_route_local_model_comes_from_stored_selection() -> None:
     decision = ms.route_for_task(
         "what time is it?",
         stored={"provider": "local",
@@ -228,7 +228,7 @@ def _route_fn_with_config(config, project_root):
     return route
 
 
-def test_task_router_asks_local_for_simple_prompt():
+def test_task_router_asks_local_for_simple_prompt() -> None:
     local = _Fake("local", "local answer")
     cloud = _Fake("gemini", "cloud answer")
     router = TaskAwareRouter({"local": local, "gemini": cloud},
@@ -240,7 +240,7 @@ def test_task_router_asks_local_for_simple_prompt():
     assert cloud.asked == []
 
 
-def test_task_router_asks_cloud_for_complex_prompt(gated_env):
+def test_task_router_asks_cloud_for_complex_prompt(gated_env) -> None:
     local = _Fake("local", "local answer")
     cloud = _Fake("gemini", "cloud answer")
     router = TaskAwareRouter(
@@ -254,7 +254,7 @@ def test_task_router_asks_cloud_for_complex_prompt(gated_env):
     assert router.last_decision["fallback"] == "local"
 
 
-def test_task_router_falls_back_to_local_when_cloud_fails(gated_env):
+def test_task_router_falls_back_to_local_when_cloud_fails(gated_env) -> None:
     local = _Fake("local", "local answer")
     cloud = _Fake("gemini", "cloud answer", fail=True)
     router = TaskAwareRouter(
@@ -270,7 +270,7 @@ def test_task_router_falls_back_to_local_when_cloud_fails(gated_env):
     assert router.last_provider == "local"
 
 
-def test_task_router_private_task_never_touches_cloud(gated_env):
+def test_task_router_private_task_never_touches_cloud(gated_env) -> None:
     local = _Fake("local", "local answer")
     cloud = _Fake("gemini", "cloud answer")
     router = TaskAwareRouter(
@@ -283,7 +283,7 @@ def test_task_router_private_task_never_touches_cloud(gated_env):
     assert cloud.asked == []
 
 
-def test_task_router_default_route_gates_cloud_off():
+def test_task_router_default_route_gates_cloud_off() -> None:
     # No route_fn and no config: the default policy has no opt-in,
     # so even a present cloud provider is never picked.
     local = _Fake("local", "local answer")
@@ -295,7 +295,7 @@ def test_task_router_default_route_gates_cloud_off():
     assert cloud.asked == []
 
 
-def test_task_router_needs_local_provider():
+def test_task_router_needs_local_provider() -> None:
     with pytest.raises(ValueError, match="'local' provider"):
         TaskAwareRouter({"gemini": _Fake("gemini", "x")})
     with pytest.raises(ValueError, match="at least one provider"):
@@ -319,7 +319,7 @@ def test_task_router_accepts_preclassified_task():
     assert seen["task"] == task
 
 
-def test_task_router_health_status_lists_all_providers():
+def test_task_router_health_status_lists_all_providers() -> None:
     router = TaskAwareRouter({"local": _Fake("local", "x"),
                               "gemini": _Fake("gemini", "x")},
                              sleep=lambda s: None)
@@ -327,7 +327,7 @@ def test_task_router_health_status_lists_all_providers():
     assert set(status) == {"local", "gemini"}
 
 
-def test_router_pair_reused_so_breaker_state_survives():
+def test_router_pair_reused_so_breaker_state_survives() -> None:
     # Two identical complex asks share one ProviderRouter instance:
     # the breaker is not reset between turns.
     local = _Fake("local", "local answer")

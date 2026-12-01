@@ -248,6 +248,36 @@ class RealEmbedder:
         except ImportError:
             return False
 
+    def _local_snapshot_dir(self) -> str | None:
+        """Local snapshot dir for the default model, when fully present.
+
+        The model is fetched with ``huggingface_hub.snapshot_download``
+        into ``<cache_dir>/all-MiniLM-L6-v2/`` (a flat snapshot layout:
+        ``config.json`` + ``model.safetensors`` + ``tokenizer.json`` +
+        ``modules.json`` + ``1_Pooling/config.json`` at the top level).
+        ``SentenceTransformer`` given the repo id + ``cache_folder``
+        instead looks for the hub-cache layout
+        (``models--sentence-transformers--all-MiniLM-L6-v2/snapshots/…``)
+        and does NOT find this flat snapshot — with
+        ``local_files_only=True`` that fails even though every file
+        is on disk (item 80: the download retry landed the tokenizer
+        files, yet ``load()`` still fell through to the llama-cpp
+        fallback). Passing the snapshot directory itself makes the
+        load use the files that are actually there. Returns None when
+        the snapshot is absent or incomplete, so the caller falls back
+        to the repo-id load (and then to llama-cpp) as before.
+        """
+        if self.model_name != REAL_MODEL_NAME:
+            return None
+        local = os.path.join(self.cache_dir, "all-MiniLM-L6-v2")
+        needed = ("config.json", "model.safetensors", "tokenizer.json",
+                  "tokenizer_config.json", "modules.json",
+                  os.path.join("1_Pooling", "config.json"))
+        if all(os.path.exists(os.path.join(local, name))
+               for name in needed):
+            return local
+        return None
+
     def load(self) -> bool:
         """Load the model (once). Returns success."""
         if self._model is not None:
@@ -260,8 +290,11 @@ class RealEmbedder:
             # notes question take ~30 s when the weights were missing).
             # The model is a setup-time download; when it is not on
             # disk yet, the llama-cpp fallback below is used instead.
+            # Prefer the flat snapshot dir (see _local_snapshot_dir):
+            # the repo-id + cache_folder form never finds it.
+            model_arg = self._local_snapshot_dir() or self.model_name
             self._model = SentenceTransformer(
-                self.model_name, cache_folder=self.cache_dir,
+                model_arg, cache_folder=self.cache_dir,
                 local_files_only=True)
             self.dim = int(self._model.get_sentence_embedding_dimension())
             self._backend = "minilm"

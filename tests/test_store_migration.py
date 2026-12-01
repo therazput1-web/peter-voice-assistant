@@ -19,7 +19,7 @@ def _store(tmp_path):
 
 
 # -- expenses ---------------------------------------------------------
-def test_expenses_store_parity(tmp_path):
+def test_expenses_store_parity(tmp_path) -> None:
     store = _store(tmp_path)
     # Date-relative: expense_summary() totals the CURRENT month, so the
     # expenses must be dated today (a fixed 2026-11-30 date passed on
@@ -41,7 +41,7 @@ def test_expenses_store_parity(tmp_path):
     store.close()
 
 
-def test_expenses_json_fallback_before_migration(tmp_path):
+def test_expenses_json_fallback_before_migration(tmp_path) -> None:
     store = _store(tmp_path)
     path = str(tmp_path / "expenses.json")
     expenses.add_expense(path, 75.0, "chai")  # JSON only, store empty
@@ -52,14 +52,14 @@ def test_expenses_json_fallback_before_migration(tmp_path):
     store.close()
 
 
-def test_expenses_json_unchanged_without_store(tmp_path):
+def test_expenses_json_unchanged_without_store(tmp_path) -> None:
     path = str(tmp_path / "expenses.json")
     expenses.add_expense(path, 10.0, "x")
     assert expenses.total(expenses.expenses_on(path)) == 10.0
 
 
 # -- deadlines --------------------------------------------------------
-def test_deadlines_store_keeps_kind(tmp_path):
+def test_deadlines_store_keeps_kind(tmp_path) -> None:
     store = _store(tmp_path)
     assert store.meta_get("schema_version") == "4"
     missing = str(tmp_path / "no-deadlines.json")
@@ -78,7 +78,7 @@ def test_deadlines_store_keeps_kind(tmp_path):
     store.close()
 
 
-def test_deadlines_schema_v1_upgrades(tmp_path):
+def test_deadlines_schema_v1_upgrades(tmp_path) -> None:
     # A v1 database (no kind column) gains it on open, keeping rows.
     import sqlite3
 
@@ -104,7 +104,7 @@ def test_deadlines_schema_v1_upgrades(tmp_path):
 
 
 # -- contacts ---------------------------------------------------------
-def test_contacts_store_and_json(tmp_path):
+def test_contacts_store_and_json(tmp_path) -> None:
     store = _store(tmp_path)
     assert contacts.add_contact(store, "Mom", "9876543210") is True
     assert contacts.add_contact(store, "", "1") is False
@@ -117,7 +117,7 @@ def test_contacts_store_and_json(tmp_path):
 
 
 # -- habits -----------------------------------------------------------
-def test_habits_store_parity(tmp_path):
+def test_habits_store_parity(tmp_path) -> None:
     store = _store(tmp_path)
     missing = str(tmp_path / "no-habits.json")
     assert habits.add_habit(missing, "exercise", store=store) is True
@@ -131,7 +131,7 @@ def test_habits_store_parity(tmp_path):
     store.close()
 
 
-def test_habits_json_fallback_before_migration(tmp_path):
+def test_habits_json_fallback_before_migration(tmp_path) -> None:
     store = _store(tmp_path)
     path = str(tmp_path / "habits.json")
     assert habits.add_habit(path, "reading") is True
@@ -140,7 +140,7 @@ def test_habits_json_fallback_before_migration(tmp_path):
 
 
 # -- diary ------------------------------------------------------------
-def test_diary_from_store(tmp_path):
+def test_diary_from_store(tmp_path) -> None:
     store = _store(tmp_path)
     root = str(tmp_path)
     day = datetime.date(2026, 11, 30)
@@ -160,7 +160,7 @@ def test_diary_from_store(tmp_path):
     store.close()
 
 
-def test_diary_json_path_unchanged(tmp_path):
+def test_diary_json_path_unchanged(tmp_path) -> None:
     root = str(tmp_path)
     result = diary.build_diary(root, today=datetime.date(2026, 11, 30))
     assert result["expenses_today"] == 0.0
@@ -172,7 +172,7 @@ def test_diary_json_path_unchanged(tmp_path):
 # store write that skipped them left sync exporting stale data
 # (expenses.json was never created, so three tests read a missing
 # file). The store stays authoritative for reads; the file is a mirror.
-def test_expenses_store_write_mirrors_json(tmp_path):
+def test_expenses_store_write_mirrors_json(tmp_path) -> None:
     store = _store(tmp_path)
     path = str(tmp_path / "expenses.json")
     expenses.add_expense(path, 100.0, "chai",
@@ -186,7 +186,7 @@ def test_expenses_store_write_mirrors_json(tmp_path):
     store.close()
 
 
-def test_deadlines_store_write_mirrors_json(tmp_path):
+def test_deadlines_store_write_mirrors_json(tmp_path) -> None:
     store = _store(tmp_path)
     path = str(tmp_path / "deadlines.json")
     deadlines.add_deadline(path, "DBMS", datetime.date(2026, 12, 2),
@@ -198,7 +198,7 @@ def test_deadlines_store_write_mirrors_json(tmp_path):
     store.close()
 
 
-def test_habits_store_write_mirrors_json(tmp_path):
+def test_habits_store_write_mirrors_json(tmp_path) -> None:
     store = _store(tmp_path)
     path = str(tmp_path / "habits.json")
     day = datetime.date(2026, 11, 30)

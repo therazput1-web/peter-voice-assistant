@@ -2,6 +2,11 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+# Hardening (P4.1 triage, item 12, 1 Dec 2026): no such files exist
+# today, but a stray secret file must never be committable by mistake.
+*.env
+*.pem
+*.key
 notes.txt
 reminders.txt
 post-draft.txt

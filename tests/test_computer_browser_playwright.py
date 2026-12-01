@@ -74,14 +74,14 @@ def driver(site):
     browser.close()
 
 
-def test_playwright_opens_local_page_and_reads_text(driver, site):
+def test_playwright_opens_local_page_and_reads_text(driver, site) -> None:
     result = driver.open_url(site)
     assert result["ok"] is True
     assert "Hello Alex" in result["text"]
     assert driver.current_url() == site
 
 
-def test_playwright_css_and_xpath_selectors(driver, site):
+def test_playwright_css_and_xpath_selectors(driver, site) -> None:
     driver.open_url(site)
     found = driver.find_element("#heading")
     assert found["ok"] is True
@@ -95,7 +95,7 @@ def test_playwright_css_and_xpath_selectors(driver, site):
     assert driver.find_element("#missing")["ok"] is False
 
 
-def test_playwright_fill_and_click_round_trip(driver, site):
+def test_playwright_fill_and_click_round_trip(driver, site) -> None:
     driver.open_url(site)
     assert driver.fill("#name", "Alex")["ok"] is True
     assert driver.find_element("#name")["element"]["value"] == "Alex"
@@ -105,13 +105,13 @@ def test_playwright_fill_and_click_round_trip(driver, site):
     assert "saved Alex" in read["text"]
 
 
-def test_playwright_waits_for_missing_element(driver, site):
+def test_playwright_waits_for_missing_element(driver, site) -> None:
     driver.open_url(site)
     assert driver.click("#never-appears")["ok"] is False
     assert "no element matching" in driver.click("#never-appears")["error"]
 
 
-def test_playwright_driver_is_a_browser_driver():
+def test_playwright_driver_is_a_browser_driver() -> None:
     driver = PlaywrightDriver(timeout_ms=1000)
     assert driver.current_url() == ""
     assert driver.close()["ok"] is True

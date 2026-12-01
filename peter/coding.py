@@ -186,7 +186,7 @@ def system_monitor() -> dict:
         return {"ok": False, "error": "psutil is not installed"}
     try:
         battery = psutil.sensors_battery()
-    except Exception:
+    except (OSError, RuntimeError, AttributeError, ValueError, NotImplementedError):
         battery = None
     return {
         "ok": True,
@@ -216,7 +216,7 @@ def clipboard_get() -> dict:
     if pyperclip is not None:
         try:
             return {"ok": True, "text": pyperclip.paste()}
-        except Exception as exc:  # noqa: BLE001 — clipboard backends
+        except (pyperclip.PyperclipException, OSError, RuntimeError, ValueError, AttributeError, TypeError) as exc:
             return {"ok": False, "error": str(exc)}
     tool = _clipboard_tool()
     if tool is None:
@@ -246,7 +246,7 @@ def clipboard_set(text: str) -> dict:
         try:
             pyperclip.copy(text)
             return {"ok": True}
-        except Exception as exc:  # noqa: BLE001
+        except (pyperclip.PyperclipException, OSError, RuntimeError, ValueError, AttributeError, TypeError) as exc:
             return {"ok": False, "error": str(exc)}
     tool = _clipboard_tool()
     if tool is None:
@@ -318,7 +318,7 @@ def brightness_set(percent: int) -> dict:
                 "error": "screen-brightness-control is not installed"}
     try:
         sbc.set_brightness(percent)
-    except Exception as exc:  # noqa: BLE001 — no display, etc.
+    except (sbc.ScreenBrightnessError, OSError, RuntimeError, ValueError, AttributeError, TypeError) as exc:
         return {"ok": False, "error": str(exc)}
     return {"ok": True, "brightness_percent": percent}
 

@@ -30,7 +30,7 @@ def main():
 '''
 
 
-def test_parse_traceback_extracts_frames_and_exception():
+def test_parse_traceback_extracts_frames_and_exception() -> None:
     result = devsec_debug.parse_traceback(SAMPLE_TRACEBACK)
     assert result["ok"] is True
     assert result["exception_type"] == "AttributeError"
@@ -42,13 +42,13 @@ def test_parse_traceback_extracts_frames_and_exception():
     assert result["failing_frame"]["file"] == "/home/alex/project/app.py"
 
 
-def test_parse_traceback_rejects_non_traceback():
+def test_parse_traceback_rejects_non_traceback() -> None:
     assert devsec_debug.parse_traceback("")["ok"] is False
     assert devsec_debug.parse_traceback("just some log text")["ok"] is False
     assert devsec_debug.parse_traceback(123)["ok"] is False
 
 
-def test_extract_failing_function():
+def test_extract_failing_function() -> None:
     result = devsec_debug.extract_failing_function(SAMPLE_TRACEBACK)
     assert result == {
         "ok": True,
@@ -60,7 +60,7 @@ def test_extract_failing_function():
     }
 
 
-def test_suggest_test_skeleton_names_failing_function():
+def test_suggest_test_skeleton_names_failing_function() -> None:
     result = devsec_debug.suggest_test_skeleton(SAMPLE_SOURCE, SAMPLE_TRACEBACK)
     assert result["ok"] is True
     assert result["function"] == "greet"
@@ -73,7 +73,7 @@ def test_suggest_test_skeleton_names_failing_function():
     assert any("None" in check for check in result["checks"])
 
 
-def test_suggest_test_skeleton_unknown_function_warns():
+def test_suggest_test_skeleton_unknown_function_warns() -> None:
     other_source = "def unrelated():\n    return 1\n"
     result = devsec_debug.suggest_test_skeleton(other_source, SAMPLE_TRACEBACK)
     assert result["ok"] is True
@@ -81,12 +81,12 @@ def test_suggest_test_skeleton_unknown_function_warns():
     assert "NOT found in the supplied source" in result["skeleton"]
 
 
-def test_suggest_test_skeleton_rejects_bad_input():
+def test_suggest_test_skeleton_rejects_bad_input() -> None:
     assert devsec_debug.suggest_test_skeleton("", SAMPLE_TRACEBACK)["ok"] is False
     assert devsec_debug.suggest_test_skeleton(SAMPLE_SOURCE, "nope")["ok"] is False
 
 
-def test_checklist_is_specific_to_exception_type():
+def test_checklist_is_specific_to_exception_type() -> None:
     value_error_tb = (
         "Traceback (most recent call last):\n"
         '  File "x.py", line 1, in <module>\n    int("a")\n'

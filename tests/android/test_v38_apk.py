@@ -58,14 +58,14 @@ NEW_KOTLIN_FILES = (
 )
 
 
-def test_v38_new_kotlin_files_exist():
+def test_v38_new_kotlin_files_exist() -> None:
     for name in NEW_KOTLIN_FILES:
         assert os.path.isfile(os.path.join(SRC_DIR, name)), f"missing {name}"
 
 
 # ------------------------------------------------------------- manifest: frozen
 
-def test_v38_manifest_gains_no_new_components():
+def test_v38_manifest_gains_no_new_components() -> None:
     """The manifest is frozen for v3.8.0: nudges reuse AlarmReceiver,
     so no NudgeReceiver (or any new component) may appear."""
     root = _manifest()
@@ -78,7 +78,7 @@ def test_v38_manifest_gains_no_new_components():
     assert ".AlarmReceiver" in names  # the reused receiver is still there
 
 
-def test_v38_manifest_permissions_unchanged():
+def test_v38_manifest_permissions_unchanged() -> None:
     """No new permissions for v3.8.0: nudges use inexact alarms and
     the existing POST_NOTIFICATIONS permission."""
     root = _manifest()
@@ -101,7 +101,7 @@ def test_v38_manifest_permissions_unchanged():
 
 # ------------------------------------------------------------- routine patterns (pure logic)
 
-def test_v38_routine_pattern_parses_format_patterns_text():
+def test_v38_routine_pattern_parses_format_patterns_text() -> None:
     src = _read("RoutinePattern.kt")
     # The exact trigger of the existing show_routine skill.
     assert 'SYNC_COMMAND = "what have you learned about my routine?"' in src
@@ -117,13 +117,13 @@ def test_v38_routine_pattern_parses_format_patterns_text():
     assert "import java.util.Calendar" in src
 
 
-def test_v38_routine_pattern_next_trigger_never_in_past():
+def test_v38_routine_pattern_next_trigger_never_in_past() -> None:
     src = _read("RoutinePattern.kt")
     assert "candidate.timeInMillis <= nowMillis" in src
     assert "candidate.add(Calendar.DAY_OF_YEAR, 7)" in src
 
 
-def test_v38_routine_pattern_alarm_id_deterministic():
+def test_v38_routine_pattern_alarm_id_deterministic() -> None:
     src = _read("RoutinePattern.kt")
     # Index-based: two patterns may share a weekday+hour slot and
     # must not overwrite each other.
@@ -133,7 +133,7 @@ def test_v38_routine_pattern_alarm_id_deterministic():
 
 # ------------------------------------------------------------- nudge scheduling
 
-def test_v38_nudge_scheduler_uses_inexact_alarms():
+def test_v38_nudge_scheduler_uses_inexact_alarms() -> None:
     """Routine nudges are 'around 7 am', not timers: inexact alarms
     only, so they never need the exact-alarm permission."""
     src = _read("NudgeScheduler.kt")
@@ -144,7 +144,7 @@ def test_v38_nudge_scheduler_uses_inexact_alarms():
     assert "recurringDays = setOf(pattern.weekday)" in src
 
 
-def test_v38_nudge_sync_replaces_not_stacks():
+def test_v38_nudge_sync_replaces_not_stacks() -> None:
     src = _read("NudgeScheduler.kt")
     assert "fun sync(" in src
     # New alarms first, stale tail cancelled after: an interrupted
@@ -155,7 +155,7 @@ def test_v38_nudge_sync_replaces_not_stacks():
     assert "store.save(patterns)" in src
 
 
-def test_v38_nudge_store_round_trips_patterns():
+def test_v38_nudge_store_round_trips_patterns() -> None:
     src = _read("NudgeStore.kt")
     assert '"weekday"' in src and '"hour"' in src
     assert '"command"' in src and '"count"' in src
@@ -165,7 +165,7 @@ def test_v38_nudge_store_round_trips_patterns():
     assert "pattern.command.isNotBlank() && pattern.count >= 1" in src
 
 
-def test_v38_nudge_sync_uses_existing_command_endpoint():
+def test_v38_nudge_sync_uses_existing_command_endpoint() -> None:
     """No new dashboard endpoint: sync asks over POST /command with
     the existing skill trigger, and a failed sync never clears the
     old nudges (sync only writes on success)."""
@@ -178,7 +178,7 @@ def test_v38_nudge_sync_uses_existing_command_endpoint():
         assert kind in src
 
 
-def test_v38_alarm_receiver_routes_nudges_to_nudges_channel():
+def test_v38_alarm_receiver_routes_nudges_to_nudges_channel() -> None:
     src = _read("AlarmReceiver.kt")
     assert "NudgeScheduler.EXTRA_NUDGE" in src
     assert "PeterNotifications.postNudge(context, text)" in src
@@ -187,7 +187,7 @@ def test_v38_alarm_receiver_routes_nudges_to_nudges_channel():
     assert "PeterNotifications.postReminder(" in src
 
 
-def test_v38_boot_reregistration_keeps_nudge_flag():
+def test_v38_boot_reregistration_keeps_nudge_flag() -> None:
     """After a reboot, nudge alarms must come back through
     NudgeScheduler — the plain alarm intent would fire them as
     reminders."""
@@ -196,7 +196,7 @@ def test_v38_boot_reregistration_keeps_nudge_flag():
     assert "NudgeScheduler.schedule(context, next)" in src
 
 
-def test_v38_main_activity_wires_sync_button():
+def test_v38_main_activity_wires_sync_button() -> None:
     src = _read("MainActivity.kt")
     assert "syncNudgesButton" in src
     assert "NudgeSync.syncNow(appContext, url, token)" in src
@@ -220,7 +220,7 @@ def test_v38_main_activity_wires_sync_button():
     assert "Sync routine nudges" in layout
 
 
-def test_v38_listening_refuses_on_low_battery():
+def test_v38_listening_refuses_on_low_battery() -> None:
     """BatteryReceiver stops listening on low battery — but the user
     could turn it straight back on while still low and unplugged.
     shouldListen must refuse until the phone is charging or the
@@ -240,7 +240,7 @@ def test_v38_listening_refuses_on_low_battery():
 
 # ------------------------------------------------------------- low battery (live)
 
-def test_v38_battery_receiver_skips_while_charging():
+def test_v38_battery_receiver_skips_while_charging() -> None:
     """Plugged in: low battery is not a problem — no notice, and
     listening is not stopped."""
     src = _read("BatteryReceiver.kt")
@@ -249,7 +249,7 @@ def test_v38_battery_receiver_skips_while_charging():
     assert "PeterListeningService.stop(context)" in src
 
 
-def test_v38_battery_notification_text_is_honest():
+def test_v38_battery_notification_text_is_honest() -> None:
     """The old text claimed a threshold the broadcast does not use —
     the v3.8.0 text says what Peter did, no threshold. And an
     unreadable level never prints as "-1%"."""
@@ -258,7 +258,7 @@ def test_v38_battery_notification_text_is_honest():
     assert 'if (percent >= 0) "Battery low — $percent%" else "Battery low"' in src
 
 
-def test_v38_stale_low_battery_notice_cleared_on_resume():
+def test_v38_stale_low_battery_notice_cleared_on_resume() -> None:
     assert "cancelLowBattery" in _read("PeterNotifications.kt")
     main = _read("MainActivity.kt")
     assert "PeterNotifications.cancelLowBattery(this)" in main
@@ -268,7 +268,7 @@ def test_v38_stale_low_battery_notice_cleared_on_resume():
 
 # ------------------------------------------------------------- channels wired
 
-def test_v38_all_four_channels_defined_and_created_everywhere():
+def test_v38_all_four_channels_defined_and_created_everywhere() -> None:
     src = _read("PeterNotifications.kt")
     for channel in (
         "CHANNEL_REMINDERS", "CHANNEL_NUDGES",
@@ -289,7 +289,7 @@ def test_v38_all_four_channels_defined_and_created_everywhere():
     assert "createChannels(context)" in _read("AlarmReceiver.kt")
 
 
-def test_v38_no_python_or_manifest_or_readme_touched_by_apk_work():
+def test_v38_no_python_or_manifest_or_readme_touched_by_apk_work() -> None:
     """Worker B scope: no Python under peter/, no manifest, no docs.
     (Checked here as a tripwire — the listed paths must not mention
     the v3.8.0 nudge work.)"""

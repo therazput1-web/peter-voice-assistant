@@ -26,7 +26,7 @@ def _store(tmp_path):
     return PeterStore(str(tmp_path / "peter.db"))
 
 
-def test_empty_tracker_renders_zero_failures_honestly(tmp_path):
+def test_empty_tracker_renders_zero_failures_honestly(tmp_path) -> None:
     store = _store(tmp_path)
     report = render_failure_report(store, generated_on="2026-12-01")
     store.close()
@@ -43,7 +43,7 @@ def test_empty_tracker_renders_zero_failures_honestly(tmp_path):
     assert "2026-12-01" in report
 
 
-def test_recorded_failure_renders_with_real_title_area_status(tmp_path):
+def test_recorded_failure_renders_with_real_title_area_status(tmp_path) -> None:
     store = _store(tmp_path)
     row = record_failure(
         store, "Dashboard crashes on empty trace (fictional fixture)",
@@ -65,7 +65,7 @@ def test_recorded_failure_renders_with_real_title_area_status(tmp_path):
     assert "Real-device failures recorded: 0" in report
 
 
-def test_status_change_reflects_in_render(tmp_path):
+def test_status_change_reflects_in_render(tmp_path) -> None:
     store = _store(tmp_path)
     row = record_failure(store, "Timer voice too quiet (fictional fixture)",
                          area="voice")
@@ -79,7 +79,7 @@ def test_status_change_reflects_in_render(tmp_path):
         "not recorded | fixed |" in after
 
 
-def test_real_device_count_only_counts_device_runs(tmp_path):
+def test_real_device_count_only_counts_device_runs(tmp_path) -> None:
     store = _store(tmp_path)
     record_failure(store, "VM-only flake (fictional fixture)",
                    area="tests", source="docs/v41-tracker.md test run")
@@ -94,7 +94,7 @@ def test_real_device_count_only_counts_device_runs(tmp_path):
     assert "never been installed or run on a real device" not in report
 
 
-def test_render_accepts_device_and_build_details(tmp_path):
+def test_render_accepts_device_and_build_details(tmp_path) -> None:
     store = _store(tmp_path)
     report = render_failure_report(
         store, generated_on="2026-12-01", device="Fictional Test Phone",
@@ -107,7 +107,7 @@ def test_render_accepts_device_and_build_details(tmp_path):
     assert "Wi-Fi" in report
 
 
-def test_cli_failure_report_outputs_empty_report(isolated_store, capsys):
+def test_cli_failure_report_outputs_empty_report(isolated_store, capsys) -> None:
     assert main(["failure-report"]) == 0
     out = capsys.readouterr().out
     assert "Android Failure Report" in out
@@ -116,7 +116,7 @@ def test_cli_failure_report_outputs_empty_report(isolated_store, capsys):
     assert "never been installed or run on a real device" in out
 
 
-def test_cli_failure_report_shows_recorded_failure(isolated_store, capsys):
+def test_cli_failure_report_shows_recorded_failure(isolated_store, capsys) -> None:
     store = PeterStore(str(isolated_store / "peter.db"))
     record_failure(store, "Crash on launch (fictional fixture)",
                    area="android-build")

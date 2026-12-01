@@ -34,11 +34,11 @@ def _fake_call(calls):
     return call_tool
 
 
-def test_validate_accepts_good_workflow():
+def test_validate_accepts_good_workflow() -> None:
     assert validate_workflow(_read_only_workflow()) == []
 
 
-def test_validate_rejects_unknown_tool_bad_name_and_bad_condition():
+def test_validate_rejects_unknown_tool_bad_name_and_bad_condition() -> None:
     bad = {"name": "Bad Name", "steps": [{"tool": "nope", "args": {}}]}
     errors = validate_workflow(bad)
     assert any("name" in e for e in errors)
@@ -50,7 +50,7 @@ def test_validate_rejects_unknown_tool_bad_name_and_bad_condition():
     assert validate_workflow({"name": "ok-name", "steps": []})
 
 
-def test_save_load_list_roundtrip(tmp_path, monkeypatch):
+def test_save_load_list_roundtrip(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("PETER_WORKFLOWS_DIR", str(tmp_path))
     path = save_workflow(_read_only_workflow())
     assert path.name == "say-hello.json"
@@ -62,7 +62,7 @@ def test_save_load_list_roundtrip(tmp_path, monkeypatch):
         load_workflow("missing")
 
 
-def test_runner_runs_read_only_steps(tmp_path, monkeypatch):
+def test_runner_runs_read_only_steps(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("PETER_WORKFLOWS_DIR", str(tmp_path))
     monkeypatch.setenv("PETER_WORKFLOW_RUNS_FILE", str(tmp_path / "runs.json"))
     calls = []
@@ -74,7 +74,7 @@ def test_runner_runs_read_only_steps(tmp_path, monkeypatch):
     assert calls == ["hello", "time"]
 
 
-def test_runner_replay_returns_first_result_without_rerunning(tmp_path, monkeypatch):
+def test_runner_replay_returns_first_result_without_rerunning(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("PETER_WORKFLOWS_DIR", str(tmp_path))
     monkeypatch.setenv("PETER_WORKFLOW_RUNS_FILE", str(tmp_path / "runs.json"))
     calls = []
@@ -86,7 +86,7 @@ def test_runner_replay_returns_first_result_without_rerunning(tmp_path, monkeypa
     assert calls == ["hello", "time"]  # executed once only
 
 
-def test_runner_write_steps_need_confirmation(tmp_path, monkeypatch):
+def test_runner_write_steps_need_confirmation(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("PETER_WORKFLOWS_DIR", str(tmp_path))
     monkeypatch.setenv("PETER_WORKFLOW_RUNS_FILE", str(tmp_path / "runs.json"))
     workflow = {"name": "do-stuff", "description": "",
@@ -101,7 +101,7 @@ def test_runner_write_steps_need_confirmation(tmp_path, monkeypatch):
     assert calls == ["remember"]
 
 
-def test_runner_condition_skips_step(tmp_path, monkeypatch):
+def test_runner_condition_skips_step(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("PETER_WORKFLOWS_DIR", str(tmp_path))
     monkeypatch.setenv("PETER_WORKFLOW_RUNS_FILE", str(tmp_path / "runs.json"))
     workflow = {"name": "cond", "description": "", "steps": [
@@ -120,7 +120,7 @@ def test_runner_condition_skips_step(tmp_path, monkeypatch):
     assert calls == ["hello", "date"]
 
 
-def test_runner_idempotency_via_store(tmp_path, monkeypatch):
+def test_runner_idempotency_via_store(tmp_path, monkeypatch) -> None:
     from peter.store import PeterStore
 
     monkeypatch.setenv("PETER_WORKFLOWS_DIR", str(tmp_path))
