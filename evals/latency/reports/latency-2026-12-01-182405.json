@@ -1,0 +1,736 @@
+{
+  "harness": "evals/latency/measure_latency.py",
+  "date": "2026-12-01",
+  "generated_at": "2026-12-01T18:20:54.789343+00:00",
+  "hardware": {
+    "machine": "x86_64",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "cpu_count_logical": 4,
+    "mem_total_mb": 7934,
+    "cpu_model": "AMD EPYC 9D64 88-Core Processor",
+    "note": "Shared-CPU Linux VM (this run: 1.5 vCPU share, ~8 GB RAM). No microphone, no speaker, no GPU. Numbers are wall-clock on this VM only — not a laptop or phone result."
+  },
+  "targets_ms": {
+    "first_audio_ms": 1000,
+    "p95_total_ms": 2000,
+    "stt_ms": 500,
+    "tts_first_chunk_ms": 300,
+    "inference_ms": 2000
+  },
+  "targets_note": "Brief targets (first audio <1 s, P95 total <2 s) are reporting references, not pass/fail gates — see docs/performance-latency.md. Voice first-audio/P95 on a real device is NOT measured here (needs a real device) and stays BLOCKED.",
+  "components": {
+    "tts": {
+      "measured": true,
+      "voice": {
+        "present": true,
+        "path": "/home/hatch/.peter/piper/hi_IN-pratham-medium.onnx",
+        "size_mb": 60.6
+      },
+      "sample_rate_hz": 22050,
+      "total_summary": {
+        "n": 20,
+        "min_ms": 208.5,
+        "median_ms": 449.9,
+        "mean_ms": 432.3,
+        "p95_ms": 724.8,
+        "max_ms": 724.8
+      },
+      "first_chunk_summary": {
+        "n": 20,
+        "min_ms": 203.2,
+        "median_ms": 447.5,
+        "mean_ms": 443.7,
+        "p95_ms": 612.2,
+        "max_ms": 612.2
+      },
+      "samples": [
+        {
+          "text": "नमस्ते, आप कैसे हैं?",
+          "total_ms": 724.8,
+          "first_chunk_ms": 420.4,
+          "wav_bytes": 71724
+        },
+        {
+          "text": "आज का मौसम अच्छा है।",
+          "total_ms": 483.4,
+          "first_chunk_ms": 514.5,
+          "wav_bytes": 78380
+        },
+        {
+          "text": "मुझे एक कहानी सुनाओ।",
+          "total_ms": 407.1,
+          "first_chunk_ms": 602.4,
+          "wav_bytes": 75308
+        },
+        {
+          "text": "समय क्या हुआ है?",
+          "total_ms": 580.2,
+          "first_chunk_ms": 513.2,
+          "wav_bytes": 51244
+        },
+        {
+          "text": "धन्यवाद, फिर मिलेंगे।",
+          "total_ms": 582.9,
+          "first_chunk_ms": 517.0,
+          "wav_bytes": 79404
+        },
+        {
+          "text": "नमस्ते, आप कैसे हैं?",
+          "total_ms": 500.0,
+          "first_chunk_ms": 474.6,
+          "wav_bytes": 73260
+        },
+        {
+          "text": "आज का मौसम अच्छा है।",
+          "total_ms": 424.8,
+          "first_chunk_ms": 597.1,
+          "wav_bytes": 80940
+        },
+        {
+          "text": "मुझे एक कहानी सुनाओ।",
+          "total_ms": 579.6,
+          "first_chunk_ms": 400.3,
+          "wav_bytes": 70700
+        },
+        {
+          "text": "समय क्या हुआ है?",
+          "total_ms": 208.5,
+          "first_chunk_ms": 203.2,
+          "wav_bytes": 59436
+        },
+        {
+          "text": "धन्यवाद, फिर मिलेंगे।",
+          "total_ms": 300.3,
+          "first_chunk_ms": 488.8,
+          "wav_bytes": 78892
+        },
+        {
+          "text": "नमस्ते, आप कैसे हैं?",
+          "total_ms": 313.4,
+          "first_chunk_ms": 612.2,
+          "wav_bytes": 74796
+        },
+        {
+          "text": "आज का मौसम अच्छा है।",
+          "total_ms": 474.9,
+          "first_chunk_ms": 331.5,
+          "wav_bytes": 80428
+        },
+        {
+          "text": "मुझे एक कहानी सुनाओ।",
+          "total_ms": 481.6,
+          "first_chunk_ms": 305.7,
+          "wav_bytes": 75308
+        },
+        {
+          "text": "समय क्या हुआ है?",
+          "total_ms": 305.5,
+          "first_chunk_ms": 375.6,
+          "wav_bytes": 54828
+        },
+        {
+          "text": "धन्यवाद, फिर मिलेंगे।",
+          "total_ms": 506.8,
+          "first_chunk_ms": 393.8,
+          "wav_bytes": 85548
+        },
+        {
+          "text": "नमस्ते, आप कैसे हैं?",
+          "total_ms": 224.4,
+          "first_chunk_ms": 393.8,
+          "wav_bytes": 76332
+        },
+        {
+          "text": "आज का मौसम अच्छा है।",
+          "total_ms": 588.3,
+          "first_chunk_ms": 587.3,
+          "wav_bytes": 76844
+        },
+        {
+          "text": "मुझे एक कहानी सुनाओ।",
+          "total_ms": 424.3,
+          "first_chunk_ms": 491.2,
+          "wav_bytes": 71724
+        },
+        {
+          "text": "समय क्या हुआ है?",
+          "total_ms": 213.2,
+          "first_chunk_ms": 282.4,
+          "wav_bytes": 57900
+        },
+        {
+          "text": "धन्यवाद, फिर मिलेंगे।",
+          "total_ms": 321.1,
+          "first_chunk_ms": 369.1,
+          "wav_bytes": 88620
+        }
+      ]
+    },
+    "stt": {
+      "measured": true,
+      "model_dir": "/home/hatch/.peter/vosk-model-small-hi-0.22",
+      "audio": "Piper-synthesised Hindi speech (no microphone in VM)",
+      "summary": {
+        "n": 20,
+        "min_ms": 78.0,
+        "median_ms": 127.4,
+        "mean_ms": 175.7,
+        "p95_ms": 613.9,
+        "max_ms": 613.9
+      },
+      "samples": [
+        {
+          "fixture": "नमस्ते, आप कैसे हैं?",
+          "audio_ms": 1625.4,
+          "decode_ms": 613.9,
+          "rtf": 0.378,
+          "recognized": "नमस्ते आप कैसे हैं"
+        },
+        {
+          "fixture": "आज का मौसम अच्छा है।",
+          "audio_ms": 1996.9,
+          "decode_ms": 476.9,
+          "rtf": 0.239,
+          "recognized": "आज का मौसम अच्छा है"
+        },
+        {
+          "fixture": "मुझे एक कहानी सुनाओ।",
+          "audio_ms": 1660.2,
+          "decode_ms": 249.9,
+          "rtf": 0.15,
+          "recognized": "मुझे एक कहानी सुनाओ"
+        },
+        {
+          "fixture": "समय क्या हुआ है?",
+          "audio_ms": 1253.9,
+          "decode_ms": 173.5,
+          "rtf": 0.138,
+          "recognized": "समय क्या हुआ है"
+        },
+        {
+          "fixture": "धन्यवाद, फिर मिलेंगे।",
+          "audio_ms": 1869.2,
+          "decode_ms": 327.0,
+          "rtf": 0.175,
+          "recognized": "धन्यवाद फिर मिलेंगे"
+        },
+        {
+          "fixture": "नमस्ते, आप कैसे हैं?",
+          "audio_ms": 1625.4,
+          "decode_ms": 107.8,
+          "rtf": 0.066,
+          "recognized": "नमस्ते आप कैसे हैं"
+        },
+        {
+          "fixture": "आज का मौसम अच्छा है।",
+          "audio_ms": 1996.9,
+          "decode_ms": 129.4,
+          "rtf": 0.065,
+          "recognized": "आज का मौसम अच्छा है"
+        },
+        {
+          "fixture": "मुझे एक कहानी सुनाओ।",
+          "audio_ms": 1660.2,
+          "decode_ms": 89.2,
+          "rtf": 0.054,
+          "recognized": "मुझे एक कहानी सुनाओ"
+        },
+        {
+          "fixture": "समय क्या हुआ है?",
+          "audio_ms": 1253.9,
+          "decode_ms": 78.0,
+          "rtf": 0.062,
+          "recognized": "समय क्या हुआ है"
+        },
+        {
+          "fixture": "धन्यवाद, फिर मिलेंगे।",
+          "audio_ms": 1869.2,
+          "decode_ms": 130.7,
+          "rtf": 0.07,
+          "recognized": "धन्यवाद फिर मिलेंगे"
+        },
+        {
+          "fixture": "नमस्ते, आप कैसे हैं?",
+          "audio_ms": 1625.4,
+          "decode_ms": 123.7,
+          "rtf": 0.076,
+          "recognized": "नमस्ते आप कैसे हैं"
+        },
+        {
+          "fixture": "आज का मौसम अच्छा है।",
+          "audio_ms": 1996.9,
+          "decode_ms": 139.9,
+          "rtf": 0.07,
+          "recognized": "आज का मौसम अच्छा है"
+        },
+        {
+          "fixture": "मुझे एक कहानी सुनाओ।",
+          "audio_ms": 1660.2,
+          "decode_ms": 96.5,
+          "rtf": 0.058,
+          "recognized": "मुझे एक कहानी सुनाओ"
+        },
+        {
+          "fixture": "समय क्या हुआ है?",
+          "audio_ms": 1253.9,
+          "decode_ms": 81.7,
+          "rtf": 0.065,
+          "recognized": "समय क्या हुआ है"
+        },
+        {
+          "fixture": "धन्यवाद, फिर मिलेंगे।",
+          "audio_ms": 1869.2,
+          "decode_ms": 138.5,
+          "rtf": 0.074,
+          "recognized": "धन्यवाद फिर मिलेंगे"
+        },
+        {
+          "fixture": "नमस्ते, आप कैसे हैं?",
+          "audio_ms": 1625.4,
+          "decode_ms": 99.5,
+          "rtf": 0.061,
+          "recognized": "नमस्ते आप कैसे हैं"
+        },
+        {
+          "fixture": "आज का मौसम अच्छा है।",
+          "audio_ms": 1996.9,
+          "decode_ms": 157.5,
+          "rtf": 0.079,
+          "recognized": "आज का मौसम अच्छा है"
+        },
+        {
+          "fixture": "मुझे एक कहानी सुनाओ।",
+          "audio_ms": 1660.2,
+          "decode_ms": 94.2,
+          "rtf": 0.057,
+          "recognized": "मुझे एक कहानी सुनाओ"
+        },
+        {
+          "fixture": "समय क्या हुआ है?",
+          "audio_ms": 1253.9,
+          "decode_ms": 80.0,
+          "rtf": 0.064,
+          "recognized": "समय क्या हुआ है"
+        },
+        {
+          "fixture": "धन्यवाद, फिर मिलेंगे।",
+          "audio_ms": 1869.2,
+          "decode_ms": 125.4,
+          "rtf": 0.067,
+          "recognized": "धन्यवाद फिर मिलेंगे"
+        }
+      ]
+    },
+    "inference": {
+      "measured": true,
+      "model": {
+        "present": true,
+        "path": "/home/hatch/.peter/models/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+        "size_mb": 1065.6
+      },
+      "model_load_ms": 1930.0,
+      "max_tokens": 32,
+      "temperature": 0.0,
+      "summary": {
+        "n": 20,
+        "min_ms": 1487.1,
+        "median_ms": 2900.4,
+        "mean_ms": 2941.1,
+        "p95_ms": 5205.3,
+        "max_ms": 5205.3
+      },
+      "samples": [
+        {
+          "prompt": "What is the capital of France?",
+          "ms": 4325.1,
+          "replied": true,
+          "reply_chars": 31
+        },
+        {
+          "prompt": "What is 17 plus 25?",
+          "ms": 2998.2,
+          "replied": true,
+          "reply_chars": 21
+        },
+        {
+          "prompt": "Name one primary colour.",
+          "ms": 2419.5,
+          "replied": true,
+          "reply_chars": 42
+        },
+        {
+          "prompt": "What is the largest planet?",
+          "ms": 2398.3,
+          "replied": true,
+          "reply_chars": 30
+        },
+        {
+          "prompt": "Translate 'thank you' to Hindi.",
+          "ms": 5205.3,
+          "replied": true,
+          "reply_chars": 59
+        },
+        {
+          "prompt": "What is the boiling point of water in Celsius?",
+          "ms": 3193.9,
+          "replied": true,
+          "reply_chars": 50
+        },
+        {
+          "prompt": "Name the first month of the year.",
+          "ms": 2900.3,
+          "replied": true,
+          "reply_chars": 39
+        },
+        {
+          "prompt": "What is 9 times 6?",
+          "ms": 2005.2,
+          "replied": true,
+          "reply_chars": 20
+        },
+        {
+          "prompt": "What colour is the sky on a clear day?",
+          "ms": 3180.9,
+          "replied": true,
+          "reply_chars": 42
+        },
+        {
+          "prompt": "Who wrote Romeo and Juliet?",
+          "ms": 2809.6,
+          "replied": true,
+          "reply_chars": 52
+        },
+        {
+          "prompt": "What is the capital of France?",
+          "ms": 2009.1,
+          "replied": true,
+          "reply_chars": 31
+        },
+        {
+          "prompt": "What is 17 plus 25?",
+          "ms": 2592.3,
+          "replied": true,
+          "reply_chars": 21
+        },
+        {
+          "prompt": "Name one primary colour.",
+          "ms": 2914.4,
+          "replied": true,
+          "reply_chars": 42
+        },
+        {
+          "prompt": "What is the largest planet?",
+          "ms": 1487.1,
+          "replied": true,
+          "reply_chars": 30
+        },
+        {
+          "prompt": "Translate 'thank you' to Hindi.",
+          "ms": 4809.5,
+          "replied": true,
+          "reply_chars": 59
+        },
+        {
+          "prompt": "What is the boiling point of water in Celsius?",
+          "ms": 3183.7,
+          "replied": true,
+          "reply_chars": 50
+        },
+        {
+          "prompt": "Name the first month of the year.",
+          "ms": 1987.8,
+          "replied": true,
+          "reply_chars": 39
+        },
+        {
+          "prompt": "What is 9 times 6?",
+          "ms": 2907.3,
+          "replied": true,
+          "reply_chars": 20
+        },
+        {
+          "prompt": "What colour is the sky on a clear day?",
+          "ms": 2593.7,
+          "replied": true,
+          "reply_chars": 42
+        },
+        {
+          "prompt": "Who wrote Romeo and Juliet?",
+          "ms": 2900.4,
+          "replied": true,
+          "reply_chars": 52
+        }
+      ]
+    },
+    "total_llm": {
+      "measured": true,
+      "warm_up_ms": 9736.0,
+      "not_llm_path": [
+        "explain why the moon changes shape",
+        "describe how a computer works in simple words"
+      ],
+      "summary": {
+        "n": 3,
+        "min_ms": 6615.5,
+        "median_ms": 18377.7,
+        "mean_ms": 30348.7,
+        "p95_ms": 66052.9,
+        "max_ms": 66052.9
+      },
+      "samples": [
+        {
+          "prompt": "why is the sky blue",
+          "total_ms": 9736.0,
+          "route_ms": 982.8,
+          "llm_ms": 7367.4,
+          "replied": true,
+          "warm_up": true
+        },
+        {
+          "prompt": "what is the difference between a virus and a bacterium",
+          "total_ms": 66052.9,
+          "route_ms": 0.9,
+          "llm_ms": 12991.0,
+          "replied": true,
+          "llm_path": true
+        },
+        {
+          "prompt": "explain why the moon changes shape",
+          "total_ms": 25.8,
+          "route_ms": 1.9,
+          "llm_ms": 0.0,
+          "replied": true,
+          "llm_path": false
+        },
+        {
+          "prompt": "what causes rain",
+          "total_ms": 6615.5,
+          "route_ms": 0.3,
+          "llm_ms": 5451.2,
+          "replied": true,
+          "llm_path": true
+        },
+        {
+          "prompt": "why do we dream",
+          "total_ms": 18377.7,
+          "route_ms": 0.4,
+          "llm_ms": 17282.4,
+          "replied": true,
+          "llm_path": true
+        },
+        {
+          "prompt": "describe how a computer works in simple words",
+          "total_ms": 22.5,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "replied": true,
+          "llm_path": false
+        }
+      ]
+    },
+    "total_local": {
+      "measured": true,
+      "commands": [
+        "what is the time",
+        "what is the date today",
+        "calculate 45 * 12",
+        "what can you do",
+        "zzqx unknown gibberish",
+        "mere notes me dbms kya hai"
+      ],
+      "rounds": 5,
+      "summary": {
+        "n": 30,
+        "min_ms": 0.6,
+        "median_ms": 1.0,
+        "mean_ms": 9.8,
+        "p95_ms": 11.5,
+        "max_ms": 209.9
+      },
+      "over_budget": 0,
+      "samples": [
+        {
+          "command": "what is the time",
+          "total_ms": 1.1,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "what is the date today",
+          "total_ms": 0.9,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "calculate 45 * 12",
+          "total_ms": 0.6,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "what can you do",
+          "total_ms": 0.9,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "zzqx unknown gibberish",
+          "total_ms": 11.2,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "mere notes me dbms kya hai",
+          "total_ms": 209.9,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "what is the time",
+          "total_ms": 1.2,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "what is the date today",
+          "total_ms": 0.9,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "calculate 45 * 12",
+          "total_ms": 0.7,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "what can you do",
+          "total_ms": 1.0,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "zzqx unknown gibberish",
+          "total_ms": 11.0,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "mere notes me dbms kya hai",
+          "total_ms": 2.5,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "what is the time",
+          "total_ms": 1.0,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "what is the date today",
+          "total_ms": 0.9,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "calculate 45 * 12",
+          "total_ms": 0.7,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "what can you do",
+          "total_ms": 1.0,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "zzqx unknown gibberish",
+          "total_ms": 11.0,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "mere notes me dbms kya hai",
+          "total_ms": 2.4,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "what is the time",
+          "total_ms": 1.0,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "what is the date today",
+          "total_ms": 1.2,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "calculate 45 * 12",
+          "total_ms": 0.8,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "what can you do",
+          "total_ms": 1.0,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "zzqx unknown gibberish",
+          "total_ms": 11.1,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "mere notes me dbms kya hai",
+          "total_ms": 2.5,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "what is the time",
+          "total_ms": 1.1,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "what is the date today",
+          "total_ms": 1.0,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "calculate 45 * 12",
+          "total_ms": 0.7,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "what can you do",
+          "total_ms": 1.0,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "zzqx unknown gibberish",
+          "total_ms": 11.5,
+          "replied": true,
+          "over_budget": false
+        },
+        {
+          "command": "mere notes me dbms kya hai",
+          "total_ms": 2.5,
+          "replied": true,
+          "over_budget": false
+        }
+      ]
+    }
+  }
+}

@@ -36,11 +36,39 @@
       <a class="button secondary" href="#faq">Read the docs</a>
       <a class="button secondary" href="https://github.com/therazput1-web/peter-voice-assistant">GitHub</a>
     </p>
-    <p class="version">Current version: 4.1.0 (P0–P9 complete).</p>
+    <p class="version">Current version: 5.0.0 (in progress — Phase 0 audit done,
+    Phase 1 in progress). The last shipped release is 4.1.0 (P0–P9 complete,
+    1 Dec 2026); there is no 5.0.0 release yet.</p>
+  </section>
+
+  <section id="status-5">
+    <h2>Peter 5.0 — status (1 Dec 2026)</h2>
+    <p>Phase 0 (audit) is done; Phase 1 (product authenticity) is in
+    progress. Measured baseline, re-run 1 Dec 2026 in the test VM:</p>
+    <ul>
+      <li><strong>Public benchmark: 164/205 prompts passed (task success
+        0.80).</strong> Phase 3 must lift this to 0.92+. The benchmark
+        measures routing and local skills in text mode — not voice
+        accuracy, phone latency, or battery. Report:
+        <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/PETER_50_TEST_REPORT.md">PETER_50_TEST_REPORT.md</a>.</li>
+      <li><strong>Test suite: 3,214 passed, 2 pre-existing environment
+        failures, 11 skipped.</strong> The 2 failures are in
+        <code>tests/test_offline.py</code> (a Vosk model exists in the
+        test VM, so the “no model” assertions fail there; they pass in
+        CI). No regressions.</li>
+      <li><strong>Function calling (separate from the 77 Agent Tools):
+        14 tools, 42/42 value-exact (100%)</strong> on the real
+        on-device model.</li>
+      <li><strong>No 5.0.0 release exists yet</strong> — no signed APK,
+        no Windows installer build, no checksums. Release notes draft:
+        <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/docs/releases.md">docs/releases.md</a>.</li>
+    </ul>
+    <p>Roadmap:
+    <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/PETER_50_IMPLEMENTATION_ROADMAP.md">PETER_50_IMPLEMENTATION_ROADMAP.md</a>.</p>
   </section>
 
   <section id="features">
-    <h2>Features — available now (4.0.0)</h2>
+    <h2>Features — available now (4.1.0, shipped 1 Dec 2026)</h2>
 
     <h3>Voice in, voice out</h3>
     <p>Speak, or type with <code>--text</code> if you have no microphone. Say
@@ -133,13 +161,15 @@
     yourself (USB, or send it to yourself). Nothing is uploaded.</p>
 
     <h3>Tested, not just claimed</h3>
-    <p>Full test suite: per-item verification status is in
-    <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/docs/v41-tracker.md">docs/v41-tracker.md</a>.
-    Offline evals: 200 prompts, 140/140 scored (1.0 accuracy),
-    report in <code>evals/reports/</code>. Every turn is traced (query →
-    route → confidence → args → grounding → latency) to
-    <code>~/.peter/traces.jsonl</code> and replayable with
-    <code>python main.py trace replay &lt;id&gt;</code>.</p>
+    <p>Full test suite (Phase 0 baseline, 1 Dec 2026): <strong>3,214
+    passed, 2 pre-existing environment failures, 11 skipped</strong>.
+    Public benchmark: <strong>164/205 prompts passed (0.80)</strong>,
+    target 0.92+ in Phase 3. Offline evals: 200 prompts, 140 scored,
+    138 passed (98.57%), report in <code>evals/reports/</code>. Every turn
+    is traced (query → route → confidence → args → grounding →
+    latency) to <code>~/.peter/traces.jsonl</code> and replayable with
+    <code>python main.py trace replay &lt;id&gt;</code>. Full numbers:
+    <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/PETER_50_TEST_REPORT.md">PETER_50_TEST_REPORT.md</a>.</p>
   </section>
 
   <section id="shipped">
@@ -184,8 +214,11 @@
       <li><strong>Streaming voice, barge-in and sub-second responses</strong>
         (tracker 1C.3, 1C.4). <em>Planned.</em></li>
       <li><strong>Real-device testing and a public benchmark</strong>
-        (tracker 1D.4, 1F.1, 1F.2). No benchmark numbers exist yet and none
-        are claimed here. <em>Planned.</em></li>
+        (tracker 1D.4, 1F.1, 1F.2). A public benchmark now exists:
+        164/205 prompts passed (0.80), report in
+        <code>evals/benchmarks/reports/</code>. Real-device testing is
+        still not done, and no comparison with other assistants exists
+        yet. <em>Partially done.</em></li>
     </ul>
   </section>
 
@@ -199,7 +232,11 @@
     PyAudio wheel and installs the rest with pip. Details:
     <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/installer/windows/README.md">installer/windows/README.md</a>.
     <em>Note: the installer script is prepared; the first real build must run
-    on a Windows machine and has not been built or tested yet.</em></p>
+    on a Windows machine and has not been built or tested yet. The version
+    string in <code>installer/windows/peter.iss</code> is still 4.0.0, so
+    the produced file is still named <code>Peter-Setup-4.0.0.exe</code>
+    until that file is bumped for 5.0 — the name does not mean a 5.0
+    installer exists.</em></p>
 
     <p><strong>Option B — manual.</strong></p>
     <ol>
@@ -303,11 +340,13 @@
     <code>--text</code> mode is a good way to check a command works.</p>
 
     <h3>How do I update Peter?</h3>
-    <p>There is no auto-update check yet (tracker 2F.34, planned). For now,
-    download a fresh copy of the repo and reinstall the dependencies; on the
-    phone, copy the fresh code over and reinstall the APK if a new one is
-    provided. See
-    <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/docs/getting-started.md">docs/getting-started.md</a>.</p>
+    <p>There is an update check but no auto-update yet
+    (<code>python main.py --check-update</code> checks GitHub Releases
+    and never installs anything). To update, follow
+    <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/docs/upgrade.md">docs/upgrade.md</a>
+    — back up your profile first, then pull the new code and reinstall
+    dependencies. There is no 5.0.0 release yet, so updating to 5.0
+    means updating to the current working copy, not to a release.</p>
 
     <h3>How do I report a bug or contribute?</h3>
     <p>See
@@ -317,9 +356,11 @@
     <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/PETER_4_ROADMAP.md">PETER_4_ROADMAP.md</a>.</p>
 
     <h3>Is there a benchmark comparing Peter with Google Assistant, Siri or ChatGPT Voice?</h3>
-    <p>Not yet. A reproducible public benchmark is planned (tracker 1F.1 /
-    1F.2). This site makes no comparison claims until that benchmark
-    exists.</p>
+    <p>Not yet. Peter has a reproducible public benchmark of its own —
+    205 prompts, 164 passed (0.80), report in
+    <code>evals/benchmarks/reports/</code> — but no comparison with
+    other assistants exists (tracker 1F.1 / 1F.2). This site makes no
+    comparison claims until that benchmark exists.</p>
   </section>
 
   <section id="privacy">
@@ -423,7 +464,9 @@
   <p>Peter — free and open source under the MIT licence.</p>
   <p>Source:
     <a href="https://github.com/therazput1-web/peter-voice-assistant">github.com/therazput1-web/peter-voice-assistant</a>
-    — Roadmap:
+    — Roadmap (5.0):
+    <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/PETER_50_IMPLEMENTATION_ROADMAP.md">PETER_50_IMPLEMENTATION_ROADMAP.md</a>
+    — Roadmap (4.0):
     <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/PETER_4_ROADMAP.md">PETER_4_ROADMAP.md</a>
     — Changelog:
     <a href="https://github.com/therazput1-web/peter-voice-assistant/blob/main/docs/CHANGELOG.md">docs/CHANGELOG.md</a>

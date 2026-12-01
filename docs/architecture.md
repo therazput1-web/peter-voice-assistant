@@ -1,4 +1,4 @@
-# Peter architecture (4.1.0, 1 Dec 2026)
+# Peter architecture (5.0.0, 1 Dec 2026)
 
 ## Big picture
 
@@ -23,11 +23,17 @@ voice / text ──> Assistant.handle() ──> Hinglish normalize (peter/hingli
 Three runtimes share one design:
 
 - **Windows laptop** — `main.py` + `peter/` package.
-- **Android (Termux)** — `android/peter_android.py` (8,061 lines) with the
+- **Android (Termux)** — `android/peter_android.py` (8,077 lines) with the
   extracted `android/pa_core/` modules. It imports nothing from `peter/`;
   the shared pieces are synced byte-identical by `scripts/sync_android_core.py`
   (`peter/core.py` + `peter/pin.py` → `android/pa_core/`), checked by
   `tests/test_shared_core.py`.
+
+  **Version drift (honest):** the Android component versions separately —
+  `android/peter_android.py` still reports `__version__ = "3.8.1"` while the
+  main program is 5.0.0. That is deliberate for now (the Termux script is a
+  separate runtime with its own release history), not an oversight; do not
+  "fix" it by copying the program version into the Android file.
 - **Android app (Kotlin)** — `android-app/`: a thin client that talks to the
   laptop/phone over the local dashboard server (`POST /command`, token-gated).
 

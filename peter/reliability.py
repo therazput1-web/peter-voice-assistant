@@ -267,7 +267,8 @@ def run_supervised(command: list[str], *, max_restarts: int = DEFAULT_MAX_RESTAR
                    sleep: callable = time.sleep,
                    run: callable = subprocess.run,
                    crash_reporting_opt_in: bool | None = None,
-                   consent_path: str | None = None) -> dict:
+                   consent_path: str | None = None,
+                   telemetry=None) -> dict:
     """Run ``command``; restart it on non-zero exit with backoff.
 
     Returns ``{"exit_code", "restarts", "crashes", "gave_up"}``.
@@ -286,6 +287,16 @@ def run_supervised(command: list[str], *, max_restarts: int = DEFAULT_MAX_RESTAR
     ``"crashes"`` list still reports each crash in memory for this
     run — only the persistent log file is gated. That is the whole
     point of the flag: the log file is the collection.
+
+    Telemetry (PETER 5.0 Phase 1, item 1.10): ``telemetry`` is an
+    optional :class:`peter.telemetry.TelemetryRecorder` (duck-typed:
+    any object with ``record_crash`` / ``record_recovery``). Each
+    crash is forwarded to it as a structured telemetry crash event
+    and a clean exit after restarts as a recovery event. The
+    recorder checks its OWN consent flag (default OFF), so passing
+    it changes nothing for a user who has not opted into telemetry
+    — and a telemetry failure never breaks supervision: every call
+    is guarded.
     """
     log_path = crash_log or DEFAULT_CRASH_LOG
     collect = crash_reporting_opt_in if crash_reporting_opt_in is not None \
@@ -301,22 +312,55 @@ def run_supervised(command: list[str], *, max_restarts: int = DEFAULT_MAX_RESTAR
                 log_path, command, -1, restarts,
                 error=f"could not start: {exc}", opted_in=collect)
             crashes.append(entry)
+            _telemetry_crash(telemetry, command, -1,
+                             f"could not start: {exc}")
             return {"exit_code": -1, "restarts": restarts,
                     "crashes": crashes, "gave_up": True,
                     "error": f"could not start: {exc}"}
         if exit_code == 0:
+            if restarts:
+                _telemetry_recovery(telemetry, restarts)
             return {"exit_code": 0, "restarts": restarts,
                     "crashes": crashes, "gave_up": False}
         entry, _ = record_crash_if_consented(
             log_path, command, exit_code, restarts,
             error=f"exited with code {exit_code}", opted_in=collect)
         crashes.append(entry)
+        _telemetry_crash(telemetry, command, exit_code,
+                         f"exited with code {exit_code}")
         if restarts >= max_restarts:
             return {"exit_code": exit_code, "restarts": restarts,
                     "crashes": crashes, "gave_up": True}
         delay = backoff_delay(restarts, base=backoff_base, maximum=backoff_max)
         sleep(delay)
         restarts += 1
+
+
+def _telemetry_crash(telemetry, command: list[str], exit_code: int,
+                     error: str) -> None:
+    """Forward one crash to the telemetry recorder, if any.
+
+    Guarded: telemetry must never break supervision, so any failure
+    (no recorder, no method, a write error) is swallowed. The
+    recorder itself enforces its consent flag.
+    """
+    if telemetry is None:
+        return
+    try:
+        telemetry.record_crash("supervisor", exit_code,
+                               command=list(command), error=error)
+    except Exception:
+        pass
+
+
+def _telemetry_recovery(telemetry, restarts: int) -> None:
+    """Forward a supervisor recovery (clean exit after restarts)."""
+    if telemetry is None:
+        return
+    try:
+        telemetry.record_recovery("supervisor", restarts)
+    except Exception:
+        pass
 
 
 # ----------------------------------------------------------------------

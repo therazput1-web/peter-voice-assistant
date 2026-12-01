@@ -5,7 +5,7 @@
 </p>
 
 ![Python](https://img.shields.io/badge/python-3.11%E2%80%933.12-blue)
-![Version](https://img.shields.io/badge/version-4.0.0-green)
+![Version](https://img.shields.io/badge/version-5.0.0-green)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Android-lightblue)
 
@@ -67,7 +67,7 @@ and [`docs/hi/commands.md`](docs/hi/commands.md) (command list).
 python installer\windows\build_installer.py
 ```
 
-Then run the produced `Peter-Setup-4.0.0.exe`. It bundles the PyAudio wheel
+Then run the produced `Peter-Setup-5.0.0.exe`. It bundles the PyAudio wheel
 and installs the rest with pip. See
 [`installer/windows/README.md`](installer/windows/README.md).
 **Note: the installer has not been built or tested on Windows yet — the
@@ -82,7 +82,7 @@ first real build must run on a Windows machine.**
 2. Download this repo (GitHub → Code → Download ZIP, or
    `git clone https://github.com/therazput1-web/peter-voice-assistant.git`).
 3. Install the libraries: `pip install -r requirements.txt` (`pipx install .`
-   also works — `peter --version` should print 4.0.0). `PyAudio` often fails
+   also works — `peter --version` should print 5.0.0). `PyAudio` often fails
    on Windows with plain pip; if `pipwin.exe` is blocked (Device Guard), use
    the installer (Option A). `webrtcvad` is skipped by the installer (needs
    MSVC build tools) — but a manual `pip install -r requirements.txt` still
@@ -125,12 +125,12 @@ local `my_info_private.json` — gitignored, never pushed.
 
 ## Configuration
 
-Settings live in `~/.peter/profile/config.json`. All 16 settings are listed
+Settings live in `~/.peter/profile/config.json`. All 18 settings are listed
 in `config.example.json` (`user_name`, `language`, `default_city`,
 `voice_rate`, `vad_enabled`, `offline`, `gemini_enabled`, `tts_engine`,
 `stt_engine`, `battery_saver`, `llm_enabled`, `peter_files_dir`,
 `voice_continuation`, `wake_verify`, `update_check_on_startup`,
-`assistant_name`). Environment variables work too (`PETER_USER_NAME`,
+`assistant_name`, `retention`, `backup`). Environment variables work too (`PETER_USER_NAME`,
 `PETER_VOICE_RATE`, ...). `python main.py memory list | export | import |
 delete` manages stored memories; `python main.py gbnf` prints the tool
 grammar; `python main.py trace replay <id>` replays a turn.
@@ -165,17 +165,21 @@ and the trace log before writing. See
 [`docs/architecture.md`](docs/architecture.md) and
 [`docs/security-architecture.md`](docs/security-architecture.md).
 
-> **History caveat (honest):** the current files are clean, but old commits
-> (up to `9e99967e`, before the repo went public on 30 Nov 2026) still
-> contain personal values in git history. Snapshot pushes cannot rewrite
-> history. If that matters, the history must be rewritten or the repo
-> re-created.
+> **History caveat (honest):** the current files are clean, and the git
+> history was rewritten on 1 Dec 2026 (same-repo filter-repo rewrite,
+> force-pushed; HEAD `7bb3eee`, zero personal strings found by grep) —
+> so the current history no longer contains personal values. That
+> rewrite only covers the repo as it stands now: anyone who cloned the
+> repo **before** the rewrite still holds the old history locally, where
+> old commits (up to `9e99967e`, before the repo went public on
+> 30 Nov 2026) contain personal values. If you cloned before 1 Dec 2026,
+> re-clone; do not keep pushing from the old clone.
 
 ## Development
 
 ```
 pip install -r requirements-dev.txt
-python -m pytest tests/ -q   # full suite (1,764 passed + 9 skipped, 0 failed, 1 Dec 2026 — coordinator re-run; see docs/v41-tracker.md item 7)
+python -m pytest tests/ -q   # full suite (3,261 passed, 2 pre-existing environment failures, 11 skipped, 1 Dec 2026 — PETER 5.0 Phase 1 verification; see PETER_50_TEST_REPORT.md)
 ruff check peter/ main.py tests/    # lint
 python scripts/run_regression.py   # full suite + eval gates in one command
 ```

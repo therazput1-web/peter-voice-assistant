@@ -137,6 +137,10 @@ def test_gitignore_covers_new_local_only_files() -> None:
         "routine_patterns.json",
         "routine_learning.json",
         ".peter_rec*.wav",  # transient enrolment recordings
+        # PETER 5.0 Phase 1 (item 1.10): telemetry is local-only.
+        "telemetry.jsonl",
+        "telemetry_consent.json",
+        "crash_reporting_consent.json",
     ):
         assert name in ignored, f".gitignore is missing {name}"
 
@@ -155,6 +159,61 @@ def test_scrub_log_text_redacts_secrets() -> None:
     assert scrub_log_text("what is the time") == "what is the time"
     # The password itself must be gone, not just masked in place.
     assert "hunter2" not in scrub_log_text("check password strength hunter2")
+
+
+def test_scrub_log_text_redacts_api_keys_and_tokens() -> None:
+    """PETER 5.0 Phase 1, security gap G10: API keys and tokens are
+    redacted from logs, not just passwords / PINs / OTPs. The values
+    below are AWS's official example key and other obviously-fake
+    strings; none of them is real. (This file is skipped by the repo
+    secret scan, so literals are safe here.)"""
+    openai_key = "sk-" + "abcdefghij1234567890"
+    assert scrub_log_text(f"my key is {openai_key}") == "my key is [redacted]"
+    assert openai_key not in scrub_log_text(f"key {openai_key}")
+    aws_key = "AKIA" + "IOSFODNN7EXAMPLE"
+    assert scrub_log_text(f"aws key {aws_key}") == "aws key [redacted]"
+    github_token = "ghp_" + "abcdefghij1234567890abcdefghij123456"
+    assert scrub_log_text(f"github token {github_token}") == (
+        "github token [redacted]")
+    slack_token = "xoxb-" + "1234567890ab"
+    assert scrub_log_text(f"slack {slack_token}") == "slack [redacted]"
+    google_key = "AIza" + "Sy" + "A" * 33
+    assert scrub_log_text(f"google key {google_key}") == (
+        "google key [redacted]")
+    hf_token = "hf_" + "abcdefghij1234567890abcdefghij1234"
+    assert scrub_log_text(f"hf token {hf_token}") == "hf token [redacted]"
+    sendgrid_key = "SG." + "abcdefghij1234567890ab"
+    assert scrub_log_text(f"sendgrid {sendgrid_key}") == "sendgrid [redacted]"
+    npm_token = "npm_" + "abcdefghij1234567890abcdefghij123456"
+    assert scrub_log_text(f"npm {npm_token}") == "npm [redacted]"
+    jwt = "eyJ" + "aGVhZGVy" + "." + "cGF5bG9hZA" + "." + "c2lnbmF0dXJl"
+    assert scrub_log_text(f"jwt {jwt}") == "jwt [redacted]"
+    assert scrub_log_text("Authorization: Bearer abcdefgh12345678") == (
+        "Authorization: Bearer [redacted]")
+    pem = ("-----BEGIN " + "PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0B\n"
+           + "-----END " + "PRIVATE KEY-----")
+    assert scrub_log_text(f"key block:\n{pem}") == (
+        "key block:\n[redacted private key]")
+    # Named assignments, quoted and unquoted.
+    assert scrub_log_text('api_key = "abcdefghijklmnop"') == (
+        "api_key = [redacted]")
+    assert scrub_log_text("token = abcdefgh12345678") == "token = [redacted]"
+    assert scrub_log_text("access_token: abcdefgh12345678") == (
+        "access_token: [redacted]")
+    # A long bare token with no recognisable prefix is still caught.
+    bare = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcd"
+    assert scrub_log_text(f"token {bare}") == "token [redacted]"
+    # Legitimate text is NOT mangled.
+    assert scrub_log_text("what is the time") == "what is the time"
+    sha256 = "a" * 64
+    assert scrub_log_text(f"hash {sha256}") == f"hash {sha256}"
+    sha1 = "b" * 40
+    assert scrub_log_text(f"commit {sha1}") == f"commit {sha1}"
+    uuid = "123e4567-e89b-12d3-a456-426614174000"
+    assert scrub_log_text(f"id {uuid}") == f"id {uuid}"
+    long_url = "https://example.com/" + "c" * 45
+    assert scrub_log_text(f"fetch {long_url}") == f"fetch {long_url}"
+    assert scrub_log_text("call 9876543210") == "call 9876543210"
 
 
 def test_scan_text_for_secrets_flags_real_looking_values() -> None:

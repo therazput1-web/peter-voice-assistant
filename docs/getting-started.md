@@ -1,9 +1,9 @@
-# Getting Started with Peter (v4.0.0)
+# Getting Started with Peter (v5.0.0)
 
 > **Who this is for:** a new user installing Peter for the first time.
 > Every step below is grounded in `README.md`, `peter/wizard.py`,
 > `peter/profiles.py`, `main.py`, `docs/architecture.md` and
-> `docs/version-support.md` as of **v4.0.0**. Sample
+> `docs/version-support.md` as of **v5.0.0**. Sample
 > user in examples: **Alex** (fictional — use your own name). If a step
 > says "planned", it is not shipped yet; do not expect it to work.
 > Hindi version of this guide: `docs/hi/getting-started.md` (हिंदी में
@@ -26,7 +26,7 @@ Build it once on a Windows machine:
 python installer\windows\build_installer.py
 ```
 
-Then run the produced `Peter-Setup-4.0.0.exe`. It installs Peter into
+Then run the produced `Peter-Setup-5.0.0.exe`. It installs Peter into
 `C:\Program Files\Peter`, bundles the PyAudio wheel (plain
 `pip install pyaudio` often fails on Windows, and `pipwin.exe` is
 blocked by Device Guard on some machines), and offers first-run setup.

@@ -2,7 +2,72 @@
 
 All notable changes to Peter are documented here.
 
-## Unreleased — PETER 4.1 decisions (1 Dec 2026)
+## 5.0.0 — Unreleased
+
+- PETER 5.0 work in progress — see `PETER_50_IMPLEMENTATION_ROADMAP.md`.
+  Version bumped 4.1.0 → 5.0.0 (`peter/__init__.py`, `pyproject.toml`,
+  README badge, `installer/windows/peter.iss`, `docs/architecture.md`).
+  The Android Termux component keeps its own version (`3.8.1` in
+  `android/peter_android.py`) — separate component versioning, noted in
+  `docs/architecture.md`.
+
+## 4.1.0 — PETER 4.1 (1 Dec 2026) — Phases P0–P9 complete
+
+Summary of the 4.1 program (full detail in `PETER_41_CHANGELOG.md`).
+Final state: full suite **2,476 passed, 9 skipped, 0 failed**; tracker
+**97 verified / 9 not-verified / 58 partial / 3 missing / 23 blocked**
+(190 rows). Highlights per phase:
+
+- **P0 Foundation:** CI file live on GitHub main (commit `6b079fa`);
+  git history rewritten + force-pushed (HEAD `7bb3eee`, zero personal
+  strings); credential rotation resolved by triage (no live credentials
+  found, nothing to rotate); fresh-clone install test green.
+- **P1 Real-World Testing:** benchmark expansion, failure-report template,
+  30-minute soak groundwork; real-device testing still open.
+- **P2 Security, Privacy and Production Release:** 5-minute confirmation
+  validity window; `execute` permission enforced; PIN challenge wired
+  (inactive in production — no persistent PIN storage yet); injection
+  defence wired into Gmail/SMS/browser/computer sources; tamper-evident
+  SHA-256 audit-log hash chain; general undo.
+- **P3 Advanced AI Brain:** Claude provider added (same opt-in + own-key
+  gate as Gemini); Qwen2.5-3B and Gemma 2B registered, 7B ruled out on
+  the 6 GB phone; task-aware model routing; shipped function-calling set
+  expanded 6 → 14 tools (D14 42/42, 100% on the real Qwen2.5-1.5B);
+  AgentLoop pause/resume + progress hook; unified hybrid retrieval.
+- **P4 Voice, Speech and Indian Languages:** mic barge-in demo, mic-failure
+  recovery, latency first-chunk fast path, speaking-rate control,
+  Piper SSML pre-processing, spectral-subtraction denoise; Bhojpuri STT
+  measured (mean WER 0.296, synthetic proxy); Bhojpuri TTS still missing
+  (MMS-TTS `bho` HTTP 401).
+- **P5 Advanced Android and Phone Ecosystem:** stdlib-only Google OAuth2
+  (Calendar/Drive, opt-in, `available()` False until the user signs in);
+  Gmail send; Kotlin notification listener / widget / Quick Settings tile;
+  smart replies (proposed only); screen OCR description; NL form-fill;
+  offline OSM tile cache. Fall detector validated on real UniMiB SHAR
+  data: **0/4,192 falls detected** — must not be presented as a safety
+  feature.
+- **P6 Code Quality and Engineering:** broad `except Exception` in
+  `peter/` 220 → 102 (118 narrowed, 50 documented deliberate keeps);
+  error contracts joined under `PeterError`; ruff clean; mypy configured
+  (150 errors, report-only); coverage baseline 76.98%; pip-audit 4
+  findings (unfixed, documented); `peter_android.py` 9,887 → 8,077 lines
+  by pure moves; `skills.py` 2,496 → 2,222.
+- **P7 Plugin Ecosystem and Community:** HMAC-SHA256 plugin signing
+  (stdlib-only); process-level fault isolation for plugins; marketplace
+  hardening (downgrades refused, Zip Slip refused); Hindi docs
+  (`docs/hi/`); contribution guidelines live on GitHub main.
+- **P8 Advanced Expansion:** Docker file statically verified (build never
+  run); 2 more example plugins + local `plugin publish` flow; benchmark
+  re-run 164/205 (reproduces the v2 baseline exactly).
+- **P9 World-Class Capabilities:** wipe safety hole fixed (`peter.db`
+  now deleted by wipe); integrity checks + backup scheduling + corruption
+  recovery + retention policy (`config.example.json` now 18 keys);
+  resilience/resources monitors; update rollback snapshots; accessibility
+  audit (13 PASS, 5 PARTIAL, 5 FAIL); 30-minute soak (60 turns, 0 failed).
+
+The PETER 4.1 decisions recorded below were part of this release.
+
+### Decisions (1 Dec 2026)
 
 - **Decision 3 — defensive network assessment, enabled for the
   user's own network only.** `peter/devsec/nmap_scan.py` (new):

@@ -474,13 +474,13 @@ def test_version_mismatch_rejected(tmp_path) -> None:
 
 
 def test_version_range_accepts_current_peter(tmp_path) -> None:
-    manifest = _manifest(min_peter_version="3.0.0", max_peter_version="4.0.0")
+    manifest = _manifest(min_peter_version="3.0.0", max_peter_version="5.0.0")
     with PluginTestHarness(tmp_path) as harness:
         plugin = harness.load_plugin_from_source(
             "test-plugin", manifest, _tool_code("return {'ok': True}")
         )
         assert harness.run_tool(plugin, "do_it") == {"ok": True}
-    assert PETER_VERSION == "4.0.0"  # The range above brackets the real version.
+    assert PETER_VERSION == "5.0.0"  # The range above brackets the real version.
 
 
 # ---------------------------------------------------------------------------

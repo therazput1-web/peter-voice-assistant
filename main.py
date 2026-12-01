@@ -153,7 +153,7 @@ def build_parser() -> argparse.ArgumentParser:
                  "reminders", "proactive", "report", "plugin", "workflow",
                  "agent-custom", "model", "voice-profile", "analytics",
                  "collaborate", "beta", "failures", "backup", "update",
-                 "run-supervised", "failure-report"],
+                 "run-supervised", "failure-report", "telemetry"],
     )
     # Free text on purpose: the same slot carries the sub-action for
     # sync/db/memory (validated by each handler, which prints its own
@@ -705,6 +705,53 @@ def run_phase8(command: str, args) -> int:
         rest = [a for a in (args.sync_action, args.sync_file, args.sync_extra)
                 if a]
         return _update_main(rest)
+    if command == "telemetry":
+        # PETER 5.0 Phase 1 (item 1.10): privacy-controlled crash
+        # telemetry — `telemetry on | off | status | summary`.
+        # Default (no sub-action) is `status`: the consent state is
+        # the thing the user must see before anything is recorded.
+        from peter.telemetry import (
+            format_summary,
+            set_telemetry_opt_in,
+            summarize_telemetry,
+            telemetry_status,
+        )
+
+        action = args.sync_action or "status"
+        if action == "on":
+            if set_telemetry_opt_in(True):
+                print("Crash telemetry ON (opted in).")
+                print("Local-only: events are stored in "
+                      "~/.peter/telemetry.jsonl and nothing is sent "
+                      "anywhere. Say `telemetry off` to stop.")
+                return 0
+            print("Could not record the opt-in — check ~/.peter is writable.")
+            return 1
+        if action == "off":
+            if set_telemetry_opt_in(False):
+                print("Crash telemetry OFF (opted out). "
+                      "No further events are recorded.")
+                return 0
+            print("Could not record the opt-out — check ~/.peter is writable.")
+            return 1
+        if action == "summary":
+            status = telemetry_status()
+            print("Telemetry opted in: "
+                  f"{'yes' if status['opted_in'] else 'no'}")
+            print(format_summary(summarize_telemetry()))
+            return 0
+        if action == "status":
+            status = telemetry_status()
+            print("Telemetry opted in: "
+                  f"{'yes' if status['opted_in'] else 'no'}")
+            print(f"Consent file: {status['consent_file']}")
+            print(f"Log file: {status['log_file']}")
+            print(f"Sharing: {status['sharing']}")
+            if not status["opted_in"]:
+                print("Run `telemetry on` to opt in (local-only).")
+            return 0
+        print("Usage: python main.py telemetry on | off | status | summary")
+        return 2
     if command == "run-supervised":
         # `run-supervised [crashes]` — supervise the assistant loop
         # (default) or a main.py subcommand; `crashes` prints the log.
@@ -712,6 +759,7 @@ def run_phase8(command: str, args) -> int:
 
         from peter.reliability import (DEFAULT_CRASH_LOG, read_crashes,
                                        run_supervised)
+        from peter.telemetry import TelemetryRecorder
 
         if args.sync_action == "crashes":
             crashes = read_crashes(DEFAULT_CRASH_LOG)
@@ -733,7 +781,12 @@ def run_phase8(command: str, args) -> int:
             target = [_sys.executable, "main.py", *sub]
         else:
             target = [_sys.executable, "main.py", "--text"]
-        result = run_supervised(target, max_restarts=max_restarts)
+        # PETER 5.0 Phase 1 (item 1.10): forward crashes/recoveries
+        # to the telemetry recorder. The recorder enforces its own
+        # consent flag (default OFF), so this changes nothing for a
+        # user who has not opted into telemetry.
+        result = run_supervised(target, max_restarts=max_restarts,
+                                telemetry=TelemetryRecorder())
         if result["exit_code"] == 0:
             print("Assistant exited cleanly "
                   f"({result['restarts']} restarts).")
@@ -1587,11 +1640,12 @@ def main(argv=None) -> int:
         # selector, voice profiles, analytics, multi-agent collaboration.
         return run_phase7(args.command, args)
     if args.command in ("beta", "failures", "backup", "update",
-                        "run-supervised",
+                        "run-supervised", "telemetry",
                         "failure-report"):
         # Phase 8: beta feedback, failure tracker, backup/recovery,
         # crash-recovery supervisor, Android failure report.
         # PETER 4.1 P9 (item 188): update check + snapshot/rollback.
+        # PETER 5.0 Phase 1 (item 1.10): crash telemetry consent.
         return run_phase8(args.command, args)
     if args.profile:
         # Named profile for this run: point the profile loader at it.

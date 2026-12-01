@@ -81,7 +81,7 @@ def test_hindi_getting_started_covers_core_topics():
         "python main.py setup",
         "python main.py --text",
         "python installer\\windows\\build_installer.py",
-        "Peter-Setup-4.0.0.exe",
+        "Peter-Setup-5.0.0.exe",
         "~/.peter/profile/config.json",
         "pip install -r requirements.txt",
     ]:
@@ -116,7 +116,7 @@ def test_hindi_docs_state_current_version():
     for path in (HI_GETTING_STARTED, HI_COMMANDS):
         text = _read(path)
         assert "3.8.1" not in text, f"{path.name} still says 3.8.1"
-    assert "v4.0.0" in _read(HI_GETTING_STARTED)
+    assert "v5.0.0" in _read(HI_GETTING_STARTED)
 
 
 # --- Item 155: README / install guides accuracy ------------------------
@@ -146,7 +146,7 @@ def test_installer_exe_name_matches_shipped_version():
     match = re.search(r'#define MyAppVersion "([^"]+)"', iss)
     assert match, "peter.iss has no MyAppVersion"
     version = match.group(1)
-    assert version == "4.0.0", f"peter.iss version is {version}"
+    assert version == "5.0.0", f"peter.iss version is {version}"
     assert f"Peter-Setup-{version}.exe" in _read(README)
     assert f"Peter-Setup-{version}.exe" in _read(EN_GETTING_STARTED)
     assert f"Peter-Setup-{version}.exe" in _read(HI_GETTING_STARTED)

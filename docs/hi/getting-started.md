@@ -1,9 +1,9 @@
-# Peter के साथ शुरुआत (v4.0.0)
+# Peter के साथ शुरुआत (v5.0.0)
 
 > **यह किसके लिए है:** Peter को पहली बार इंस्टॉल करने वाले नए उपयोगकर्ता के लिए।
 > नीचे दिया गया हर कदम `README.md`, `peter/wizard.py`, `peter/profiles.py`,
 > `main.py`, `docs/architecture.md` और `docs/version-support.md` पर आधारित है,
-> **v4.0.0** के अनुसार। उदाहरणों में नमूना उपयोगकर्ता **Alex** है (काल्पनिक —
+> **v5.0.0** के अनुसार। उदाहरणों में नमूना उपयोगकर्ता **Alex** है (काल्पनिक —
 > अपनी जगह अपना नाम इस्तेमाल करें)। अगर किसी कदम पर "planned" (योजनाबद्ध)
 > लिखा है, तो वह अभी उपलब्ध नहीं है; उसके काम करने की उम्मीद न करें।
 >
@@ -28,7 +28,7 @@
 python installer\windows\build_installer.py
 ```
 
-फिर बना हुआ `Peter-Setup-4.0.0.exe` चलाएँ। यह Peter को
+फिर बना हुआ `Peter-Setup-5.0.0.exe` चलाएँ। यह Peter को
 `C:\Program Files\Peter` में इंस्टॉल करता है, PyAudio व्हील साथ में
 रखता है (साधारण `pip install pyaudio` Windows पर अक्सर फ़ेल होता है,
 और कुछ मशीनों पर `pipwin.exe` Device Guard से ब्लॉक होता है), और
@@ -364,7 +364,7 @@ SHA-256 चेकसम और रिलीज़ नोट्स वाली �
 
 ---
 
-*अनुवाद की सीमा: यह दस्तावेज़ `docs/getting-started.md` (v4.0.0) का
+*अनुवाद की सीमा: यह दस्तावेज़ `docs/getting-started.md` (v5.0.0) का
 हिंदी अनुवाद है। डेवलपर गाइड (`docs/plugins/developer-guide.md`),
 आर्किटेक्चर, सुरक्षा दस्तावेज़, प्लगइन दस्तावेज़, `android/README.md`
 और `installer/windows/README.md` का हिंदी अनुवाद अभी नहीं हुआ है — वे

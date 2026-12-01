@@ -17,7 +17,7 @@
 ; first run by `python main.py setup`).
 
 #define MyAppName "Peter"
-#define MyAppVersion "4.0.0"
+#define MyAppVersion "5.0.0"
 #define MyAppPublisher "The Peter Contributors"
 #define MyAppURL "https://github.com/therazput1-web/peter-voice-assistant"
 

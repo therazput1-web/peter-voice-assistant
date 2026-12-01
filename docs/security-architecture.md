@@ -152,8 +152,12 @@ There is no single "dangerous command" list — the approval is layered:
 
 ## Sensitive-data redaction (3F.43 / S5.17)
 
-- Log lines: `scrub_log_text` redacts spoken passwords, PINs and OTPs
-  before writing (`peter.log`).
+- Log lines: `scrub_log_text` redacts spoken passwords, PINs, OTPs,
+  API keys and tokens before writing (`peter.log`) — provider
+  prefixes (`sk-…`, `AKIA…`, `ghp_…`, …), JWTs, `Bearer` tokens,
+  PEM private-key blocks, named assignments and long bare tokens
+  (PETER 5.0 Phase 1, security gap G10 — closed; see
+  `docs/telemetry.md`).
 - Trace log: the same scrub runs recursively over every recorded turn
   (query, route, arguments) before the JSONL line is written (Phase 8).
 - Dashboard / analytics: counts and tool names only — record contents

@@ -95,3 +95,8 @@ build/
 # profile data lives in ~/.peter/profile/, never in the repo).
 knowledge.json
 config.json
+# PETER 5.0 Phase 1 (item 1.10): crash telemetry is local-only —
+# the event log and the opt-in record never leave the device.
+telemetry.jsonl
+telemetry_consent.json
+crash_reporting_consent.json

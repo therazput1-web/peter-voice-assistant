@@ -25,9 +25,9 @@ Changelog: `PETER_41_CHANGELOG.md`.
 Priority order (per the brief): P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9.
 Implement in order; report after each phase; full suite green before any push.
 
-## P0 — Critical Foundation (17 items: 13 verified, 2 partial, 2 blocked — P0 COMPLETE 1 Dec 2026)
+## P0 — Critical Foundation (17 items: 17 verified — P0 COMPLETE 1 Dec 2026)
 
-**Status (1 Dec 2026):** P0 done except items 3–4 (CI file verified locally, never pushed — browser route) and 11–12 (blocked: git history rewrite needs the user's decision; credential rotation is the user's action). Main suite green (1,764 passed, 9 skipped, 0 failed); fresh-clone re-run green (1,754 passed, 19 skipped, 0 failed). See `docs/v41-tracker.md` P0 close-out and `PETER_41_TEST_REPORT.md`.
+**Status (1 Dec 2026; corrected 1 Dec 2026, PETER 5.0 Phase 1):** P0 complete — all 17 items VERIFIED. Items 3–4 went live on GitHub main via the browser route (commit `6b079fa`); item 11's history rewrite + force-push is done (HEAD `7bb3eee`, zero personal strings); item 12 was resolved by triage (no live credentials found, nothing to rotate). The earlier "13 verified, 2 partial, 2 blocked" count and the "P0 done except items 3–4 and 11–12" wording were true at P0 close-out time and are superseded — see `docs/v41-tracker.md` rows 1–17 and the P0 close-out correction. Main suite green (1,764 passed, 9 skipped, 0 failed); fresh-clone re-run green (1,754 passed, 19 skipped, 0 failed). See `docs/v41-tracker.md` P0 close-out and `PETER_41_TEST_REPORT.md`.
 
 Build now:
 - Fix the date-dependent `test_expenses_store_parity` (item 7) — make the test
@@ -175,7 +175,7 @@ Everything in P5 stays NOT-VERIFIED until item 128 happens (blocked: real phone)
 
 ## P6 — Code Quality and Engineering (19 items: 5 verified, 13 partial, 1 missing, 0 blocked — P6 BUILD COMPLETE 1 Dec 2026; full suite 2,339 passed, 9 skipped, 0 failed)
 
-**Status (1 Dec 2026):** P6 build complete. Exceptions narrowed (`peter/` 220 → 102; 50 deliberate keeps documented), error contracts joined (`ChannelError`/`GoogleApiError`/`BrowserUnavailableError` under `PeterError`), ruff clean, tests/ return annotations 1.4% → 74.1%, mypy configured (150 errors, report-only), coverage baseline 76.98% with `fail_under = 76`, pip-audit 4 findings (setuptools fix blocked by the `setuptools<81` cap; pytest fix needs a major upgrade), `peter_android.py` 9,887 → 8,061 and `skills.py` 2,496 → 2,222 by pure moves, `tests/voice/` created, WAL `integrity_check`/`checkpoint` verified, profiling baseline recorded, 11 ADRs, architecture figures corrected. Item 138 stays MISSING (no Kotlin/Gradle CI step — kotlinc harness verified 201/0, step text reported for the browser route). Triage in the same push: item 80 MiniLM VERIFIED, item 12 credential rotation RESOLVED, item 154 website built (PARTIAL). See `docs/v41-tracker.md` P6 close-out and `PETER_41_TEST_REPORT.md`.
+**Status (1 Dec 2026):** P6 build complete. Exceptions narrowed (`peter/` 220 → 102; 50 deliberate keeps documented), error contracts joined (`ChannelError`/`GoogleApiError`/`BrowserUnavailableError` under `PeterError`), ruff clean, tests/ return annotations 1.4% → 74.1%, mypy configured (150 errors, report-only), coverage baseline 76.98% with `fail_under = 76`, pip-audit 4 findings (setuptools fix blocked by the `setuptools<81` cap; pytest fix needs a major upgrade), `peter_android.py` 9,887 → 8,077 and `skills.py` 2,496 → 2,222 by pure moves, `tests/voice/` created, WAL `integrity_check`/`checkpoint` verified, profiling baseline recorded, 11 ADRs, architecture figures corrected. Item 138 stays MISSING (no Kotlin/Gradle CI step — kotlinc harness verified 201/0, step text reported for the browser route). Triage in the same push: item 80 MiniLM VERIFIED, item 12 credential rotation RESOLVED, item 154 website built (PARTIAL). See `docs/v41-tracker.md` P6 close-out and `PETER_41_TEST_REPORT.md`.
 
 Build now:
 - Replace the 257 broad `except Exception` blocks with typed exceptions (item 132),

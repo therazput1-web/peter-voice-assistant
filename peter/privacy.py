@@ -4,8 +4,10 @@ Three small, testable pieces of the privacy story:
 
 - :func:`scrub_log_text` — redact secrets from a line before it is
   written to ``peter.log`` (password-strength arguments, spoken PINs,
-  UPI PINs). SMS bodies are never passed through the log at all, but
-  if one ever reaches this function the body is dropped too.
+  UPI PINs, API keys and tokens by provider prefix / JWT / Bearer /
+  PEM block / named assignment / long bare token — PETER 5.0 Phase 1,
+  security gap G10). SMS bodies are never passed through the log at
+  all, but if one ever reaches this function the body is dropped too.
 - :func:`write_private_file` / :func:`write_private_json` — write a
   local-only file with mode ``0o600`` (owner read/write only), so a
   token, key or embedding is never world-readable by accident.
@@ -36,10 +38,65 @@ ALLOWED_PLACEHOLDERS = {
 #: A 10-digit number that is not an allowlisted placeholder.
 _PHONE_RE = re.compile(r"(?<![\d.])(\d{10})(?![\d.])")
 #: Looks like a secret assignment: key/token/password/secret = "value".
+#: Group 2 is the separator, so :func:`scrub_log_text` can keep the
+#: name and the ``=``/``:`` and redact only the value.
 _SECRET_ASSIGN_RE = re.compile(
-    r"(?i)\b(api[_-]?key|token|password|passwd|secret|app[_-]?password)"
-    r"\s*[:=]\s*[\"'][A-Za-z0-9_\-]{8,}[\"']"
+    r"(?i)\b(api[_-]?key|token|password|passwd|secret|app[_-]?password|"
+    r"access[_-]?token)(\s*[:=]\s*)[\"'][A-Za-z0-9_\-]{8,}[\"']"
 )
+#: The same names with an UNQUOTED value (``api_key = sk-...`` in a
+#: log line is just as much a leak as the quoted form).
+_SECRET_ASSIGN_UNQUOTED_RE = re.compile(
+    r"(?i)\b(api[_-]?key|token|password|passwd|secret|app[_-]?password|"
+    r"access[_-]?token)(\s*[:=]\s*)([A-Za-z0-9_\-]{8,})"
+)
+#: An API key / token with a recognisable provider prefix (PETER 5.0
+#: Phase 1, security gap G10). The value is redacted whole; the
+#: surrounding text stays readable. Deliberately prefix-bound: a
+#: bare long string with no recognisable shape is handled by
+#: :data:`_BARE_TOKEN_RE` below, not here.
+_API_KEY_PREFIX_RE = re.compile(
+    r"(?:sk-(?:live|test|proj|ant)-[A-Za-z0-9_\-]{16,}|"
+    r"sk-[A-Za-z0-9]{20,}|"
+    r"AKIA[0-9A-Z]{16}|"
+    r"(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}|"
+    r"github_pat_[A-Za-z0-9_]{20,}|"
+    r"xox[baprs]-[A-Za-z0-9\-]{10,}|"
+    r"AIza[0-9A-Za-z\-_]{35}|"
+    r"hf_[A-Za-z0-9]{20,}|"
+    r"SG\.[A-Za-z0-9_\-]{16,}|"
+    r"npm_[A-Za-z0-9]{20,})"
+)
+#: A JSON Web Token (header starts ``eyJ``): three base64url parts.
+_JWT_RE = re.compile(
+    r"eyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+")
+#: ``Authorization: Bearer <token>`` — the scheme stays, the token goes.
+_BEARER_RE = re.compile(r"(?i)(bearer\s+)[A-Za-z0-9_\-\.]{8,}")
+#: A PEM private-key block, possibly multi-line — redacted whole.
+_PRIVATE_KEY_BLOCK_RE = re.compile(
+    r"-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----.*?-----END (?:[A-Z ]+ )?"
+    r"PRIVATE KEY-----", re.DOTALL)
+#: A long bare token with no recognisable prefix: 40+ word chars,
+#: not part of a URL (a preceding ``/``, ``:`` or ``.`` excludes it)
+#: and not a git SHA-1 (40 hex) / SHA-256 (64 hex) — those are
+#: content hashes, not secrets, and stay readable. A bare token is
+#: only redacted when it is not one of those hashes.
+_BARE_TOKEN_RE = re.compile(
+    r"(?<![A-Za-z0-9_\-/:.])[A-Za-z0-9_\-]{40,}(?![A-Za-z0-9_\-])")
+
+
+def _redact_bare_token(match: "re.Match[str]") -> str:
+    """Keep git SHA-1 / SHA-256 hashes readable; redact anything else."""
+    token = match.group(0)
+    if len(token) in (40, 64) and all(
+            c in "0123456789abcdefABCDEF" for c in token):
+        return token
+    return "[redacted]"
+
+
+def _redact_assignment(match: "re.Match[str]") -> str:
+    """Keep the secret's name and separator; redact only its value."""
+    return f"{match.group(1)}{match.group(2)}[redacted]"
 #: A long bare hex/base64-looking token (not a sha256 hash of a PIN,
 #: which is 64 hex chars and is itself fine to store — the hash is
 #: the point; bare 32+ char secrets are not).
@@ -57,13 +114,35 @@ _OTP_RE = re.compile(r"(\botp\b(?:\s+is)?\s*:?\s*)(\d{4,8})\b", re.IGNORECASE)
 
 
 def scrub_log_text(text: str) -> str:
-    """Redact passwords, PINs and OTPs from ``text`` for the log.
+    """Redact passwords, PINs, OTPs, API keys and tokens from ``text``
+    for the log.
 
     Returns the text with the secret itself replaced by
     ``[redacted]``; the surrounding words stay so the log line is
     still readable ("check my password strength [redacted]").
+    API keys and tokens (PETER 5.0 Phase 1, security gap G10) are
+    redacted by provider prefix (``sk-…``, ``AKIA…``, ``ghp_…``,
+    Slack ``xox…``, Google ``AIza…``, Hugging Face ``hf_…``,
+    SendGrid ``SG.…``, npm ``npm_…``), as JWTs, as ``Bearer`` tokens,
+    as PEM private-key blocks, as named assignments (quoted or
+    unquoted), and as long bare tokens (40+ chars).
+
+    Honest limits: a long bare token is only redacted when it is not
+    a git SHA-1 / SHA-256 hash (content hashes stay readable), and a
+    token embedded in a URL path is left alone (the URL itself is
+    the caller's to log, and mangling it would hide where a request
+    went). Unquoted long tokens with no recognisable shape at all
+    are still caught by the bare-token rule — the prefix list is a
+    floor, not the whole defence.
     """
-    text = _PASSWORD_CHECK_RE.sub(r"\1[redacted]", text or "")
+    text = _PRIVATE_KEY_BLOCK_RE.sub("[redacted private key]", text or "")
+    text = _JWT_RE.sub("[redacted]", text)
+    text = _BEARER_RE.sub(r"\1[redacted]", text)
+    text = _SECRET_ASSIGN_RE.sub(_redact_assignment, text)
+    text = _SECRET_ASSIGN_UNQUOTED_RE.sub(_redact_assignment, text)
+    text = _API_KEY_PREFIX_RE.sub("[redacted]", text)
+    text = _BARE_TOKEN_RE.sub(_redact_bare_token, text)
+    text = _PASSWORD_CHECK_RE.sub(r"\1[redacted]", text)
     text = _PIN_RE.sub(r"\1[redacted]", text)
     text = _OTP_RE.sub(r"\1[redacted]", text)
     return text
