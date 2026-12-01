@@ -999,7 +999,17 @@ class Assistant:
         try:
             store = self.store
             if store is not None:
+                from .reliability import run_due_maintenance_jobs
                 from .scheduler import DurableScheduler
+
+                # PETER 4.1 P9 (items 174/175/182): maintenance jobs
+                # (backup / db-integrity-check / retention-purge) must
+                # EXECUTE when they come due mid-session. run_due()
+                # below would otherwise mark them "done" after a
+                # reminder-only handler that never runs them.
+                # Maintenance runs first; it leaves reminder jobs
+                # alone for run_due.
+                run_due_maintenance_jobs(store)
 
                 def _fire_job(payload: dict) -> None:
                     # Phase 6 (3E.30): reminder jobs go through the

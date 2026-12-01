@@ -6,12 +6,24 @@ module aggregates it — no new logging, no estimates:
 
 * turns, per-tool counts, grounding split (local vs llm)
 * latency: mean / p50 / p95 of total, route and llm stages
+* voice latency (P9 item 186): per-stage count / mean / median /
+  p95 / max over voice turns' ``stages_ms``, plus budget-breach
+  counts (1,000 ms response-start, 300 ms first-audio, per-stage
+  engineering budgets from ``peter.voice.latency``)
 * tokens: summed ONLY when a trace entry actually carries token
   counts (``tokens`` / ``prompt_tokens`` / ``completion_tokens``).
   The current assistant does not record token counts, so the report
   says so plainly ("0 turns recorded token counts") instead of
   estimating tokens from characters. When a future LLM backend
   records them, the same report starts showing real numbers.
+* cost (P9 item 187): when a :class:`peter.tokens.TokenLedger`
+  is passed, tokens + cost per day and per (provider, model)
+  from the ledger's recorded rows. Cost is computed only from
+  rates the user configured — no rates are invented, so an
+  unpriced provider's cost is reported as unknown, never $0.
+  No provider in the repo exposes token usage today, so live
+  calls record with unknown counts and the cap/cost only bite
+  on tokens actually recorded.
 
 The dashboard's ``GET /analytics`` serves this; ``main.py report``
 already covers productivity counts (G10) — this is the latency and
@@ -40,14 +52,90 @@ def _percentile(values: list[float], pct: float) -> float | None:
 
 def _latency_stats(values: list[float]) -> dict[str, float | None]:
     if not values:
-        return {"count": 0, "mean": None, "p50": None, "p95": None,
-                "max": None}
+        return {"count": 0, "mean": None, "median": None, "p50": None,
+                "p95": None, "max": None}
+    p50 = _percentile(values, 50)
     return {
         "count": len(values),
         "mean": round(sum(values) / len(values), 1),
-        "p50": _percentile(values, 50),
+        "median": p50,
+        "p50": p50,
         "p95": _percentile(values, 95),
         "max": max(values),
+    }
+
+
+def summarize_voice_latency(entries: list[dict]) -> dict:
+    """Per-stage voice latency aggregation (PETER 4.1, item 186).
+
+    Voice turns are the trace entries with ``"voice": True``; the
+    voice pipeline records each turn's stages in ``stages_ms``
+    (see :mod:`peter.voice.pipeline`). For every stage seen —
+    including the two brief-budget timings ``response_start_ms``
+    and ``first_audio_ms`` — this returns count / mean / median /
+    p95 / max over the turns that recorded that stage, plus
+    budget-breach counts: how many voice turns missed the
+    1,000 ms response-start budget, how many missed the 300 ms
+    first-audio budget, and per-stage breach counts against the
+    engineering budgets in ``peter.voice.latency``.
+
+    Breaches prefer the ``budgets`` dict the pipeline already
+    recorded for the turn (so the aggregation agrees with the
+    per-turn verdict); a turn with no recorded budgets is judged
+    from its stages with :func:`peter.voice.latency.check_voice_budgets`.
+    Turns with no first audio are counted under ``no_audio_turns``
+    rather than silently counted as meeting either budget.
+    """
+    voice = [e for e in entries if e.get("voice")]
+    stage_values: dict[str, list[float]] = {}
+    timed_turns = 0
+    response_missed = 0
+    first_audio_missed = 0
+    no_audio_turns = 0
+    by_stage: dict[str, int] = {}
+    for entry in voice:
+        stages = entry.get("stages_ms")
+        if not isinstance(stages, dict) or not stages:
+            continue
+        timed_turns += 1
+        for name, value in stages.items():
+            if isinstance(value, (int, float)):
+                stage_values.setdefault(str(name), []).append(float(value))
+        budgets = entry.get("budgets")
+        if not isinstance(budgets, dict):
+            try:
+                from .voice.latency import check_voice_budgets
+
+                budgets = check_voice_budgets(stages)
+            except Exception:
+                budgets = {}
+        if budgets.get("response_start") is False:
+            response_missed += 1
+        if budgets.get("first_audio") is False:
+            first_audio_missed += 1
+        broken = budgets.get("stages") or []
+        if isinstance(broken, list):
+            for name in broken:
+                if str(name) == "no_audio":
+                    no_audio_turns += 1
+                else:
+                    by_stage[str(name)] = by_stage.get(str(name), 0) + 1
+    return {
+        "voice_turns": len(voice),
+        "turns_with_stage_timings": timed_turns,
+        "stages": {
+            name: _latency_stats(values)
+            for name, values in sorted(stage_values.items())
+        },
+        "budget_breaches": {
+            "response_start_missed": response_missed,
+            "first_audio_missed": first_audio_missed,
+            "by_stage": dict(sorted(by_stage.items())),
+            "no_audio_turns": no_audio_turns,
+        },
+        "note": ("No voice turns recorded yet — run a voice turn "
+                 "and per-stage latency appears here.")
+        if not voice else None,
     }
 
 
@@ -159,6 +247,11 @@ def summarize(entries: list[dict], ledger=None) -> dict:
             "route": _latency_stats(route_ms),
             "llm": _latency_stats(llm_ms),
         },
+        # P4.1 P9 item 186: per-stage voice latency aggregation
+        # (count/mean/median/p95/max per stage + budget breaches),
+        # served by the same payload as GET /analytics and
+        # `main.py analytics` — no new endpoint.
+        "voice_latency": summarize_voice_latency(entries),
         "tokens": {
             "turns_recorded": token_turns,
             "prompt_tokens": prompt_tokens,
@@ -178,6 +271,14 @@ def summarize(entries: list[dict], ledger=None) -> dict:
                 "ledger": ledger.monthly_totals(),
                 "cap": ledger.cap_status(),
                 "cost": ledger.monthly_cost(),
+                # P4.1 P9 item 187: cost aggregation — tokens +
+                # cost per day and per (provider, model), from the
+                # same recorded ledger rows. Unpriced providers
+                # report cost None (unknown), never $0. Trace turns
+                # carry no provider/model, so no cost can be
+                # computed from the trace alone.
+                "cost_by_day": ledger.daily_cost_breakdown(),
+                "cost_by_model": ledger.cost_by_model(),
             }
         except (sqlite3.Error, OSError, RuntimeError, ValueError, AttributeError, TypeError):
             pass
@@ -207,6 +308,25 @@ def format_analytics(payload: dict) -> str:
         top = ", ".join(f"{name}×{count}"
                         for name, count in list(payload["tools"].items())[:5])
         lines.append(f"Most used tools: {top}")
+    voice = payload.get("voice_latency") or {}
+    if voice.get("voice_turns"):
+        breaches = voice.get("budget_breaches") or {}
+        lines.append(
+            f"Voice latency: {voice['voice_turns']} voice turn(s), "
+            f"{voice.get('turns_with_stage_timings', 0)} with stage timings; "
+            f"response-start budget missed {breaches.get('response_start_missed', 0)}, "
+            f"first-audio budget missed {breaches.get('first_audio_missed', 0)}"
+            + (f", no-audio turns {breaches['no_audio_turns']}"
+               if breaches.get("no_audio_turns") else "")
+            + ".")
+        for name, stats in (voice.get("stages") or {}).items():
+            if stats.get("count"):
+                lines.append(
+                    f"  Voice stage {name}: mean {stats['mean']} ms, "
+                    f"median {stats['median']} ms, p95 {stats['p95']} ms, "
+                    f"max {stats['max']} ms (n={stats['count']})")
+    else:
+        lines.append("Voice latency: no voice turns recorded yet.")
     success = payload.get("success") or {}
     if success.get("agent_runs"):
         rate = success.get("rate")
@@ -254,4 +374,24 @@ def format_analytics(payload: dict) -> str:
         elif cost.get("unpriced_providers"):
             lines.append("Monthly cost: unknown — no rates configured for "
                          + ", ".join(cost["unpriced_providers"]) + ".")
+        by_day = monthly.get("cost_by_day") or []
+        if by_day:
+            priced_days = [d for d in by_day if d.get("cost_usd") is not None]
+            lines.append(
+                f"Cost by day: {len(by_day)} day(s) with recorded calls"
+                + (f", {len(priced_days)} priced, top "
+                   f"{max(priced_days, key=lambda d: d['cost_usd'])['date']} "
+                   f"${max(priced_days, key=lambda d: d['cost_usd'])['cost_usd']:.4f}"
+                   if priced_days else ", none priced")
+                + ".")
+        by_model = monthly.get("cost_by_model") or []
+        if by_model:
+            top = by_model[0]
+            lines.append(
+                f"Cost by model: {len(by_model)} provider/model row(s); "
+                f"largest {top['provider']}/{top['model']} "
+                f"{top['total_tokens']} tokens"
+                + (f", ${top['cost_usd']:.4f}" if top.get("cost_usd") is not None
+                   else ", cost unknown (no rate configured)")
+                + ".")
     return "\n".join(lines)

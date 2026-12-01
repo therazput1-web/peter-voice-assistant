@@ -187,21 +187,48 @@ def current_selection(path: str | Path | None = None) -> dict[str, Any]:
 def select(provider: str, model: str | None = None, *,
            config=None, project_root: str | None = None,
            path: str | Path | None = None,
-           directory: str | Path | None = None) -> dict[str, Any]:
+           directory: str | Path | None = None,
+           auto_downgrade: bool = False,
+           resources: dict[str, Any] | None = None,
+           reader=None, battery_saver: bool = False) -> dict[str, Any]:
     """Select a provider/model; raises ValueError when it is not allowed.
 
     * ``local`` — the model must be a downloaded ``.gguf`` (or None,
       meaning "whichever local model is present").
     * a cloud provider — refused unless the opt-in gate passes.
+    * ``auto_downgrade=True`` (local only) — instead of refusing a
+      missing or too-big model, pick the biggest downloaded model
+      that fits the measured resources (see
+      :func:`select_resource_aware`); still raises when nothing is
+      downloaded at all.
     """
     if provider == "local":
         if model is not None:
             downloaded = {m["name"] for m in list_local_models(directory)}
             if model not in downloaded:
-                raise ValueError(
-                    f"local model {model!r} is not downloaded "
-                    f"(in {models_dir(directory)}). Download it first — "
-                    "Peter never pretends a missing model exists.")
+                if not auto_downgrade:
+                    raise ValueError(
+                        f"local model {model!r} is not downloaded "
+                        f"(in {models_dir(directory)}). Download it first — "
+                        "Peter never pretends a missing model exists.")
+                measured = dict(resources) if resources is not None else read_resources(reader)
+                rec = recommend_model(measured, sorted(downloaded),
+                                      battery_saver=battery_saver)
+                if rec["model"] is None:
+                    raise ValueError("no local model downloaded")
+                model = rec["model"]
+            else:
+                # Requested model exists — but check it fits the RAM
+                # headroom when resources are supplied / measurable.
+                if auto_downgrade:
+                    measured = dict(resources) if resources is not None else read_resources(reader)
+                    need = MODEL_MIN_FREE_RAM_BYTES.get(model, 0)
+                    free = measured.get("ram_free_bytes")
+                    if free is not None and free < need:
+                        rec = recommend_model(measured, sorted(downloaded),
+                                              battery_saver=battery_saver)
+                        if rec["model"] is not None and rec["fits"]:
+                            model = rec["model"]
     elif provider in CLOUD_PROVIDERS:
         if not provider_allowed(provider, config, project_root):
             raise ValueError(provider_block_reason(
@@ -218,6 +245,149 @@ def select(provider: str, model: str | None = None, *,
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(selection, indent=2) + "\n", encoding="utf-8")
     return selection
+
+
+# ---------------------------------------------------------------------------
+# Resource-aware model selection (PETER 4.1, item 180)
+#
+# ``select()`` picks by name only. These helpers read the machine's
+# real resources first (psutil when installed — it is in
+# requirements.txt — else the stdlib readers in peter.pairing.health)
+# and pick the biggest downloaded model that fits the measured
+# headroom. GPU: there is no stdlib/psutil GPU API, so GPU is
+# honestly reported as unavailable, never invented. ``reader`` is
+# injectable so tests can fake readings; production always reads
+# the real machine.
+# ---------------------------------------------------------------------------
+
+#: Minimum free RAM a model needs while answering (bytes), from the
+#: HARDWARE_NOTES "ram_while_answering" figures (0.5B ~1 GB, 1.5B
+#: ~2 GB, 3B ~3 GB, Gemma 2B ~2-3 GB -> 2.5 GB midpoint).
+MODEL_MIN_FREE_RAM_BYTES = {
+    "Qwen2.5-0.5B-Instruct-Q4_K_M.gguf": 1 * 1024 ** 3,
+    "qwen2.5-1.5b-instruct-q4_k_m.gguf": 2 * 1024 ** 3,
+    "qwen2.5-3b-instruct-q4_k_m.gguf": 3 * 1024 ** 3,
+    "gemma-2-2b-it-Q4_K_M.gguf": int(2.5 * 1024 ** 3),
+}
+
+#: Preference order: biggest first (best answers), smallest last.
+MODEL_PREFERENCE = (
+    "qwen2.5-3b-instruct-q4_k_m.gguf",
+    "gemma-2-2b-it-Q4_K_M.gguf",
+    "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "Qwen2.5-0.5B-Instruct-Q4_K_M.gguf",
+)
+
+
+def read_resources(reader=None) -> dict[str, Any]:
+    """Real resource readings for this machine.
+
+    ``reader`` (tests only) is a ``() -> dict`` returning the same
+    shape; production reads psutil, falling back to the stdlib
+    readers in :mod:`peter.pairing.health`. GPU is always
+    ``available: False`` — no GPU API exists in stdlib/psutil.
+    """
+    if reader is not None:
+        return dict(reader())
+    result: dict[str, Any] = {"gpu": {"available": False,
+                                      "reason": "no GPU API in stdlib/psutil"}}
+    try:
+        import psutil
+
+        mem = psutil.virtual_memory()
+        battery = psutil.sensors_battery()
+        result["ram_total_bytes"] = int(mem.total)
+        result["ram_free_bytes"] = int(mem.available)
+        result["cpu_percent"] = float(psutil.cpu_percent(interval=0.1))
+        result["cpu_count"] = int(psutil.cpu_count() or 0)
+        result["battery"] = {
+            "percent": (int(battery.percent) if battery is not None else None),
+            "charging": (bool(battery.power_plugged) if battery is not None else None),
+            "available": battery is not None,
+            "reason": "" if battery is not None else "no battery sensor (psutil)",
+        }
+        return result
+    except ImportError:
+        pass
+    # psutil missing: stdlib-only fallback (same readers as health.py).
+    from .pairing.health import read_battery, read_memory
+
+    mem_info = read_memory()
+    batt = read_battery()
+    result["ram_total_bytes"] = mem_info.total_bytes
+    result["ram_free_bytes"] = mem_info.available_bytes
+    result["cpu_percent"] = None
+    result["cpu_count"] = os.cpu_count() or 0
+    result["battery"] = {"percent": batt.percent, "charging": batt.charging,
+                         "available": batt.available, "reason": batt.reason}
+    return result
+
+
+def recommend_model(resources: dict[str, Any], downloaded: list[str],
+                    *, battery_saver: bool = False) -> dict[str, Any]:
+    """Pick the model that fits ``resources`` from ``downloaded`` names.
+
+    Biggest fitting model first; battery-saver (or a low battery
+    that is not charging) prefers the smallest fitting model.
+    When nothing fits, the smallest downloaded model is returned
+    with ``fits: False`` and an honest reason — Peter never refuses
+    to answer, it just says the headroom is short.
+    """
+    free = resources.get("ram_free_bytes")
+    battery = resources.get("battery") or {}
+    low_battery = (
+        battery.get("available") and battery.get("percent") is not None
+        and battery["percent"] <= 20 and not battery.get("charging")
+    )
+    prefer_small = bool(battery_saver or low_battery)
+    known = [m for m in MODEL_PREFERENCE if m in downloaded]
+    unknown = sorted(set(downloaded) - set(MODEL_PREFERENCE))
+    ordered = list(reversed(known)) if prefer_small else known
+    for name in ordered:
+        need = MODEL_MIN_FREE_RAM_BYTES.get(name, 0)
+        if free is None or free >= need:
+            return {"model": name, "fits": True,
+                    "reason": ("smallest model: battery saver" if prefer_small
+                               else f"free RAM {free} >= {need} bytes needed")
+                    if free is not None else "no RAM reading; biggest downloaded model",
+                    "battery_saver": prefer_small, "low_battery": bool(low_battery)}
+    if known:
+        smallest = known[-1]
+        return {"model": smallest, "fits": False,
+                "reason": (f"free RAM {free} is below every model's minimum; "
+                           f"smallest downloaded model {smallest!r} chosen anyway"),
+                "battery_saver": prefer_small, "low_battery": bool(low_battery)}
+    if unknown:
+        return {"model": unknown[0], "fits": free is None,
+                "reason": "unknown model (no RAM requirement on file)",
+                "battery_saver": prefer_small, "low_battery": bool(low_battery)}
+    return {"model": None, "fits": False, "reason": "no local model downloaded",
+            "battery_saver": prefer_small, "low_battery": bool(low_battery)}
+
+
+def select_resource_aware(*, config=None, project_root: str | None = None,
+                          path: str | Path | None = None,
+                          directory: str | Path | None = None,
+                          resources: dict[str, Any] | None = None,
+                          reader=None, battery_saver: bool = False) -> dict[str, Any]:
+    """Select the local model that fits the measured resources.
+
+    Reads real resources (or the injected ``resources``/``reader``
+    in tests), picks via :func:`recommend_model`, stores the choice
+    with :func:`select`, and returns the selection plus the
+    ``resources`` and ``recommendation`` it was based on.
+    Raises ValueError when no local model is downloaded.
+    """
+    measured = dict(resources) if resources is not None else read_resources(reader)
+    downloaded = [m["name"] for m in list_local_models(directory)]
+    rec = recommend_model(measured, downloaded, battery_saver=battery_saver)
+    if rec["model"] is None:
+        raise ValueError("no local model downloaded — download one first; "
+                         "Peter never pretends a missing model exists.")
+    selection = select("local", rec["model"], config=config,
+                       project_root=project_root, path=path, directory=directory)
+    return {"selection": selection, "resources": measured,
+            "recommendation": rec}
 
 
 def status(config=None, project_root: str | None = None, *,

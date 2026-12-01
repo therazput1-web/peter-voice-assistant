@@ -1,5 +1,9 @@
 {
   "assistant_name": "Peter",
+  "backup": {
+    "enabled": true,
+    "interval_hours": 24
+  },
   "battery_saver": false,
   "default_city": "Your City",
   "gemini_enabled": false,
@@ -7,6 +11,15 @@
   "llm_enabled": true,
   "offline": false,
   "peter_files_dir": "",
+  "retention": {
+    "memories_ttl_days": {},
+    "memories_max_age_days": null,
+    "expenses_max_age_days": null,
+    "jobs_max_age_days": 90,
+    "audit_log_max_age_days": null,
+    "purge_on_exit": false,
+    "purge_interval_hours": 24
+  },
   "stt_engine": "auto",
   "tts_engine": "auto",
   "update_check_on_startup": false,

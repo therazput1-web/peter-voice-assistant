@@ -9,7 +9,8 @@ and pushed (remote head `8a81f496`; 2,150 tests passing, 9 skipped, 0 failed),
 P5 complete and pushed (remote head `48a5b178`; 2,308 tests passing, 9 skipped,
 0 failed), P6 complete and pushed (remote head `df5964ff`; 2,339 tests passing, 9 skipped,
 0 failed), P7 complete and pushed (remote head `775b4108`; 2,370 tests passing, 9 skipped,
-0 failed). CI live on main (`6b079fa`, browser route); first CI run failed on
+0 failed), P8 complete and pushed (remote head `7fa11342`; 2,394 tests passing, 9 skipped,
+1 failed — the known live-network flake, passes standalone). CI live on main (`6b079fa`, browser route); first CI run failed on
 lint — P6 fixed the lint errors locally (ruff clean) plus a missing pytest-cov
 break; the updated `ci.yml` + `requirements-dev.txt` still need the browser-route
 push for the next CI run. History rewrite (item 11) verified in the local clone
@@ -220,29 +221,11 @@ Blocked: fair comparison (162–164 — real phones + accounts + operator + go-a
 smart home/wearable/car (165–167 — no devices); Nmap/defensive (168–169 — per-use
 go-ahead).
 
-## P9 — World-Class Capabilities (18 items: 3 verified, 10 partial, 5 missing, 0 blocked)
+## P9 — World-Class Capabilities (18 items: 17 verified, 1 partial, 0 missing, 0 blocked — P9 BUILD COMPLETE 1 Dec 2026; full suite 2,476 passed, 9 skipped, 0 failed)
 
-Build now — safety first:
-- **Fix the stale wipe (item 189) first**: add a store-level wipe that deletes
-  `peter.db` (and WAL/SHM) alongside the legacy files; test it.
-- Database integrity checks (item 174): `PRAGMA integrity_check` on startup +
-  a CLI command; corruption detection with automatic restore-from-backup (item 173).
-- Backup scheduling (item 175): a DurableScheduler backup job.
-- Offline capability report (item 176): surface the degradation matrix via CLI
-  and dashboard; stop hardcoding `network: False` / `microphone: False` in detect().
-- Network reconnection recovery (item 178): re-probing + resume loop.
-- Resource-aware model selection (item 180): read RAM/CPU/GPU/battery and
-  auto-downgrade with an honest note.
-- Storage/memory monitoring (item 181): continuous tracking + thresholds + alerts.
-- Retention policies (item 182): a configurable setting + auto-expiry enforcement.
-- System health dashboard (item 183): live CPU/RAM/disk/battery panel in the dashboard.
-- Voice latency analytics (item 186) and cost analytics (item 187): aggregate the
-  measurements that already exist; cost needs item 88's token recording first.
-- Update rollback (item 188): build with any future auto-install; until then, keep
-  update check-only and say so.
-- Accessibility/usability audit (item 190): a real checklist + report on Peter's
-  own UI/CLI/dashboard.
-- Long-duration stability testing (item 184): the soak harness from P1, run and reported.
+**Status (1 Dec 2026):** P9 build complete — the last phase. The wipe safety hole is fixed (item 189: `peter.db` + WAL/SHM now deleted, backup-before-wipe, containment guards); integrity checks, scheduled backups, corruption recovery and retention are all wired (startup + CLI + DurableScheduler; the mid-session dispatch gap was closed by the coordinator so due maintenance jobs execute instead of being marked done); offline report, real network probing, reconnection monitor, resource-aware model selection, storage monitoring and the health dashboard are in; rollback is real snapshot/restore; the accessibility audit is a measured 23-item checklist (13 PASS / 5 PARTIAL / 5 FAIL); voice + cost analytics aggregate; the 30-min soak ran clean (60 turns, 0 failed, 0 crashes, no memory growth). Item 184 stays PARTIAL — a 24–72 h run still needs a device. See `docs/v41-tracker.md` P9 close-out and `PETER_41_TEST_REPORT.md`.
+
+Remaining: item 184 (long-duration 24–72 h soak — needs a device); the history rewrite (item 11) rebase onto the final head + force-push (user auth approval); browser-route leftovers (updated `ci.yml` + `requirements-dev.txt`, issue/PR templates, stale-file deletions, GitHub Pages enablement).
 
 ## Milestones
 

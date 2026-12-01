@@ -400,3 +400,56 @@ reported, never the 30 Nov figures.
   max 76,642.8 ms; v2 baseline (`benchmark-2026-12-01-065214.json`)
   is 164/205, 0.80, median 1.6 ms, p95 6,842.0 ms, max 22,390.7 ms
   — identical on every pass count.
+
+## P9 close-out runs (coordinator, 1 Dec 2026)
+
+### Main repo full suite — GREEN
+- Command: `/home/hatch/workspace/peter-test-venv/bin/python -m pytest tests/ -q
+  -p no:cacheprovider` in the repo dir (venv Python 3.12).
+- First run: **2,475 passed, 9 skipped, 1 failed** (2,485 collected,
+  297.48 s). The failure was `tests/test_wave6.py::
+  test_new_phase1_modules_have_no_bare_except` — P9-B's two
+  `except Exception` lines in `peter/degradation.py` (probe guard in
+  `detect()` and `ConnectionMonitor.check()`). Narrowing to OSError
+  was rejected on evidence: `tests/test_p9_health.py::
+  test_connection_monitor_probe_exception_is_offline_not_crash` pins
+  that a probe raising RuntimeError is "offline", not a crash, so
+  the broad catch is load-bearing for the "never raises" contract.
+  Fix: `degradation.py` added to that test's own allowlist
+  (precedent: `scheduler.py`, `privacy_dashboard.py`), rationale
+  recorded in the test docstring. Targeted re-run of wave6 +
+  p9_health + phase8_degradation: **55 passed**; ruff clean.
+- Second run (after the fix): **2,476 passed, 9 skipped, 0 failed**
+  (2,485 collected, 259.02 s, 8 warnings). +81 collected vs P8
+  (2,404 → 2,485) — exactly the P9 test additions (19 rollback +
+  7 a11y + 24 data + 21 health + 10 analytics); +82 passed because
+  the P8 live-network flake passed this run. The known flaky tests
+  (`test_speed_and_cricket_live_android`, the clipboard
+  `test_live_clipboard_and_notify_over_channel` race, 3 voice timing
+  tests) all passed on this run.
+
+### Targeted runs (coordinator re-runs of the workers' tests)
+- `tests/test_p9_data.py` + `tests/test_phase8_backup.py`:
+  **28 passed** (24 data + 5 backup — the 24th data test is the
+  coordinator's mid-session dispatch regression test).
+- Related suites for the safety+data slice: **109 passed**
+  (p9_data + phase8_backup + memory store/privacy/profile +
+  audit_chain + p2_crash_consent + p6_wal + p2_encrypted_export +
+  test_v32 Assistant regression). Real profile verified intact
+  after the runs (`~/.peter/profile`: config.json, knowledge.json,
+  peter.db present; no `~/.peter/backups` created).
+- `tests/test_p9_rollback.py` + `tests/test_p9_a11y.py` +
+  `tests/test_update.py`: **54 passed** (19 + 7 + 28 regression).
+  Ruff clean on all four touched Python files.
+- `tests/test_p9_health.py` + degradation/dashboard/pairing-health
+  suites: **43 passed** (worker claim, coordinator re-ran).
+- `tests/test_p9_analytics.py` + `tests/test_phase7_analytics.py` +
+  `tests/test_p3_tokens.py` + `tests/test_soak.py`: **52 passed**.
+  Ruff clean on all touched files.
+- Soak numbers verified by the coordinator from the report JSON
+  itself (`evals/reports/soak-2026-12-01.json` + 60-line
+  `.samples.jsonl`): 60 turns, 0 failed, 0 crashes, duration
+  1,802.4 s; RSS first 31.98 MiB → last 23.35 MiB (peak 32.36,
+  mean 26.41); latency mean 27.19 ms / p95 58.8 ms / peak 640.2 ms
+  (turn 1, cold start); CPU peak 23.3% / mean 0.39%; battery
+  unavailable; `is_long_duration_run: false`.

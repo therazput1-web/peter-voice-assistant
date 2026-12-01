@@ -198,6 +198,29 @@ def render_dashboard(data: dict) -> str:
         f"<tr><td>{_esc(r.get('time'))}</td><td>{_esc(r.get('task'))}</td></tr>"
         for r in reminders
     )
+    health = data.get("health") or {}
+    live = health.get("live") or {}
+    health_rows = ""
+    if live:
+        batt = (live.get("battery") or {}).get("percent")
+        mem = (live.get("memory") or {}).get("available_bytes")
+        stor = (live.get("storage") or {}).get("free_bytes")
+        integ = health.get("store_integrity") or {}
+        health_rows = (
+            f"<tr><td>Battery</td><td>{_esc(batt if batt is not None else 'unavailable')}"
+            f"{'%' if batt is not None else ''}</td></tr>"
+            f"<tr><td>CPU</td><td>{_esc(live.get('cpu_percent'))}%</td></tr>"
+            f"<tr><td>RAM available</td><td>{_esc(round(mem / 1024 ** 3, 2)) if mem else 'unavailable'} GB</td></tr>"
+            f"<tr><td>Disk free</td><td>{_esc(round(stor / 1024 ** 3, 2)) if stor else 'unavailable'} GB</td></tr>"
+            f"<tr><td>Store integrity</td><td>{_esc('ok' if integ.get('ok') else ('not checked' if not integ else 'FAILED'))}</td></tr>"
+        )
+    health_section = (
+        f"<h2>System health</h2><table><tr><th>Metric</th><th>Value</th></tr>"
+        f"{health_rows or '<tr><td colspan=\"2\">No live health data</td></tr>'}</table>"
+        f"<p class=\"muted\">Live panel: <a href=\"/health\">/health</a> (token needed). "
+        f"History samples: {_esc(len(health.get('history') or []))}; "
+        f"alerts: {_esc(len(health.get('alerts') or []))}.</p>"
+    ) if live else ""
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Peter — dashboard</title>
@@ -228,6 +251,7 @@ Battery {_esc(data.get('battery'))} · {datetime.datetime.now().strftime('%d %b 
 <h2>Privacy — what Peter keeps (all on this device)</h2>
 <table><tr><th>Store</th><th>Records</th></tr>{privacy_rows}{privacy_db_rows or '<tr><td colspan="2">Nothing stored yet</td></tr>'}</table>
 <p class="muted">Say "delete everything you know about me" to wipe it (asks twice).</p>
+{health_section}
 <h2>Recent commands</h2>
 <table><tr><th>Time</th><th>Command</th></tr>{history_rows or '<tr><td colspan="2">No history yet</td></tr>'}</table>
 </body></html>"""
@@ -251,6 +275,7 @@ def collect_dashboard(getter) -> dict:
         "privacy": getter("privacy") or {},
         "memories": getter("memories") or [],
         "month_total": getter("month_total"),
+        "health": getter("health") or {},
     }
 
 
@@ -331,6 +356,60 @@ def activity_payload(limit: int = 20) -> dict:
             "latency_ms": (entry.get("latency_ms") or {}).get("total"),
         })
     return {"turns": turns, "count": len(turns)}
+
+
+def health_payload(getter=None, *, monitor=None,
+                   device_name: str = "laptop") -> dict:
+    """Live system-health panel (PETER 4.1, item 183).
+
+    Live :func:`peter.pairing.health.collect_health` data + CPU
+    (psutil when installed, else None — never invented) + the
+    item-181 monitor history/alerts when a ``monitor`` is passed
+    (or ``getter("health_history")`` / ``getter("health_alerts")``)
+    + peter.db integrity, but ONLY when the caller supplies a
+    database path via ``getter("db_path")`` — this function never
+    creates a default store just to check it. Token-gated at
+    ``GET /health`` like the other JSON endpoints.
+    """
+    from .pairing.health import collect_health
+
+    live = collect_health(device_name).to_dict()
+    cpu = None
+    try:
+        import psutil
+
+        cpu = float(psutil.cpu_percent(interval=None))
+    except (ImportError, Exception):  # noqa: BLE001 - no psutil = no CPU reading
+        cpu = None
+    live["cpu_percent"] = cpu
+    if monitor is not None:
+        history = monitor.history()
+        alerts = monitor.breaches()
+    elif getter is not None:
+        try:
+            history = getter("health_history") or []
+        except Exception:  # noqa: BLE001 - injected getter; a failed read is "no history"
+            history = []
+        try:
+            alerts = getter("health_alerts") or []
+        except Exception:  # noqa: BLE001 - see above
+            alerts = []
+    else:
+        history, alerts = [], []
+    integrity = None
+    db_path = None
+    if getter is not None:
+        try:
+            db_path = getter("db_path")
+        except Exception:  # noqa: BLE001 - injected getter; a failed read is "no path"
+            db_path = None
+    if db_path:
+        from .store import check_db_integrity
+
+        integrity = check_db_integrity(str(db_path))
+    return {"live": live, "cpu_percent": cpu, "history": history,
+            "alerts": alerts, "store_integrity": integrity,
+            "db_path": db_path}
 
 
 def diagnostics_payload(getter) -> dict:
@@ -437,7 +516,7 @@ def make_handler(getter, command_handler=None, token=None,
                    allow_unauthenticated: bool = False,
                    ephemeral_tokens: dict | None = None,
                    memory_actions: dict | None = None,
-                   workflow_runner=None):
+                   workflow_runner=None, health_monitor=None):
     """An http.server handler class serving the dashboard page.
 
     ``memory_actions`` (Phase 7, AD.7) is an optional
@@ -525,6 +604,12 @@ def make_handler(getter, command_handler=None, token=None,
                 if not self._authorised():
                     return
                 self._send_json(200, diagnostics_payload(getter))
+                return
+            if self.path == "/health":
+                # PETER 4.1 (P9, item 183): live system-health panel.
+                if not self._authorised():
+                    return
+                self._send_json(200, health_payload(getter, monitor=health_monitor))
                 return
             if self.path == "/workflows":
                 # Phase 7 (3H.60): the workflow editor page (public
@@ -791,7 +876,7 @@ def start_dashboard(getter, port: int = 0, command_handler=None, token=None,
                     tls_keyfile: str | None = None,
                     host: str = "127.0.0.1",
                     memory_actions: dict | None = None,
-                    workflow_runner=None):
+                    workflow_runner=None, health_monitor=None):
     """Start the dashboard server. Returns (server, url).
 
     ``host`` (Phase 7, Tier 4 gap fix) defaults to ``"127.0.0.1"``
@@ -820,7 +905,8 @@ def start_dashboard(getter, port: int = 0, command_handler=None, token=None,
                      allow_unauthenticated=allow_unauthenticated,
                      ephemeral_tokens=ephemeral_tokens,
                      memory_actions=memory_actions,
-                     workflow_runner=workflow_runner),
+                     workflow_runner=workflow_runner,
+                     health_monitor=health_monitor),
     )
     scheme = "http"
     if tls_certfile or tls_keyfile:
@@ -839,7 +925,7 @@ def serve_in_background(getter, port: int = 0, command_handler=None, token=None,
                         tls_keyfile: str | None = None,
                         host: str = "127.0.0.1",
                         memory_actions: dict | None = None,
-                        workflow_runner=None):
+                        workflow_runner=None, health_monitor=None):
     """Start the dashboard in a daemon thread. Returns (server, url)."""
     server, url = start_dashboard(
         getter, port, command_handler, token=token,
@@ -847,7 +933,7 @@ def serve_in_background(getter, port: int = 0, command_handler=None, token=None,
         ephemeral_tokens=ephemeral_tokens,
         tls_certfile=tls_certfile, tls_keyfile=tls_keyfile,
         host=host, memory_actions=memory_actions,
-        workflow_runner=workflow_runner,
+        workflow_runner=workflow_runner, health_monitor=health_monitor,
     )
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()

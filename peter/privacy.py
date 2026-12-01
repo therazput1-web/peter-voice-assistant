@@ -126,3 +126,136 @@ def scan_text_for_secrets(text: str) -> list[str]:
             continue
         findings.append(f"long token-like value ({len(token)} chars)")
     return findings
+
+
+# ----------------------------------------------------------------------
+# Data-retention policy (PETER 4.1 P9 item 182)
+# ----------------------------------------------------------------------
+
+#: Configurable retention policy (the ``"retention"`` key in
+#: ``config.json`` — see ``config.example.json``). ``None`` means
+#: "keep indefinitely" for that store; the per-memory ``expires_at``
+#: TTL column is enforced regardless of this policy. Defaults are
+#: deliberately conservative: nothing is deleted by age unless the
+#: user configures it — except the scheduled purge itself, which
+#: enforces the per-memory TTLs that are already stored.
+DEFAULT_RETENTION_POLICY: dict = {
+    # Per-category memory TTLs, in days: {"general": 30} deletes
+    # general memories older than 30 days.
+    "memories_ttl_days": {},
+    # Global cap: memories older than this many days are purged.
+    "memories_max_age_days": None,
+    # Expenses older than this many days are purged.
+    "expenses_max_age_days": None,
+    # Finished (done/failed) scheduler jobs older than this many days.
+    "jobs_max_age_days": 90,
+    # Audit rows older than this many days. Default None (never):
+    # purging audit rows breaks the hash chain for the rows that
+    # remain (see PeterStore.purge_expired), so it is opt-in only.
+    "audit_log_max_age_days": None,
+    # Purge when Peter exits (False: only the scheduled purge runs).
+    "purge_on_exit": False,
+    # Hours between scheduled purge runs (DurableScheduler job).
+    "purge_interval_hours": 24,
+}
+
+#: Keys the policy accepts, with the type each value must have
+#: (``None`` allowed wherever the default is ``None``).
+_RETENTION_TYPES = {
+    "memories_ttl_days": dict,
+    "memories_max_age_days": int,
+    "expenses_max_age_days": int,
+    "jobs_max_age_days": int,
+    "audit_log_max_age_days": int,
+    "purge_on_exit": bool,
+    "purge_interval_hours": int,
+}
+
+
+def _valid_days(value, default):
+    """A day count: a non-negative int, else the default (None when
+    the default is None — i.e. 'keep indefinitely')."""
+    if value is None and default is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int):
+        return default
+    return value if value >= 0 else default
+
+
+def load_retention_policy(config: dict | None) -> dict:
+    """Merge a ``"retention"`` config dict over the defaults.
+
+    ``config`` is the raw config dict (or just its ``"retention"``
+    value — both shapes are accepted), or None for the defaults.
+    Unknown keys are ignored; a value of the wrong type, a negative
+    day count, or a non-positive purge interval falls back to the
+    default instead of crashing or inventing a policy. Per-category
+    TTLs keep only ``{str: non-negative int}`` entries.
+    """
+    policy = dict(DEFAULT_RETENTION_POLICY)
+    if config is None:
+        return policy
+    raw = config.get("retention", config) if isinstance(config, dict) else {}
+    if not isinstance(raw, dict):
+        return policy
+    for key, kind in _RETENTION_TYPES.items():
+        if key not in raw:
+            continue
+        value = raw[key]
+        if key == "memories_ttl_days":
+            if isinstance(value, dict):
+                policy[key] = {
+                    str(cat): days for cat, days in value.items()
+                    if isinstance(days, int) and not isinstance(days, bool)
+                    and days >= 0
+                }
+        elif kind is bool:
+            if isinstance(value, bool):
+                policy[key] = value
+        elif kind is int:
+            if key == "purge_interval_hours":
+                policy[key] = value if isinstance(value, int) \
+                    and not isinstance(value, bool) and value > 0 \
+                    else DEFAULT_RETENTION_POLICY[key]
+            else:
+                policy[key] = _valid_days(
+                    value, DEFAULT_RETENTION_POLICY[key])
+    return policy
+
+
+def retention_policy_for_profile(profile_dir: str) -> dict:
+    """Retention policy from the profile's ``config.json`` ({} when
+    the file is missing or broken — defaults apply, never a crash)."""
+    path = os.path.join(profile_dir, "config.json")
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError):
+        return dict(DEFAULT_RETENTION_POLICY)
+    return load_retention_policy(data if isinstance(data, dict) else None)
+
+
+def retention_policy_summary(policy: dict | None = None) -> str:
+    """One honest line describing what the policy will delete."""
+    policy = load_retention_policy(policy)
+    parts = []
+    if policy["memories_ttl_days"]:
+        parts.append("per-category TTLs: " + ", ".join(
+            f"{cat} {days}d"
+            for cat, days in sorted(policy["memories_ttl_days"].items())))
+    if policy["memories_max_age_days"] is not None:
+        parts.append(f"memories older than {policy['memories_max_age_days']}d")
+    if policy["expenses_max_age_days"] is not None:
+        parts.append(f"expenses older than {policy['expenses_max_age_days']}d")
+    if policy["jobs_max_age_days"] is not None:
+        parts.append(f"finished jobs older than {policy['jobs_max_age_days']}d")
+    if policy["audit_log_max_age_days"] is not None:
+        parts.append(
+            f"audit rows older than {policy['audit_log_max_age_days']}d "
+            "(breaks the audit hash chain — opt-in only)")
+    if not parts:
+        parts.append("only per-memory expires_at TTLs")
+    parts.append(
+        f"purge every {policy['purge_interval_hours']}h"
+        + (" + on exit" if policy["purge_on_exit"] else ""))
+    return "Retention: " + "; ".join(parts) + "."

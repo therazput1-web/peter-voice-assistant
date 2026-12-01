@@ -52,6 +52,10 @@ Monthly cap + cost:
   month's cost is None with a note saying which providers lack
   rates. Rates come from the provider's documented pricing, set by
   the user (or a later config step) — never guessed here.
+  :meth:`TokenLedger.daily_cost_breakdown` and
+  :meth:`TokenLedger.cost_by_model` aggregate the same recorded
+  rows per day and per (provider, model); both report unpriced
+  tokens as unknown cost, never as $0.
 """
 
 from __future__ import annotations
@@ -367,6 +371,113 @@ class TokenLedger:
         except ValueError:
             return {}
         return rates if isinstance(rates, dict) else {}
+
+    def _cost_for(self, provider: str, prompt_tokens: int,
+                  completion_tokens: int) -> float | None:
+        """Cost in USD for one provider's tokens, or None if unpriced.
+
+        Returns None only when no rate is configured for the
+        provider — a configured rate of 0.0 prices the tokens at
+        $0.00, which is a real (free-tier) price, not "unknown".
+        """
+        rate = self.rates.get(provider)
+        if not isinstance(rate, dict):
+            return None
+        return round(
+            (prompt_tokens / 1000.0) * float(rate.get("prompt_per_1k", 0.0))
+            + (completion_tokens / 1000.0)
+            * float(rate.get("completion_per_1k", 0.0)),
+            4,
+        )
+
+    def daily_cost_breakdown(self, year: int | None = None,
+                             month: int | None = None) -> list[dict]:
+        """Tokens + cost per day for one month (this month by default).
+
+        One row per day that has at least one recorded call:
+        ``date``, ``calls``, ``prompt_tokens``,
+        ``completion_tokens``, ``total_tokens``, ``cost_usd`` (None
+        when that day's tokens are all unpriced — the cost is
+        unknown, not zero), ``unpriced_tokens`` and
+        ``unpriced_providers``. Days with no calls have no row;
+        a day is never invented. Costs come only from rates set
+        with :meth:`set_rates` — no rate is ever invented here.
+        """
+        key = _month_key(year, month)
+        rows = self.conn.execute(
+            "SELECT date(ts) AS day, provider,"
+            " COUNT(*) AS calls,"
+            " COALESCE(SUM(prompt_tokens), 0) AS prompt_tokens,"
+            " COALESCE(SUM(completion_tokens), 0) AS completion_tokens"
+            " FROM token_calls WHERE strftime('%Y-%m', ts) = ?"
+            " GROUP BY day, provider ORDER BY day",
+            (key,),
+        ).fetchall()
+        by_day: dict[str, dict] = {}
+        for row in rows:
+            day = str(row["day"])
+            entry = by_day.setdefault(day, {
+                "date": day, "calls": 0, "prompt_tokens": 0,
+                "completion_tokens": 0, "total_tokens": 0,
+                "cost_usd": None, "unpriced_tokens": 0,
+                "unpriced_providers": [],
+            })
+            prompt = int(row["prompt_tokens"])
+            completion = int(row["completion_tokens"])
+            entry["calls"] += int(row["calls"])
+            entry["prompt_tokens"] += prompt
+            entry["completion_tokens"] += completion
+            entry["total_tokens"] += prompt + completion
+            cost = self._cost_for(str(row["provider"]), prompt, completion)
+            if cost is None:
+                entry["unpriced_tokens"] += prompt + completion
+                entry["unpriced_providers"].append(str(row["provider"]))
+            else:
+                entry["cost_usd"] = round(
+                    (entry["cost_usd"] or 0.0) + cost, 4)
+        for entry in by_day.values():
+            entry["unpriced_providers"] = sorted(set(entry["unpriced_providers"]))
+        return [by_day[day] for day in sorted(by_day)]
+
+    def cost_by_model(self, year: int | None = None,
+                      month: int | None = None) -> list[dict]:
+        """Tokens + cost per (provider, model) for one month.
+
+        Same honesty rules as :meth:`daily_cost_breakdown`: a
+        model whose provider has no configured rate reports
+        ``cost_usd`` None and its tokens under
+        ``unpriced_tokens``. ``model`` is ``"unknown"`` when the
+        provider never reported one. Rows are sorted by total
+        tokens, largest first.
+        """
+        key = _month_key(year, month)
+        rows = self.conn.execute(
+            "SELECT provider, model,"
+            " COUNT(*) AS calls,"
+            " COALESCE(SUM(prompt_tokens), 0) AS prompt_tokens,"
+            " COALESCE(SUM(completion_tokens), 0) AS completion_tokens"
+            " FROM token_calls WHERE strftime('%Y-%m', ts) = ?"
+            " GROUP BY provider, model ORDER BY provider, model",
+            (key,),
+        ).fetchall()
+        out: list[dict] = []
+        for row in rows:
+            prompt = int(row["prompt_tokens"])
+            completion = int(row["completion_tokens"])
+            provider = str(row["provider"])
+            cost = self._cost_for(provider, prompt, completion)
+            out.append({
+                "provider": provider,
+                "model": row["model"] or "unknown",
+                "calls": int(row["calls"]),
+                "prompt_tokens": prompt,
+                "completion_tokens": completion,
+                "total_tokens": prompt + completion,
+                "cost_usd": cost,
+                "unpriced_tokens": 0 if cost is not None else prompt + completion,
+            })
+        out.sort(key=lambda r: (-r["total_tokens"], r["provider"], r["model"]))
+        return out
 
     def monthly_cost(self, year: int | None = None,
                      month: int | None = None) -> dict:

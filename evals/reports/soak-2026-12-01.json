@@ -1,0 +1,40 @@
+{
+  "kind": "peter-soak",
+  "label": "SOAK",
+  "profile": "Alex (fictional soak profile)",
+  "started": "2026-12-01T12:26:41",
+  "ended": "2026-12-01T12:56:44",
+  "duration_requested_s": 1800.0,
+  "duration_actual_s": 1802.4,
+  "is_long_duration_run": false,
+  "turns_run": 60,
+  "turns_failed": 0,
+  "crashes": 0,
+  "crash_log": "/tmp/peter-soak-qbzmyrtj/crashes.jsonl",
+  "stop_reason": "duration",
+  "interval_s": 30.0,
+  "samples_file": "evals/reports/soak-2026-12-01.samples.jsonl",
+  "samples": {
+    "samples": 60,
+    "rss_mb": {
+      "peak": 32.36,
+      "mean": 26.41
+    },
+    "cpu_percent": {
+      "peak": 23.3,
+      "mean": 0.39
+    },
+    "turn_latency_ms": {
+      "mean": 27.19,
+      "p95": 58.8,
+      "peak": 640.2
+    }
+  },
+  "battery": {
+    "available": false,
+    "before_percent": null,
+    "after_percent": null,
+    "drain_percent": null,
+    "note": "no battery sensor on this machine"
+  }
+}

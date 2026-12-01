@@ -532,6 +532,106 @@ class PeterStore:
         return {"busy": row[0], "log_frames": row[1],
                 "checkpointed_frames": row[2]}
 
+    # -- retention enforcement (PETER 4.1 P9 item 182) ---------------
+    def purge_expired(self, now: str | None = None,
+                      policy: dict | None = None) -> dict:
+        """Delete expired / over-age rows per the retention policy.
+
+        ``policy`` is a :func:`peter.privacy.load_retention_policy`
+        dict (``None`` = defaults: only ``expires_at`` is enforced).
+        ``now`` is ``"YYYY-MM-DD HH:MM:SS"`` (default: now). Returns
+        ``{"memories", "expenses", "jobs", "audit_log", "total"}``
+        counts of rows actually deleted.
+
+        What is enforced:
+
+        - memories whose ``expires_at`` is before ``now`` (the
+          per-memory TTL column) — always, even with a default
+          policy. Live and undated memories are never touched.
+        - memories older than the per-category TTL
+          (``memories_ttl_days``) or the global
+          ``memories_max_age_days`` (``created_at`` before the
+          cutoff) — only when the policy sets them.
+        - expenses older than ``expenses_max_age_days`` and
+          finished (``done``/``failed``) scheduler jobs older than
+          ``jobs_max_age_days`` — only when the policy sets them.
+          Pending jobs are never purged: they are scheduled work,
+          not expired data.
+        - audit rows older than ``audit_log_max_age_days`` — only
+          when explicitly set (default: never). NOTE: purging audit
+          rows breaks the hash chain for the rows that remain (the
+          first surviving row links to a deleted row), so
+          ``verify_audit_chain`` will report it afterwards; that
+          is the honest consequence of deleting audited history,
+          and the reason the default is to keep the audit log.
+        """
+        import datetime as _dt
+
+        from .privacy import load_retention_policy
+
+        policy = load_retention_policy(policy)
+        now_s = now or _now()
+
+        def _parse(ts: str | None):
+            if not ts:
+                return None
+            for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d"):
+                try:
+                    return _dt.datetime.strptime(ts, fmt)
+                except (TypeError, ValueError):
+                    continue
+            return None
+
+        now_dt = _parse(now_s) or _dt.datetime.now()
+        counts = {"memories": 0, "expenses": 0, "jobs": 0, "audit_log": 0}
+
+        # Memories: expired TTLs first (string compare is safe for
+        # the ISO formats this column holds), then age cutoffs.
+        cur = self.conn.execute(
+            "DELETE FROM memories WHERE expires_at IS NOT NULL "
+            "AND expires_at != '' AND expires_at < ?", (now_s,))
+        counts["memories"] += cur.rowcount
+        ttl_days = policy.get("memories_ttl_days") or {}
+        for category, days in ttl_days.items():
+            cutoff = (now_dt - _dt.timedelta(days=days)).strftime(
+                "%Y-%m-%d %H:%M:%S")
+            cur = self.conn.execute(
+                "DELETE FROM memories WHERE category = ? "
+                "AND created_at < ?", (category, cutoff))
+            counts["memories"] += cur.rowcount
+        max_age = policy.get("memories_max_age_days")
+        if max_age is not None:
+            cutoff = (now_dt - _dt.timedelta(days=max_age)).strftime(
+                "%Y-%m-%d %H:%M:%S")
+            cur = self.conn.execute(
+                "DELETE FROM memories WHERE created_at < ?", (cutoff,))
+            counts["memories"] += cur.rowcount
+        max_age = policy.get("expenses_max_age_days")
+        if max_age is not None:
+            cutoff = (now_dt - _dt.timedelta(days=max_age)).strftime(
+                "%Y-%m-%d %H:%M:%S")
+            cur = self.conn.execute(
+                "DELETE FROM expenses WHERE created_at < ?", (cutoff,))
+            counts["expenses"] += cur.rowcount
+        max_age = policy.get("jobs_max_age_days")
+        if max_age is not None:
+            cutoff = (now_dt - _dt.timedelta(days=max_age)).strftime(
+                "%Y-%m-%d %H:%M:%S")
+            cur = self.conn.execute(
+                "DELETE FROM jobs WHERE status IN ('done', 'failed') "
+                "AND last_run IS NOT NULL AND last_run < ?", (cutoff,))
+            counts["jobs"] += cur.rowcount
+        max_age = policy.get("audit_log_max_age_days")
+        if max_age is not None:
+            cutoff = (now_dt - _dt.timedelta(days=max_age)).strftime(
+                "%Y-%m-%d %H:%M:%S")
+            cur = self.conn.execute(
+                "DELETE FROM audit_log WHERE ts < ?", (cutoff,))
+            counts["audit_log"] += cur.rowcount
+        self.conn.commit()
+        counts["total"] = sum(counts.values())
+        return counts
+
     # -- meta ------------------------------------------------------
     def meta_get(self, key: str) -> str | None:
         row = self.conn.execute(

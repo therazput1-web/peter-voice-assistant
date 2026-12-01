@@ -180,20 +180,185 @@ def data_inventory(project_root: str) -> list[dict]:
     return out
 
 
-def wipe_data(project_root: str) -> list[str]:
-    """Delete the local data files in :data:`WIPE_FILES`.
+#: Files inside the profile directory that a wipe deliberately
+#: KEEPS: documents the user wrote himself (his own notes, classes
+#: he typed in) — the wipe deletes what Peter *learned or recorded
+#: about him*, not his own documents. Same rule as the project-root
+#: wipe below (``notes.txt`` / ``timetable.json`` are not in
+#: :data:`WIPE_FILES` for the same reason).
+WIPE_KEEP_FILES = frozenset({"notes.txt", "timetable.json"})
+
+
+def _is_within(path: str, root: str) -> bool:
+    """True when ``path`` resolves inside ``root`` (no ``..`` escape,
+    no symlink escape — ``realpath`` resolves both)."""
+    try:
+        real_path = os.path.realpath(path)
+        real_root = os.path.realpath(root)
+    except OSError:
+        return False
+    return real_path == real_root or real_path.startswith(real_root + os.sep)
+
+
+def _safe_profile_dir(profile_dir: str | None) -> str:
+    """Resolve the profile dir a wipe may touch, with hard guards.
+
+    Refuses (ValueError) a profile dir that is the filesystem root
+    or the user's home directory — deleting "everything under the
+    profile dir" there would destroy the machine, not the profile.
+    A missing/empty value resolves to the standard profile dir.
+    """
+    from .knowledge import profile_dir as _default_profile_dir
+
+    resolved = os.path.expanduser(profile_dir) if profile_dir else _default_profile_dir()
+    real = os.path.realpath(resolved)
+    home = os.path.realpath(os.path.expanduser("~"))
+    if real in (os.sep, home):
+        raise ValueError(
+            f"refusing to wipe profile dir {resolved!r}: it is the "
+            "filesystem root or the home directory")
+    return resolved
+
+
+def _default_backup_root_for(profile_dir: str) -> str:
+    """Backup root for a wipe: ``<parent of profile dir>/backups``.
+
+    In production the profile dir is ``~/.peter/profile``, so this
+    is the standard ``~/.peter/backups``; in tests (``PETER_PROFILE_DIR``
+    pointed at a temp dir) it stays inside the temp tree, never the
+    real home. Backups live OUTSIDE the profile dir, so a wipe can
+    never delete them.
+    """
+    from .backup import default_backup_root
+
+    if os.environ.get("PETER_PROFILE_DIR"):
+        return os.path.join(os.path.dirname(os.path.realpath(profile_dir)),
+                            "backups")
+    return default_backup_root()
+
+
+def wipe_data_detailed(project_root: str, profile_dir: str | None = None,
+                       *, backup: bool = True,
+                       backup_root: str | None = None) -> dict:
+    """Delete everything Peter knows about the user (item 189).
+
+    Deletes, in order:
+
+    1. A backup is taken first (unless ``backup`` is False): the
+       store + profile files are snapshotted into ``backup_root``
+       (default: the sibling ``backups`` dir — OUTSIDE the profile
+       dir, so the wipe can never destroy it). A backup that cannot
+       be taken (no database yet) is recorded, not fatal.
+    2. The authoritative store: ``peter.db`` + its ``-wal`` / ``-shm``
+       sidecars, resolved from the profile dir.
+    3. Every other regular file directly under the profile dir
+       (``knowledge.json``, ``config.json``, ``my_info_private.json``,
+       any other ``*.db`` store, …) — except ``notes.txt`` and
+       ``timetable.json``, documents the user wrote himself.
+    4. The legacy JSON files in :data:`WIPE_FILES` under
+       ``project_root`` (the old wipe's scope, unchanged).
+
+    Returns ``{"deleted": [names], "backup_path": str | None,
+    "backup_error": str | None, "skipped": [names]}``. ``deleted``
+    names are basenames for profile files and the legacy names for
+    project files. Nothing outside ``project_root`` / the profile
+    dir is ever removed: every candidate is checked with
+    :func:`_is_within` (which resolves symlinks), and anything
+    outside is listed in ``skipped``, never deleted. Code, config
+    examples and the repo itself are never touched.
+
+    NOTE: a wipe deletes files on disk. An Assistant process holding
+    an open store connection still sees its in-memory data until it
+    restarts; restart Peter after a wipe for the empty store to take
+    effect in-session.
+    """
+    from .knowledge import profile_dir as _default_profile_dir
+
+    profile = _safe_profile_dir(profile_dir or _default_profile_dir())
+    deleted: list[str] = []
+    skipped: list[str] = []
+    backup_path: str | None = None
+    backup_error: str | None = None
+
+    # 1. Backup before wiping (best-effort, never fatal).
+    if backup:
+        root = backup_root or _default_backup_root_for(profile)
+        db_path = os.path.join(profile, "peter.db")
+        if os.path.isfile(db_path):
+            try:
+                from .backup import create_backup
+
+                result = create_backup(db_path, root, profile_dir=profile)
+                backup_path = result["path"]
+            except (OSError, ValueError) as exc:
+                backup_error = str(exc)
+
+    def _remove(path: str, scope: str, label: str) -> None:
+        """Remove ``path`` when it is a regular file inside ``scope``."""
+        if not os.path.lexists(path):
+            return
+        if not _is_within(path, scope):
+            skipped.append(label)
+            return
+        # Never follow a symlink out of the scope: remove the link
+        # itself only when it points inside; an outside target is
+        # skipped (the link stays, the outside file is untouched).
+        if os.path.islink(path) and not _is_within(
+                os.path.realpath(path), scope):
+            skipped.append(label)
+            return
+        try:
+            if os.path.isfile(path) and not os.path.isdir(path):
+                os.remove(path)
+                deleted.append(label)
+        except OSError:
+            skipped.append(label)
+
+    # 2 + 3. The store and every store/file under the profile dir.
+    if os.path.isdir(profile):
+        try:
+            entries = sorted(os.listdir(profile))
+        except OSError:
+            entries = []
+        for name in entries:
+            if name in WIPE_KEEP_FILES:
+                continue
+            path = os.path.join(profile, name)
+            if os.path.isdir(path) and not os.path.islink(path):
+                # Subdirectories (e.g. a backups dir) are never
+                # recursed into — a wipe removes files, not trees.
+                skipped.append(name)
+                continue
+            _remove(path, profile, name)
+
+    # 4. Legacy JSON files under the project root (old scope).
+    for name in WIPE_FILES:
+        _remove(os.path.join(project_root, name), project_root, name)
+
+    return {"deleted": deleted, "backup_path": backup_path,
+            "backup_error": backup_error, "skipped": skipped}
+
+
+def wipe_data(project_root: str, profile_dir: str | None = None, *,
+              backup: bool = True,
+              backup_root: str | None = None) -> list[str]:
+    """Delete the local data files in :data:`WIPE_FILES` — plus the
+    authoritative store (item 189).
+
+    The old wipe only removed legacy JSON files under ``project_root``
+    and left ``peter.db`` (the authoritative SQLite store) untouched,
+    so a user who wiped could believe their data was gone when the
+    real copy survived. This now deletes ``peter.db`` + its ``-wal`` /
+    ``-shm`` sidecars and every store under the profile dir as well
+    (see :func:`wipe_data_detailed` for the full contract, including
+    the backup-before-wipe and the path-containment guards).
 
     Returns the names that were actually deleted. Never deletes code
-    (only the listed data files, only inside ``project_root``).
-    ``notes.txt`` and ``timetable.json`` survive: they are documents
-    the user wrote himself, not things Peter learned about him.
+    (only data files, only inside ``project_root`` / the profile
+    dir). ``notes.txt`` and ``timetable.json`` survive: they are
+    documents the user wrote himself, not things Peter learned
+    about him.
     """
-    deleted = []
-    for name in WIPE_FILES:
-        path = os.path.join(project_root, name)
-        try:
-            os.remove(path)
-            deleted.append(name)
-        except OSError:
-            continue
-    return deleted
+    return wipe_data_detailed(project_root, profile_dir,
+                              backup=backup,
+                              backup_root=backup_root)["deleted"]

@@ -282,3 +282,134 @@ def collect_health(device_name: str, path: str | None = None) -> DeviceHealthRep
         memory=memory,
         unavailable_reasons=reasons,
     )
+
+
+# ---------------------------------------------------------------------------
+# Continuous health monitoring (PETER 4.1, item 181)
+#
+# collect_health() is one shot. HealthMonitor samples it on an
+# interval, keeps a BOUNDED history (in memory + optionally a JSON
+# store file, mode 0600), and flags threshold breaches. Alerts go to
+# an ``on_alert`` callback and the ``alerts`` list (and the log) —
+# never a fake notification: there is no notification channel here.
+# CPU is sampled with psutil when installed (interval=None, so the
+# first call may read 0.0 — reported as-is, never smoothed over).
+# ---------------------------------------------------------------------------
+
+DEFAULT_THRESHOLDS = {
+    # Alert when the battery falls to/below this percent (not charging).
+    "battery_percent_min": 20,
+    # Alert when free disk falls below this many bytes (default 1 GB).
+    "storage_free_min_bytes": 1 * 1024 ** 3,
+    # Alert when available RAM falls below this many bytes (default 512 MB).
+    "memory_available_min_bytes": 512 * 1024 ** 2,
+}
+
+
+class HealthMonitor:
+    """Sample device health repeatedly; keep history; flag breaches."""
+
+    def __init__(self, device_name: str = "laptop", *,
+                 interval_s: float = 60.0, max_samples: int = 120,
+                 thresholds: dict | None = None,
+                 store_path: str | None = None,
+                 on_alert=None, collector=None, path: str | None = None):
+        self.device_name = device_name
+        self.interval_s = interval_s
+        self.max_samples = max_samples
+        self.thresholds = {**DEFAULT_THRESHOLDS, **(thresholds or {})}
+        self.store_path = store_path
+        self.on_alert = on_alert
+        # collector: () -> DeviceHealthReport, injectable for tests.
+        self.collector = collector or (lambda: collect_health(device_name, path))
+        self._history: list[dict] = []
+        self.alerts: list[dict] = []
+        if store_path:
+            self._load_store()
+
+    # -- persistence ------------------------------------------------------
+    def _load_store(self) -> None:
+        try:
+            with open(self.store_path, encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, list):
+                self._history = data[-self.max_samples:]
+        except (OSError, ValueError):
+            self._history = []
+
+    def _save_store(self) -> None:
+        if not self.store_path:
+            return
+        try:
+            tmp = self.store_path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(self._history, f)
+            os.replace(tmp, self.store_path)
+            try:
+                os.chmod(self.store_path, 0o600)
+            except OSError:
+                pass
+        except OSError:
+            pass  # history still lives in memory; a failed write is not fatal
+
+    # -- sampling ---------------------------------------------------------
+    def _cpu_percent(self):
+        try:
+            import psutil
+
+            return float(psutil.cpu_percent(interval=None))
+        except (ImportError, Exception):  # noqa: BLE001 - no psutil = no CPU reading
+            return None
+
+    def _check_thresholds(self, report: DeviceHealthReport) -> list[dict]:
+        found = []
+        batt = report.battery
+        if (batt.available and batt.percent is not None
+                and not batt.charging
+                and batt.percent <= self.thresholds["battery_percent_min"]):
+            found.append({"metric": "battery_percent", "value": batt.percent,
+                          "threshold": self.thresholds["battery_percent_min"],
+                          "message": f"battery low: {batt.percent}% (not charging)"})
+        store = report.storage
+        if (store.available
+                and store.free_bytes < self.thresholds["storage_free_min_bytes"]):
+            found.append({"metric": "storage_free_bytes", "value": store.free_bytes,
+                          "threshold": self.thresholds["storage_free_min_bytes"],
+                          "message": f"disk free {store.free_bytes} bytes is below threshold"})
+        mem = report.memory
+        if (mem.available and mem.available_bytes is not None
+                and mem.available_bytes < self.thresholds["memory_available_min_bytes"]):
+            found.append({"metric": "memory_available_bytes", "value": mem.available_bytes,
+                          "threshold": self.thresholds["memory_available_min_bytes"],
+                          "message": f"available RAM {mem.available_bytes} bytes is below threshold"})
+        return found
+
+    def sample(self) -> dict:
+        """Take one sample: collect, record, check thresholds, alert."""
+        report = self.collector()
+        entry = {"collected_at": report.collected_at,
+                 "cpu_percent": self._cpu_percent(),
+                 "report": report.to_dict()}
+        self._history.append(entry)
+        self._history = self._history[-self.max_samples:]
+        self._save_store()
+        for alert in self._check_thresholds(report):
+            alert = {"collected_at": report.collected_at, **alert}
+            self.alerts.append(alert)
+            if self.on_alert is not None:
+                self.on_alert(alert)
+        entry["alerts"] = [a["metric"] for a in self._check_thresholds(report)]
+        return entry
+
+    def history(self, limit: int | None = None) -> list[dict]:
+        """Recorded samples, oldest first (bounded to max_samples)."""
+        if limit is None:
+            return list(self._history)
+        return list(self._history[-limit:])
+
+    def latest(self) -> dict | None:
+        return self._history[-1] if self._history else None
+
+    def breaches(self) -> list[dict]:
+        """All threshold alerts raised so far."""
+        return list(self.alerts)

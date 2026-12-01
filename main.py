@@ -152,7 +152,7 @@ def build_parser() -> argparse.ArgumentParser:
                  "pairing", "phone", "sms-autopilot", "plan", "goals",
                  "reminders", "proactive", "report", "plugin", "workflow",
                  "agent-custom", "model", "voice-profile", "analytics",
-                 "collaborate", "beta", "failures", "backup",
+                 "collaborate", "beta", "failures", "backup", "update",
                  "run-supervised", "failure-report"],
     )
     # Free text on purpose: the same slot carries the sub-action for
@@ -593,14 +593,54 @@ def run_phase8(command: str, args) -> int:
         return 2
     if command == "backup":
         # `backup create [dest]` | `backup list [dest]` |
-        # `backup restore <dir> confirm`
+        # `backup restore <dir> confirm` |
+        # `backup schedule [dest] [hours]` | `backup run-due [dest]`
+        # (PETER 4.1 P9 item 175: scheduled backups).
         from peter.backup import (create_backup, default_backup_root,
                                   list_backups, restore_backup,
-                                  verify_backup)
+                                  schedule_backup_job, verify_backup)
         from peter.knowledge import profile_dir as _profile_dir
 
         action = args.sync_action
         dest_root = args.sync_file or default_backup_root()
+        if action == "schedule":
+            try:
+                interval = float(args.sync_extra or 24)
+            except ValueError:
+                print("Backup interval must be a number of hours, e.g.: "
+                      "python main.py backup schedule [dest] 24")
+                return 2
+            if interval <= 0:
+                print("Backup interval must be positive (hours).")
+                return 2
+            store = PeterStore()
+            try:
+                job = schedule_backup_job(
+                    store, interval_hours=interval, backup_root=dest_root)
+            finally:
+                store.close()
+            print(f"Backup scheduled every {interval:g}h into {dest_root} "
+                  f"(first run due now, job #{job['job_id']}).")
+            return 0
+        if action == "run-due":
+            from peter.reliability import run_due_maintenance_jobs
+
+            store = PeterStore()
+            try:
+                ran = run_due_maintenance_jobs(store, backup_root=dest_root)
+            finally:
+                store.close()
+            if not ran:
+                print("No maintenance jobs due.")
+                return 0
+            for row in ran:
+                if row["outcome"] == "done" and row["name"] == "backup":
+                    print(f"Backup created: {row['backup']['path']}")
+                elif row["outcome"] == "done":
+                    print(f"{row['name']}: done.")
+                else:
+                    print(f"{row['name']}: FAILED — {row.get('error')}")
+            return 0 if all(r["outcome"] == "done" for r in ran) else 1
         if action in (None, "list"):
             backups = list_backups(dest_root)
             if not backups:
@@ -650,8 +690,21 @@ def run_phase8(command: str, args) -> int:
                   "Backup FAILED verification: " + "; ".join(check["problems"]))
             return 0 if check["ok"] else 1
         print("Usage: python main.py backup create [dest] | backup list [dest] | "
-              "backup verify <dir> | backup restore <dir> confirm")
+              "backup verify <dir> | backup restore <dir> confirm | "
+              "backup schedule [dest] [hours] | backup run-due [dest]")
         return 2
+    if command == "update":
+        # PETER 4.1 P9 (item 188): update check + snapshot/rollback.
+        # `python main.py update` (check only) |
+        # `update snapshot` | `update list` | `update verify <name>` |
+        # `update rollback [name] confirm`
+        # The update module owns its own CLI; the free-text slots
+        # carry its sub-action and arguments.
+        from peter.update import main as _update_main
+
+        rest = [a for a in (args.sync_action, args.sync_file, args.sync_extra)
+                if a]
+        return _update_main(rest)
     if command == "run-supervised":
         # `run-supervised [crashes]` — supervise the assistant loop
         # (default) or a main.py subcommand; `crashes` prints the log.
@@ -744,10 +797,51 @@ def run_sync(action: str, sync_file: str | None) -> int:
 
 
 def run_db(action: str) -> int:
-    """`peter db migrate|status` — the single SQLite store (F1.8)."""
+    """`peter db migrate|status` — the single SQLite store (F1.8).
+
+    PETER 4.1 P9 (items 174/182): ``db check`` runs the integrity
+    check (diagnostic only — it never recovers; restart Peter for
+    the startup recovery) and ``db purge`` enforces the retention
+    policy now.
+    """
     from peter.knowledge import profile_dir
     from peter.store import PeterStore, default_db_path, migrate_from_json
 
+    if action == "check":
+        # Diagnostic only: open the store (raising on a corrupt DB
+        # counts as a failed check), checkpoint, then check.
+        db_path = default_db_path()
+        if not os.path.exists(db_path):
+            print(f"No database yet at {db_path} — nothing to check.")
+            return 0
+        store = None
+        try:
+            store = PeterStore()
+            try:
+                store.checkpoint("TRUNCATE")
+            except Exception:
+                pass
+            report = store.integrity_check()
+        except Exception as exc:  # noqa: BLE001 - a corrupt DB fails open in many ways
+            print(f"Database check FAILED: {db_path} could not be opened ({exc}).")
+            print("Restart Peter: the startup check recovers a corrupt "
+                  "database from the latest verified backup.")
+            return 1
+        finally:
+            if store is not None:
+                try:
+                    store.close()
+                except Exception:
+                    pass
+        if report["ok"]:
+            print(f"Database OK: {db_path} (integrity_check: ok).")
+            return 0
+        print(f"Database check FAILED: {db_path}")
+        for error in report["errors"]:
+            print(f"  - {error}")
+        print("Restart Peter: the startup check recovers a corrupt "
+              "database from the latest verified backup.")
+        return 1
     store = PeterStore()
     if action == "status":
         print(f"peter.db: {default_db_path()}")
@@ -756,6 +850,16 @@ def run_db(action: str) -> int:
             count = store.conn.execute(
                 f"SELECT COUNT(*) FROM {table}").fetchone()[0]
             print(f"  {table}: {count}")
+        return 0
+    if action == "purge":
+        from peter.privacy import retention_policy_for_profile
+
+        policy = retention_policy_for_profile(profile_dir())
+        report = store.purge_expired(policy=policy)
+        print(f"Purged expired data: {report['total']} rows "
+              f"(memories {report['memories']}, "
+              f"expenses {report['expenses']}, jobs {report['jobs']}, "
+              f"audit_log {report['audit_log']}).")
         return 0
     result = migrate_from_json(store, PROJECT_ROOT, profile_dir())
     for filename, rows in sorted(result["imported"].items()):
@@ -1193,8 +1297,8 @@ def main(argv=None) -> int:
             print("Emergency stop wasn't on.")
         return 0
     if args.command == "db":
-        if args.sync_action not in ("migrate", "status"):
-            print("Usage: python main.py db migrate | db status")
+        if args.sync_action not in ("migrate", "status", "check", "purge"):
+            print("Usage: python main.py db migrate | db status | db check | db purge")
             return 2
         return run_db(args.sync_action)
     if args.command == "memory":
@@ -1482,10 +1586,12 @@ def main(argv=None) -> int:
         # Phase 7: plugin ecosystem, workflows, custom agents, model
         # selector, voice profiles, analytics, multi-agent collaboration.
         return run_phase7(args.command, args)
-    if args.command in ("beta", "failures", "backup", "run-supervised",
+    if args.command in ("beta", "failures", "backup", "update",
+                        "run-supervised",
                         "failure-report"):
         # Phase 8: beta feedback, failure tracker, backup/recovery,
         # crash-recovery supervisor, Android failure report.
+        # PETER 4.1 P9 (item 188): update check + snapshot/rollback.
         return run_phase8(args.command, args)
     if args.profile:
         # Named profile for this run: point the profile loader at it.
@@ -1555,6 +1661,27 @@ def main(argv=None) -> int:
         config.llm_enabled = False
     if args.battery_saver:
         config.battery_saver = True
+    # PETER 4.1 P9 (items 173/174/175/182): startup integrity check
+    # (recovers a corrupt database from the latest verified backup),
+    # recurring backup / integrity-check / retention-purge jobs, and
+    # any maintenance jobs already due. Best-effort by design: a
+    # maintenance failure must never stop Peter starting.
+    try:
+        from peter.reliability import run_startup_checks
+
+        _startup = run_startup_checks()
+        if _startup.get("db_status") in ("recovered", "failed"):
+            _notes = "; ".join(
+                ((_startup.get("recovery") or {}).get("notes") or []))
+            print(f"Database startup check: {_startup['db_status']} — {_notes}")
+        for _job in _startup.get("ran") or []:
+            if _job.get("outcome") == "done" and _job.get("name") == "backup":
+                print(f"Scheduled backup created: {_job['backup']['path']}")
+            elif _job.get("outcome") == "failed":
+                print(f"Scheduled job {_job.get('name')} failed: "
+                      f"{_job.get('error')}")
+    except Exception:
+        pass
     assistant = Assistant(config, PROJECT_ROOT, text_mode=args.text)
     assistant.wake_word = args.wake_word
     _attach_phone_link(assistant)

@@ -317,3 +317,405 @@ def run_supervised(command: list[str], *, max_restarts: int = DEFAULT_MAX_RESTAR
         delay = backoff_delay(restarts, base=backoff_base, maximum=backoff_max)
         sleep(delay)
         restarts += 1
+
+
+# ----------------------------------------------------------------------
+# Database integrity checks + corruption recovery (PETER 4.1 P9
+# items 173, 174, 175). Wiring: a startup check (called from
+# ``main.py`` before the Assistant starts), a ``db check`` CLI
+# command, and DurableScheduler jobs ("db-integrity-check",
+# "backup", "retention-purge") executed by
+# :func:`run_due_maintenance_jobs` on startup.
+# ----------------------------------------------------------------------
+
+#: DurableScheduler job name for the recurring integrity check.
+INTEGRITY_JOB_NAME = "db-integrity-check"
+#: DurableScheduler job name for the recurring retention purge.
+RETENTION_JOB_NAME = "retention-purge"
+#: Default hours between scheduled integrity checks.
+DEFAULT_INTEGRITY_INTERVAL_HOURS = 24
+
+
+def _now_s(now: str | None = None) -> str:
+    return now or time.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _add_hours(now_s: str, hours: float) -> str:
+    import datetime as _dt
+
+    now_dt = _dt.datetime.strptime(now_s, "%Y-%m-%d %H:%M:%S")
+    return (now_dt + _dt.timedelta(hours=hours)).strftime(
+        "%Y-%m-%d %H:%M:%S")
+
+
+def _pending_job(store, name: str) -> dict | None:
+    """The pending DurableScheduler job called ``name``, if any."""
+    for job in store.due_jobs("9999-12-31 23:59:59"):
+        if job["name"] == name and job["status"] == "pending":
+            return job
+    return None
+
+
+def _schedule_recurring(store, name: str, kind: str,
+                        interval_hours: float, now_s: str,
+                        payload: dict | None = None) -> dict:
+    """Register a recurring maintenance job, idempotently.
+
+    First run is due immediately (``run_at`` = ``now_s``); later
+    runs are scheduled by :func:`run_due_maintenance_jobs` after
+    each successful run. A second call returns the pending job
+    instead of stacking a duplicate.
+    """
+    from .scheduler import DurableScheduler
+
+    existing = _pending_job(store, name)
+    if existing is not None:
+        return {"job_id": existing["id"], "name": name,
+                "run_at": existing["run_at"],
+                "interval_hours": interval_hours}
+    body = {"kind": kind, "interval_hours": interval_hours}
+    body.update(payload or {})
+    job_id = DurableScheduler(store).schedule(name, now_s, body)
+    return {"job_id": job_id, "name": name, "run_at": now_s,
+            "interval_hours": interval_hours}
+
+
+def schedule_integrity_check(store, interval_hours: float = DEFAULT_INTEGRITY_INTERVAL_HOURS,
+                             now: str | None = None) -> dict:
+    """Register the recurring DB integrity check (item 174).
+
+    Returns ``{"job_id", "name", "run_at", "interval_hours"}``.
+    """
+    return _schedule_recurring(store, INTEGRITY_JOB_NAME,
+                               "db-integrity-check", interval_hours,
+                               _now_s(now))
+
+
+def schedule_retention_purge(store, policy: dict | None = None,
+                             now: str | None = None) -> dict:
+    """Register the recurring retention purge (item 182).
+
+    The interval comes from the policy (``purge_interval_hours``,
+    default 24h); the policy itself is stored on the job payload so
+    the runner enforces exactly what was configured.
+    """
+    from .privacy import load_retention_policy
+
+    policy = load_retention_policy(policy)
+    return _schedule_recurring(
+        store, RETENTION_JOB_NAME, "retention-purge",
+        policy["purge_interval_hours"], _now_s(now),
+        {"policy": policy})
+
+
+def _append_recovery_log(profile_dir: str | None, line: str) -> None:
+    """Append one timestamped line to ``<profile>/recovery.log``.
+
+    Best-effort: a log that cannot be written must never break the
+    recovery itself. The log is the permanent record of exactly
+    what a recovery did (restore vs rebuild, which backup, what
+    was quarantined).
+    """
+    if not profile_dir:
+        return
+    try:
+        os.makedirs(profile_dir, exist_ok=True)
+        path = os.path.join(profile_dir, "recovery.log")
+        with open(path, "a", encoding="utf-8") as handle:
+            handle.write(
+                f"{time.strftime('%Y-%m-%dT%H:%M:%S')} {line}\n")
+    except OSError:
+        pass
+
+
+def recover_corrupt_store(db_path: str, backup_root: str | None = None,
+                          profile_dir: str | None = None) -> dict:
+    """Recover a corrupt database file (item 173).
+
+    ``db_path`` is the corrupt file — callers pass a corrupted COPY
+    in tests, never the live DB, unless the live DB is genuinely
+    corrupt (startup recovery). Steps:
+
+    1. The corrupt file is quarantined (renamed to
+       ``peter.db.corrupt-<stamp>`` next to it) — never deleted
+       outright, so the damage stays inspectable.
+    2. The latest VERIFIED backup under ``backup_root`` is restored
+       (``verify_backup`` must pass; a tampered backup is skipped
+       and recorded, never restored).
+    3. With no verified backup, an empty store is rebuilt from the
+       schema (``PeterStore`` creates it) — Peter starts again
+       instead of crashing on a corrupt DB.
+
+    The restored/rebuilt store is integrity-checked before this
+    returns. Returns ``{"action", "ok", "backup", "quarantined",
+    "skipped_backups", "notes", "integrity"}`` where ``action`` is
+    ``"restored_from_backup"`` or ``"rebuilt_empty"``. Never raises
+    for a missing/corrupt input: failures are reported in the dict.
+    """
+    from .backup import (default_backup_root, list_backups,
+                         restore_backup)
+    from .store import PeterStore
+
+    root = backup_root or default_backup_root()
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    quarantined = f"{db_path}.corrupt-{stamp}"
+    notes: list[str] = []
+    skipped: list[str] = []
+    action = "rebuilt_empty"
+    backup_used: str | None = None
+
+    # 1. Quarantine the corrupt file (and its stale WAL sidecars,
+    # which belong to the corrupt generation, not the restored one).
+    try:
+        if os.path.exists(db_path):
+            os.rename(db_path, quarantined)
+            notes.append(f"quarantined corrupt database to {quarantined}")
+        for suffix in ("-wal", "-shm"):
+            sidecar = db_path + suffix
+            if os.path.exists(sidecar):
+                os.remove(sidecar)
+    except OSError as exc:
+        return {"action": "failed", "ok": False, "backup": None,
+                "quarantined": None, "skipped_backups": skipped,
+                "notes": [f"could not quarantine corrupt database: {exc}"],
+                "integrity": {"ok": False, "result": "quarantine failed",
+                              "errors": [str(exc)]}}
+
+    # 2. Restore the latest verified backup, if one exists.
+    for candidate in list_backups(root):
+        if not candidate["ok"]:
+            skipped.append(candidate["path"])
+            notes.append(
+                f"skipped backup {candidate['path']}: failed verification "
+                f"({'; '.join(candidate['problems'])})")
+            continue
+        try:
+            restore_backup(candidate["path"], db_path,
+                           profile_dir=profile_dir)
+            backup_used = candidate["path"]
+            action = "restored_from_backup"
+            notes.append(f"restored from verified backup {backup_used}")
+            break
+        except (OSError, ValueError) as exc:
+            skipped.append(candidate["path"])
+            notes.append(
+                f"skipped backup {candidate['path']}: restore failed ({exc})")
+    if backup_used is None:
+        notes.append("no verified backup available; rebuilding an empty store")
+
+    # 3. Rebuild when nothing was restored, then verify.
+    store = None
+    try:
+        store = PeterStore(db_path)
+        integrity = store.integrity_check()
+    except Exception as exc:  # noqa: BLE001 - a corrupt DB can fail in many ways; report, don't crash
+        integrity = {"ok": False, "result": "unreadable",
+                     "errors": [str(exc)]}
+    finally:
+        if store is not None:
+            try:
+                store.close()
+            except Exception:
+                pass
+    ok = bool(integrity.get("ok"))
+    if not ok:
+        action = "failed"
+        notes.append(
+            f"recovered store failed its integrity check: "
+            f"{integrity.get('result')}")
+    report = {"action": action, "ok": ok, "backup": backup_used,
+              "quarantined": quarantined if os.path.exists(quarantined) else None,
+              "skipped_backups": skipped, "notes": notes,
+              "integrity": integrity}
+    _append_recovery_log(
+        profile_dir,
+        f"recover {db_path}: action={action} ok={ok} "
+        f"backup={backup_used or '-'} quarantined={report['quarantined'] or '-'} "
+        f"notes={'; '.join(notes)}")
+    return report
+
+
+def check_store_on_startup(db_path: str | None = None,
+                           backup_root: str | None = None,
+                           profile_dir: str | None = None) -> dict:
+    """Startup integrity check (item 174) with corruption recovery
+    (item 173). Returns ``{"status", "db_path", "integrity",
+    "recovery"}`` where ``status`` is:
+
+    - ``"ok"`` — the store opened and ``integrity_check`` passed.
+    - ``"no_database"`` — no ``peter.db`` exists yet (a fresh
+      install; the store is created on first use).
+    - ``"recovered"`` — corruption was found and
+      :func:`recover_corrupt_store` restored or rebuilt the store.
+    - ``"failed"`` — corruption was found but recovery failed;
+      ``recovery`` / ``integrity`` say why. Never raises: startup
+      must not die because the check died.
+    """
+    from .store import PeterStore, default_db_path
+
+    path = db_path or default_db_path()
+    if not os.path.exists(path):
+        return {"status": "no_database", "db_path": path,
+                "integrity": {"ok": False, "result": "missing file",
+                              "errors": [f"no such database file: {path}"]},
+                "recovery": None}
+    store = None
+    try:
+        store = PeterStore(path)
+        try:
+            store.checkpoint("TRUNCATE")
+        except Exception:
+            pass  # checkpoint is best-effort; the check still runs
+        integrity = store.integrity_check()
+    except Exception as exc:  # noqa: BLE001 - a corrupt DB fails open in many ways
+        integrity = {"ok": False, "result": "unreadable",
+                     "errors": [str(exc)]}
+    finally:
+        if store is not None:
+            try:
+                store.close()
+            except Exception:
+                pass
+    if integrity.get("ok"):
+        return {"status": "ok", "db_path": path,
+                "integrity": integrity, "recovery": None}
+    # Corrupt (or unreadable): recover, then report the integrity
+    # the recovery itself measured on its live connection (a
+    # read-only re-check cannot recover a -wal sidecar copied in
+    # from a backup, so it can misreport a healthy restore).
+    recovery = recover_corrupt_store(path, backup_root=backup_root,
+                                     profile_dir=profile_dir)
+    status = "recovered" if recovery.get("ok") else "failed"
+    final = recovery.get("integrity") or integrity
+    return {"status": status, "db_path": path,
+            "integrity": final, "recovery": recovery}
+
+
+def run_due_maintenance_jobs(store, now: str | None = None,
+                             backup_root: str | None = None) -> list[dict]:
+    """Run due DurableScheduler maintenance jobs (items 174/175/182).
+
+    Dispatches on the job ``name`` (the payload ``kind`` matches it):
+
+    - ``"backup"`` — :func:`peter.backup.run_backup_job`.
+    - ``"db-integrity-check"`` — ``store.integrity_check()`` on the
+      live connection; a failed check is recorded on the job (the
+      job outcome is ``"failed"`` with the errors) but does NOT
+      restore anything mid-run — recovery belongs to startup
+      (:func:`check_store_on_startup`), where the store can be
+      safely closed first.
+    - ``"retention-purge"`` — ``store.purge_expired`` with the
+      policy stored on the job payload.
+
+    Each job is marked ``done`` or ``failed`` (with the error) via
+    ``store.mark_job``; a bad job never blocks the rest. A job that
+    ran ``done`` is rescheduled ``interval_hours`` later (from
+    ``now``), so the schedule is recurring. A failed job is NOT
+    rescheduled — it stays failed for inspection instead of
+    retrying forever. Returns the jobs that ran, each with
+    ``"outcome"`` and its result (``"backup"``, ``"integrity"`` or
+    ``"purged"``). Jobs of other kinds (reminders, …) are left
+    alone for their own handler.
+    """
+    from .backup import BACKUP_JOB_NAME, run_backup_job
+
+    now_s = _now_s(now)
+    ran: list[dict] = []
+    for job in store.due_jobs(now_s):
+        name = job["name"]
+        if name not in (BACKUP_JOB_NAME, INTEGRITY_JOB_NAME, RETENTION_JOB_NAME):
+            continue
+        try:
+            payload = json.loads(job.get("payload") or "{}")
+        except ValueError:
+            payload = {}
+        try:
+            if name == BACKUP_JOB_NAME:
+                result = run_backup_job(
+                    store, backup_root=payload.get("backup_root") or backup_root)
+                outcome: dict = {"backup": result}
+            elif name == INTEGRITY_JOB_NAME:
+                integrity = store.integrity_check()
+                outcome = {"integrity": integrity}
+                if not integrity.get("ok"):
+                    raise ValueError(
+                        "integrity check failed: "
+                        + "; ".join(integrity.get("errors") or ["unknown"]))
+            else:
+                from .privacy import load_retention_policy
+
+                purged = store.purge_expired(
+                    now=now_s,
+                    policy=load_retention_policy(payload.get("policy")))
+                outcome = {"purged": purged}
+            store.mark_job(job["id"], "done")
+            interval = payload.get("interval_hours") or 24
+            try:
+                interval_f = float(interval)
+            except (TypeError, ValueError):
+                interval_f = 24.0
+            from .scheduler import DurableScheduler
+
+            DurableScheduler(store).schedule(
+                name, _add_hours(now_s, interval_f), payload)
+            ran.append({**job, "outcome": "done", **outcome})
+        except Exception as exc:  # noqa: BLE001 - a bad job must not block the rest
+            store.mark_job(job["id"], "failed", str(exc))
+            ran.append({**job, "outcome": "failed", "error": str(exc)})
+    return ran
+
+
+def run_startup_checks(profile_dir: str | None = None) -> dict:
+    """All P9 startup maintenance, best-effort (items 173/174/175/182).
+
+    1. Integrity check on the store (+ recovery when corrupt).
+    2. Ensure the recurring jobs exist (backup per the profile's
+       backup schedule, daily integrity check, retention purge per
+       the profile's retention policy).
+    3. Run any maintenance jobs already due.
+
+    Returns ``{"db_status", "integrity", "recovery", "ran", "jobs"}``.
+    Never raises — every step is guarded, so a maintenance failure
+    can never stop Peter starting.
+    """
+    from .backup import (backup_schedule_for_profile,
+                         schedule_backup_job)
+    from .knowledge import profile_dir as _default_profile_dir
+    from .privacy import retention_policy_for_profile
+    from .store import PeterStore, default_db_path
+
+    profile = profile_dir or _default_profile_dir()
+    report: dict = {"db_status": "unknown", "integrity": None,
+                    "recovery": None, "ran": [], "jobs": {}}
+    try:
+        checked = check_store_on_startup(profile_dir=profile)
+        report["db_status"] = checked["status"]
+        report["integrity"] = checked["integrity"]
+        report["recovery"] = checked["recovery"]
+    except Exception as exc:  # noqa: BLE001 - startup must never die here
+        report["db_status"] = "check_failed"
+        report["recovery"] = {"action": "failed", "ok": False,
+                              "notes": [f"startup check raised: {exc}"]}
+    store = None
+    try:
+        store = PeterStore(default_db_path())
+        jobs: dict = {}
+        schedule = backup_schedule_for_profile(profile)
+        if schedule.get("enabled"):
+            jobs["backup"] = schedule_backup_job(
+                store, interval_hours=schedule["interval_hours"])
+        jobs["db-integrity-check"] = schedule_integrity_check(store)
+        policy = retention_policy_for_profile(profile)
+        jobs["retention-purge"] = schedule_retention_purge(store, policy=policy)
+        report["jobs"] = jobs
+        report["ran"] = run_due_maintenance_jobs(store)
+    except Exception as exc:  # noqa: BLE001 - same rule as above
+        report.setdefault("notes", []).append(
+            f"startup maintenance raised: {exc}")
+    finally:
+        if store is not None:
+            try:
+                store.close()
+            except Exception:
+                pass
+    return report

@@ -185,16 +185,21 @@ def test_errors_carry_codes() -> None:
 def test_new_phase1_modules_have_no_bare_except() -> None:
     """F1.12: the new modules must not hide failures behind
     ``except Exception`` — the count elsewhere can only shrink.
-    Two deliberate sites are allowlisted: the durable scheduler
-    (one bad job must not block the rest) and the privacy dashboard
-    (a failed count must not break the whole summary)."""
+    Three deliberate sites are allowlisted: the durable scheduler
+    (one bad job must not block the rest), the privacy dashboard
+    (a failed count must not break the whole summary), and the
+    degradation prober (P9: a failing probe is "offline", not a
+    crash — ``detect()`` / ``ConnectionMonitor.check()`` must never
+    raise; pinned by
+    ``tests/test_p9_health.py::test_connection_monitor_probe_exception_is_offline_not_crash``,
+    where the probe raises RuntimeError)."""
     root = os.path.join(os.path.dirname(__file__), "..", "peter")
     modules = ["store.py", "router.py", "pin.py", "confirm.py",
                "injection.py", "emergency.py", "scheduler.py",
                "degradation.py", "privacy_dashboard.py", "audit.py",
                "trace.py", "gbnf.py", "embeddings.py",
                "errors.py", "versions.py"]
-    allowed = {"scheduler.py", "privacy_dashboard.py"}
+    allowed = {"scheduler.py", "privacy_dashboard.py", "degradation.py"}
     bad = []
     for name in modules:
         text = open(os.path.join(root, name), encoding="utf-8").read()
