@@ -143,7 +143,7 @@ def test_guard_allows_grounded_answers():
          "Alex Sharma is a BSc student at Example University, "
          "from Example Town."),
         ("What is my GID?",
-         "Alex is a Gemini Student Ambassador, GID 00000."),
+         "Alex is a Student Ambassador, GID 00000."),
         ("Mera YouTube channel kaun sa hai?",
          "His YouTube channel is alex-plays (@alex-plays)."),
         ("Mera goal kya hai?",
