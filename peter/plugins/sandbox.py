@@ -26,9 +26,11 @@ Honest limit (see ``docs/plugins/developer-guide.md``): this is
 cooperative, capability-based sandboxing inside Peter's own process.
 A plugin that deliberately reaches for ``builtins.open`` or imports
 ``socket`` directly can only be caught by the static scan, not by an
-OS boundary. Full process-level isolation (a plugin running in its own
-subprocess with no direct access to Peter's memory) is Phase 7
-remaining work — it is NOT claimed here.
+OS boundary. Process-level *fault* isolation — a crashing or hanging
+plugin dying alone in its own process, with no shared memory — is
+provided by :mod:`peter.plugins.runner` (``PluginLoader.call_tool_isolated``);
+that runner is not a security boundary against a deliberately
+malicious plugin, which still runs as the same OS user.
 """
 
 from __future__ import annotations

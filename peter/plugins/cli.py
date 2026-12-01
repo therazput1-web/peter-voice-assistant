@@ -10,10 +10,16 @@
     plugin check-updates --index FILE
     plugin test <path> [--tool NAME]     # testing harness (AD.5)
     plugin scaffold <dir> [--name NAME]
+    plugin gen-key --keyring FILE [--key-id ID]   # signing key (P7, item 149)
+    plugin sign <dir> --keyring FILE [--key-id ID]
+    plugin verify <dir-or-zip> [--keyring FILE]
 
 Install/remove/enable/disable are explicit user commands — nothing
 here runs on its own, and install re-validates the plugin before
-copying anything (see :mod:`peter.plugins.loader`).
+copying anything (see :mod:`peter.plugins.loader`). Signing keys
+live in a keyring file (default ``~/.peter/plugin-keys.json``,
+mode 0600) and are never printed or logged — only the key id is
+shown.
 """
 
 from __future__ import annotations
@@ -39,6 +45,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("action", choices=[
         "list", "enable", "disable", "install", "install-marketplace",
         "remove", "check-updates", "test", "scaffold",
+        "gen-key", "sign", "verify",
     ])
     parser.add_argument("target", nargs="?", default=None,
                         help="Plugin name, path, or directory, depending on the action.")
@@ -52,6 +59,12 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Replace an already-installed plugin (install).")
     parser.add_argument("--name", default=None,
                         help="Plugin name for a scaffolded plugin (scaffold).")
+    parser.add_argument("--keyring", default=None,
+                        help="Signing keyring file (gen-key / sign / verify). "
+                             "Default: ~/.peter/plugin-keys.json.")
+    parser.add_argument("--key-id", default="default",
+                        help="Signing key id in the keyring (gen-key / sign). "
+                             "Default: 'default'.")
     parser.add_argument("--plugins-dir", default=None,
                         help="Plugins directory (default: Peter's plugins/).")
     return parser
@@ -161,6 +174,91 @@ def main(argv: list[str] | None = None) -> int:
             print("Usage: plugin test <plugin-directory> [--tool NAME]")
             return 2
         return _run_harness_test(args.target, args.tool)
+    if args.action == "gen-key":
+        from .signing import (
+            DEFAULT_KEYRING_PATH,
+            SigningError,
+            generate_key,
+            load_keyring,
+            save_keyring,
+        )
+
+        keyring = Path(args.keyring) if args.keyring else DEFAULT_KEYRING_PATH
+        try:
+            keys = load_keyring(keyring) if keyring.is_file() else {}
+        except SigningError as exc:
+            print(f"gen-key failed: {exc}")
+            return 1
+        if args.key_id in keys:
+            print(f"Key {args.key_id!r} already exists in {keyring} — not overwritten.")
+            return 1
+        keys[args.key_id] = generate_key()
+        try:
+            save_keyring(keyring, keys)
+        except SigningError as exc:
+            print(f"gen-key failed: {exc}")
+            return 1
+        print(f"Generated signing key {args.key_id!r} in {keyring} (mode 0600).")
+        print("Keep the keyring file private — anyone holding it can sign plugins as you.")
+        return 0
+    if args.action == "sign":
+        from .signing import (
+            DEFAULT_KEYRING_PATH,
+            SigningError,
+            load_keyring,
+            sign_plugin,
+        )
+
+        if not args.target:
+            print("Usage: plugin sign <plugin-directory> --keyring FILE [--key-id ID]")
+            return 2
+        keyring = Path(args.keyring) if args.keyring else DEFAULT_KEYRING_PATH
+        try:
+            keys = load_keyring(keyring)
+            key = keys[args.key_id]
+        except SigningError as exc:
+            print(f"sign failed: {exc}")
+            return 1
+        except KeyError:
+            print(f"sign failed: key {args.key_id!r} is not in keyring {keyring}")
+            return 1
+        try:
+            signature = sign_plugin(args.target, key, args.key_id)
+        except SigningError as exc:
+            print(f"sign failed: {exc}")
+            return 1
+        print(f"Signed {args.target} with key {args.key_id!r} "
+              f"({len(signature['files'])} file(s) covered).")
+        return 0
+    if args.action == "verify":
+        from .signing import (
+            DEFAULT_KEYRING_PATH,
+            SigningError,
+            load_keyring,
+            verify_plugin,
+            verify_plugin_zip,
+        )
+
+        if not args.target:
+            print("Usage: plugin verify <plugin-directory-or-zip> [--keyring FILE]")
+            return 2
+        trusted_keys = None
+        keyring = Path(args.keyring) if args.keyring else DEFAULT_KEYRING_PATH
+        if keyring.is_file():
+            try:
+                trusted_keys = load_keyring(keyring)
+            except SigningError as exc:
+                print(f"verify failed: {exc}")
+                return 1
+        target = Path(args.target)
+        if target.is_file() and target.suffix.lower() == ".zip":
+            result = verify_plugin_zip(target, trusted_keys)
+        else:
+            result = verify_plugin(target, trusted_keys, check_files=True)
+        print(f"{args.target}: signature {result.status}"
+              + (f" (key {result.key_id})" if result.key_id else "")
+              + f" — {result.message}")
+        return 0 if result.status in ("verified", "unsigned") else 1
     if args.action == "scaffold":
         if not args.target:
             print("Usage: plugin scaffold <directory> [--name NAME]")

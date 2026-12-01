@@ -1,6 +1,6 @@
 # Commands
 
-Every voice command Peter understands (laptop). Phone-only commands are in [android/README.md](android/README.md).
+Every voice command Peter understands (laptop). Phone-only commands are in [android/README.md](../android/README.md).
 
 | "Wikipedia APJ Abdul Kalam" | Speaks a short summary |
 | "Weather in Delhi" | Speaks the current weather (no API key needed) |

@@ -25,6 +25,7 @@ or invalid JSON refuses the plugin (`ManifestError`).
 | `max_peter_version` | no | string | Strict semver. Default: no upper bound. |
 | `permissions` | yes | object | See below. May be `{}` (no capabilities). |
 | `tools` | yes | array | Non-empty list of tool declarations (see below). |
+| `signature` | no | object | HMAC-SHA256 signature (see below). Absent = unsigned plugin: installable from local, user-curated sources with a warning, never treated as verified. |
 
 **Unknown fields are rejected** at every level (top-level,
 permissions, filesystem entries, tools). A manifest with a typo is
@@ -143,6 +144,44 @@ an extra registered tool or a missing declared tool refuses the
 whole plugin. Only declared tools are ever callable
 (`LoadedPlugin.call_tool` raises `KeyError` for anything else).
 
+## Signature object
+
+```json
+"signature": {
+  "algorithm": "hmac-sha256",
+  "key_id": "default",
+  "value": "<64 lowercase hex chars>",
+  "files": [{"path": "hello.py", "sha256": "<64 hex chars>"}]
+}
+```
+
+| Field | Type | Rules |
+|---|---|---|
+| `algorithm` | string | Must be `"hmac-sha256"` — the only algorithm in 4.1. |
+| `key_id` | string | Non-empty key identifier (letters, digits, `.`, `_`, `-`; up to 128 chars). Names a key in the verifier's keyring; it does not prove who the author is. |
+| `value` | string | 64 lowercase hex characters: HMAC-SHA256 of the canonical payload — the manifest without the `signature` field, plus the sorted file-hash list. |
+| `files` | array | SHA-256 of every file in the plugin directory except `plugin.json` itself and `__pycache__`. Each entry is `{"path": <relative path>, "sha256": <64 hex>}`. |
+
+The signature is validated for shape by `validate_manifest`
+(malformed shape = `ManifestError`); the HMAC itself is verified
+by `peter.plugins.signing.verify_plugin` / `verify_plugin_zip`.
+
+**Trust model (normative summary; the full statement is in
+`peter/plugins/signing.py` and the developer guide §9):** the key
+is a shared secret held in a keyring file outside the repo
+(`~/.peter/plugin-keys.json`, mode 0600). A valid signature proves
+the manifest and the files are byte-identical to what the holder
+of that key signed — integrity + origin (key holder) only. It
+does not prove the plugin is safe, and `author` remains unverified
+free text. Verification statuses: `verified`, `unsigned`,
+`unknown-key` (key id not in the keyring), `unverifiable`
+(signed, no keys configured), `tampered` (HMAC mismatch or files
+differ from the signed list — install and load are refused),
+`invalid` (malformed signature object). File hashes are checked
+at install time and by `plugin verify`; load-time verification
+checks the manifest HMAC only, because a plugin legitimately
+writes state into its own directory at runtime.
+
 ## Example
 
 ```json
@@ -174,7 +213,8 @@ exactly this manifest.
 | Error | When |
 |---|---|
 | `ManifestError` | `plugin.json` missing, not JSON, or failing any rule above. `.errors` lists every problem found. |
-| `PluginLoadError` | Manifest valid but the plugin cannot run: version range excludes the running Peter, entry point missing, no `register(api)`, registered tools ≠ declared tools. |
+| `PluginLoadError` | Manifest valid but the plugin cannot run: version range excludes the running Peter, entry point missing, no `register(api)`, registered tools ≠ declared tools, **or a tampered signature** (manifest HMAC mismatch). |
 | `SandboxViolationError` | Entry-point source fails the load-time static scan (undeclared capability use). `.findings` lists each finding. |
 | `PermissionDeniedError` | A runtime operation outside the declared permissions. `.action` / `.target` / `.reason` name the refusal; it is also recorded in the denial log. |
-| `PluginInstallError` | Install refused: source is not a plugin, name already installed, or validation failed. Nothing is copied on failure. |
+| `PluginInstallError` | Install refused: source is not a plugin, name already installed, **downgrade** (older version over a newer one), unsafe zip archive (path escape / too many files / too large), or validation failed — including a **tampered signature** (manifest or file mismatch). Nothing is copied on failure. |
+| `SigningError` | Signing failed: bad key/key id, unreadable manifest or keyring. |

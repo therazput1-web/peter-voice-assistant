@@ -30,8 +30,25 @@ typo can never silently widen a permission)::
       },
       "tools": [                        # at least one tool is required
         {"name": "greet", "description": "Greet someone by name."}
-      ]
+      ],
+      "signature": {                    # optional, added by `plugin sign`
+        "algorithm": "hmac-sha256",     # only algorithm in 4.1
+        "key_id": "default",            # names a key in the verifier's keyring
+        "value": "<64 hex chars>",      # HMAC-SHA256 of manifest + file hashes
+        "files": [                      # SHA-256 of every plugin file
+          {"path": "hello.py", "sha256": "<64 hex chars>"}
+        ]
+      }
     }
+
+The ``signature`` field is optional and is validated by
+:func:`validate_manifest` when present (see
+:mod:`peter.plugins.signing` for the trust model): it proves the
+manifest and the plugin files are byte-identical to what the
+holder of the signing key signed. It does NOT prove the plugin is
+safe, and ``author`` remains unverified free text. An unsigned
+plugin is valid — it is installable from local, user-curated
+sources with a warning, never silently treated as verified.
 
 Rules enforced by :func:`validate_manifest`:
 
@@ -96,6 +113,7 @@ _TOP_LEVEL_FIELDS = {
     "max_peter_version",
     "permissions",
     "tools",
+    "signature",
 }
 _REQUIRED_FIELDS = {
     "name",
@@ -109,6 +127,11 @@ _REQUIRED_FIELDS = {
 _PERMISSION_FIELDS = {"filesystem", "network", "shell"}
 _FILESYSTEM_ENTRY_FIELDS = {"path", "access"}
 _TOOL_FIELDS = {"name", "description"}
+_SIGNATURE_FIELDS = {"algorithm", "key_id", "value", "files"}
+_SIGNATURE_FILE_FIELDS = {"path", "sha256"}
+_SIGNATURE_ALGORITHM = "hmac-sha256"
+_HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
+_KEY_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 
 MAX_DESCRIPTION_LENGTH = 500
 
@@ -181,6 +204,23 @@ class Permissions:
 
 
 @dataclass(frozen=True)
+class PluginSignature:
+    """A validated plugin signature (optional manifest field).
+
+    ``algorithm`` is ``"hmac-sha256"`` in 4.1. ``files`` is the
+    signed SHA-256 list of every plugin file (except
+    ``plugin.json``); the signature value is the HMAC over the
+    canonical manifest (without this field) plus that list — see
+    :mod:`peter.plugins.signing`.
+    """
+
+    algorithm: str
+    key_id: str
+    value: str
+    files: tuple[dict[str, str], ...] = ()
+
+
+@dataclass(frozen=True)
 class PluginManifest:
     """A validated plugin manifest."""
 
@@ -194,6 +234,11 @@ class PluginManifest:
     max_peter_version: str | None
     permissions: Permissions
     tools: tuple[ToolDeclaration, ...] = field(default_factory=tuple)
+    signature: PluginSignature | None = None
+
+    @property
+    def is_signed(self) -> bool:
+        return self.signature is not None
 
     @property
     def tool_names(self) -> set[str]:
@@ -404,6 +449,76 @@ def validate_manifest(data: object, *, source: str = "plugin.json") -> PluginMan
             ):
                 tools.append(ToolDeclaration(name=tool_name, description=tool_desc))
 
+    signature_raw = data.get("signature")
+    signature: PluginSignature | None = None
+    if signature_raw is not None:
+        where = "signature"
+        if not isinstance(signature_raw, dict):
+            errors.append(f"Field '{where}' must be an object")
+        else:
+            unknown_sig = sorted(set(signature_raw) - _SIGNATURE_FIELDS)
+            if unknown_sig:
+                errors.append(f"{where}: unknown field(s): {', '.join(unknown_sig)}")
+            sig_algorithm = signature_raw.get("algorithm")
+            sig_key_id = signature_raw.get("key_id")
+            sig_value = signature_raw.get("value")
+            sig_files = signature_raw.get("files")
+            if sig_algorithm != _SIGNATURE_ALGORITHM:
+                errors.append(
+                    f"{where}.algorithm must be {_SIGNATURE_ALGORITHM!r}"
+                )
+            if not isinstance(sig_key_id, str) or not _KEY_ID_RE.match(sig_key_id):
+                errors.append(
+                    f"{where}.key_id must be a non-empty key identifier "
+                    "(letters, digits, '.', '_' or '-', up to 128 chars)"
+                )
+            if not isinstance(sig_value, str) or not _HEX64_RE.match(sig_value):
+                errors.append(
+                    f"{where}.value must be 64 lowercase hex characters "
+                    "(HMAC-SHA256)"
+                )
+            sig_file_entries: list[dict[str, str]] = []
+            if not isinstance(sig_files, list):
+                errors.append(f"{where}.files must be a list")
+            else:
+                for index, entry in enumerate(sig_files):
+                    entry_where = f"{where}.files[{index}]"
+                    if not isinstance(entry, dict):
+                        errors.append(f"{entry_where} must be an object")
+                        continue
+                    unknown_file = sorted(set(entry) - _SIGNATURE_FILE_FIELDS)
+                    if unknown_file:
+                        errors.append(
+                            f"{entry_where}: unknown field(s): {', '.join(unknown_file)}"
+                        )
+                    entry_path = entry.get("path")
+                    entry_hash = entry.get("sha256")
+                    if not isinstance(entry_path, str) or not entry_path:
+                        errors.append(f"{entry_where}.path must be a non-empty string")
+                    elif not _is_relative_inside(entry_path):
+                        errors.append(
+                            f"{entry_where}.path must stay inside the plugin directory"
+                        )
+                    if not isinstance(entry_hash, str) or not _HEX64_RE.match(entry_hash):
+                        errors.append(
+                            f"{entry_where}.sha256 must be 64 lowercase hex characters"
+                        )
+                    if (
+                        isinstance(entry_path, str)
+                        and entry_path
+                        and _is_relative_inside(entry_path)
+                        and isinstance(entry_hash, str)
+                        and _HEX64_RE.match(entry_hash)
+                    ):
+                        sig_file_entries.append({"path": entry_path, "sha256": entry_hash})
+            if not errors:
+                signature = PluginSignature(
+                    algorithm=str(sig_algorithm),
+                    key_id=str(sig_key_id),
+                    value=str(sig_value),
+                    files=tuple(sig_file_entries),
+                )
+
     if errors:
         raise ManifestError(
             f"{source}: invalid manifest ({len(errors)} error(s)): " + "; ".join(errors),
@@ -422,6 +537,7 @@ def validate_manifest(data: object, *, source: str = "plugin.json") -> PluginMan
         max_peter_version=max_peter_version if isinstance(max_peter_version, str) else None,
         permissions=permissions,
         tools=tuple(tools),
+        signature=signature,
     )
 
 

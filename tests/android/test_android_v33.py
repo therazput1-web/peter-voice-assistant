@@ -17,6 +17,7 @@ import json
 import os
 import re
 import struct
+import subprocess
 import sys
 import threading
 import time
@@ -715,8 +716,15 @@ def test_parser_v33_flags() -> None:
 def test_boot_script() -> None:
     path = os.path.join(REPO_ROOT, "android", "boot", "peter-boot.sh")
     assert os.path.isfile(path)
-    assert os.access(path, os.X_OK)
+    # NOTE (P6 follow-up): no os.access(X_OK) assertion — see
+    # test_shortcut_scripts_exist_and_parse: git tracks these
+    # scripts as 100644, so the exec bit fails in every fresh clone.
+    # A Termux bash shebang plus a clean `bash -n` parse is what
+    # makes the script runnable where it runs.
     text = open(path, encoding="utf-8").read()
+    assert text.startswith("#!/data/data/com.termux/files/usr/bin/bash")
+    result = subprocess.run(["bash", "-n", path], capture_output=True)
+    assert result.returncode == 0
     assert "~/.termux/boot/" in text
     assert "--wake-word" not in text.split("Add --wake-word")[0]  # off by default
     assert "termux-notification" in text  # he knows Peter is listening
@@ -728,8 +736,12 @@ def test_record_hotword_samples_script() -> None:
         REPO_ROOT, "android", "scripts", "record_hotword_samples.sh"
     )
     assert os.path.isfile(path)
-    assert os.access(path, os.X_OK)
+    # NOTE (P6 follow-up): no os.access(X_OK) assertion — see
+    # test_boot_script above for why.
     text = open(path, encoding="utf-8").read()
+    assert text.startswith("#!/data/data/com.termux/files/usr/bin/bash")
+    result = subprocess.run(["bash", "-n", path], capture_output=True)
+    assert result.returncode == 0
     assert "termux-microphone-record" in text
     assert "peter-hotword-samples" in text
     assert "train_hotword.py" in text

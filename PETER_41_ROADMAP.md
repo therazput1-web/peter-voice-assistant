@@ -7,8 +7,13 @@ Version 4.1.0 (audit baseline: 1 Dec 2026). Progress: P0 complete (remote head
 (remote head `89e5b1f6`; 2,050 tests passing, 9 skipped, 0 failed), P4 complete
 and pushed (remote head `8a81f496`; 2,150 tests passing, 9 skipped, 0 failed),
 P5 complete and pushed (remote head `48a5b178`; 2,308 tests passing, 9 skipped,
+0 failed), P6 complete and pushed (remote head `df5964ff`; 2,339 tests passing, 9 skipped,
 0 failed). CI live on main (`6b079fa`, browser route); first CI run failed on
-lint (22 pre-existing F401s — P6 to fix). Audit: `PETER_41_AUDIT.md`. Tracker:
+lint — P6 fixed the lint errors locally (ruff clean) plus a missing pytest-cov
+break; the updated `ci.yml` + `requirements-dev.txt` still need the browser-route
+push for the next CI run. History rewrite (item 11) verified in the local clone
+only (HEAD `f130174`, zero personal strings) — rebase onto the final head after
+P9, then force-push last with the user's auth approval. Audit: `PETER_41_AUDIT.md`. Tracker:
 `docs/v41-tracker.md` (190 items). Test report: `PETER_41_TEST_REPORT.md`.
 Changelog: `PETER_41_CHANGELOG.md`.
 `docs/v41-tracker.md` (190 items). Test report: `PETER_41_TEST_REPORT.md`.
@@ -184,7 +189,9 @@ Build now:
 - ADRs for Phases 2–8 decisions (item 146); fix stale architecture figures (item 145).
 - Organize tests: create `tests/voice/` and move the flat voice tests (item 139).
 
-## P7 — Plugin Ecosystem and Community (14 items: 2 verified, 2 not-verified, 4 partial, 1 missing, 5 blocked)
+## P7 — Plugin Ecosystem and Community (14 items: 6 verified, 1 not-verified, 5 partial, 0 missing, 2 blocked — P7 BUILD COMPLETE 1 Dec 2026; full suite 2,370 passed, 9 skipped, 0 failed)
+
+**Status (1 Dec 2026):** P7 build complete. HMAC-SHA256 plugin signing shipped and verified (install = full check, load = manifest check, unsigned warns); process-level fault isolation built (crash/hang in the child leave the parent alive — not a security boundary, documented); marketplace hardened (downgrade refusal, Zip Slip guard, latent zip bug fixed); Hindi docs created (`docs/hi/`, 107/107 command rows); README/install accuracy fixed; `CONTRIBUTING.md` confirmed live on GitHub. Templates (157) stay NOT-VERIFIED — absent from GitHub main, browser route must push `.github/`. Demo videos (153) and external contributors (160) stay BLOCKED (need the user / real people). P6 follow-up: 4 fresh-clone failures fixed in the working copy; 32 failures + 1 collection error sit in 31 stale flat files needing browser-route deletion. See `docs/v41-tracker.md` P7 close-out and `PETER_41_TEST_REPORT.md`.
 
 Build now:
 - Plugin signing and verification (item 149): Ed25519/HMAC signature field in the

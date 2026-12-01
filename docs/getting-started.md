@@ -1,11 +1,13 @@
-# Getting Started with Peter (v3.8.1)
+# Getting Started with Peter (v4.0.0)
 
 > **Who this is for:** a new user installing Peter for the first time.
 > Every step below is grounded in `README.md`, `peter/wizard.py`,
 > `peter/profiles.py`, `main.py`, `docs/architecture.md` and
-> `docs/version-support.md` as of **v3.8.1 (Phase 1 complete)**. Sample
+> `docs/version-support.md` as of **v4.0.0**. Sample
 > user in examples: **Alex** (fictional — use your own name). If a step
 > says "planned", it is not shipped yet; do not expect it to work.
+> Hindi version of this guide: `docs/hi/getting-started.md` (हिंदी में
+> शुरुआती मार्गदर्शिका).
 
 ## 1. Check your device
 
@@ -24,7 +26,7 @@ Build it once on a Windows machine:
 python installer\windows\build_installer.py
 ```
 
-Then run the produced `Peter-Setup-3.8.1.exe`. It installs Peter into
+Then run the produced `Peter-Setup-4.0.0.exe`. It installs Peter into
 `C:\Program Files\Peter`, bundles the PyAudio wheel (plain
 `pip install pyaudio` often fails on Windows, and `pipwin.exe` is
 blocked by Device Guard on some machines), and offers first-run setup.
@@ -50,8 +52,17 @@ the first real build must run on a Windows machine.**
    python main.py --text     # type commands instead; no mic needed
    ```
 
-You can also install with pipx (entry point `peter`):
-`pipx install peter-assistant`.
+You can also install with pipx from the repo root (entry point `peter`):
+`pipx install .`.
+
+> **webrtcvad warning (manual install only):** `requirements.txt`
+> contains an active `webrtcvad==2.0.10` line, and it needs Microsoft
+> C++ Build Tools — without them `pip install -r requirements.txt`
+> fails at that package and aborts the whole install. Either install
+> the build tools first, or delete the `webrtcvad` line from your
+> local copy of `requirements.txt` before installing (Peter falls
+> back to RMS loudness detection without it; the one-click installer
+> already skips it for you).
 
 ### Android — Termux
 
@@ -273,8 +284,12 @@ you the step.
 
 ## 7. How to update Peter
 
-**There is no auto-update check yet** (tracker 2F.34, planned). To
-update:
+**There is an update *check*, but no auto-update and no signed
+releases yet.** `python main.py --check-update` checks GitHub
+Releases for a newer version and exits 0 (up to date), 1 (update
+available, or the check failed — offline / API error), or 2 (the
+check itself could not run). It never installs anything. To update,
+follow the manual steps below:
 
 1. Download a fresh copy of the repo (GitHub → Code → Download ZIP, or
    `git pull` if you cloned it).
@@ -334,7 +349,8 @@ so far, and the APK is delivered as a file.
 
 ## 10. Next steps
 
-- Full command list: `docs/commands.md`
+- Full command list: `docs/commands.md` — Hindi: `docs/hi/commands.md`
+- Hindi getting-started: `docs/hi/getting-started.md`
 - Phone guide: `android/README.md`
 - How Peter works: `docs/architecture.md`
 - What changed: `docs/CHANGELOG.md`

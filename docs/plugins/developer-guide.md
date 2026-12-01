@@ -1,12 +1,13 @@
 # Plugin developer guide
 
-> PETER 4.0, Phase 7 (1G.1 / AD.4 / AD.5 / 3H.58 / G24). Status: the
-> manifest, loader, sandbox, testing harness, enable/disable state,
-> version update checks, local marketplace, agent-loop wiring and
-> plugin CLI are implemented and tested. There is **no hosted
-> marketplace** (the marketplace is a local directory of plugin
-> packages) and plugins are **not signed or verified** — see
-> [What Phase 7 still needs](#what-phase-7-still-needs).
+> PETER 4.0, Phase 7 (1G.1 / AD.4 / AD.5 / 3H.58 / G24) + PETER 4.1
+> P7 (items 148–150). Status: the manifest, loader, sandbox,
+> testing harness, enable/disable state, version update checks,
+> local marketplace, agent-loop wiring and plugin CLI are
+> implemented and tested, and plugins are now **signed and
+> verified** (HMAC-SHA256, §9) with subprocess fault isolation
+> for tool calls (§3). There is **no hosted marketplace** (the
+> marketplace is a local directory of plugin packages).
 
 A Peter plugin is a directory inside Peter's `plugins/` directory with
 two required parts:
@@ -127,8 +128,14 @@ This is **cooperative, capability-based sandboxing inside Peter's
 own process** — it is not OS-level isolation. A plugin that
 deliberately bypasses the `api` object (for example by reaching for
 `builtins.open` after passing the static scan) is not stopped by a
-process boundary. Full subprocess isolation is Phase 7 remaining
-work. Do not install plugins from authors you do not trust, and do
+process boundary. What *is* process-level now is **fault
+isolation**: `PluginLoader.call_tool_isolated()` runs a tool in a
+separate process (`peter.plugins.runner`) with its own memory, a
+timeout and resource limits, so a crashing or hanging plugin dies
+alone and cannot mutate Peter's in-memory state. That runner is
+not a security boundary against a deliberately malicious plugin —
+the child runs as the same OS user and can read what that user can
+read. Do not install plugins from authors you do not trust, and do
 not claim this sandbox stops a deliberately malicious plugin.
 
 ## 4. Installing and removing plugins
@@ -151,8 +158,14 @@ loader.remove("my-plugin")   # unload + delete the directory
 **Install flow:**
 
 1. The candidate is validated first — manifest, Peter version
-   range, static scan — **before anything is copied**. A bad plugin
-   never lands in the plugins directory.
+   range, static scan, **signature verification** (manifest HMAC
+   plus on-disk file hashes; a tampered signed plugin is refused
+   before anything is copied, an unsigned plugin installs with a
+   warning) — **before anything is copied**. A bad plugin never
+   lands in the plugins directory. Zip archives are extracted only
+   after Zip Slip and size checks, and installing an older version
+   over a newer one is refused (a downgrade must be an explicit
+   remove-then-install).
 2. The candidate is copied into `plugins/<name>/`.
 3. The installed copy is loaded from its new location, so the
    plugin Peter runs is exactly the copy on disk.
@@ -257,19 +270,28 @@ python -m pytest tests/test_plugins.py -q
 
 - **Hosted marketplace** (3H.58): the Phase 7 marketplace is a local
   directory of plugin packages (`peter.plugins.marketplace`) — list,
-  inspect, install. Discovery, search, ratings and remote downloads
-  do not exist, and must not exist until plugins are signed (below).
-- **Signing / verification**: plugins are not signed and their
-  authors are not verified. Anyone can write a manifest claiming
-  any name or author. Only install plugins from sources you trust.
+  inspect, install, with signature status shown per package and
+  tampered packages un-installable. Discovery, search, ratings and
+  remote downloads do not exist, and must not exist until a
+  public-key signature scheme lands (below).
+- **Signing / verification**: implemented in 4.1 P7 (§9) as
+  HMAC-SHA256 over the manifest + SHA-256 of every plugin file,
+  with a keyring file outside the repo. What it does **not** do:
+  prove who the author is (`author` is still free text), prove the
+  plugin is safe (permissions + sandbox still apply to signed
+  plugins), or support third-party authors verifying without
+  sharing the secret key — that needs Ed25519 (public-key)
+  signatures, which the manifest layout is ready for but which
+  are not implemented.
 - **Community process** (AD.6): submission review is manual (the
   maintainer reviews the code); the code of conduct
   (`CODE_OF_CONDUCT.md`) and security policy (`SECURITY.md`) now
   cover reporting a malicious plugin.
-- **Process-level isolation**: running plugins in a separate
-  process with no direct access to Peter's memory (see the
-  honest limit in §3). The sandbox is cooperative, in-process
-  isolation — state that honestly everywhere.
+- **Process-level isolation**: fault isolation exists
+  (`peter.plugins.runner`, §3) — crash/hang/memory separation
+  with no shared state. OS-level confinement against a
+  deliberately malicious plugin (seccomp / namespaces / a
+  sandboxed user) does not exist and is not claimed.
 - **Permission prompts**: asking the user to approve a plugin's
   permissions at install time, instead of the manifest being the
   only record.
@@ -304,3 +326,76 @@ python main.py plugin scaffold ./my-plugin --name my-plugin
 Enable/disable state lives in `~/.peter/plugins-state.json` (never
 in the repo). A disabled plugin is never loaded and its tools are
 never callable.
+
+## 9. Signing and verifying plugins
+
+A plugin's manifest may carry a `signature` object
+(`peter.plugins.signing`, HMAC-SHA256, stdlib only — no new
+dependency):
+
+```json
+"signature": {
+  "algorithm": "hmac-sha256",
+  "key_id": "default",
+  "value": "<64 lowercase hex chars>",
+  "files": [{"path": "hello.py", "sha256": "<64 hex chars>"}]
+}
+```
+
+The signature covers the manifest (without the `signature` field)
+**and** the SHA-256 of every file in the plugin directory. A valid
+signature proves the manifest and the files are byte-identical to
+what the holder of the signing key signed.
+
+**Trust model — read this before relying on a signature:**
+
+- Keys live in a **keyring file** outside the repo, by default
+  `~/.peter/plugin-keys.json` (mode 0600):
+  `{"keys": {"<key-id>": "<64 hex chars>"}}`. The file is created
+  only by the explicit `plugin gen-key` command; a key value is
+  never printed or logged, only the key id.
+- The local marketplace is curated by the user: the user (or a
+  maintainer they trust) signs a plugin, and Peter verifies it
+  against the keyring.
+- The signing key is a **shared secret** — whoever holds it can
+  sign, and anyone holding the same key can verify. `key_id`
+  names a key in the verifier's keyring; it does **not** prove who
+  the author is, and `author` in the manifest is still free text
+  anyone can claim.
+- A signature does **not** prove the plugin is safe. It proves
+  integrity + origin (holder of the key) only. Signed plugins go
+  through the same permission declarations and sandbox scan as
+  unsigned ones.
+
+**When verification runs, and what happens:**
+
+| Situation | Install | Load |
+|---|---|---|
+| Signature verifies | installs, `signature_status: verified` | loads |
+| No signature | installs **with a warning** — local, user-curated sources only | loads with a warning |
+| Signature present, key not in the keyring | installs with a warning (`unknown-key`) | loads with a warning |
+| Signature present, no keys configured | installs with a warning (`unverifiable`) | loads with a warning |
+| Signature does not verify (`tampered`) | **refused** — nothing is copied | **refused** |
+
+Load-time verification checks the manifest HMAC only. File hashes
+are checked at install time (and by `plugin verify`), not on every
+load — a plugin legitimately writes state into its own directory
+at runtime (the hello-world sample writes `data/count.txt`), which
+changes its files after install. Re-run `plugin verify` (or
+reinstall) to re-check the files.
+
+**Commands:**
+
+```bash
+python main.py plugin gen-key --keyring ~/.peter/plugin-keys.json
+python main.py plugin sign ./my-plugin --keyring ~/.peter/plugin-keys.json
+python main.py plugin verify ./my-plugin --keyring ~/.peter/plugin-keys.json
+python main.py plugin verify ./my-plugin.zip --keyring ~/.peter/plugin-keys.json
+```
+
+The marketplace lists each package's `signature_status`
+(`verified` / `unsigned` / `tampered` / `unknown-key` /
+`unverifiable`); tampered packages are listed but can never be
+installed. To verify a plugin without a keyring, pass no
+`--keyring` — a signed plugin then reports `unverifiable`
+instead of `verified`, which is the honest answer.

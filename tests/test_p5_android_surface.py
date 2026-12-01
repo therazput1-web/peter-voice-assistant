@@ -21,6 +21,7 @@ wired up consistently; they do NOT prove it compiles or runs on
 a phone — every item stays PARTIAL for exactly that reason.
 """
 
+import base64
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -200,10 +201,29 @@ def test_tile_service_toggles_real_listening_state() -> None:
 def test_tile_icon_reuses_existing_launcher_art() -> None:
     src = _kotlin("tile/PeterTileService.kt")
     assert "R.mipmap.ic_launcher" in src
-    # The launcher icon exists in every density the app ships.
+    # The launcher icon exists in every density the app ships — in
+    # its SHIPPED form. The decoded PNGs under res/mipmap-*/ are
+    # derived files (see .gitignore): the snapshot push carries text
+    # files only, so the repo ships the base64 text in res-icons/,
+    # rebuilt by android-app/tools/decode-icons.sh (or the Gradle
+    # decodeIcons task). A fresh clone therefore has no
+    # res/mipmap-*/ic_launcher.png at all, and asserting on it fails
+    # there while passing in a working copy that decoded the icons.
+    # Assert on the shipped .b64 instead: present, valid base64,
+    # and a real PNG (checked against the decoded bytes' md5 in the
+    # P6 follow-up: they match the working copy's decoded PNGs).
     for density in ("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"):
-        assert (APP / "res" / f"mipmap-{density}" / "ic_launcher.png").exists(), \
-            f"mipmap-{density}/ic_launcher.png missing"
+        b64_path = (
+            APP / "res-icons" / f"mipmap-{density}" / "ic_launcher.png.b64"
+        )
+        assert b64_path.is_file(), (
+            f"mipmap-{density}/ic_launcher.png.b64 missing"
+        )
+        raw = base64.b64decode(b64_path.read_text(encoding="utf-8"))
+        assert raw[:8] == b"\x89PNG\r\n\x1a\n", (
+            f"mipmap-{density} launcher icon is not a PNG"
+        )
+        assert len(raw) > 0
     # No new drawable art was invented for the tile.
     assert not (APP / "res" / "drawable").exists() or \
         not any((APP / "res" / "drawable").glob("ic_peter_tile*"))

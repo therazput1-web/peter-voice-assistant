@@ -93,8 +93,8 @@ Full per-phase notes: `docs/phase3.md` … `docs/phase8.md`.
 | `scripts/profile_agent_loop.py` | cProfile hot-path profiler for the agent loop (Phase 8) |
 | `scripts/make_release.py` | SHA256SUMS + release notes from the CHANGELOG (Phase 7; verified end-to-end Phase 8) |
 
-Current counts (1 Dec 2026): **77 tools**, store schema **v4**, full suite **2,339 passed
-+ 9 skipped** (P6 close-out). The tool registry is the single source of truth for what Peter can do;
+Current counts (1 Dec 2026): **77 tools**, store schema **v4**, full suite **2,370 passed
++ 9 skipped** (P7 close-out). The tool registry is the single source of truth for what Peter can do;
 this table is a map, not the registry.
 
 ## Data flow and privacy

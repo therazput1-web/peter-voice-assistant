@@ -304,3 +304,72 @@ reported, never the 30 Nov figures.
 - `tests/voice/` (worker D's move): 197 passed, 3 failed under heavy
   load in the worker's run; all 3 pass in the coordinator's quiet
   full-suite run above.
+
+### Fresh-clone note (from the item-11 rewrite worker, REPORT.md §6)
+- A fresh clone of the P3 history was never green: the rewritten clone runs
+  2,503 passed / 26 failed / 14 skipped, and the original clone fails 32 in
+  the same files (rewrite broke 0, fixed 6). The P3 "2,050 tests passing"
+  figure was a working-copy run.
+- The 26 failures are all pre-existing fresh-clone/environment/stale-test
+  issues: 8 fresh-clone vs working-copy gaps (script exec bits 100644 vs
+  770; `config.json` vs `config.example.json` differ; `ci.yml`
+  working-copy-only), 6 VM-environment (real models/packages present),
+  5 stale flat tests asserting old "Alex" strings, 1 local-profile leak,
+  1 secret-scanner fixture, 5 others identical in both clones. P6
+  follow-up triage (spawned 1 Dec 2026) is fixing what is fixable in the
+  working copy; fixes ride in the P7 push.
+
+## P7 close-out runs (coordinator, 1 Dec 2026)
+
+### Main repo full suite — GREEN
+- Command: `/home/hatch/workspace/peter-test-venv/bin/python -m pytest tests/ -q
+  -p no:cacheprovider` in the repo dir (venv Python 3.12).
+- Result: **2,370 passed, 9 skipped, 0 failed** (2,379 collected,
+  231.02 s, 8 warnings — 1 pre-existing onnxruntime CUDA-provider
+  warning + 7× the `get_sentence_embedding_dimension` FutureWarning).
+  +31 tests vs P6 (19 plugin + 12 docs = 31, exact). The known flaky
+  voice timing tests and `test_live_clipboard_and_notify_over_channel`
+  all passed on this run.
+
+### Targeted runs (coordinator re-runs of each worker's tests)
+- `tests/test_plugins.py` + `tests/test_phase7_plugins.py`: **90 passed**
+  (was 71; +19 new: 11 signing + 6 isolation + 2 marketplace).
+  Ruff clean on all touched files.
+- `tests/test_p7_docs.py`: **12 passed** (Hindi doc coverage, real
+  paths, no stale `3.8.1`/`peter-assistant`, installer version match,
+  local CONTRIBUTING/template presence).
+- P6 follow-up fixes: exec-bit ×3 + tile-icon ×1 — **4 passed**;
+  ruff clean. 30 canonical-copy tests for the previously-failing
+  clone failures: **30 passed**.
+- STT skip fix (coordinator close-out): the 2 measurement tests pass
+  with audio present and **skip with reason** when
+  `evals/voice/audio/` is absent (verified by temporarily moving the
+  dir aside and restoring it: 2 passed → 2 skipped).
+- Live-presence checks (coordinator, read-only `get_file_contents`):
+  `CONTRIBUTING.md` exists on main (SHA
+  `dcf687b02e071662000b45360c5c54e168707167`);
+  `.github/pull_request_template.md` returns "file does not exist in
+  the repository" (templates stay NOT-VERIFIED).
+
+### Fresh-clone baseline (P6 follow-up worker, P6 head `df5964ff`)
+- Anonymous clone, chunked suite: **2,973 passed / 36 failed /
+  14 skipped + 1 collection error** (`tests/test_knowledge.py`,
+  9 tests blocked). 4 failures fixed in the working copy (above);
+  32 failures + the collection error sit in 31 stale flat test
+  files the P7 reorg deleted from the working copy but the snapshot
+  push cannot delete from the remote. Those 31 files (browser-route
+  deletion needed): `tests/test_android.py`, `test_android_v33.py`,
+  `test_android_v34.py`, `test_features.py`, `test_gemini.py`,
+  `test_knowledge.py`, `test_offline.py`, `test_p4_bargein.py`,
+  `test_p4_codemixed.py`, `test_p4_denoise.py`, `test_p4_languages.py`,
+  `test_p4_latency.py`, `test_p4_mic_recovery.py`,
+  `test_p4_speech_rate.py`, `test_p4_stt_measure.py`,
+  `test_p4_voices.py`, `test_phase7_voice_profiles.py`,
+  `test_privacy.py`, `test_profile.py`, `test_shortcuts.py`,
+  `test_skills.py`, `test_sync.py`, `test_timetable.py`,
+  `test_v36a.py`, `test_v37_apk.py`, `test_v37a.py`,
+  `test_v38_apk.py`, `test_vad.py`, `test_voice_pipeline.py`,
+  `test_voice_realtime.py`, `test_voice_retrain.py`,
+  `test_voice_stt.py`. The remaining clone failure is a load flake
+  (`test_real_sherpa_engine_transcribes_clean_hindi`, decode 864 ms
+  vs 500 ms budget once under load; passes on re-run).

@@ -15,7 +15,9 @@ profile, memories, expenses, and notes stay on your device and are never
 uploaded.
 
 Version history: [`docs/CHANGELOG.md`](docs/CHANGELOG.md). Full command list:
-[`docs/commands.md`](docs/commands.md).
+[`docs/commands.md`](docs/commands.md). Hindi docs (हिंदी दस्तावेज़):
+[`docs/hi/getting-started.md`](docs/hi/getting-started.md) (getting started)
+and [`docs/hi/commands.md`](docs/hi/commands.md) (command list).
 
 ## Features
 
@@ -45,13 +47,14 @@ Version history: [`docs/CHANGELOG.md`](docs/CHANGELOG.md). Full command list:
 - **Plugins & production readiness** — plugins with manifests and sandbox
   scans, a local marketplace, custom agents, a workflow builder, a model
   selector, and an analytics/activity/diagnostics dashboard. Public
-  benchmark: 24/24 local-skill prompts (1 Dec 2026). Response-quality
+  benchmark: 205 prompts, 164 passed (task success 0.80, 1 Dec 2026;
+  see `docs/v41-tracker.md` item 29). Response-quality
   evaluation, beta feedback, crash recovery, backup/restore, and a
   one-command regression runner.
 - **Cloud models are opt-in only** — the on-device model is the default.
   Gemini/Claude need your explicit opt-in and your own key.
-- **Function calling: 6 shipped tools** — the six that clear the ≥90% bar on
-  the real on-device model (re-probed 6/6). Wider sets are measured honestly
+- **Function calling: 14 shipped tools** — the fourteen that clear the ≥90% bar on
+  the real on-device model (widest set measured 42/42, 100%). Wider sets are measured honestly
   and do not ship yet.
 - **UPI (phone only)** — opens a prefilled payment link in your UPI app; you
   pay with your own UPI PIN inside the app. PETER never touches the PIN.
@@ -67,6 +70,8 @@ python installer\windows\build_installer.py
 Then run the produced `Peter-Setup-4.0.0.exe`. It bundles the PyAudio wheel
 and installs the rest with pip. See
 [`installer/windows/README.md`](installer/windows/README.md).
+**Note: the installer has not been built or tested on Windows yet — the
+first real build must run on a Windows machine.**
 
 **Option B — manual.**
 
@@ -79,7 +84,11 @@ and installs the rest with pip. See
 3. Install the libraries: `pip install -r requirements.txt` (`pipx install .`
    also works — `peter --version` should print 4.0.0). `PyAudio` often fails
    on Windows with plain pip; if `pipwin.exe` is blocked (Device Guard), use
-   the installer (Option A). `webrtcvad` is skipped (needs MSVC build tools).
+   the installer (Option A). `webrtcvad` is skipped by the installer (needs
+   MSVC build tools) — but a manual `pip install -r requirements.txt` still
+   tries to install it and fails without those tools, so either install the
+   build tools first or delete the `webrtcvad` line from your local copy of
+   `requirements.txt` (Peter falls back to RMS loudness detection).
 4. Run PETER: `python main.py` (voice mode) or `python main.py --text`
    (type commands instead; no mic needed).
 
@@ -166,7 +175,7 @@ and the trace log before writing. See
 
 ```
 pip install -r requirements-dev.txt
-python -m pytest tests/ -q   # full suite (1,763 passed + 9 skipped, 1 Dec 2026)
+python -m pytest tests/ -q   # full suite (1,764 passed + 9 skipped, 0 failed, 1 Dec 2026 — coordinator re-run; see docs/v41-tracker.md item 7)
 ruff check peter/ main.py tests/    # lint
 python scripts/run_regression.py   # full suite + eval gates in one command
 ```
