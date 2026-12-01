@@ -13,13 +13,13 @@ Status legend: `[ ]` pending · `[~]` in progress · `[x]` done + pushed/verifie
 Current version: v4.0.0 (Phase 3 pushed 1 Dec 2026: 1,445 passed + 13 skipped, 0 failed; tools 43 → 50). Repo is PUBLIC since 30 Nov ~19:06 IST. 4.0.0 ships when privacy + foundation + agent core are ready and pushed.
 
 ## DESIGN RULES — multi-user product (user's decision 30 Nov ~19:40 IST)
-Peter is NO LONGER Alex's personal agent only — the repo is public, so other people will use it too. General-purpose, multi-user product. These rules apply to code, docs, README examples, tests, and the APK:
-- D1. Remove ALL Alex-specific hardcoding (name, greeting, college, hometown, preferences, quiz content assuming his BCA course, user-specific defaults). Generic identity: "I am Peter, your personal assistant".
-- D2. First-run setup wizard: asks the new user's name + basic preferences, creates their own local profile; nothing about Alex is ever the default.
+Peter is NO LONGER Golu's personal agent only — the repo is public, so other people will use it too. General-purpose, multi-user product. These rules apply to code, docs, README examples, tests, and the APK:
+- D1. Remove ALL Golu-specific hardcoding (name, greeting, college, hometown, preferences, quiz content assuming his BCA course, user-specific defaults). Generic identity: "I am Peter, your personal assistant".
+- D2. First-run setup wizard: asks the new user's name + basic preferences, creates their own local profile; nothing about Golu is ever the default.
 - D3. Per-user local profiles: personal data (name, contacts, memory, schedules, keys) lives in the user's own local profile files only — never in the repo, never shared between users.
 - D4. His data stays in HIS local profile only. Example templates (knowledge.example.json, config.example.json) must be FULLY generic, no trace of him.
-- D5. Features built for him specifically (Example University timetable, his train, his YouTube channel) are user-configurable options in the wizard/profile, never built-in defaults.
-- D6. Sample users in tests/docs use a clearly fictional placeholder (e.g. "Alex"), never Alex.
+- D5. Features built for him specifically (NIU timetable, his train, his YouTube channel) are user-configurable options in the wizard/profile, never built-in defaults.
+- D6. Sample users in tests/docs use a clearly fictional placeholder (e.g. "Alex"), never Golu.
 
 ## FOUNDATIONS FIRST (his advice)
 Do NOT add 65 features at once and make Peter complicated. Make the Autonomous Agent Engine, AI Brain, Memory and Security world-class FIRST, and build everything else on those foundations.
@@ -49,14 +49,14 @@ Mapping to the older phase labels: old Phase 1 Foundation = new Phase 1; old Pha
 - [x] P0.4 .gitignore: knowledge.json + config.json local-only; no local-only file in any manifest — DONE, verified
 - [x] P0.5 Scan pushed files for personal data (name, college, GID, hometown, phone, DOB, emails, PNR, tokens, keys) — DONE: data files clean; pre-existing hardcoded traces remain (see Phase 1)
 - [x] P0.6 Push as 3.8.1 (chunked ≤2 MB), verify remote knowledge.json has no personal values — DONE: one chunk 841.6 KiB, 20 files; remote knowledge.json + config.json are placeholder templates; my_info_private.json still absent; head verified independently as 9a724115
-- [x] P0.7 NOTE (honest caveat, recorded in CHANGELOG + README Privacy section) — DONE 1 Dec 2026 (Phase 8): the caveat is in the README Privacy section and in docs/CHANGELOG.md (Phase 1 section + 4.0.0 entry). Old commits (≤9e99967e) still contain personal values in git history — snapshot push cannot rewrite history; the user must be told. Remaining hardcoded traces for Phase 1: `@alex_bot` in main.py/android/README/CHANGELOG, `__author__ = "Alex Sharma"`, "Example Town" in train fixtures/README, Config defaults, grounding.py/llm.py/strings.py hardcoding, eval prompts, docs, quiz banks.
+- [x] P0.7 NOTE (honest caveat, recorded in CHANGELOG + README Privacy section) — DONE 1 Dec 2026 (Phase 8): the caveat is in the README Privacy section and in docs/CHANGELOG.md (Phase 1 section + 4.0.0 entry). Old commits (≤9e99967e) still contain personal values in git history — snapshot push cannot rewrite history; the user must be told. Remaining hardcoded traces for Phase 1: `@right876_bot` in main.py/android/README/CHANGELOG, `__author__ = "Golu Kumar"`, "Muzaffarpur" in train fixtures/README, Config defaults, grounding.py/llm.py/strings.py hardcoding, eval prompts, docs, quiz banks.
 
 ## PART 1 — Phases (36 items)
 
 ### 1A. Foundation (6)
 - [x] 1A.1 Split peter_android.py (500 KB) into small modules → build: F1.1 — DONE 30 Nov 2026 (Phase 1): 11,685 → 9,843 lines, android/pa_core/ modules extracted
 - [x] 1A.2 ONE shared core engine for laptop / Termux / APK → build: F1.2 — DONE 30 Nov 2026 (Phase 1): peter/core.py + peter/pin.py synced byte-identical to android/pa_core/ (scripts/sync_android_core.py, tests/test_shared_core.py)
-- [x] 1A.3 Remove hardcoded "Alex" + multi-user profile + setup wizard → build: F1.4 (core design rule D1–D6) — DONE 30 Nov 2026 (Phase 1): traces removed, wizard (peter/wizard.py) + profiles (peter/profiles.py), sample user 'Alex'
+- [x] 1A.3 Remove hardcoded "Golu" + multi-user profile + setup wizard → build: F1.4 (core design rule D1–D6) — DONE 30 Nov 2026 (Phase 1): traces removed, wizard (peter/wizard.py) + profiles (peter/profiles.py), sample user 'Alex'
 - [x] 1A.4 pyproject.toml fixes + one-click installer → build: F1.5 + F1.6 — DONE 30 Nov 2026 (Phase 1): deps corrected, pipx entry point, installer/windows/ (Inno Setup, PyAudio wheel bundled, webrtcvad skipped; not built on Windows yet)
 - [x] 1A.5 GitHub Actions CI → build: F1.7 — DONE 30 Nov 2026 (Phase 1): .github/workflows/ci.yml prepared locally (ruff + pytest + coverage + eval gate); push still blocked [B1] — needs browser route
 - [x] 1A.6 Personal values out of config.json → build: P0.2 — DONE in Phase 0 (commit 9a724115)
@@ -217,7 +217,7 @@ Mapping to the older phase labels: old Phase 1 Foundation = new Phase 1; old Pha
 
 ### 3F. Advanced Security (36–45)
 - [x] 3F.36 Zero-trust permission architecture → build: S5.12 — DONE 1 Dec 2026 (Phase 8): `docs/security-architecture.md` maps every principle to the enforcing code + tests (per-tool permissions, confirm gates, sandbox, PIN, audit log, fail-closed, plugin scan, idempotency). Honest limit: enforcement is in-process, no OS-level isolation.
-- [ ] 3F.37 Encrypted personal memory and secrets → build: S5.13 — BLOCKED (Phase 8, 1 Dec 2026): no implementation. Needs a user-held encryption-key decision (a password he types, or a device keystore) and a key-loss story. Until then the protection is mode-0600 files + never leaving the device. Do not mark done without his decision.
+- [ ] 3F.37 Encrypted personal memory and secrets → build: S5.13 — PARTLY DECIDED (1 Dec 2026): the export-side key is decided (device-generated key, ADR 0012, implemented). The live-store encryption at rest is still open — it needs a user-held key decision for the live database. Until then the protection is mode-0600 files + never leaving the device. Do not mark done without that decision.
 - [x] 3F.38 Prompt injection protection → build: S5.2 (same as 1E.2) — DONE 30 Nov 2026 (Phase 1) (see 1E.2)
 - [x] 3F.39 Malware / suspicious file analysis → build: S5.14 (static, honest scope — NOT a full antivirus) — DONE 1 Dec 2026 (Phase 8): `peter/file_scan.py` — secret patterns, suspicious shell strings, APK permissions via `aapt2` when present; caps (50 MB file, 1 MB preview, 200 files/dir); every result carries the NOT_ANTIVIRUS note. A clean result is 'no static indicator found', never 'safe'.
 - [x] 3F.40 Dangerous-command approval system → build: S5.15 — DONE 1 Dec 2026 (Phase 8, verified not rebuilt): desktop close/kill needs confirmation twice (agent loop + in-handler), terminal allow-list is the only shell path; documented in `docs/security-architecture.md`.
