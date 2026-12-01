@@ -105,6 +105,66 @@ class GeminiProvider:
         return self._gemini.ask_gemini(prompt, api_key=self._api_key)
 
 
+class ClaudeProvider:
+    """Adapter over Claude / Anthropic (cloud; needs the user's key + opt-in).
+
+    Same gate as Gemini (see :func:`peter.claude.claude_allowed`):
+    explicit cloud opt-in AND the user's own Anthropic key. No key
+    is stored here beyond the one the caller passes in, and it is
+    never logged.
+
+    Unlike :class:`GeminiProvider` (which returns None on failure),
+    this adapter raises :class:`RuntimeError` when the key is missing
+    or Claude returns no answer — so :class:`ProviderRouter` treats
+    it as a failure and falls back to the secondary provider instead
+    of silently ending the turn with no answer.
+    """
+
+    name = "claude"
+
+    def __init__(self, api_key: str | None = None):
+        from . import claude
+
+        self._claude = claude
+        self._api_key = api_key
+
+    def ask(self, prompt: str) -> str:
+        if not self._api_key:
+            raise RuntimeError(
+                "Claude API key missing — add your own key "
+                "(PETER_ANTHROPIC_API_KEY or claude_key.txt)."
+            )
+        answer = self._claude.ask_claude(prompt, api_key=self._api_key)
+        if not answer:
+            raise RuntimeError("Claude returned no answer.")
+        return answer
+
+
+#: Every provider Peter can route to, in registry order.
+PROVIDER_NAMES = ("local", "gemini", "claude")
+
+
+def build_provider(name: str, *, api_key: str | None = None,
+                   llm=None) -> Provider:
+    """Build a provider adapter by name.
+
+    ``local`` needs the on-device LLM object (``llm``); ``gemini``
+    and ``claude`` take the user's own API key (None means "no key
+    yet" — the adapter then refuses/fails at ask time, it never
+    invents a key). Unknown names raise ValueError.
+    """
+    if name == "local":
+        if llm is None:
+            raise ValueError("local provider needs an LLM object (llm=...).")
+        return LocalProvider(llm)
+    if name == "gemini":
+        return GeminiProvider(api_key)
+    if name == "claude":
+        return ClaudeProvider(api_key)
+    raise ValueError(
+        f"unknown provider {name!r} (local, gemini or claude)")
+
+
 class ProviderRouter:
     """Primary + secondary provider with retry, breaker and fallback."""
 
@@ -214,3 +274,109 @@ def _retry_after_seconds(exc: Exception) -> float | None:
     if match:
         return float(match.group(1))
     return None
+
+
+class TaskAwareRouter:
+    """Per-task provider choice on top of :class:`ProviderRouter`.
+
+    The stored mode ("local-first" / "cloud-first") is a coarse
+    default; this router asks the task policy
+    (:func:`peter.model_selector.route_for_task`) which provider
+    should answer *this* prompt — by task complexity, cost, latency
+    and privacy — and then asks through a :class:`ProviderRouter`
+    with that provider as primary and the policy's fallback as
+    secondary. Retry, circuit breaker and fallback behaviour are
+    exactly the router's: a failed primary still falls back to the
+    secondary, and :attr:`last_provider` still records who answered.
+
+    ``providers`` maps provider name -> provider object; only the
+    providers actually passed in are candidates (so a cloud provider
+    the user never configured simply is not in the dict). ``route_fn``
+    is injectable for tests and is called as
+    ``route_fn(prompt, task=task, candidates=[...])``; the default is
+    the real policy with no config, which gates cloud providers off
+    (no opt-in / no key passed in) — callers that want cloud routing
+    pass a ``route_fn`` bound to the user's config, e.g.::
+
+        lambda prompt, task=None, candidates=None: route_for_task(
+            prompt, task=task, config=config, project_root=root,
+            candidates=candidates)
+    """
+
+    def __init__(self, providers: dict[str, Provider],
+                 route_fn=None,
+                 retry: RetryPolicy | None = None,
+                 breaker: CircuitBreaker | None = None,
+                 sleep: callable = time.sleep,
+                 rate_limits: "RateLimitTracker | None" = None):
+        if not providers:
+            raise ValueError("TaskAwareRouter needs at least one provider.")
+        if "local" not in providers:
+            raise ValueError(
+                "TaskAwareRouter needs a 'local' provider — the offline "
+                "fallback must always exist.")
+        self.providers = dict(providers)
+        self._route_fn = route_fn
+        self._retry = retry
+        self._breaker = breaker
+        self._sleep = sleep
+        self._rate_limits = rate_limits
+        #: One router per (primary, secondary) pair, reused so the
+        #: circuit breaker keeps its state across turns.
+        self._routers: dict[tuple[str, str | None], ProviderRouter] = {}
+        #: Last routing decision (provider, fallback, reason, scores).
+        self.last_decision: dict | None = None
+        #: Name of the provider that answered the last call.
+        self.last_provider: str | None = None
+
+    def _route(self, prompt: str, task: dict | None = None) -> dict:
+        if self._route_fn is not None:
+            return self._route_fn(prompt, task=task,
+                                  candidates=list(self.providers))
+        from .model_selector import route_for_task
+
+        return route_for_task(prompt, task=task,
+                              candidates=list(self.providers))
+
+    def ask(self, prompt: str, task: dict | None = None) -> str:
+        """Ask the provider the task policy picks for this prompt.
+
+        ``task`` is an optional pre-classified task dict (see
+        :func:`peter.model_selector.classify_task`); when given it is
+        passed through to the routing function instead of
+        re-classifying the prompt text.
+        """
+        decision = self._route(prompt, task)
+        self.last_decision = decision
+        primary_name = decision["provider"]
+        fallback_name = decision.get("fallback")
+        if primary_name not in self.providers:
+            raise RuntimeError(
+                f"routing picked unavailable provider {primary_name!r}")
+        key = (primary_name, fallback_name)
+        router = self._routers.get(key)
+        if router is None:
+            secondary = (self.providers.get(fallback_name)
+                         if fallback_name and fallback_name != primary_name
+                         else None)
+            router = ProviderRouter(
+                primary=self.providers[primary_name],
+                secondary=secondary,
+                retry=self._retry or RetryPolicy(),
+                breaker=self._breaker or CircuitBreaker(),
+                sleep=self._sleep,
+                rate_limits=self._rate_limits,
+            )
+            self._routers[key] = router
+        answer = router.ask(prompt)
+        self.last_provider = router.last_provider
+        return answer
+
+    def health_status(self) -> dict:
+        """Health of every provider this router knows about."""
+        status = {}
+        for name in self.providers:
+            status[name] = {"circuit": "closed", "failures": 0}
+        for router in self._routers.values():
+            status.update(router.health_status())
+        return status

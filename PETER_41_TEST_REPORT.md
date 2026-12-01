@@ -182,3 +182,36 @@ reported, never the 30 Nov figures.
 - `tests/test_confirm_window.py` + `tests/test_execute_permission.py` +
   `tests/test_pin_challenge.py` + `tests/test_self_checks.py` +
   `tests/test_prompt_safety.py`: 51 passed.
+
+## P3 close-out runs (coordinator, 1 Dec 2026)
+
+### Main repo full suite — GREEN (after one real fix)
+- First run: **2,049 passed, 9 skipped, 1 FAILED** (2,059 collected,
+  287.47 s). The failure was real, not a flake:
+  `tests/test_wave6.py::test_new_phase1_modules_have_no_bare_except` —
+  worker C's new `hybrid_retrieve` added 3 broad `except Exception`
+  handlers to `peter/embeddings.py`, which the F1.12 test forbids for
+  that module. Coordinator fix: narrowed all three to typed
+  exceptions (`(sqlite3.Error, AttributeError, TypeError, ValueError)`
+  for the FTS search; `(OSError, ValueError, RuntimeError, ImportError,
+  TypeError)` for the embed calls — the file's own established pattern
+  for model-load failures), with comments stating the degradation
+  behaviour. Zero `except Exception` lines remain in the file.
+- Second run (after the fix): **2,050 passed, 9 skipped, 0 failed**
+  (2,059 collected, 271.87 s, 1 warning — the pre-existing onnxruntime
+  CUDA-provider warning). +129 tests vs P2 (58 providers/routing +
+  26 agent/function-calling + 41 memory/tokens + 4 coordinator
+  brain-gate tests).
+
+### Targeted runs (coordinator re-runs of each worker's tests)
+- `tests/test_p3_providers.py` + `tests/test_p3_routing.py` +
+  `tests/test_phase7_model_selector.py`: 64 passed.
+- `tests/test_p3_agent.py` + `tests/test_p3_function_calling.py` +
+  `tests/test_v38a.py` + `tests/llm/test_v37a.py` + `tests/test_agent.py`:
+  77 passed.
+- `tests/test_p3_memory.py` + `tests/test_p3_tokens.py`: 41 passed.
+- `tests/test_p3_brain_gate.py` (coordinator) + `tests/test_brain.py` +
+  providers/routing/memory/tokens/agent/function-calling files: 138 passed.
+- Probe report re-read from disk (`evals/reports/tools-2026-12-01.json`):
+  F6 17/18, A8 23/24, C12 35/36, D14 42/42 value-exact; action-correct
+  18/18, 24/24, 36/36, 42/42 — matches the worker's report exactly.

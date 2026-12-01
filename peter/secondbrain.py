@@ -393,6 +393,46 @@ class SecondBrain:
             conn.close()
         return [{"source": source, "text": text} for source, text in rows]
 
+    def search_scored(self, query: str, limit: int = DEFAULT_LIMIT) -> list[dict]:
+        """Best matching chunks WITH their FTS rank: [{"source", "text", "score"}].
+
+        Same search as :meth:`search`, but each row also carries the
+        BM25 rank (``score``; smaller is better — FTS5's ``bm25()``
+        is negative, best match most negative). The hybrid retriever
+        (``peter.embeddings.hybrid_retrieve``, P4.1 P3 items 78/81)
+        needs the rank to blend FTS with vector similarity; plain
+        :meth:`search` keeps the old shape for its existing callers.
+        On SQLite builds without FTS5 every hit scores 0.0 (the LIKE
+        fallback has no rank to report).
+        """
+        terms = _query_terms(query)
+        if not terms or not os.path.isfile(self.index_path):
+            return []
+        conn = self._connect()
+        try:
+            if self._fts5:
+                match = " OR ".join(f'"{t}"' for t in terms)
+                rows = conn.execute(
+                    "SELECT source, text, bm25(chunks) FROM chunks "
+                    "WHERE chunks MATCH ? ORDER BY bm25(chunks) LIMIT ?",
+                    (match, limit),
+                ).fetchall()
+            else:
+                like = " OR ".join("text LIKE ?" for _ in terms)
+                rows = conn.execute(
+                    f"SELECT source, text FROM chunks WHERE {like} LIMIT ?",
+                    tuple(f"%{t}%" for t in terms) + (limit,),
+                ).fetchall()
+                rows = [(source, text, 0.0) for source, text in rows]
+        except sqlite3.Error:
+            return []
+        finally:
+            conn.close()
+        return [
+            {"source": source, "text": text, "score": float(score)}
+            for source, text, score in rows
+        ]
+
     def answer(self, query: str, llm=None) -> tuple[str | None, list[str]]:
         """Answer ``query`` from the index.
 

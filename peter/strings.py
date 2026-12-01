@@ -317,6 +317,10 @@ STRINGS = {
         "battery_saver_status": "Battery saver is {state}.",
         "followup_remembered": "Okay, I will remember that {topic}.",
         "followup_no_topic": "I don't have anything to remember from this chat yet.",
+        # P4.1 P3 item 82 — bare "delete that" with no clear referent.
+        "bare_delete_unclear": "Which one do you mean? Say the expense or the deadline — for example, delete the chai expense.",
+        "deadline_deleted": 'Deleted the {subject} deadline.',
+        "deadline_not_found": 'I could not find that deadline.',
         # v3.8.0 (Worker E) — extra small skills (peter/extras.py)
         "password_generated": "Here's a new {length}-character password — I am showing it once and I will not save it.",
         "password_how": "Say, for example: generate a password, or generate a password 16.",
@@ -706,6 +710,10 @@ STRINGS = {
         "battery_saver_status": 'बैटरी सेवर {state} है।',
         "followup_remembered": 'ठीक है, मैं याद रखूँगा कि {topic}।',
         "followup_no_topic": 'इस बातचीत में याद रखने के लिए अभी कुछ नहीं है।',
+        # P4.1 P3 item 82 — bare "delete that" with no clear referent.
+        "bare_delete_unclear": 'कौन सा? खर्चा बताइए या डेडलाइन — जैसे, चाय वाला खर्चा मिटा दो।',
+        "deadline_deleted": '{subject} की डेडलाइन मिटा दी।',
+        "deadline_not_found": 'मैं ये डेडलाइन नहीं पा सका।',
         # v3.8.0 (Worker E) — extra small skills (peter/extras.py)
         "password_generated": "ये रहा नया {length} अक्षर का पासवर्ड — मैं इसे सिर्फ एक बार दिखा रहा हूँ, सहेजूँगा नहीं।",
         "password_how": "जैसे कहें: generate a password, या generate a password 16।",
@@ -1095,6 +1103,10 @@ STRINGS = {
         "battery_saver_status": 'Battery saver {state} ba.',
         "followup_remembered": 'Theek ba, hum yaad rakhab ki {topic}.',
         "followup_no_topic": 'Ih baat-cheet me yaad rakhe khatir abhi kuch na ba.',
+        # P4.1 P3 item 82 — bare "delete that" with no clear referent.
+        "bare_delete_unclear": 'Ke wala? Kharcha batai ki deadline — jaise, chai wala kharcha mita da.',
+        "deadline_deleted": '{subject} ke deadline mita dihal.',
+        "deadline_not_found": 'Hum ih deadline ke paa na paili.',
         # v3.8.0 (Worker E) — extra small skills (peter/extras.py)
         "password_generated": "Ih raha naya {length} akshar ke password — hum ihke sirf ek baar dikha rhe hain, sahajab na.",
         "password_how": "Jaise kaha: generate a password, ya generate a password 16.",

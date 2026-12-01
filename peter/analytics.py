@@ -108,8 +108,14 @@ def success_rate(entries: list[dict]) -> dict:
     }
 
 
-def summarize(entries: list[dict]) -> dict:
-    """Aggregate trace entries into the analytics payload."""
+def summarize(entries: list[dict], ledger=None) -> dict:
+    """Aggregate trace entries into the analytics payload.
+
+    ``ledger`` is an optional :class:`peter.tokens.TokenLedger`:
+    when given, the payload also carries ``monthly_tokens`` (ledger
+    totals + cap status + cost). Without it the payload is exactly
+    as before.
+    """
     tools = Counter()
     grounding = Counter()
     total_ms: list[float] = []
@@ -142,7 +148,7 @@ def summarize(entries: list[dict]) -> dict:
         elif isinstance(tokens, (int, float)):
             token_turns += 1
             completion_tokens += int(tokens)
-    return {
+    payload = {
         "turns": len(entries),
         "tools": dict(tools.most_common()),
         "grounding": dict(grounding),
@@ -162,11 +168,28 @@ def summarize(entries: list[dict]) -> dict:
             if token_turns == 0 else None,
         },
     }
+    # P4.1 P3 item 88: when a token ledger is passed, the monthly
+    # ledger totals (recorded per LLM call, not per trace turn) ride
+    # along — same payload, one extra key, only when asked for.
+    if ledger is not None:
+        try:
+            payload["monthly_tokens"] = {
+                "ledger": ledger.monthly_totals(),
+                "cap": ledger.cap_status(),
+                "cost": ledger.monthly_cost(),
+            }
+        except Exception:
+            pass
+    return payload
 
 
-def analytics(path: str | Path | None = None) -> dict:
-    """Full analytics payload for the trace log at *path* (default log)."""
-    return summarize(load_trace_entries(path))
+def analytics(path: str | Path | None = None, ledger=None) -> dict:
+    """Full analytics payload for the trace log at *path* (default log).
+
+    ``ledger`` is an optional :class:`peter.tokens.TokenLedger` for
+    the ``monthly_tokens`` section (see :func:`summarize`).
+    """
+    return summarize(load_trace_entries(path), ledger=ledger)
 
 
 def format_analytics(payload: dict) -> str:
@@ -206,4 +229,28 @@ def format_analytics(payload: dict) -> str:
             f"{tokens['turns_recorded']} turn(s).")
     else:
         lines.append("Tokens: no turns recorded token counts — nothing estimated.")
+    monthly = payload.get("monthly_tokens") or {}
+    if monthly:
+        ledger = monthly.get("ledger") or {}
+        cap = monthly.get("cap") or {}
+        cost = monthly.get("cost") or {}
+        lines.append(
+            f"Monthly tokens (ledger): {ledger.get('total_tokens', 0)} "
+            f"recorded over {ledger.get('calls', 0)} call(s)"
+            + (f", {ledger.get('calls_with_unknown_tokens', 0)} call(s) "
+               "reported no counts" if ledger.get('calls_with_unknown_tokens') else "")
+            + ".")
+        if cap.get("cap") is not None:
+            lines.append(
+                f"Monthly cap: {cap['used']}/{cap['cap']} used, "
+                f"{cap['remaining']} remaining"
+                + (" — ALERT: cap nearly reached" if cap.get("alert") else "")
+                + (" — EXCEEDED" if cap.get("exceeded") else "")
+                + ".")
+        if cost.get("cost_usd") is not None:
+            lines.append(f"Monthly cost: ${cost['cost_usd']:.4f} "
+                         f"({cost.get('priced_tokens', 0)} priced tokens).")
+        elif cost.get("unpriced_providers"):
+            lines.append("Monthly cost: unknown — no rates configured for "
+                         + ", ".join(cost["unpriced_providers"]) + ".")
     return "\n".join(lines)

@@ -38,6 +38,27 @@ Plan → act → observe → verify, over the SAME declarative tool layer
 - **Budget + cancellation (G4/G5).** At most ``MAX_STEPS`` steps;
   :meth:`cancel` stops the run before the next step, and a cancelled
   run reports the steps it already finished.
+- **Pause / resume (P3 item 73).** :meth:`pause` stops the run
+  before the next step like :meth:`cancel`, but the steps not yet
+  run are kept on the run (``AgentRun.pending``) so
+  :meth:`resume_run` can continue them — steps done, steps pending
+  and the run status are all preserved. A pause requested before a
+  run starts is cleared by :meth:`run` (a fresh run starts
+  unpaused); pause only takes effect mid-run, from a handler or
+  another thread, exactly like cancellation.
+- **Live progress (P3 item 74).** A caller may subscribe a progress
+  callback (``on_progress`` / :meth:`add_progress_listener`) and
+  receives one event per step (``step_started`` /
+  ``step_completed`` with the 1-based step number, the planned
+  total and the step status) plus ``run_started`` / ``run_resumed``
+  / ``run_finished``. A listener that raises never breaks a run.
+  This is the LIVE hook; the history/trace log is unchanged.
+- **Step cap (P3 item 72).** ``MAX_STEPS`` stays 5 by design:
+  plans longer than 5 steps compound error (each step's
+  verification depends on the last) and the loop has no
+  replanning, so a longer request is refused with
+  ``budget_exceeded`` and the user splits it. Multi-step runs of
+  3, 4 and 5 steps are proven by ``tests/test_p3_agent.py``.
 - **Trace.** Every run is recorded through the Phase 1 trace log
   (``peter.trace``) — query, plan, per-step tool/confidence/
   verification, latency — replayable like a single turn.
@@ -100,11 +121,17 @@ class AgentRun:
 
     query: str
     status: str  # "done" | "needs_clarification" | "awaiting_confirmation"
-    # | "awaiting_pin" | "budget_exceeded" | "cancelled" | "failed" | "no_tool"
+    # | "awaiting_pin" | "budget_exceeded" | "cancelled" | "paused"
+    # | "failed" | "no_tool"
     steps: list[AgentStep] = field(default_factory=list)
     clarification: str = ""
     proposal: dict | None = None
     latency_ms: float = 0.0
+    #: Steps not yet run, as ``(tool, confidence)`` pairs in plan
+    #: order. Non-empty only when the run stopped at ``paused``
+    #: (P3 item 73) or was cancelled mid-plan — :meth:`resume_run`
+    #: continues exactly these, so nothing planned is lost.
+    pending: list = field(default_factory=list)
 
     @property
     def replies(self) -> list[str]:
@@ -161,7 +188,7 @@ class AgentLoop:
                  tracer=None, confirm_manager=None,
                  verifiers: dict | None = None,
                  auto_confirm: bool = False,
-                 pin_session=None):
+                 pin_session=None, on_progress=None):
         from .tools import all_tools as _all_tools
 
         self.ctx = ctx
@@ -193,6 +220,13 @@ class AgentLoop:
         self.verifiers = dict(verifiers or {})
         self.auto_confirm = auto_confirm
         self._cancelled = False
+        self._paused = False
+        # P3 item 74: live progress listeners. Each is called with
+        # one event dict per step (plus run_started / run_finished);
+        # a listener that raises is ignored, never breaking a run.
+        self._progress_listeners: list = []
+        if on_progress is not None:
+            self._progress_listeners.append(on_progress)
 
     # -- control ------------------------------------------------------
     def cancel(self) -> None:
@@ -202,6 +236,61 @@ class AgentLoop:
     @property
     def cancelled(self) -> bool:
         return self._cancelled
+
+    def pause(self) -> None:
+        """Pause the running task (P3 item 73).
+
+        The run stops before the next step; steps already finished
+        stay finished and the rest are kept on the returned run
+        (``AgentRun.pending``) for :meth:`resume_run`. A pause
+        requested before a run starts is cleared by :meth:`run` —
+        pause only takes effect mid-run, from a handler or another
+        thread, exactly like :meth:`cancel`. Pausing does not cancel:
+        a paused run is resumed, not restarted.
+        """
+        self._paused = True
+
+    def resume(self) -> None:
+        """Clear a pause request (P3 item 73).
+
+        This only clears the flag; the paused run itself is
+        continued by :meth:`resume_run` (or by passing the run
+        back to the caller, which owns it).
+        """
+        self._paused = False
+
+    @property
+    def paused(self) -> bool:
+        return self._paused
+
+    # -- live progress ------------------------------------------------
+    def add_progress_listener(self, callback) -> None:
+        """Subscribe ``callback`` to live progress events (P3 item 74).
+
+        The callback receives one dict per event: ``run_started`` /
+        ``run_resumed`` / ``run_finished`` (with ``total``,
+        ``completed`` and the run ``status``) and, per step,
+        ``step_started`` / ``step_completed`` (with the 1-based
+        ``step`` number, the planned ``total``, the ``tool`` name
+        and the step ``status``). Registering the same callback
+        twice subscribes it once.
+        """
+        if callback is not None and callback not in self._progress_listeners:
+            self._progress_listeners.append(callback)
+
+    def remove_progress_listener(self, callback) -> None:
+        """Unsubscribe a progress callback (P3 item 74)."""
+        if callback in self._progress_listeners:
+            self._progress_listeners.remove(callback)
+
+    def _emit_progress(self, event: dict) -> None:
+        """Deliver one progress event; a failing listener is ignored."""
+        for callback in list(self._progress_listeners):
+            try:
+                callback(event)
+            except Exception:  # noqa: BLE001 — a listener must
+                # never break a run (rule 9).
+                pass
 
     # -- planning -----------------------------------------------------
     def plan(self, query: str) -> tuple[list[tuple], str]:
@@ -312,102 +401,209 @@ class AgentLoop:
             detail=detail, latency_ms=round(latency, 1),
         )
 
-    def _execute_plan(self, query: str, steps: list[tuple]) -> AgentRun:
-        """Run planned steps; returns the run (never raises)."""
+    def _execute_plan(self, query: str, steps: list[tuple],
+                      run: AgentRun | None = None) -> AgentRun:
+        """Run planned steps; returns the run (never raises).
+
+        When ``run`` is given (from :meth:`resume_run`), the steps
+        continue that run instead of starting a new one: finished
+        steps stay finished, step numbers continue, and the planned
+        ``total`` reported to progress listeners is the original
+        plan's length.
+        """
         started = time.monotonic()
-        run = AgentRun(query=query, status="done")
-        for tool, confidence in steps:
-            if self._cancelled:
-                run.status = "cancelled"
-                break
-            if len(run.steps) >= self.max_steps:
-                run.status = "budget_exceeded"
-                break
-            # A2.4: write/sensitive tools need confirmation first.
-            if not tool.read_only and not self.auto_confirm:
-                run.status = "awaiting_confirmation"
-                run.proposal = {
-                    "tool": tool.name,
-                    "query": query,
-                    "note": (
-                        f"Run {tool.name}? ({tool.description})"
-                    ),
-                }
-                run.steps.append(AgentStep(
-                    tool=tool.name, confidence=confidence,
-                    status="proposed",
-                    detail="needs user confirmation",
-                ))
-                break
-            # P2 item 43: a sensitive tool needs an active PIN
-            # session at execution time — after confirmation, not
-            # instead of it. A nonce says the user heard the
-            # proposal; it is not a PIN, and ``auto_confirm`` does
-            # not bypass this gate. The step never runs while the
-            # session is locked or expired; the caller asks the user
-            # for the PIN and re-runs from a fresh proposal.
-            if ("sensitive" in tool.permissions
-                    and self.pin_session is not None
-                    and not self.pin_session.is_unlocked()):
-                run.status = "awaiting_pin"
-                run.clarification = (
-                    "This needs your PIN first. Unlock with your "
-                    "PIN, then try again."
-                )
-                run.proposal = {
-                    "tool": tool.name,
-                    "query": query,
-                    "note": (
-                        f"Run {tool.name}? ({tool.description})"
-                    ),
-                }
-                run.steps.append(AgentStep(
-                    tool=tool.name, confidence=confidence,
-                    status="proposed",
-                    detail="needs PIN unlock",
-                ))
-                break
-            step = self._run_step(tool, query)
-            step.confidence = confidence
-            # Verify, retry once on failure (2C.17), then clarify.
-            verified, detail = self.verify(tool.name, step.reply, {})
-            if step.status == "done" and verified:
-                step.verified = True
-                step.detail = detail
-            elif step.status == "timeout":
-                step.detail = detail or step.detail
-                run.steps.append(step)
-                run.status = "failed"
-                run.clarification = (
-                    f"The {tool.name} step timed out. "
-                    "Please try again."
-                )
-                break
-            else:
-                retry = self._run_step(tool, query)
-                retry.confidence = confidence
-                verified, detail = self.verify(tool.name, retry.reply, {})
-                if retry.status == "done" and verified:
-                    retry.verified = True
-                    retry.detail = detail
+        if run is None:
+            run = AgentRun(query=query, status="done")
+            pending = list(steps)
+        else:
+            pending = list(run.pending)
+            run.pending = []
+            # The resumed pass starts clean: a terminal status is
+            # set by the loop below (done / paused / cancelled / ...),
+            # never inherited from the earlier part of the run.
+            run.status = "done"
+        total = len(run.steps) + len(pending)
+        self._emit_progress({
+            "event": "run_resumed" if run.steps else "run_started",
+            "query": query, "total": total,
+            "completed": len(run.steps),
+        })
+        try:
+            while pending:
+                tool, confidence = pending[0]
+                step_no = len(run.steps) + 1
+                if self._cancelled:
+                    run.status = "cancelled"
+                    run.pending = list(pending)
+                    break
+                if self._paused:
+                    run.status = "paused"
+                    run.pending = list(pending)
+                    break
+                if len(run.steps) >= self.max_steps:
+                    run.status = "budget_exceeded"
+                    break
+                self._emit_progress({
+                    "event": "step_started", "step": step_no,
+                    "total": total, "tool": tool.name,
+                    "status": "started",
+                })
+                # A2.4: write/sensitive tools need confirmation first.
+                if not tool.read_only and not self.auto_confirm:
+                    run.status = "awaiting_confirmation"
+                    run.proposal = {
+                        "tool": tool.name,
+                        "query": query,
+                        "note": (
+                            f"Run {tool.name}? ({tool.description})"
+                        ),
+                    }
+                    proposed = AgentStep(
+                        tool=tool.name, confidence=confidence,
+                        status="proposed",
+                        detail="needs user confirmation",
+                    )
+                    run.steps.append(proposed)
+                    self._emit_progress({
+                        "event": "step_completed", "step": step_no,
+                        "total": total, "tool": tool.name,
+                        "status": "proposed", "verified": False,
+                    })
+                    pending.pop(0)
+                    break
+                # P2 item 43: a sensitive tool needs an active PIN
+                # session at execution time — after confirmation, not
+                # instead of it. A nonce says the user heard the
+                # proposal; it is not a PIN, and ``auto_confirm`` does
+                # not bypass this gate. The step never runs while the
+                # session is locked or expired; the caller asks the user
+                # for the PIN and re-runs from a fresh proposal.
+                if ("sensitive" in tool.permissions
+                        and self.pin_session is not None
+                        and not self.pin_session.is_unlocked()):
+                    run.status = "awaiting_pin"
+                    run.clarification = (
+                        "This needs your PIN first. Unlock with your "
+                        "PIN, then try again."
+                    )
+                    run.proposal = {
+                        "tool": tool.name,
+                        "query": query,
+                        "note": (
+                            f"Run {tool.name}? ({tool.description})"
+                        ),
+                    }
+                    proposed = AgentStep(
+                        tool=tool.name, confidence=confidence,
+                        status="proposed",
+                        detail="needs PIN unlock",
+                    )
+                    run.steps.append(proposed)
+                    self._emit_progress({
+                        "event": "step_completed", "step": step_no,
+                        "total": total, "tool": tool.name,
+                        "status": "proposed", "verified": False,
+                    })
+                    pending.pop(0)
+                    break
+                pending.pop(0)
+                step = self._run_step(tool, query)
+                step.confidence = confidence
+                # Verify, retry once on failure (2C.17), then clarify.
+                verified, detail = self.verify(tool.name, step.reply, {})
+                if step.status == "done" and verified:
+                    step.verified = True
+                    step.detail = detail
+                elif step.status == "timeout":
+                    step.detail = detail or step.detail
+                    run.steps.append(step)
+                    run.status = "failed"
+                    run.clarification = (
+                        f"The {tool.name} step timed out. "
+                        "Please try again."
+                    )
+                    self._emit_progress({
+                        "event": "step_completed", "step": step_no,
+                        "total": total, "tool": tool.name,
+                        "status": step.status,
+                        "verified": step.verified,
+                    })
+                    break
+                else:
+                    retry = self._run_step(tool, query)
+                    retry.confidence = confidence
+                    verified, detail = self.verify(tool.name, retry.reply, {})
+                    if retry.status == "done" and verified:
+                        retry.verified = True
+                        retry.detail = detail
+                        run.steps.append(retry)
+                        self._emit_progress({
+                            "event": "step_completed", "step": step_no,
+                            "total": total, "tool": tool.name,
+                            "status": retry.status,
+                            "verified": retry.verified,
+                        })
+                        continue
+                    retry.detail = detail or retry.detail
                     run.steps.append(retry)
-                    continue
-                retry.detail = detail or retry.detail
-                run.steps.append(retry)
-                run.status = "needs_clarification"
-                run.clarification = (
-                    f"The {tool.name} step did not work "
-                    f"({retry.detail}). Could you say it another way?"
-                )
-                break
-            run.steps.append(step)
-        run.latency_ms = round((time.monotonic() - started) * 1000.0, 1)
+                    run.status = "needs_clarification"
+                    run.clarification = (
+                        f"The {tool.name} step did not work "
+                        f"({retry.detail}). Could you say it another way?"
+                    )
+                    self._emit_progress({
+                        "event": "step_completed", "step": step_no,
+                        "total": total, "tool": tool.name,
+                        "status": retry.status,
+                        "verified": retry.verified,
+                    })
+                    break
+                run.steps.append(step)
+                self._emit_progress({
+                    "event": "step_completed", "step": step_no,
+                    "total": total, "tool": tool.name,
+                    "status": step.status,
+                    "verified": step.verified,
+                })
+        finally:
+            # Cumulative across a resume: a resumed run's latency
+            # is the first part's plus this part's.
+            run.latency_ms = round(
+                run.latency_ms + (time.monotonic() - started) * 1000.0, 1
+            )
+            self._emit_progress({
+                "event": "run_finished", "total": total,
+                "completed": len(run.steps), "status": run.status,
+            })
         return run
+
+    def resume_run(self, run: AgentRun) -> AgentRun:
+        """Continue a run that stopped at ``paused`` (P3 item 73).
+
+        The steps in ``run.pending`` run in plan order, appended to
+        the steps already finished — the run is continued, not
+        restarted, so replies and step numbers stay in order. The
+        pause flag is cleared here: resuming is the unpause. A run
+        that is not paused (or has nothing pending) is returned
+        unchanged; a run cancelled while paused stays cancelled and
+        its pending steps never run. The trace log is not re-recorded
+        (it already holds the run as first returned by :meth:`run`).
+        """
+        if run.status != "paused" or not run.pending:
+            return run
+        self._paused = False
+        if self._cancelled:
+            run.status = "cancelled"
+            return run
+        return self._execute_plan(run.query, [], run=run)
 
     def run(self, query: str) -> AgentRun:
         """Plan and execute ``query``; returns the run record."""
         started = time.monotonic()
         self._cancelled = False
+        # A fresh run starts unpaused: a pause requested before the
+        # run (or left over from an earlier one) does not apply.
+        self._paused = False
         if not (query or "").strip():
             return AgentRun(query=query, status="no_tool",
                             clarification="Nothing to do.")

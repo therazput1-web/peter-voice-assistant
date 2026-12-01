@@ -189,3 +189,141 @@ def resolve(query: str, state: RecentState | None = None,
                 }
             return None
     return None
+
+
+#: Delete verbs for the bare form ("usko hata do" — no object noun).
+_BARE_DELETE_VERBS = ("delete", "hatao", "mitao", "remove", "cancel")
+_BARE_DELETE_PHRASES = ("hata do", "mita do", "delete karo", "hata de")
+#: Pronouns / demonstratives with no object noun attached.
+_BARE_PRONOUNS = ("usko", "isko", "use", "ise", "usey", "him", "her",
+                  "them", "it", "that")
+_BARE_SAME_MARKERS = ("wahi wala", "wahi wali", "wo wala", "woh wala",
+                      "that one", "that same")
+#: Object nouns: when one of these is present the query is NOT bare —
+#: the typed form in :func:`resolve` handles it ("wahi wala kharcha
+#: delete karo"). A bare query names no object at all.
+_BARE_OBJECT_NOUNS = (
+    _EXPENSE_WORDS + _DEADLINE_WORDS
+    + ("reminder", "alarm", "timer", "note", "habit", "goal", "diary",
+       "contact", "number", "photo", "file", "task", "song")
+)
+#: Kinds a bare delete may resolve to. Contacts, habits and topics
+#: have no voice-delete path, so "that" meaning one of them must
+#: clarify, never resolve to a delete of something else.
+_BARE_DELETABLE_KINDS = {
+    "expense": "delete_expense",
+    "deadline": "delete_deadline",
+}
+
+
+def is_bare_delete(query: str) -> bool:
+    """True when ``query`` is a bare "delete that" (no object noun).
+
+    The assistant uses this to decide whether a bare delete deserves
+    its own clarification ("Which one do you mean?") instead of
+    falling through to the typed handlers, which would ask about an
+    amount the user never said.
+    """
+    low = (query or "").strip().lower()
+    return bool(low) and _is_bare_delete(low)
+
+
+def _is_bare_delete(low: str) -> bool:
+    """True for a delete with a pronoun but no object noun.
+
+    "usko hata do", "wahi wala delete karo", "delete that", "remove
+    it" — a delete verb plus a bare pronoun/demonstrative, and no
+    object noun anywhere in the query. Anything with an object noun
+    ("wahi wala kharcha delete karo") is a typed form, not bare.
+    """
+    has_verb = _has(_BARE_DELETE_VERBS, low) or _has_phrase(
+        _BARE_DELETE_PHRASES, low)
+    if not has_verb:
+        return False
+    has_pronoun = _has(_BARE_PRONOUNS, low) or _has_phrase(
+        _BARE_SAME_MARKERS, low)
+    if not has_pronoun:
+        return False
+    if _has(_BARE_OBJECT_NOUNS, low):
+        return False
+    return True
+
+
+def _bare_result(kind: str, target: dict) -> dict:
+    """The resolve() result shape for a bare-delete resolution."""
+    if kind == "expense":
+        try:
+            amount = float(target.get("amount") or 0)
+        except (TypeError, ValueError):
+            amount = 0.0
+        return {
+            "action": "delete_expense",
+            "target": target,
+            "note": (
+                f"Delete the ₹{amount:g} "
+                f"{target.get('note', '')} expense?"
+            ),
+        }
+    return {
+        "action": "delete_deadline",
+        "target": target,
+        "note": f"Delete the {target.get('title', '')} deadline?",
+    }
+
+
+def resolve_bare_delete(query: str, state: RecentState | None = None,
+                        context=None) -> dict | None:
+    """Resolve a bare "delete that" against the last mentioned entity.
+
+    "usko hata do" / "wahi wala" / "delete that" name no object, so
+    the referent is the last entity mentioned in the conversation
+    window (``context.last_mentioned_entities()``). Only expense and
+    deadline entities can resolve — they are the only kinds with a
+    voice-delete path.
+
+    Returns ``{"action", "target", "note"}`` (the ``note`` is the
+    confirmation sentence the caller speaks before anything is
+    deleted) or None. None means "clarify, do not guess":
+
+    - no bare-delete shape (no delete verb, no pronoun, or an object
+      noun is present — the typed form in :func:`resolve` owns it);
+    - the latest mention names two or more entities ("that" could be
+      either one);
+    - the latest mention is a kind with no delete path (a contact, a
+      habit, a topic);
+    - nothing was mentioned at all (and the store fallback below
+      finds zero — or more than one — deletable things).
+
+    Store fallback: when the conversation window holds no entity at
+    all, the newest store rows are consulted — but only when exactly
+    ONE deletable kind exists there (an expense and no deadline, or
+    a deadline and no expense). Two kinds in the store is ambiguous
+    and returns None: recency across different tables is not a
+    referent.
+    """
+    low = (query or "").strip().lower()
+    if not low or not _is_bare_delete(low):
+        return None
+    if context is not None:
+        mentioned = getattr(context, "last_mentioned_entities", None)
+        entities = mentioned() if callable(mentioned) else []
+        if entities:
+            if len(entities) == 1:
+                kind = entities[0].get("kind")
+                target = entities[0].get("target")
+                # A malformed entity (no dict target) is not a
+                # referent — clarify rather than crash or guess.
+                if kind in _BARE_DELETABLE_KINDS and isinstance(target, dict):
+                    return _bare_result(kind, target)
+            return None
+    if state is None:
+        state = RecentState.from_store(None, context)
+    candidates = []
+    if state.last_expense:
+        candidates.append(("expense", state.last_expense))
+    if state.last_deadline:
+        candidates.append(("deadline", state.last_deadline))
+    if len(candidates) == 1:
+        kind, target = candidates[0]
+        return _bare_result(kind, target)
+    return None

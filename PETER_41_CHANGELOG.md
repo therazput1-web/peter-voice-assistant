@@ -1,5 +1,18 @@
 # PETER 4.1 Changelog
 
+## 4.1.0 — P3 Advanced AI Brain complete (1 Dec 2026)
+
+- Claude provider added (`peter/claude.py`, Messages API) behind the same opt-in + own-key gate as Gemini, per-provider; registered in the router and selector. No live Claude call made yet — model id `claude-haiku-4-5` and API shape verified from docs write-ups only.
+- Qwen2.5-3B and Gemma 2B registered as local model options with honest phone headroom notes; 7B explicitly ruled out on the 6 GB phone. No model downloaded. Also fixed a latent 0.5B filename case mismatch in the selector.
+- Task-aware model routing shipped (`classify_task` / `score_providers` / `route_for_task` / `TaskAwareRouter`): complexity/cost/latency/privacy scoring (weights 0.35/0.30/0.20/0.15); stored mode replaced as decision-maker. Brain cloud gate generalised in close-out: `cloud_allowed` now passes for either provider's key + opt-in.
+- Function calling shipped set expanded 6 → 14 tools (grouped prompt + British-spelling validator normalisation), re-measured on the real Qwen2.5-1.5B (120 attempts, `evals/reports/tools-2026-12-01.json`): F6 94.4%, A8 95.8%, C12 97.2%, D14 100%; action-correct 100% in all configs. 30+ tools in the prompt NOT reached.
+- AgentLoop: pause/resume (`pause()` / `resume()` / `resume_run()`, `AgentRun.pending`) and a live progress hook (`on_progress` / listeners; `run_started` / `step_*` / `run_finished`). 3-, 4- and 5-step runs proven end-to-end; >5 stays refused by design (`MAX_STEPS = 5`, documented).
+- Hybrid retrieval: unified `hybrid_retrieve` (FTS5 + RealEmbedder vectors, `vector_source` on every row) wired into assistant grounding. Re-measured honestly: Qwen vectors barely discriminate (related 0.846 vs unrelated 0.808); top-1 7/12 vs FTS-only 6/12 — retrieval-quality gap NOT closed.
+- Generic "delete that" resolution (`resolve_bare_delete`): bare follow-ups resolve against the last mentioned entity, only ever proposed through the nonce confirmation flow; ambiguous or no entity → clarify, never guess.
+- Token usage + monthly cost controls (`peter/tokens.py::TokenLedger`): per-call recording, monthly totals, configurable cap + 80% alert + enforcement. No rates built in (cost unpriced until configured). Gap: no provider exposes token usage today, so live calls record unknown counts and the cap only bites on recorded tokens.
+- Close-out fix: worker C's `hybrid_retrieve` added 3 broad `except Exception` handlers to `peter/embeddings.py`, tripping the F1.12 no-bare-except test — narrowed to typed exceptions (`sqlite3.Error` / model-load tuple), suite green again.
+- Full suite (coordinator re-run): **2,050 passed, 9 skipped, 0 failed** (2,059 collected). Tracker: 66 verified / 11 not-verified / 64 partial / 20 missing / 29 blocked; implementable remaining 95.
+
 ## 4.1.0 — P2 Security, Privacy and Production Release complete (1 Dec 2026)
 
 - Confirmations now carry a 5-minute wall-clock validity window (`CONFIRM_VALIDITY_S = 300`); expired proposals are refused even with the right nonce.

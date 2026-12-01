@@ -2,7 +2,10 @@
 
 Version 4.1.0 (audit baseline: 1 Dec 2026). Progress: P0 complete (remote head
 `473683bd`), P1 complete and pushed (remote head `6201ec53`; 1,802 tests passing,
-9 skipped, 0 failed; 77 tools). Audit: `PETER_41_AUDIT.md`. Tracker:
+9 skipped, 0 failed; 77 tools), P2 complete and pushed (remote head
+`75faaddf`; 1,921 tests passing, 9 skipped, 0 failed), P3 complete
+(2,050 tests passing, 9 skipped, 0 failed; push pending — remote head
+still `75faaddf`). Audit: `PETER_41_AUDIT.md`. Tracker:
 `docs/v41-tracker.md` (190 items). Test report: `PETER_41_TEST_REPORT.md`.
 Changelog: `PETER_41_CHANGELOG.md`.
 
@@ -76,24 +79,32 @@ Blocked: encrypted memory + keys + key-loss policy (37–39 — user-held key de
 independent audit (52 — third party); signed APK releases (57 — signing decision +
 browser route).
 
-## P3 — Advanced AI Brain (30 items: 14 verified, 14 partial, 1 missing, 1 blocked)
+## P3 — Advanced AI Brain (30 items: 25 verified, 4 partial, 0 missing, 1 blocked — P3 BUILD COMPLETE 1 Dec 2026; full suite 2,050 passed, 9 skipped, 0 failed)
 
 Build now:
 - Claude provider (item 62): add an Anthropic provider next to Gemini behind the
-  same opt-in + own-key gate; never ship a key.
+  same opt-in + own-key gate; never ship a key. DONE — `peter/claude.py`,
+  per-provider gate; no live call made yet.
 - Task-aware model routing (items 64–65): score tasks by complexity/cost/latency/
   privacy and pick local vs cloud; keep the user's stored mode as the override.
+  DONE — stored mode replaced as decision-maker (only supplies the local model
+  name); Brain gate generalised to either provider's key in close-out.
 - Function calling past 6 tools (items 69–70): router-first design or better
   prompting; measure every wider set on the reproducible benchmark and ship only
-  sets clearing the 90% bar. Do not claim 30+ until measured.
+  sets clearing the 90% bar. Do not claim 30+ until measured. DONE — shipped
+  set 6 → 14 (D14 100% measured); 30+ NOT reached (item 69 stays PARTIAL).
 - Multi-step runs at 3–5 steps with tests (item 72); agent pause/resume (item 73);
-  live progress reporting (item 74).
+  live progress reporting (item 74). DONE — 3–5 steps proven; >5 refused by
+  design (item 72 stays PARTIAL); pause/resume + live progress hook VERIFIED.
 - Wire hybrid search into assistant retrieval with RealEmbedder vectors (item 81);
-  generic "delete that" resolution for bare follow-ups (item 82).
+  generic "delete that" resolution for bare follow-ups (item 82). DONE — both
+  VERIFIED (hybrid re-measured: vectors barely discriminate, item 78 stays PARTIAL).
 - Token recording + monthly cost controls (item 88 — the only outright MISSING item
   in P2/P3): record token counts on every cloud turn, add a monthly cap + alert.
+  DONE — TokenLedger shipped (item 88 PARTIAL: no provider exposes usage yet, so
+  the cap only bites on recorded tokens).
 - Qwen 3B/Gemma options (item 63): register models honestly with hardware notes;
-  7B stays ruled out on the 6 GB phone.
+  7B stays ruled out on the 6 GB phone. DONE — registration only, no downloads.
 
 Blocked: MiniLM embeddings (80 — user decision on the download retry).
 

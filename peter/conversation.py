@@ -65,6 +65,14 @@ class ConversationContext:
         self.turns: list[dict] = []  # {"role": "user"|"peter", "text": ...}
         self.last_topic: str = ""
         self.last_city: str = ""
+        # P4.1 P3 item 82: entities mentioned in this session, in
+        # order — {"kind", "target", "label", "turn"}. "usko hata do"
+        # ("delete that") resolves against the most recent one. The
+        # turn number is the count of recorded turns so far, so
+        # entities noted together (one user command that mentions two
+        # things) share a turn and read as ambiguous, never guessed.
+        self.entities: list[dict] = []
+        self._turn_no = 0
 
     def add(self, role: str, text: str) -> None:
         """Record one turn (user or Peter)."""
@@ -73,6 +81,45 @@ class ConversationContext:
             return
         self.turns.append({"role": role, "text": text})
         self.turns = self.turns[-self.max_turns :]
+        self._turn_no += 1
+
+    def note_entity(self, kind: str, target, label: str = "") -> None:
+        """Remember an entity just mentioned or acted on.
+
+        ``kind`` is one of "expense", "deadline", "contact", "habit"
+        (kinds the assistant can act on) — anything else is recorded
+        but never resolved to a delete. ``target`` is the object the
+        resolver returns (e.g. ``{"id": 3, "amount": 100.0,
+        "note": "chai"}``); ``label`` is the human-readable name for
+        confirmation prompts. Only the last 12 entities are kept.
+        """
+        if not kind:
+            return
+        self.entities.append({
+            "kind": str(kind),
+            "target": target,
+            "label": str(label or ""),
+            "turn": self._turn_no,
+        })
+        self.entities = self.entities[-12:]
+
+    def last_mentioned_entities(self) -> list[dict]:
+        """Entities mentioned in the most recent turn that mentioned any.
+
+        [] when nothing was ever noted. More than one entry means the
+        latest mention was ambiguous ("that" could be either) — the
+        caller must clarify, not pick one. Entities older than the
+        turn window (``max_turns``) are stale and never returned: a
+        "that" from six turns ago is not a referent any more.
+        """
+        if not self.entities:
+            return []
+        cutoff = self._turn_no - self.max_turns
+        fresh = [e for e in self.entities if e["turn"] > cutoff]
+        if not fresh:
+            return []
+        latest = max(e["turn"] for e in fresh)
+        return [e for e in fresh if e["turn"] == latest]
 
     def last_user(self) -> str | None:
         """The last real user command (follow-ups themselves are skipped,

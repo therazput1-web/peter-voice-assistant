@@ -58,6 +58,80 @@ SMALL_MODEL = {
     ),
 }
 
+#: Bigger on-device option (PETER 4.1, item 63): Qwen2.5-3B-Instruct,
+#: Q4_K_M. ~1.9 GB. It fits a 6 GB phone ONLY with headroom — it
+#: needs roughly 3 GB free RAM while answering and answers more
+#: slowly than the 1.5B model, so it is an option, not the default.
+#: ``size_bytes`` is an ESTIMATE (3.09B params at Q4_K_M density),
+#: not a measured download: no model was downloaded in this VM, so
+#: the file size, the speed and any quality gain over the 1.5B model
+#: are all unverified until a real phone run measures them.
+QWEN_3B_MODEL = {
+    "name": "Qwen2.5-3B-Instruct (Q4_K_M)",
+    "repo": "Qwen/Qwen2.5-3B-Instruct-GGUF",
+    "file": "qwen2.5-3b-instruct-q4_k_m.gguf",
+    "size_bytes": 1920000000,
+    "size_estimated": True,
+    "size_human": "~1.9 GB (estimate)",
+    "url": (
+        "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/"
+        "resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf"
+    ),
+    "phone_note": (
+        "Fits a 6 GB phone with caveats: needs ~3 GB free RAM while "
+        "answering and is slower than the 1.5B model. Quality gain "
+        "over 1.5B not measured — not downloaded or run here."
+    ),
+}
+
+#: Second on-device family (PETER 4.1, item 63): Gemma 2B instruct,
+#: Q4_K_M. ~1.6 GB (estimate, same caveat as the 3B entry: no
+#: download was made, so size/speed/quality are unverified here).
+#: Gemma needs a ``.task`` conversion for MediaPipe in-app use; the
+#: GGUF below is the llama.cpp (Termux/laptop) form. Independent
+#: comparisons put Gemma 2B roughly on par with Qwen2.5-1.5B, not
+#: ahead of it — it is an alternative, not an upgrade.
+GEMMA_2B_MODEL = {
+    "name": "Gemma 2B instruct (Q4_K_M)",
+    "repo": "bartowski/gemma-2-2b-it-GGUF",
+    "file": "gemma-2-2b-it-Q4_K_M.gguf",
+    "size_bytes": 1600000000,
+    "size_estimated": True,
+    "size_human": "~1.6 GB (estimate)",
+    "url": (
+        "https://huggingface.co/bartowski/gemma-2-2b-it-GGUF/"
+        "resolve/main/gemma-2-2b-it-Q4_K_M.gguf"
+    ),
+    "phone_note": (
+        "Fits a 6 GB phone with caveats (needs ~2-3 GB free RAM "
+        "while answering). GGUF form is for llama.cpp; in-app "
+        "MediaPipe use needs a .task conversion. Not downloaded "
+        "or run here."
+    ),
+}
+
+#: Every on-device model Peter knows, in preference order for a
+#: general question (1.5B default, 0.5B low-RAM fallback, 3B and
+#: Gemma 2B as larger alternatives). Filenames must stay in sync
+#: with ``KNOWN_LOCAL_MODELS`` in :mod:`peter.model_selector`
+#: (tests enforce this).
+LOCAL_MODEL_OPTIONS = (RECOMMENDED_MODEL, SMALL_MODEL, QWEN_3B_MODEL,
+                       GEMMA_2B_MODEL)
+
+#: Models deliberately NOT registered as usable on the phone
+#: (PETER 4.1, item 63). A 7B Q4_K_M model is a ~4.7 GB file and
+#: needs ~5 GB+ runtime RAM — it does not fit a 6 GB phone, full
+#: stop. It is listed here so the exclusion is explicit and so a
+#: future "just add 7B" change has to argue with this note first.
+#: (On a laptop with 16 GB RAM a 7B would run; the exclusion is
+#: about the phone, not about the model family.)
+RULED_OUT_LOCAL_MODELS = {
+    "qwen2.5-7b-instruct-q4_k_m.gguf": (
+        "7B Q4_K_M (~4.7 GB file, ~5 GB+ runtime RAM) does not fit "
+        "a 6 GB phone — ruled out as a phone model."
+    ),
+}
+
 #: Chat template for Qwen2.5-Instruct models (ChatML). The model was
 #: trained on this format; a plain prompt gets rambling completions.
 CHAT_TEMPLATE = (
@@ -362,13 +436,13 @@ class LocalLLM:
         """Ask the model for ONE tool call (v3.7.0 single-tool, v3.8.0 multi-tool).
 
         Two paths, by intent (see :mod:`peter.function_calling`):
-        - The six multi-tool tools (``MULTI_TOOL_TOOLS``): the model
-          is asked with the shipped 6-tool prompt
-          (:func:`build_multi_tool_prompt`, config F — 18/18
-          value-exact on the real Qwen2.5-1.5B at temp 0.0) and
-          chooses among the six itself; keyword routing does NOT
-          pre-select one. The answer is validated with
-          ``allowed=MULTI_TOOL_TOOLS``.
+        - The fourteen multi-tool tools (``MULTI_TOOL_TOOLS``): the
+          model is asked with the shipped 14-tool grouped prompt
+          (:func:`build_multi_tool_prompt`, config D14 — 42/42
+          value-exact on the real Qwen2.5-1.5B at temp 0.0, measured
+          1 Dec 2026) and chooses among the fourteen itself; keyword
+          routing does NOT pre-select one. The answer is validated
+          with ``allowed=MULTI_TOOL_TOOLS``.
         - ``remember`` / ``add_reminder``: single-tool-only
           (keyword-routed, as in v3.7.0) — their free-text args are
           what the model gets wrong in multi-tool prompts, so they
@@ -397,9 +471,10 @@ class LocalLLM:
         if action_hint is None:
             return None
         if action_hint in MULTI_TOOL_TOOLS:
-            # Multi-tool path (v3.8.0): the model chooses among the
-            # six; the keyword hint only decided that this request
-            # is a six-tool request, not which tool it is.
+            # Multi-tool path (v3.8.0 6-tool, P4.1 P3 14-tool): the
+            # model chooses among the tools; the keyword hint only
+            # decided that this request is a multi-tool request, not
+            # which tool it is.
             text = self.ask(
                 prompt,
                 system=build_multi_tool_prompt(),

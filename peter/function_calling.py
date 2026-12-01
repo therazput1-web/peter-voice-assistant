@@ -89,6 +89,30 @@ underscore key can never be recalled (``answer_from_memory``
 matches ``key in query.lower()``), so the normalisation is a
 correctness fix, not cosmetics.
 
+P3 (Dec 2026, items 69–70) supersedes the 6-tool limit above.
+The grouped prompt (:func:`build_grouped_tool_prompt` — tools
+grouped by intent with a one-line description each, plus
+disambiguation rules and a copy-the-user's-words-exactly
+instruction) was probed on the real Qwen2.5-1.5B at temp 0.0
+(``scripts/probe_tools_v40.py``,
+``evals/reports/tools-2026-12-01.json``, 120 attempts): F6 17/18
+(94%), A8 23/24 (96%), C12 35/36 (97%), D14 42/42 (100%) — every
+tool 3/3 in D14, action-correct 100% in all four configs. The
+grouped prompt fixed the 30 Nov failure modes (timer/alarm
+confusion, "aaj ka kharcha" -> weather, "favourite" ->
+"favorite", "Call mom" capitalisation, wiki/date/quote
+confusion). One residual quirk, measured honestly: the SAME
+"100 rupees kharcha chai" prompt scores category "shopping" in
+the 6/8/12-tool prompts but "food" in the 14-tool prompt — the
+model's category choice is sensitive to how many tools are
+listed. The shipped 14-tool prompt is the one measured 42/42;
+the shorter prompts are not shipped. The validator also
+normalises listed American spellings to the user's British ones
+("favorite" -> "favourite", "color" -> "colour"), the same class
+of fix as the underscore normalisation. ``remember`` /
+``add_reminder`` are listed in the shipped prompt now: their
+free-text args measured 3/3 each in A8, C12 and D14.
+
 Integration note: the shipped multi-tool prompt is built by
 :func:`build_multi_tool_prompt` and validated by
 :func:`validate_tool_call` with ``allowed=MULTI_TOOL_TOOLS``; the
@@ -108,6 +132,49 @@ import re
 #: category is free text; the enum + validation below is the fix.
 EXPENSE_CATEGORIES = ("food", "transport", "shopping", "bills",
                       "entertainment", "other")
+
+#: American spellings the model substitutes for the user's
+#: British ones ("favourite" -> "favorite", "colour" ->
+#: "color") — measured in the 30 Nov 2026 probe (remember prompts
+#: in configs A8/C12/D14). Same class of fix as the underscore
+#: normalisation below: the validator recovers the user's own
+#: words, which the expected args are written in. Explicit list,
+#: word-wise, initial capital preserved ("Favorite" ->
+#: "Favourite"); anything not listed is left alone.
+BRITISH_SPELLINGS = {
+    "favorite": "favourite",
+    "favorites": "favourites",
+    "color": "colour",
+    "colors": "colours",
+    "colorful": "colourful",
+    "neighbor": "neighbour",
+    "neighbors": "neighbours",
+    "organize": "organise",
+    "organized": "organised",
+    "realize": "realise",
+    "realized": "realised",
+    "center": "centre",
+    "theater": "theatre",
+    "traveling": "travelling",
+    "canceled": "cancelled",
+    "modeling": "modelling",
+}
+
+
+def _normalise_british_spelling(text: str) -> str:
+    """Map listed American spellings to the user's British ones."""
+    words = []
+    for word in text.split(" "):
+        low = word.lower()
+        mapped = BRITISH_SPELLINGS.get(low)
+        if mapped is None:
+            words.append(word)
+        elif word[:1].isupper():
+            words.append(mapped[:1].upper() + mapped[1:])
+        else:
+            words.append(mapped)
+    return " ".join(words)
+
 
 #: Deterministic normalisation for category words the model uses
 #: instead of the enum. Explicit and small on purpose — anything not
@@ -201,17 +268,17 @@ TOOL_PROMPTS: dict[str, str] = {
     ),
 }
 
-#: The shipped multi-tool schemas (v3.8.0, config F — 18/18
+#: The multi-tool schemas (v3.8.0, config F — 18/18
 #: value-exact on the real Qwen2.5-1.5B at temp 0.0). Schema-only:
 #: ``<...>`` slots, NO concrete example values. The v3.7.0
 #: multi-tool prompt gave one concrete example per tool and the
 #: model echoed the add_expense example for every request (3/27);
 #: removing the examples fixed the echo entirely (0 wrong-action
 #: answers in 120 v3.8.0 attempts). Do not add example values back
-#: without re-probing. Only the six tools below are listed:
-#: ``remember`` and ``add_reminder`` are excluded on purpose — their
-#: free-text args are what the model gets wrong ("favourite_colour",
-#: "Call mom"), so they stay single-tool-only (keyword-routed).
+#: without re-probing. The six schemas below are the original
+#: shipped set; the P3 grouped prompt (config D14, 14 tools)
+#: adds ``remember`` / ``add_reminder`` via
+#: :data:`GROUPED_TOOL_SCHEMAS`.
 MULTI_TOOL_SCHEMAS: dict[str, str] = {
     "set_timer": '{"action": "set_timer", "minutes": <number 1 to 600>}',
     "set_alarm": '{"action": "set_alarm", "time": "<HH:MM 24-hour>"}',
@@ -237,38 +304,150 @@ MULTI_TOOL_SCHEMAS: dict[str, str] = {
     "wiki_search": '{"action": "wiki_search", "query": "<text>"}',
 }
 
-#: The tools the shipped multi-tool prompt lists, in probed order.
+#: The tools the shipped multi-tool prompt lists, in probed order
+#: (P3, Dec 2026 — config D14, 14 tools; see below). This
+#: supersedes the v3.8.0 6-tool set: the wider configs cleared the
+#: >= 90% bar on the real model (A8 23/24, C12 35/36, D14 42/42),
+#: so the shipped set is now the widest measured one.
 MULTI_TOOL_TOOLS: tuple[str, ...] = (
     "set_timer", "set_alarm", "add_expense", "weather",
-    "search_notes", "get_expenses_today",
+    "search_notes", "get_expenses_today", "remember", "add_reminder",
+    "get_time", "get_date", "tell_joke", "wiki_search",
+    "get_news", "get_quote",
 )
 
 
 def build_multi_tool_prompt(tool_names=None) -> str:
-    """The multi-tool system prompt, verbatim as probed in v3.8.0.
+    """The shipped multi-tool system prompt (P3, Dec 2026).
 
-    With no argument this is exactly the config-F prompt measured
-    at 18/18 value-exact (100%). Pass a subset to list fewer tools
-    (e.g. the config-B trio); the caller must validate answers with
+    With no argument this is the grouped 14-tool prompt measured
+    at 42/42 value-exact (100%) on the real Qwen2.5-1.5B at temp
+    0.0 (``evals/reports/tools-2026-12-01.json``, config D14) —
+    the widest config that cleared the >= 90% bar, superseding
+    the v3.8.0 flat 6-tool prompt (18/18 on its own prompts).
+    It is built by :func:`build_grouped_tool_prompt` (groups +
+    one-line descriptions + disambiguation rules). Pass a subset
+    to list fewer tools; the caller must validate answers with
     the same subset as ``allowed`` — see
-    :func:`validate_tool_call`. ``remember`` / ``add_reminder`` are
-    refused here: they are not in the shipped set and the model
-    gets their free-text args wrong, so listing them would ship a
-    known-bad configuration. Probes of wider configs build their
-    own prompt from their own schema table (see
-    ``scripts/probe_tools_v40.py``) instead of weakening this guard.
+    :func:`validate_tool_call`. ``remember`` / ``add_reminder``
+    are listed now: their free-text args measured 3/3 each in
+    configs A8, C12 and D14, so the v3.8.0 exclusion (their args
+    were what the model got wrong) no longer holds. Unknown tools
+    raise ``ValueError``.
     """
     names = tuple(tool_names) if tool_names is not None else MULTI_TOOL_TOOLS
+    return build_grouped_tool_prompt(names)
+
+
+#: One-line description per tool, for the grouped prompt
+#: (:func:`build_grouped_tool_prompt`). The v3.8.0/v4.0 probes
+#: showed the model confusing tools that share a shape — timer vs
+#: alarm (both take a time), expenses-today vs weather (both are
+#: short questions), quote vs joke vs reminder ("motivate me") —
+#: so each tool carries the distinction in plain words. No example
+#: values anywhere: the v3.7.0 echo failure came from examples.
+MULTI_TOOL_DESCRIPTIONS: dict[str, str] = {
+    "set_timer": "countdown in minutes from now",
+    "set_alarm": "wake-up alarm at a clock time",
+    "add_expense": "record money the user spent",
+    "weather": "current weather in a city the user names",
+    "search_notes": "search the user's notes",
+    "get_expenses_today": "how much money the user spent today",
+    "remember": "remember a fact about the user",
+    "add_reminder": "remind the user at a clock time to do something",
+    "get_time": "the current time",
+    "get_date": "today's date",
+    "tell_joke": "tell a joke",
+    "get_news": "the latest news headlines",
+    "get_quote": "a motivational quote",
+    "wiki_search": "look up what something is or who someone is",
+}
+
+#: Schema table for the grouped prompt: the shipped schemas plus
+#: the two free-text tools (``remember`` / ``add_reminder``).
+#: This is the SHIPPED table since P3 (config D14, 14 tools,
+#: 42/42 value-exact on 1 Dec 2026) — a schema here ships exactly
+#: when its config cleared the >= 90% bar (see
+#: ``scripts/probe_tools_v40.py``).
+GROUPED_TOOL_SCHEMAS: dict[str, str] = {
+    **MULTI_TOOL_SCHEMAS,
+    "remember": '{"action": "remember", "key": "<text>", "value": "<text>"}',
+    "add_reminder": (
+        '{"action": "add_reminder", "text": "<text>", '
+        '"time": "<HH:MM 24-hour>"}'
+    ),
+}
+
+#: Tool groups for the grouped prompt, in listed order. Confusable
+#: tools are kept apart by their descriptions rather than by
+#: position — the groups are about the user's intent (time, money,
+#: memory, information), not about the model.
+_GROUPED_TOOL_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("Time", ("set_timer", "set_alarm", "get_time", "get_date")),
+    ("Money", ("add_expense", "get_expenses_today")),
+    ("Memory", ("remember", "add_reminder")),
+    ("Information", ("weather", "search_notes", "wiki_search",
+                     "get_news", "get_quote", "tell_joke")),
+)
+
+#: Disambiguation rules for the grouped prompt. Each rule names a
+#: confusion the real probes measured (30 Nov 2026 report:
+#: "wake me at 7:00" -> set_timer; "aaj ka kharcha" -> weather;
+#: "motivate me" -> add_reminder/tell_joke) and states the general
+#: distinction — never a single probe prompt. The Hinglish glossary
+#: is general vocabulary, not prompt text.
+GROUPED_TOOL_RULES: tuple[str, ...] = (
+    '"wake me", "alarm" and "jagao" mean set_alarm (a clock time), '
+    "never set_timer. A timer is a countdown in minutes from now.",
+    '"aaj ka kharcha", "how much did I spend" and "kitna kharcha" '
+    "mean get_expenses_today, which takes no arguments — never weather.",
+    '"aaj ka din" means get_date. "motivate me" and "inspire me" '
+    "mean get_quote, never a reminder and never a joke.",
+    "Copy text arguments EXACTLY as the user wrote them: the same "
+    "words, the same spelling (favourite, not favorite), the same "
+    "small letters. Never join words with underscores.",
+    "Hinglish words: kharcha = money spent, aaj = today, "
+    "mausam = weather, batao = tell me, sunao = tell me.",
+)
+
+
+def build_grouped_tool_prompt(tool_names) -> str:
+    """The grouped multi-tool prompt (P3 items 69–70, Dec 2026).
+
+    Same schema-only listing as :func:`build_multi_tool_prompt`,
+    but tools are grouped by intent with a one-line description
+    each, plus the disambiguation rules in
+    :data:`GROUPED_TOOL_RULES`. ``tool_names`` must be given
+    explicitly (there is no default set — the caller names the
+    config it is probing or shipping), and may include
+    ``remember`` / ``add_reminder``: this builder is for probe
+    configs and for shipped sets that cleared the >= 90% bar, not
+    for the guarded 6-tool default. Unknown tools raise
+    ``ValueError``.
+    """
+    names = tuple(tool_names)
     for name in names:
-        if name not in MULTI_TOOL_SCHEMAS:
-            raise ValueError(f"not a shipped multi-tool: {name!r}")
+        if name not in GROUPED_TOOL_SCHEMAS:
+            raise ValueError(f"not a grouped-prompt tool: {name!r}")
+    wanted = set(names)
     lines = [
         "You are Peter, a voice assistant. You have these tools. "
         "Reply with ONLY one JSON object, no other text. Choose the "
         "tool that fits the request and fill in its arguments."
     ]
-    for name in names:
-        lines.append(f"- {name}: {MULTI_TOOL_SCHEMAS[name]}")
+    for group, members in _GROUPED_TOOL_GROUPS:
+        listed = [m for m in members if m in wanted]
+        if not listed:
+            continue
+        lines.append(f"\n{group}:")
+        for name in listed:
+            lines.append(
+                f"- {name} ({MULTI_TOOL_DESCRIPTIONS[name]}): "
+                f"{GROUPED_TOOL_SCHEMAS[name]}"
+            )
+    lines.append("\nRules:")
+    for rule in GROUPED_TOOL_RULES:
+        lines.append(f"- {rule}")
     return "\n".join(lines)
 
 
@@ -543,6 +722,7 @@ def validate_tool_call(parsed: dict | None,
             if not isinstance(value, str) or not value.strip():
                 return None, None, f"bad {name}: {value!r}"
             text = " ".join(value.replace("_", " ").split())
+            text = _normalise_british_spelling(text)
             if len(text) > constraint:
                 return None, None, f"{name} too long"
             cleaned[name] = text

@@ -63,11 +63,17 @@ def test_cloud_allowed_with_opt_in_and_key(env, tmp_path, monkeypatch):
 
 
 def test_unknown_provider_refused(env):
-    with pytest.raises(ValueError, match="unknown provider"):
+    # PETER 4.1 (item 62): "claude" is now a known cloud provider,
+    # so it is refused by the opt-in gate instead of as unknown.
+    with pytest.raises(ValueError, match="opt-in"):
         ms.select("claude")
+    with pytest.raises(ValueError, match="unknown provider"):
+        ms.select("openai")
 
 
 def test_status_reports_selection_and_providers(env):
     info = ms.status(_Config(), ".")
     assert info["selection"]["provider"] == "local"
-    assert [p["name"] for p in info["providers"]] == ["local", "gemini"]
+    # PETER 4.1 (item 62): claude joined the cloud providers.
+    assert [p["name"] for p in info["providers"]] == [
+        "local", "gemini", "claude"]

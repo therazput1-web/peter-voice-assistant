@@ -7,6 +7,16 @@ value-exact on a config. A config that misses the bar does NOT ship
 until a bigger config clears the bar, and the miss is reported
 honestly instead of shipped anyway.
 
+P3 (Dec 2026): the prompt is now the grouped prompt
+(``peter.function_calling.build_grouped_tool_prompt`` — groups +
+one-line descriptions + disambiguation rules + a copy-exactly
+instruction), and the validator normalises listed American
+spellings to the user's British ones (same class of fix as the
+shipped underscore normalisation). Baseline on the old flat
+prompt (30 Nov 2026, ``evals/reports/tools-2026-11-30.json``):
+F6 16/18 (88.9%), A8 20/24 (83%), C12 29/36 (81%), D14 34/42
+(81%).
+
 Configs:
 - F6: the shipped 6 tools (18 prompts).
 - A8: 8 tools (6 + remember + add_reminder) — v3.8.0 measured 78%.
@@ -34,39 +44,23 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from peter.function_calling import (  # noqa: E402
-    MULTI_TOOL_SCHEMAS,
+    build_grouped_tool_prompt,
     parse_tool_call,
     validate_tool_call,
 )
 from peter.llm import LocalLLM  # noqa: E402
 
-#: Probe-only schema table: the shipped schemas plus the two
-#: free-text tools. ``build_multi_tool_prompt`` deliberately refuses
-#: ``remember`` / ``add_reminder`` (v3.8.0 safety design, pinned by
-#: tests/test_v38a.py), so wider configs build their prompt here
-#: from this table instead — same wording and format as the shipped
-#: prompt, so the numbers stay comparable. A schema here ships
-#: nothing; only the >= 90% bar ships a config.
-PROBE_SCHEMAS: dict[str, str] = {
-    **MULTI_TOOL_SCHEMAS,
-    "remember": '{"action": "remember", "key": "<text>", "value": "<text>"}',
-    "add_reminder": (
-        '{"action": "add_reminder", "text": "<text>", '
-        '"time": "<HH:MM 24-hour>"}'
-    ),
-}
-
 
 def build_probe_prompt(tool_names: tuple[str, ...]) -> str:
-    """Multi-tool system prompt for one probe config (see above)."""
-    lines = [
-        "You are Peter, a voice assistant. You have these tools. "
-        "Reply with ONLY one JSON object, no other text. Choose the "
-        "tool that fits the request and fill in its arguments."
-    ]
-    for name in tool_names:
-        lines.append(f"- {name}: {PROBE_SCHEMAS[name]}")
-    return "\n".join(lines)
+    """Multi-tool system prompt for one probe config (see above).
+
+    The grouped prompt (P3 items 69–70): tools grouped by intent
+    with one-line descriptions plus disambiguation rules, built by
+    :func:`peter.function_calling.build_grouped_tool_prompt` so the
+    probe measures exactly the builder the shipped path would use.
+    A schema here ships nothing; only the >= 90% bar ships a config.
+    """
+    return build_grouped_tool_prompt(tool_names)
 
 #: tool -> [(user text, expected (action, args))]. Expected args are
 #: the POST-validation form (underscores already normalised).
@@ -217,6 +211,7 @@ def probe_config(llm: LocalLLM, name: str, tools: tuple[str, ...],
     actions = sum(1 for r in rows if r["action_correct"])
     return {
         "config": name, "tools": list(tools), "total": len(rows),
+        "system_prompt": system,
         "value_exact": exact,
         "value_exact_rate": round(exact / len(rows), 4) if rows else 0.0,
         "action_correct": actions,

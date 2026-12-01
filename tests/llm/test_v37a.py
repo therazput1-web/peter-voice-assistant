@@ -486,12 +486,12 @@ def test_llm_ask_tool_call():
     )
     assert llm.ask_tool_call("Set a timer for 5 minutes.") == (
         "set_timer", {"minutes": 5})
-    # v3.8.0: a timer request is asked with the shipped 6-tool
-    # multi-tool prompt (the model chooses among the six), not the
-    # v3.7.0 single-tool prompt.
+    # P3: a timer request is asked with the shipped 14-tool grouped
+    # multi-tool prompt (the model chooses among the fourteen), not
+    # the v3.7.0 single-tool prompt.
     assert "You have these tools" in llm._llm.prompts[0]
-    assert "- set_timer:" in llm._llm.prompts[0]
-    assert "- add_expense:" in llm._llm.prompts[0]
+    assert "- set_timer (" in llm._llm.prompts[0]
+    assert "- add_expense (" in llm._llm.prompts[0]
 
     # Invalid JSON -> None (caller falls back to chat).
     bad = LocalLLM(

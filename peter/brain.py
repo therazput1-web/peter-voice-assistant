@@ -11,11 +11,12 @@ One brain, several providers, one decision about which answers:
   — cloud is never the default and never silently enabled.
 
 The gate is the point: :func:`cloud_allowed` is False unless
-``config.gemini_enabled`` is True (the explicit opt-in: ``--gemini``
-or "gemini on") AND a key is actually present (env or local key
-file). No key is ever read, stored, or wired by this module — it
-only asks ``peter.gemini`` whether one exists, and the provider
-adapters in ``peter.providers`` do the calling.
+the user explicitly opted in (``--gemini`` or "gemini on", which covers
+both cloud providers) AND a key is actually present for Gemini or
+Claude (env or local key file). No key is ever read, stored, or wired
+by this module — it only asks ``peter.gemini`` / ``peter.claude``
+whether one exists, and the provider adapters in ``peter.providers``
+do the calling.
 
 When the cloud is not allowed, :meth:`Brain.ask` uses the local
 provider only (or returns None when even that is unavailable — a
@@ -28,34 +29,44 @@ the user can always see where an answer came from.
 
 from __future__ import annotations
 
+from . import claude as _claude
 from . import gemini as _gemini
 
 
 def cloud_allowed(config=None, project_root: str | None = None) -> bool:
     """True only with explicit opt-in AND the user's own key.
 
-    ``config`` needs ``gemini_enabled`` (default False). The key is
-    checked by presence only — its value is never read here.
+    Either cloud provider opens the gate: Gemini (``config``
+    ``gemini_enabled`` + a Gemini key) or Claude
+    (:func:`peter.claude.claude_allowed` — opt-in + a Claude key).
+    The key is checked by presence only — its value is never read here.
     """
-    if config is None or not getattr(config, "gemini_enabled", False):
+    if config is None:
         return False
     root = project_root or "."
-    return _gemini.load_api_key(root) is not None
+    gemini_ok = bool(getattr(config, "gemini_enabled", False)) and (
+        _gemini.load_api_key(root) is not None
+    )
+    return gemini_ok or _claude.claude_allowed(config, root)
 
 
 def cloud_block_reason(config=None, project_root: str | None = None) -> str:
     """Why the cloud is off, in words the user can act on."""
-    if config is None or not getattr(config, "gemini_enabled", False):
+    if config is None or not (
+        getattr(config, "gemini_enabled", False)
+        or getattr(config, "claude_enabled", False)
+    ):
         return (
             "Cloud model is off: it needs your explicit opt-in "
             "('gemini on' or --gemini). Local model only."
         )
     root = project_root or "."
-    if _gemini.load_api_key(root) is None:
+    if _gemini.load_api_key(root) is None and _claude.load_api_key(root) is None:
         return (
             "Cloud model is opted in but no API key was found. "
-            "Add your own key (PETER_GEMINI_API_KEY or gemini_key.txt). "
-            "Local model only until then."
+            "Add your own key (PETER_GEMINI_API_KEY or gemini_key.txt "
+            "for Gemini; PETER_ANTHROPIC_API_KEY or claude_key.txt "
+            "for Claude). Local model only until then."
         )
     return ""
 
@@ -64,8 +75,9 @@ class Brain:
     """Ask the best available provider, under the opt-in gate.
 
     ``local`` is a :class:`peter.llm.LocalLLM` (or any object with
-    ``ask(prompt) -> str | None``); ``cloud`` is a
-    :class:`peter.providers.GeminiProvider` (or any provider with
+    ``ask(prompt) -> str | None``); ``cloud`` is a cloud provider
+    (:class:`peter.providers.GeminiProvider` or
+    :class:`peter.providers.ClaudeProvider`, or any provider with
     ``ask``). ``mode`` is "local-first" (default) or "cloud-first";
     "cloud-first" without opt-in + key silently becomes local-first
     and :attr:`mode` reports the effective mode, never the requested
@@ -73,13 +85,22 @@ class Brain:
     """
 
     def __init__(self, local=None, cloud=None, config=None,
-                 project_root: str | None = None, mode: str = "local-first"):
+                 project_root: str | None = None, mode: str = "local-first",
+                 token_ledger=None):
         from .providers import ProviderRouter
 
         self.config = config
         self.project_root = project_root or "."
         self._local = local
         self._cloud = cloud
+        # P4.1 P3 item 88: optional token ledger (peter.tokens).
+        # None by default — no recording, no cap, no behaviour change.
+        # When given, every answered call is recorded from the
+        # answering provider's reported usage, and a set monthly cap
+        # is enforced before spending (see ask()).
+        self._token_ledger = token_ledger
+        #: True when the last ask() was refused by the monthly cap.
+        self.last_cap_blocked = False
         self._router = None
         if mode == "cloud-first" and cloud is not None and cloud_allowed(
             config, self.project_root
@@ -106,23 +127,61 @@ class Brain:
         return cloud_allowed(self.config, self.project_root)
 
     def ask(self, prompt: str) -> str | None:
-        """Ask the brain. Returns the answer or None (never faked)."""
+        """Ask the brain. Returns the answer or None (never faked).
+
+        P4.1 P3 item 88: when a token ledger is attached, the monthly
+        cap is checked BEFORE the call (a set, exceeded cap refuses
+        the call — :attr:`last_cap_blocked` records that), and the
+        answering provider's reported token usage is recorded AFTER
+        it. Ledger failures never break an answer: recording is
+        best-effort, the answer is not.
+        """
         if self._router is None:
             return None
+        self.last_cap_blocked = False
+        if self._token_ledger is not None:
+            try:
+                allowed, _reason = self._token_ledger.check_before_call()
+            except Exception:
+                allowed = True
+            if not allowed:
+                self.last_cap_blocked = True
+                return None
         try:
             answer = self._router.ask(prompt)
         except Exception:
             return None
         if answer:
             self.last_provider = self._router.last_provider
+        if self._token_ledger is not None and answer:
+            try:
+                provider = None
+                for candidate in (self._router.primary,
+                                  self._router.secondary):
+                    if candidate is not None and getattr(
+                            candidate, "name", None) == self.last_provider:
+                        provider = candidate
+                        break
+                if provider is not None:
+                    self._token_ledger.record_from_provider(
+                        provider, source="brain")
+            except Exception:
+                pass
         return answer or None
 
     def status(self) -> dict:
         """Plain facts: mode, gate, providers, last answer source."""
-        return {
+        payload = {
             "mode": self.mode,
             "cloud_allowed": self.cloud_enabled,
             "cloud_block_reason": cloud_block_reason(self.config, self.project_root),
             "providers": self._router.health_status() if self._router else {},
             "last_provider": self.last_provider,
         }
+        if self._token_ledger is not None:
+            try:
+                payload["token_cap"] = self._token_ledger.cap_status()
+                payload["last_cap_blocked"] = self.last_cap_blocked
+            except Exception:
+                pass
+        return payload

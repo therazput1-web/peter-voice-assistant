@@ -172,6 +172,14 @@ class Assistant:
         self._store = None
         self._store_failed = False
         self._second_brain = None
+        # P4.1 P3 items 78/81: the hybrid retriever's embedder, cached
+        # for the session — a RealEmbedder load is expensive (model
+        # file), so it must happen at most once, and only when FTS
+        # already found candidates to re-rank (see hybrid_retrieve).
+        self._retrieval_embedder = None
+        # P4.1 P3 item 88: token ledger, lazy — created on the first
+        # LLM call that needs recording, never at startup.
+        self._token_ledger = None
         # v3.6.0: consecutive-failure counter for the three-step
         # error recovery (A7) + per-command latency stages (A6).
         self._consecutive_failures = 0
@@ -316,6 +324,62 @@ class Assistant:
                 files_dir=files_dir, project_root=self.project_root
             )
         return self._second_brain
+
+    def retrieval_embedder(self):
+        """Lazily built embedder for hybrid retrieval (P3 items 78/81).
+
+        One :class:`peter.embeddings.RealEmbedder` per session — the
+        model load is expensive, so the instance is cached here and
+        handed to :func:`peter.embeddings.hybrid_retrieve`. A test
+        (or a caller) may assign ``assistant._retrieval_embedder``
+        directly to inject a fake; the accessor never overwrites an
+        injected one.
+        """
+        if self._retrieval_embedder is None:
+            from .embeddings import RealEmbedder
+
+            self._retrieval_embedder = RealEmbedder()
+        return self._retrieval_embedder
+
+    def token_ledger(self):
+        """Lazily built token ledger (P3 item 88).
+
+        Created on the first LLM call that needs recording, never at
+        startup. A test (or a caller) may assign
+        ``assistant._token_ledger`` directly to inject a ledger on a
+        temp path; the accessor never overwrites an injected one.
+        """
+        if self._token_ledger is None:
+            from .tokens import TokenLedger
+
+            self._token_ledger = TokenLedger()
+        return self._token_ledger
+
+    def _record_llm_call(self, provider_name: str, provider_obj=None,
+                         model: str | None = None) -> None:
+        """Record one LLM call's token usage in the ledger (item 88).
+
+        ``provider_obj`` is the provider/LLM object when one is
+        available — its ``last_usage`` is read when it reports one.
+        No provider in the repo exposes usage today (see
+        ``peter.tokens``), so live calls record with unknown counts
+        until ``peter.llm`` / ``peter.providers`` / ``peter.gemini``
+        expose it; the call itself is still recorded. Recording
+        never breaks a turn: every failure is swallowed.
+        """
+        try:
+            ledger = self.token_ledger()
+        except Exception:
+            return
+        try:
+            if provider_obj is not None:
+                ledger.record_from_provider(
+                    provider_obj, model=model, source="assistant")
+            else:
+                ledger.record(provider_name, model=model,
+                              source="assistant")
+        except Exception:
+            pass
 
     # -- input / output ----------------------------------------------
     def say(self, text: str) -> None:
@@ -1186,6 +1250,41 @@ class Assistant:
                 else:
                     self.say(self.t("followup_no_last"))
                     return
+        # P4.1 P3 item 82: bare "usko hata do" / "delete that" — no
+        # object noun. Runs on the RAW query (before Hinglish
+        # translation, like context.resolve above). A resolution is
+        # only ever PROPOSED through the nonce confirmation flow —
+        # nothing is deleted on this turn. An unresolvable bare
+        # delete gets its own clarification instead of falling
+        # through to the expense handler, which would ask about an
+        # amount the user never said.
+        from .reference import (
+            RecentState as _RecentState,
+            is_bare_delete as _is_bare_delete,
+            resolve_bare_delete as _resolve_bare_delete,
+        )
+        if _is_bare_delete(query):
+            _state = _RecentState.from_store(self.store, self.context)
+            _bare = _resolve_bare_delete(query, state=_state,
+                                         context=self.context)
+            if _bare is not None:
+                _target = _bare["target"]
+                if not isinstance(_target, dict):
+                    _target = {}
+                _args = {"id": _target.get("id"),
+                         "amount": _target.get("amount"),
+                         "note": _target.get("note"),
+                         "title": _target.get("title"),
+                         "due": _target.get("due")}
+                _nonce = self._confirmations.propose(
+                    _bare["action"], _args, source_query=query)
+                self._pending_tool_call = (_bare["action"], _args)
+                self._pending_nonce = _nonce
+                self.say(_bare["note"] + " "
+                         + self.t("tool_confirm_nonce", nonce=_nonce))
+            else:
+                self.say(self.t("bare_delete_unclear"))
+            return
         # Roman-Hindi words ("samay", "mausam", "kholo") map to the English
         # words the skills understand; same for Roman Bhojpuri when that
         # language is active ("ka ba" -> "what is", "kharcha" -> "expense").
@@ -1331,6 +1430,7 @@ class Assistant:
         if not gemini_answer:
             return False
         self.say(self.t("from_gemini", answer=gemini_answer))
+        self._record_llm_call("gemini")
         return True
 
     def _ask_llm(self, query: str) -> bool:
@@ -1372,7 +1472,20 @@ class Assistant:
         facts = facts_text(getattr(self, "knowledge", None) or {})
         try:
             brain = self.second_brain()
-            hits = brain.search(query, limit=3) if brain is not None else []
+            if brain is not None:
+                # P4.1 P3 items 78/81: the unified hybrid path — FTS5
+                # candidates re-ranked with RealEmbedder vectors (or
+                # the hashed baseline when no model is available).
+                # This replaces the old FTS-only brain.search() call:
+                # the same top-3 shape, the same grounding format.
+                from .embeddings import hybrid_retrieve
+
+                hits = hybrid_retrieve(
+                    brain, query, top_k=3,
+                    embedder=self.retrieval_embedder(),
+                )
+            else:
+                hits = []
             if hits:
                 # P2 item 46 (consumer): a hit flagged as injected
                 # instructions contributes its safe variant, not the
@@ -1435,12 +1548,14 @@ class Assistant:
                         self._last_llm_ms = (
                             time.monotonic() - started
                         ) * 1000.0
+                        self._record_llm_call("local", llm)
                         return True
                     self._execute_tool_call(action, args,
                                             user_query=query)
                     self._last_llm_ms = (
                         time.monotonic() - started
                     ) * 1000.0
+                    self._record_llm_call("local", llm)
                     return True
         # Streaming path: speak each complete sentence as it arrives.
         # The first sentence is labelled; the rest are plain.
@@ -1474,6 +1589,7 @@ class Assistant:
                 # Remember the topic so "aur batao" / "usko yaad
                 # rakhna" can refer back to this question (v3.4.0).
                 self.context.note_topic(query)
+                self._record_llm_call("local", llm)
                 return True
         try:
             answer = llm.ask(
@@ -1492,6 +1608,7 @@ class Assistant:
         # refer back to this question (v3.4.0 multi-turn).
         self.context.note_topic(query)
         self.say(self.t("from_llm", answer=shorten_for_voice(answer)))
+        self._record_llm_call("local", llm)
         return True
 
     def _execute_tool_call(
@@ -1516,7 +1633,8 @@ class Assistant:
         after the nonce confirmation.
         """
         from . import skills
-        from .expenses import EXPENSES_FILE, add_expense
+        from .deadlines import DEADLINES_FILE
+        from .expenses import EXPENSES_FILE, add_expense, delete_expense
         from .features import SCHEDULES_FILE, load_json_file, save_json_file
         from .selfcheck import grounding_check
 
@@ -1552,6 +1670,28 @@ class Assistant:
             # expenses by category is what the summary already does.
             if add_expense(path, args["amount"], args["category"],
                             store=self.store) is not None:
+                # P4.1 P3 item 82: remember what was just recorded,
+                # so a bare "usko hata do" on the next turn resolves
+                # to this expense. The store id is read back (the
+                # helper does not return it) and only used when the
+                # newest row really is this amount.
+                _target = {"amount": args["amount"],
+                           "note": args["category"]}
+                _store = self.store
+                if _store is not None:
+                    try:
+                        _row = _store.conn.execute(
+                            "SELECT id, amount, note FROM expenses"
+                            " ORDER BY id DESC LIMIT 1").fetchone()
+                        if (_row is not None
+                                and float(_row["amount"])
+                                == float(args["amount"])):
+                            _target = {"id": _row["id"],
+                                       "amount": _row["amount"],
+                                       "note": _row["note"]}
+                    except Exception:
+                        pass
+                self.context.note_entity("expense", _target)
                 self.say(
                     self.t(
                         "expense_saved",
@@ -1561,6 +1701,93 @@ class Assistant:
                 )
             else:
                 self.say(self.t("expense_how"))
+        elif action == "delete_expense":
+            # P4.1 P3 item 82: a confirmed bare delete ("usko hata
+            # do"). The proposal carried the store id (amount+note
+            # as a fallback); resolve it to the JSON index the
+            # expense helper needs. A missing row is "not found",
+            # never a guess at a different expense.
+            path = os.path.join(self.project_root, EXPENSES_FILE)
+            _store = self.store
+            _index = None
+            if _store is not None:
+                try:
+                    _rows = _store.conn.execute(
+                        "SELECT id, amount, note FROM expenses"
+                        " ORDER BY id").fetchall()
+                except Exception:
+                    _rows = []
+                for _i, _row in enumerate(_rows):
+                    if (args.get("id") is not None
+                            and _row["id"] == args.get("id")):
+                        _index = _i
+                        break
+                if _index is None and args.get("amount") is not None:
+                    for _i in range(len(_rows) - 1, -1, -1):
+                        try:
+                            _same = (float(_rows[_i]["amount"])
+                                     == float(args["amount"]))
+                        except (TypeError, ValueError):
+                            _same = False
+                        if _same and (not args.get("note")
+                                      or _rows[_i]["note"]
+                                      == args.get("note")):
+                            _index = _i
+                            break
+            if _index is None:
+                self.say(self.t("expense_not_found"))
+            else:
+                _removed = delete_expense(path, _index, store=_store)
+                if _removed is None:
+                    self.say(self.t("expense_not_found"))
+                else:
+                    self.say(
+                        self.t(
+                            "expense_deleted",
+                            amount=_removed.get("amount",
+                                                args.get("amount")),
+                            note=_removed.get("note") or "",
+                        )
+                    )
+        elif action == "delete_deadline":
+            # P4.1 P3 item 82: a confirmed bare delete of a deadline.
+            # No deadlines.delete helper exists, so the store row is
+            # removed by id and the JSON mirror entry (same title +
+            # due) goes with it. A missing row is "not found", never
+            # a guess at a different deadline.
+            _store = self.store
+            _removed = None
+            if _store is not None and args.get("id") is not None:
+                try:
+                    _row = _store.conn.execute(
+                        "SELECT id, title, due FROM deadlines"
+                        " WHERE id = ?", (args["id"],)).fetchone()
+                except Exception:
+                    _row = None
+                if _row is not None:
+                    _removed = {"title": _row["title"],
+                                "due": _row["due"]}
+                    try:
+                        _store.conn.execute(
+                            "DELETE FROM deadlines WHERE id = ?",
+                            (args["id"],))
+                        _store.conn.commit()
+                    except Exception:
+                        _removed = None
+            if _removed is not None:
+                _dpath = os.path.join(self.project_root, DEADLINES_FILE)
+                _entries = load_json_file(_dpath)
+                if isinstance(_entries, list):
+                    _kept = [e for e in _entries
+                             if not (isinstance(e, dict)
+                                     and e.get("subject") == _removed["title"]
+                                     and e.get("date") == _removed["due"])]
+                    if len(_kept) != len(_entries):
+                        save_json_file(_dpath, _kept)
+                self.say(self.t("deadline_deleted",
+                                subject=_removed["title"]))
+            else:
+                self.say(self.t("deadline_not_found"))
         elif action == "remember":
             skills.remember(
                 self,
