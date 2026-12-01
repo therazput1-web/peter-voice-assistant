@@ -1,5 +1,9 @@
 # PETER — Voice Assistant for Windows & Android
 
+<p align="center">
+  <img src="assets/peter-logo.svg" alt="PETER logo" width="120">
+</p>
+
 ![Python](https://img.shields.io/badge/python-3.11%E2%80%933.12-blue)
 ![Version](https://img.shields.io/badge/version-4.0.0-green)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
