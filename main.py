@@ -153,7 +153,7 @@ def build_parser() -> argparse.ArgumentParser:
                  "reminders", "proactive", "report", "plugin", "workflow",
                  "agent-custom", "model", "voice-profile", "analytics",
                  "collaborate", "beta", "failures", "backup",
-                 "run-supervised"],
+                 "run-supervised", "failure-report"],
     )
     # Free text on purpose: the same slot carries the sub-action for
     # sync/db/memory (validated by each handler, which prints its own
@@ -461,7 +461,8 @@ def run_phase7(command: str, args) -> int:
 
 
 def run_phase8(command: str, args) -> int:
-    """Phase 8 commands: beta / failures / backup / run-supervised.
+    """Phase 8 commands: beta / failures / backup / run-supervised /
+    failure-report.
 
     ``args`` is the parsed argparse namespace; ``sync_action`` carries
     the sub-action, ``sync_file`` the target, ``sync_extra`` the extra
@@ -471,6 +472,17 @@ def run_phase8(command: str, args) -> int:
 
     from peter.store import PeterStore
 
+    if command == "failure-report":
+        # `failure-report` — render the Android failure report from
+        # the tracker (P1 item 20). Prints the report, exits 0.
+        from peter.beta import render_failure_report
+
+        store = PeterStore()
+        try:
+            print(render_failure_report(store))
+        finally:
+            store.close()
+        return 0
     if command == "beta":
         # `beta submit <category> "<text>"` | `beta list [category]` |
         # `beta summary`
@@ -1470,9 +1482,10 @@ def main(argv=None) -> int:
         # Phase 7: plugin ecosystem, workflows, custom agents, model
         # selector, voice profiles, analytics, multi-agent collaboration.
         return run_phase7(args.command, args)
-    if args.command in ("beta", "failures", "backup", "run-supervised"):
+    if args.command in ("beta", "failures", "backup", "run-supervised",
+                        "failure-report"):
         # Phase 8: beta feedback, failure tracker, backup/recovery,
-        # crash-recovery supervisor.
+        # crash-recovery supervisor, Android failure report.
         return run_phase8(args.command, args)
     if args.profile:
         # Named profile for this run: point the profile loader at it.

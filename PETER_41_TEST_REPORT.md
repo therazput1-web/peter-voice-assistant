@@ -110,3 +110,48 @@ reported, never the 30 Nov figures.
   9–12. `soundfile` absent → `importorskip` ×4.
 - "Green" for 4.1 is now: main repo 0 failed AND fresh clone 0 failed. Both
   hold after P0.
+
+## P1 close-out runs (coordinator, 1 Dec 2026)
+
+### Main repo full suite — GREEN (after one fix)
+- Command: `/home/hatch/workspace/peter-test-venv/bin/python -m pytest tests/ -q
+  -p no:cacheprovider` in the repo dir (venv Python 3.12).
+- First run after the three P1 workers finished: **1 failed, 1,801 passed,
+  9 skipped** (1,811 collected, 179.50 s).
+  Failure: `tests/test_v32.py::test_good_morning_routine` (AssertionError).
+  It passed in isolation. Bisect: the polluter was the new
+  `tests/test_benchmark_p1.py::test_multi_step_live_loop` — it calls
+  `make_assistant()`, which sets `os.environ["PETER_PROFILE_DIR"]` to its
+  temp dir and never restores it, so the next test loaded config from a
+  deleted temp dir. Fix (test-only): save/restore the variable in the
+  test's `finally`. The polluting group then passed 49/49.
+- Second run (after the fix): **1,802 passed, 9 skipped, 0 failed**
+  (1,811 collected, 161.31 s, 1 warning — the pre-existing onnxruntime
+  CUDA-provider warning). +38 tests vs P0 (7 failure-report + 18 soak +
+  13 benchmark). No other failure exists.
+
+### Targeted runs (coordinator re-runs of each worker's tests)
+- `tests/test_failure_report.py`: 7 passed.
+- `tests/test_soak.py`: 18 passed.
+- `tests/test_benchmark_p1.py` + `tests/test_benchmark.py`: 30 passed.
+
+### Benchmark v2 baseline (worker run, verified by the coordinator re-reading the report file)
+- Report: `evals/benchmarks/reports/benchmark-2026-12-01-065214.json`
+  (1 Dec 2026, LLM enabled, 3 runs/prompt, ~7.5 min, Python 3.12.3).
+- **205 attempted, 0 skipped, 164 passed, task success 0.80.**
+  Per-category: noisy-speech 41/45, mispronunciation 17/45, Hinglish slang
+  41/45, multi-step 36/40; all original categories 100% except `unknown`
+  0/1 (b30 — the LLM answered unknown gibberish confidently instead of
+  clarifying). Latency: median 1.6 ms, p95 6842.0 ms, max 22390.7 ms;
+  16 prompts over the 2000 ms budget (the LLM-path ones). 41 failures
+  listed in the report. The drop from the v1 24/24 headline is the new
+  categories measuring real gaps, not a regression — 29 of the original 30
+  pass (only b30 fails).
+
+### Soak smoke run (worker run, verified by the coordinator re-reading the report file)
+- Report: `evals/reports/soak-smoke-2026-12-01.json` (+ `.samples.jsonl`,
+  12 samples). 120.9 s actual, label SMOKE.
+- **12 turns run, 0 failed, 0 crashes. RSS peak 31.72 MiB / mean 31.62
+  MiB. CPU peak 32.1% / mean 2.72%. Turn latency mean 56.6 ms / p95
+  334.5 ms. Battery: unavailable (no sensor on this VM).** Explicitly
+  labelled SMOKE — not a 24–72h run.

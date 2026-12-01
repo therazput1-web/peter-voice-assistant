@@ -1,5 +1,14 @@
 # PETER 4.1 Changelog
 
+## 4.1.0 — P1 Real-World Testing complete (1 Dec 2026)
+
+- Benchmark expanded 30 → 205 prompts (v2): +45 noisy-speech, +45 mispronunciation, +45 Hinglish slang, +40 multi-step (AgentLoop, status-done gate). Original 30 unchanged. Full baseline run: **205 attempted, 0 skipped, 164 passed (task success 0.80)** — noisy-speech 41/45, mispronunciation 17/45, Hinglish slang 41/45, multi-step 36/40. Noisy-speech/mispronunciation are documented TEXT proxies for ASR errors, not real-audio measurement. Product gaps measured: mispronunciation routing, filler-tolerant arithmetic, AgentLoop clause coverage (P3/P4).
+- Android failure-report template (`docs/android/failure-report.md`) + `peter/beta.py::render_failure_report` from the live tracker + `main.py failure-report` CLI; first rendered report honestly shows zero real-device failures.
+- Long-duration soak harness (`scripts/soak.py`, 18 tests): configurable duration with no cap below 72h, RSS/CPU/crash/latency/battery sampling, clean stop, JSONL + summary JSON. Smoke run only: 120 s, 12 turns, 0 crashes (RSS peak 31.72 MiB, CPU peak 32.1%).
+- Test-ordering failure found and fixed during close-out (`PETER_PROFILE_DIR` leak from `make_assistant` in the new benchmark test); full suite green.
+- Full suite (coordinator re-run): **1,802 passed, 9 skipped, 0 failed** (1,811 collected). Tracker: 48 verified / 11 not-verified / 81 partial / 21 missing / 29 blocked; implementable remaining 113.
+- Also carried in this push (disclosed): the 4 scripts/ F401 fixes from P0 that the P0 push manifest omitted (verified local ≠ remote; diffs are exactly the one-line unused-import removals).
+
 ## 4.1.0 — P0 Foundation complete (1 Dec 2026)
 
 - Date-dependent test fixed (test-only): `test_expenses_store_parity` now uses the current date; full suite green.

@@ -1,0 +1,41 @@
+{
+  "kind": "peter-soak",
+  "label": "SMOKE",
+  "profile": "Alex (fictional soak profile)",
+  "started": "2026-12-01T06:45:19",
+  "ended": "2026-12-01T06:47:20",
+  "duration_requested_s": 120.0,
+  "duration_actual_s": 120.9,
+  "is_long_duration_run": false,
+  "turns_run": 12,
+  "turns_failed": 0,
+  "crashes": 0,
+  "crash_log": "/tmp/peter-soak-ypipq82l/crashes.jsonl",
+  "stop_reason": "duration",
+  "interval_s": 10.0,
+  "samples_file": "evals/reports/soak-smoke-2026-12-01.samples.jsonl",
+  "samples": {
+    "samples": 12,
+    "rss_mb": {
+      "peak": 31.72,
+      "mean": 31.62
+    },
+    "cpu_percent": {
+      "peak": 32.1,
+      "mean": 2.72
+    },
+    "turn_latency_ms": {
+      "mean": 56.62,
+      "p95": 334.5,
+      "peak": 334.5
+    }
+  },
+  "battery": {
+    "available": false,
+    "before_percent": null,
+    "after_percent": null,
+    "drain_percent": null,
+    "note": "no battery sensor on this machine"
+  },
+  "note": "SMOKE run only \u2014 a short harness check, explicitly NOT a 24-72h run. A real 24-72h run needs a device and is still open."
+}

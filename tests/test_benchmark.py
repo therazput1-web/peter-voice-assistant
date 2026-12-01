@@ -195,7 +195,10 @@ def test_prompt_set_llm_fallback_flags():
 
 def test_prompt_set_structure():
     prompts = load_prompts(PROMPTS_PATH)
-    assert len(prompts) == 30
+    # P1 expansion (tracker 29): 30 -> 205 prompts (v2). The count is
+    # pinned exactly in tests/test_benchmark_p1.py; here it must only
+    # never shrink below the 200-prompt bar again.
+    assert len(prompts) >= 200
     ids = [p["id"] for p in prompts]
     assert len(set(ids)) == len(ids), "prompt ids must be unique"
     modes = {"contains", "any_of", "time", "date", "fallback", "replied"}

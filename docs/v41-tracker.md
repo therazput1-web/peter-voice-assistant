@@ -9,14 +9,14 @@ The 4.0 claim "1,763 passed + 9 skipped, 0 failed" was true on 30 Nov; the 1 fai
 
 | Class | Count | Share |
 |---|---|---|
-| ALREADY IMPLEMENTED AND VERIFIED | 45 | 23.7% |
+| ALREADY IMPLEMENTED AND VERIFIED | 48 | 25.3% |
 | IMPLEMENTED BUT NOT VERIFIED | 11 | 5.8% |
 | PARTIALLY IMPLEMENTED | 81 | 42.6% |
-| MISSING | 24 | 12.6% |
+| MISSING | 21 | 11.1% |
 | BLOCKED BY HARDWARE, API OR USER PERMISSION | 29 | 15.3% |
 | **Total** | **190** | **100%** |
 
-Implementable remaining (not-verified + partial + missing): **116 items (61.1%)** (was 121 after the audit; P0 closed 5).
+Implementable remaining (not-verified + partial + missing): **113 items (59.5%)** (was 116 after P0; P1 closed 3).
 
 Classes: `VERIFIED` = code exists AND a passing test or measured evidence proves it.
 `NOT-VERIFIED` = code exists but no test/evidence, or verification is stale.
@@ -51,7 +51,7 @@ Classes: `VERIFIED` = code exists AND a passing test or measured evidence proves
 |---|---|---|---|
 | 18 | Build the APK on a real dev machine using Gradle | BLOCKED | Needs a real dev machine; Gradle does not run in this VM (SSLException / daemon IPC). Manual APK exists (`aligned.apk`, 9,517,196 B) — not a Gradle build. |
 | 19 | Install and run the APK on actual Android devices | BLOCKED | No real device; `docs/android/phone-test-final.md`: never installed/run on a real device. |
-| 20 | Create a detailed Android failure report | MISSING | No failure-report doc exists; `peter/beta.py` failure tracker has zero real-device failures (nothing real to report yet — item 19 never happened). |
+| 20 | Create a detailed Android failure report | VERIFIED | Template `docs/android/failure-report.md` (device/build, summary table, environment, logs/evidence, triage, real-device section — not pre-filled, no invented failures); `peter/beta.py::render_failure_report` renders it from the live tracker (empty = honest "0 failures"); CLI `main.py failure-report`; rendered `docs/android/failure-report-2026-12-01.md` from the current empty tracker — "Real-device failures recorded: 0" (APK never ran on a real device, item 19). Tests `tests/test_failure_report.py` (7); full suite 1,802 passed, 9 skipped, 0 failed (P1 close-out). |
 | 21 | Retrain wake-word with 10–20 consenting participants | BLOCKED | Needs 10–20 real consenting people. Harness exists (`peter/voice/retrain.py`, `scripts/train_hotword.py`); no retrained model exists; shipped model is TTS-trained. |
 | 22 | Different voices, accents, distances, noisy environments | BLOCKED | Same as 21; harness instructs variation; zero real clips collected. |
 | 23 | Negative training samples such as "Peter Pan" | PARTIAL | Mechanism enforced (harness requires `peter-pan-*` clips; `tests/test_voice_retrain.py:171`). Measured only on 6 synthetic gTTS clips — and failing (see 24). |
@@ -60,13 +60,13 @@ Classes: `VERIFIED` = code exists AND a passing test or measured evidence proves
 | 26 | First audio response within one second | PARTIAL | Piper first audio warm 533–783 ms (within 1 s), cold 1,647 ms (exceeds); 300 ms budget NOT met on VM. Phone unmeasured. |
 | 27 | Recruit 10–20 beta testers | BLOCKED | Needs real people recruited by the user; zero recruited; `docs/beta-process.md` forbids fake users/feedback. |
 | 28 | Beta feedback submission + failure-tracking system | VERIFIED | `peter/beta.py` (submit/list/status/summary, record_failure); `tests/test_phase8_beta.py` (6); `docs/beta-process.md`; CLI + dashboard. No real submissions yet by design. |
-| 29 | Expand the benchmark from 24 to 200+ prompts | PARTIAL | Benchmark `prompts.json` = 30 prompts; Phase 8 re-run 24/24. Separate 200-prompt offline eval gate exists (`evals/run_eval.py`) — a different eval, not the benchmark. |
-| 30 | Benchmark: noisy speech, mispronunciation, Hinglish slang, multi-step | MISSING | Zero prompts tagged noisy / mispronunciation / multi-step in `prompts.json`. Hinglish routing prompts exist separately (`evals/hinglish_prompts.json`). |
+| 29 | Expand the benchmark from 24 to 200+ prompts | VERIFIED | Benchmark `prompts.json` = 205 prompts (v2, 1 Dec 2026): original 30 unchanged + 45 noisy-speech + 45 mispronunciation + 45 Hinglish slang + 40 multi-step. Full baseline run `benchmark-2026-12-01-065214.json`: 205 attempted, 0 skipped, 164 passed (task success 0.80). `tests/test_benchmark_p1.py` (13 tests) + `tests/test_benchmark.py` green. Close-out: one test-ordering failure found (`PETER_PROFILE_DIR` leak from `make_assistant` in `test_multi_step_live_loop`) and fixed by restoring the variable; full suite green 1,802 passed. |
+| 30 | Benchmark: noisy speech, mispronunciation, Hinglish slang, multi-step | VERIFIED | All four categories present with >=25 prompts each (45/45/45/40). Measured: noisy-speech 41/45, mispronunciation 17/45, Hinglish slang 41/45, multi-step 36/40 (AgentLoop, status-done gate). Noisy-speech/mispronunciation are TEXT proxies for ASR errors, documented as a limitation in `docs/benchmarks/methodology.md` §2/§7 — they measure text robustness, NOT real audio. |
 | 31 | Test Android Accessibility Service with real WhatsApp, Maps, YouTube | PARTIAL | Policy + simulated tests exist (`tests/test_android_accessibility.py` 20+). Real workflows never ran — blocked on device + user grants. |
 | 32 | Battery and Android Doze testing | PARTIAL | Simulated coverage (`tests/test_android_battery.py` 4; `evals/battery.py`). Real Doze/battery-drain testing never happened; benchmark battery `available: false`. |
 | 33 | Test on Samsung, Xiaomi, Pixel and other devices | BLOCKED | No devices; tracker 1G.2 pending "no devices". |
-| 34 | Long-duration operation for 24–72 hours | MISSING | No soak / 24 h / 72 h / long-duration test, script, or run record anywhere. |
-| 35 | Record memory usage, CPU, crashes, battery drain | PARTIAL | VM-side measurement exists (`evals/battery.py`, `tests/test_performance.py`, phase4-eval RSS). No real-phone recording. |
+| 34 | Long-duration operation for 24–72 hours | PARTIAL | Soak harness exists (`scripts/soak.py`, `tests/test_soak.py`, 18 passed): text-mode loop, configurable duration with no cap below 72h, RSS/CPU/crash/latency/battery sampling, clean SIGINT/SIGTERM + --max-turns stop, JSONL samples + summary JSON. Smoke run only: 120 s, 12 turns, 0 crashes (`evals/reports/soak-smoke-2026-12-01.json`). No real 24–72h run yet — needs a device. |
+| 35 | Record memory usage, CPU, crashes, battery drain | PARTIAL | VM-side recording now exists via the soak harness (`scripts/soak.py`): 120 s smoke run recorded RSS peak 31.72 MiB / mean 31.62 MiB, CPU peak 32.1% / mean 2.72%, 0 crashes, turn latency mean 56.6 ms / p95 334.5 ms (`evals/reports/soak-smoke-2026-12-01.json` + `.samples.jsonl`); battery honestly reported unavailable (no sensor on this VM). No real-phone recording yet. |
 | 36 | Test offline functionality, internet completely disconnected | PARTIAL | Offline code + tests exist (`tests/test_offline_suite.py`, 200-prompt offline eval gate) — flag-simulated in the VM, not a real disconnected device. |
 
 ## P2 — Security, Privacy and Production Release (37–60)
@@ -293,3 +293,45 @@ grep, file checks).
 - Corrections found in P0: audit's "5 F401s" was 4; audit's "5 Kotlin tests
   skip" is contradicted by measurement (57 Kotlin APK tests pass in the dev
   venv — see `PETER_41_TEST_REPORT.md`).
+
+## P1 close-out (coordinator, 1 Dec 2026)
+
+P1 build complete for everything implementable without a device or real
+people. 3 workers (benchmark expansion, failure-report template, soak
+harness), all verified independently by the coordinator (file checks,
+report re-reads, targeted + full-suite re-runs).
+- Main repo full suite: **1,802 passed, 9 skipped, 0 failed** (1,811
+  collected, 161.31 s, 1 pre-existing onnxruntime CUDA warning). +38 tests
+  vs P0 (7 failure-report + 18 soak + 13 benchmark).
+- First full-suite run after the workers finished showed 1 failure
+  (`tests/test_v32.py::test_good_morning_routine`) — a test-ordering
+  failure, not a product bug: the new `test_multi_step_live_loop` calls
+  `make_assistant()`, which sets `os.environ["PETER_PROFILE_DIR"]` to its
+  temp dir and never restores it, so the next test loaded config from a
+  deleted temp dir. Fixed in the test (save/restore in `finally`); the
+  polluting group then passed 49/49 and the full suite went green.
+  Note: `make_assistant` still leaks the variable by design (CLI-only
+  assumption) — any future in-process caller must restore it.
+- Items closed: 20, 29, 30 → VERIFIED. Items 34, 35 → PARTIAL (harness +
+  smoke run exist; no 24–72h run and no real-phone recording yet).
+  Items 18–19, 21–22, 27, 33 stay BLOCKED (real device / real people).
+  Items 23–26, 31–32, 36 stay PARTIAL (real-device measurement pending).
+- Counts now: 48 verified, 11 not-verified, 81 partial, 21 missing,
+  29 blocked. Implementable remaining: 113.
+- Benchmark v2 baseline (real run, 1 Dec 2026): 205 attempted, 0 skipped,
+  164 passed (task success 0.80). Weakest: mispronunciation 17/45.
+  Product gaps measured (belong to P3/P4, not the benchmark): filler words
+  break the calculator; misspellings fall back to "did you mean"; AgentLoop
+  cannot plan arithmetic/coin-flip/prime/sqrt clauses and repeats the first
+  value for two conversions in one command; b30 LLM answers unknown
+  gibberish confidently instead of clarifying.
+- Isolation gap found by the soak worker (product-level, not fixed in P1):
+  `TraceLogger` and `SecondBrain` ignore `PETER_PROFILE_DIR` — a harness
+  that only sets the profile dir still leaks traces + second-brain writes
+  into the real `~/.peter`. The soak harness works around it with
+  redirected env vars (verified by before/after snapshots). Candidate for
+  a P6/P9 engineering item.
+- P0 gap found during push prep: the P0 push manifest omitted the 4
+  scripts/ F401 fixes (verified local ≠ remote, diffs are exactly the
+  one-line unused-import removals). They ride along in the P1 push,
+  disclosed here.

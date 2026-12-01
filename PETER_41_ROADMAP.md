@@ -28,16 +28,19 @@ Build now:
 Blocked (flag, do not fake): git history rewrite (11 — needs the user's decision:
 filter-repo vs clean repo); credential rotation (12 — user action in provider consoles).
 
-## P1 — Real-World Testing and Proof (19 items: 1 verified, 9 partial, 3 missing, 6 blocked)
+## P1 — Real-World Testing and Proof (19 items: 4 verified, 9 partial, 0 missing, 6 blocked — P1 BUILD COMPLETE 1 Dec 2026; full suite 1,802 passed, 9 skipped, 0 failed)
 
 Build now (no device needed):
 - Expand the benchmark from 30 to 200+ prompts (item 29), adding noisy-speech,
   mispronunciation, Hinglish slang, and multi-step categories (item 30).
+  DONE — 205 prompts, baseline 164/205 (0.80), mispronunciation weakest (17/45).
 - Android failure-report template (item 20): structure + the beta failure tracker
   as its input; record zero real-device failures honestly until item 19 happens.
+  DONE — template + renderer + CLI + rendered honest-zero report.
 - Long-duration test harness (item 34): a soak script with memory/CPU/crash/battery
   sampling (item 35) that can run 24–72 h when a device is available; run a short
-  smoke soak in the VM to prove the harness works.
+  smoke soak in the VM to prove the harness works. DONE — harness + 120 s smoke
+  run (12 turns, 0 crashes); no real 24–72h run yet.
 
 Blocked (flag, do not fake): Gradle build (18), APK on a real device (19),
 wake-word retrain (21–22), beta testers (27), multi-device testing (33) — all need

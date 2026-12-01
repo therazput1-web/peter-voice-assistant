@@ -39,7 +39,7 @@ import time
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO_ROOT)
 
-from peter.llm import DEFAULT_SYSTEM_PROMPT, build_prompt_for_bench  # noqa: E402
+from peter.llm import build_prompt_for_bench  # noqa: E402
 from peter.llm_eval import format_table, load_prompts, run_eval  # noqa: E402
 
 DEFAULT_OUT_DIR = os.path.join(

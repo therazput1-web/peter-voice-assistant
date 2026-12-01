@@ -12,6 +12,19 @@ Peter with any other assistant; the comparison protocol lives in
 ``docs/benchmarks/comparison-protocol.md`` and no comparison number is
 produced by this harness.
 
+Prompts flagged ``agent_loop`` (the ``multi_step`` category, v2) do
+not go through :meth:`peter.assistant.Assistant.handle` — a single
+``handle`` call routes to exactly one tool, so it cannot execute a
+compound command. They run through :class:`peter.agent.AgentLoop`,
+which plans one step per clause; a prompt passes only when the loop
+finishes (``status == "done"``, every step executed and verified) AND
+the joined step replies satisfy the prompt's scoring mode. The loop
+runs with ``auto_confirm=False``: a write/sensitive step stops at
+``awaiting_confirmation`` and the prompt fails rather than executing
+without a user. All shipped multi-step prompts use read-only local
+tools, so nothing is written outside the run's temp profile/project
+dirs (which are deleted afterwards).
+
 Hermetic by design: the run uses a temporary profile directory
 (``PETER_PROFILE_DIR``) seeded with the fictional "Alex" profile from
 ``evals/benchmarks/profile/`` and the fictional config in
@@ -45,7 +58,7 @@ from evals.battery import measure_during  # noqa: E402
 from peter.latency import BUDGETS  # noqa: E402
 
 BENCHMARK_NAME = "peter-public-benchmark"
-BENCHMARK_VERSION = 1
+BENCHMARK_VERSION = 2
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROMPTS_PATH = os.path.join(HERE, "prompts.json")
 CONFIG_PATH = os.path.join(HERE, "benchmark_config.json")
@@ -242,7 +255,20 @@ def make_assistant(no_llm: bool, profile_seed: str = PROFILE_DIR):
 
 
 def run_prompt(assistant, prompt: dict, runs: int) -> dict:
-    """Run one prompt ``runs`` times; returns the per-prompt result."""
+    """Run one prompt ``runs`` times; returns the per-prompt result.
+
+    Prompts flagged ``agent_loop`` run through
+    :class:`peter.agent.AgentLoop` instead of ``assistant.handle`` (a
+    single ``handle`` call routes to one tool and cannot execute a
+    compound command). For those, the reply is the joined per-step
+    replies and the prompt passes only when the loop finishes
+    (``status == "done"``) as well as satisfying the scoring mode.
+    """
+    agent_loop = None
+    if prompt.get("agent_loop"):
+        from peter.agent import AgentLoop
+
+        agent_loop = AgentLoop(ctx=assistant, store=assistant.store)
     attempts = []
     for _ in range(runs):
         said: list[str] = []
@@ -250,26 +276,58 @@ def run_prompt(assistant, prompt: dict, runs: int) -> dict:
         assistant.say = said.append  # type: ignore[method-assign]
         started = time.monotonic()
         error = None
+        agent_status: str | None = None
+        agent_steps: list[dict] = []
         try:
-            assistant.handle(prompt["prompt"])
+            if agent_loop is not None:
+                run = agent_loop.run(prompt["prompt"])
+                agent_status = run.status
+                agent_steps = [
+                    {"tool": s.tool, "status": s.status,
+                     "verified": s.verified, "reply": s.reply[:200]}
+                    for s in run.steps
+                ]
+                reply = "\n".join(run.replies)
+            else:
+                assistant.handle(prompt["prompt"])
+                reply = "\n".join(said)
         except Exception as exc:  # a benchmark prompt must never crash the run
             error = f"{type(exc).__name__}: {exc}"
+            reply = "\n".join(said)
         finally:
             assistant.say = original_say  # type: ignore[method-assign]
         total_ms = round((time.monotonic() - started) * 1000.0, 1)
-        reply = "\n".join(said)
         passed, detail = score_reply(prompt, reply)
+        if agent_loop is not None:
+            # The mode check alone cannot tell whether every step ran:
+            # a loop that stopped early (needs_clarification,
+            # awaiting_confirmation, failed) must fail even if the
+            # replies so far happen to contain the expected values.
+            if agent_status != "done":
+                passed = False
+                detail = f"agent_loop status={agent_status} | {detail}"
+            else:
+                detail = f"agent_loop status=done | {detail}"
         if error is not None:
             passed, detail = False, error
-        attempts.append({
+        attempt = {
             "latency_ms": total_ms,
-            "route_ms": round(getattr(assistant, "_last_route_ms", 0.0), 1),
-            "llm_ms": round(getattr(assistant, "_last_llm_ms", 0.0), 1),
+            "route_ms": round(getattr(assistant, "_last_route_ms", 0.0), 1)
+            if agent_loop is None else 0.0,
+            "llm_ms": round(getattr(assistant, "_last_llm_ms", 0.0), 1)
+            if agent_loop is None else 0.0,
             "passed": passed,
             "detail": detail,
             "path": classify_path(reply),
             "reply": reply[:500],
-        })
+        }
+        if agent_loop is not None:
+            # Stage times are not meaningful for loop runs (routing
+            # happens inside the loop per clause); the loop's own
+            # latency is the total above. Record the run outcome.
+            attempt["agent_status"] = agent_status
+            attempt["agent_steps"] = agent_steps
+        attempts.append(attempt)
     passed_runs = sum(1 for a in attempts if a["passed"])
     # Majority of runs must pass: one lucky (or unlucky) LLM draw
     # must not decide a prompt.
@@ -356,6 +414,13 @@ def run(prompts: list[dict], runs: int = 3, no_llm: bool = False,
         "plus teen kitna hai). See methodology §3.",
         "LLM-path prompts answer through the on-device model or "
         "the web; the answering path is recorded per prompt.",
+        "v2 (P1, 1 Dec 2026): 205 prompts — 45 noisy-speech, 45 "
+        "mispronunciation, 45 Hinglish slang, 40 multi-step. The "
+        "noisy-speech and mispronunciation prompts are TEXT proxies "
+        "for ASR errors, not real audio (see methodology §2). "
+        "Multi-step prompts (ms01-ms40) run through the AgentLoop; "
+        "a prompt passes only when the loop finishes (status done) "
+        "and the joined step replies satisfy its scoring mode.",
     ]
     if skipped:
         notes.append(

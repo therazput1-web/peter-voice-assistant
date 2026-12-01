@@ -255,5 +255,1484 @@
   "llm_fallback": true,
   "mode": "fallback",
   "prompt": "zzqx unknown gibberish"
+ },
+ {
+  "category": "noisy_speech",
+  "id": "ns01",
+  "mode": "time",
+  "prompt": "umm what is the time"
+ },
+ {
+  "category": "noisy_speech",
+  "id": "ns02",
+  "mode": "time",
+  "prompt": "uh what is the time please"
+ },
+ {
+  "category": "noisy_speech",
+  "id": "ns03",
+  "mode": "time",
+  "prompt": "er tell me the time"
+ },
+ {
+  "category": "noisy_speech",
+  "id": "ns04",
+  "mode": "time",
+  "prompt": "what is the time umm"
+ },
+ {
+  "category": "noisy_speech",
+  "id": "ns05",
+  "mode": "time",
+  "prompt": "umm time batao"
+ },
+ {
+  "category": "noisy_speech",
+  "id": "ns06",
+  "mode": "time",
+  "prompt": "uh samay kya hai"
+ },
+ {
+  "category": "noisy_speech",
+  "id": "ns07",
+  "mode": "time",
+  "prompt": "what is the time please umm"
+ },
+ {
+  "category": "noisy_speech",
+  "id": "ns08",
+  "mode": "time",
+  "prompt": "hmm what is the time"
+ },
+ {
+  "category": "noisy_speech",
+  "id": "ns09",
+  "mode": "time",
+  "prompt": "what what is the time"
+ },
+ {
+  "category": "noisy_speech",
+  "id": "ns10",
+  "mode": "time",
+  "prompt": "tell me tell me the time"
+ },
+ {
+  "category": "noisy_speech",
+  "id": "ns11",
+  "mode": "time",
+  "prompt": "time time batao"
+ },
+ {
+  "category": "noisy_speech",
+  "id": "ns12",
+  "mode": "time",
+  "prompt": "wh-what is the time"
+ },
+ {
+  "category": "noisy_speech",
+  "id": "ns13",
+  "mode": "time",
+  "prompt": "t-tell me the time"
+ },
+ {
+  "category": "noisy_speech",
+  "id": "ns14",
+  "mode": "time",
+  "prompt": "what time"
+ },
+ {
+  "category": "noisy_speech",
+  "id": "ns15",
+  "mode": "time",
+  "prompt": "time please"
+ },
+ {
+  "category": "noisy_speech",
+  "id": "ns16",
+  "mode": "date",
+  "prompt": "umm what is the date today"
+ },
+ {
+  "category": "noisy_speech",
+  "id": "ns17",
+  "mode": "date",
+  "prompt": "uhh aaj ki date kya hai"
+ },
+ {
+  "category": "noisy_speech",
+  "id": "ns18",
+  "mode": "date",
+  "prompt": "what is the date today please"
+ },
+ {
+  "category": "noisy_speech",
+  "id": "ns19",
+  "mode": "date",
+  "prompt": "aaj ki date kya hai umm"
+ },
+ {
+  "category": "noisy_speech",
+  "id": "ns20",
+  "mode": "date",
+  "prompt": "er what day is it today"
+ },
+ {
+  "category": "noisy_speech",
+  "id": "ns21",
+  "mode": "date",
+  "prompt": "umm aaj kaun sa din hai"
+ },
+ {
+  "category": "noisy_speech",
+  "id": "ns22",
+  "mode": "date",
+  "prompt": "what is the date today umm"
+ },
+ {
+  "category": "noisy_speech",
+  "id": "ns23",
+  "mode": "date",
+  "prompt": "date today"
+ },
+ {
+  "category": "noisy_speech",
+  "id": "ns24",
+  "mode": "date",
+  "prompt": "today date"
+ },
+ {
+  "category": "noisy_speech",
+  "expected": [
+   "540"
+  ],
+  "id": "ns25",
+  "mode": "contains",
+  "prompt": "calculate 45 * 12 please"
+ },
+ {
+  "category": "noisy_speech",
+  "expected": [
+   "540"
+  ],
+  "id": "ns26",
+  "mode": "contains",
+  "prompt": "calculate 45 * 12 umm"
+ },
+ {
+  "category": "noisy_speech",
+  "expected": [
+   "540"
+  ],
+  "id": "ns27",
+  "mode": "contains",
+  "prompt": "umm calculate 45 * 12"
+ },
+ {
+  "category": "noisy_speech",
+  "expected": [
+   "540"
+  ],
+  "id": "ns28",
+  "mode": "contains",
+  "prompt": "calculate calculate 45 * 12"
+ },
+ {
+  "category": "noisy_speech",
+  "expected": [
+   "63"
+  ],
+  "id": "ns29",
+  "mode": "contains",
+  "prompt": "calculate 100 - 37 umm"
+ },
+ {
+  "category": "noisy_speech",
+  "expected": [
+   "96"
+  ],
+  "id": "ns30",
+  "mode": "contains",
+  "prompt": "what is 12 times 8 please"
+ },
+ {
+  "category": "noisy_speech",
+  "expected": [
+   "96"
+  ],
+  "id": "ns31",
+  "mode": "contains",
+  "prompt": "umm what is 12 times 8"
+ },
+ {
+  "category": "noisy_speech",
+  "expected": [
+   "96"
+  ],
+  "id": "ns32",
+  "mode": "contains",
+  "prompt": "what is 12 times 8 umm"
+ },
+ {
+  "category": "noisy_speech",
+  "expected": [
+   "3.11"
+  ],
+  "id": "ns33",
+  "mode": "contains",
+  "prompt": "convert 5 kilometers to miles please"
+ },
+ {
+  "category": "noisy_speech",
+  "expected": [
+   "212"
+  ],
+  "id": "ns34",
+  "mode": "contains",
+  "prompt": "umm convert 100 celsius to fahrenheit"
+ },
+ {
+  "category": "noisy_speech",
+  "expected": [
+   "3.11"
+  ],
+  "id": "ns35",
+  "mode": "contains",
+  "prompt": "er convert 5 kilometers to miles"
+ },
+ {
+  "category": "noisy_speech",
+  "expected": [
+   "212"
+  ],
+  "id": "ns36",
+  "mode": "contains",
+  "prompt": "convert 100 celsius to fahrenheit please"
+ },
+ {
+  "absent": [
+   "did you mean"
+  ],
+  "category": "noisy_speech",
+  "id": "ns37",
+  "mode": "replied",
+  "prompt": "tell me a joke please"
+ },
+ {
+  "absent": [
+   "did you mean"
+  ],
+  "category": "noisy_speech",
+  "id": "ns38",
+  "mode": "replied",
+  "prompt": "tell me a joke umm"
+ },
+ {
+  "absent": [
+   "did you mean"
+  ],
+  "category": "noisy_speech",
+  "id": "ns39",
+  "mode": "replied",
+  "prompt": "umm tell me a joke"
+ },
+ {
+  "category": "noisy_speech",
+  "expected": [
+   "heads",
+   "tails"
+  ],
+  "id": "ns40",
+  "mode": "any_of",
+  "prompt": "flip a coin please"
+ },
+ {
+  "category": "noisy_speech",
+  "expected": [
+   "heads",
+   "tails"
+  ],
+  "id": "ns41",
+  "mode": "any_of",
+  "prompt": "flip a coin umm"
+ },
+ {
+  "category": "noisy_speech",
+  "expected": [
+   "heads",
+   "tails"
+  ],
+  "id": "ns42",
+  "mode": "any_of",
+  "prompt": "umm flip a coin"
+ },
+ {
+  "category": "noisy_speech",
+  "expected": [
+   "good morning",
+   "good afternoon",
+   "good evening",
+   "good night"
+  ],
+  "id": "ns43",
+  "mode": "any_of",
+  "prompt": "hello umm"
+ },
+ {
+  "category": "noisy_speech",
+  "expected": [
+   "good morning",
+   "good afternoon",
+   "good evening",
+   "good night"
+  ],
+  "id": "ns44",
+  "mode": "any_of",
+  "prompt": "umm hello"
+ },
+ {
+  "category": "noisy_speech",
+  "expected": [
+   "good morning",
+   "good afternoon",
+   "good evening",
+   "good night"
+  ],
+  "id": "ns45",
+  "mode": "any_of",
+  "prompt": "namaste please"
+ },
+ {
+  "category": "mispronunciation",
+  "id": "mp01",
+  "mode": "time",
+  "prompt": "wut is the tyme"
+ },
+ {
+  "category": "mispronunciation",
+  "id": "mp02",
+  "mode": "time",
+  "prompt": "wht is the time"
+ },
+ {
+  "category": "mispronunciation",
+  "id": "mp03",
+  "mode": "time",
+  "prompt": "wat is the time"
+ },
+ {
+  "category": "mispronunciation",
+  "id": "mp04",
+  "mode": "time",
+  "prompt": "wats the time"
+ },
+ {
+  "category": "mispronunciation",
+  "id": "mp05",
+  "mode": "time",
+  "prompt": "tel me the time"
+ },
+ {
+  "category": "mispronunciation",
+  "id": "mp06",
+  "mode": "time",
+  "prompt": "tell me the tym"
+ },
+ {
+  "category": "mispronunciation",
+  "id": "mp07",
+  "mode": "time",
+  "prompt": "tym kya hai"
+ },
+ {
+  "category": "mispronunciation",
+  "id": "mp08",
+  "mode": "time",
+  "prompt": "tym batao"
+ },
+ {
+  "category": "mispronunciation",
+  "id": "mp09",
+  "mode": "time",
+  "prompt": "samae kya hai"
+ },
+ {
+  "category": "mispronunciation",
+  "id": "mp10",
+  "mode": "time",
+  "prompt": "samay kya he"
+ },
+ {
+  "category": "mispronunciation",
+  "id": "mp11",
+  "mode": "time",
+  "prompt": "samay kya ha"
+ },
+ {
+  "category": "mispronunciation",
+  "id": "mp12",
+  "mode": "time",
+  "prompt": "time batayo"
+ },
+ {
+  "category": "mispronunciation",
+  "id": "mp13",
+  "mode": "time",
+  "prompt": "time bataoo"
+ },
+ {
+  "category": "mispronunciation",
+  "id": "mp14",
+  "mode": "date",
+  "prompt": "aaj ki daet kya hai"
+ },
+ {
+  "category": "mispronunciation",
+  "id": "mp15",
+  "mode": "date",
+  "prompt": "aaj ki tareek kya hai"
+ },
+ {
+  "category": "mispronunciation",
+  "id": "mp16",
+  "mode": "date",
+  "prompt": "aaj ki date kya he"
+ },
+ {
+  "category": "mispronunciation",
+  "id": "mp17",
+  "mode": "date",
+  "prompt": "wht is todays date"
+ },
+ {
+  "category": "mispronunciation",
+  "id": "mp18",
+  "mode": "date",
+  "prompt": "todays daet"
+ },
+ {
+  "category": "mispronunciation",
+  "id": "mp19",
+  "mode": "date",
+  "prompt": "wat is todays date"
+ },
+ {
+  "category": "mispronunciation",
+  "id": "mp20",
+  "mode": "date",
+  "prompt": "daet batao"
+ },
+ {
+  "category": "mispronunciation",
+  "expected": [
+   "540"
+  ],
+  "id": "mp21",
+  "mode": "contains",
+  "prompt": "calculet 45 * 12"
+ },
+ {
+  "category": "mispronunciation",
+  "expected": [
+   "540"
+  ],
+  "id": "mp22",
+  "mode": "contains",
+  "prompt": "calclate 45 * 12"
+ },
+ {
+  "category": "mispronunciation",
+  "expected": [
+   "63"
+  ],
+  "id": "mp23",
+  "mode": "contains",
+  "prompt": "calulate 100 - 37"
+ },
+ {
+  "category": "mispronunciation",
+  "expected": [
+   "63"
+  ],
+  "id": "mp24",
+  "mode": "contains",
+  "prompt": "calculet 100 - 37"
+ },
+ {
+  "category": "mispronunciation",
+  "expected": [
+   "3.11"
+  ],
+  "id": "mp25",
+  "mode": "contains",
+  "prompt": "convirt 5 kilometers to miles"
+ },
+ {
+  "category": "mispronunciation",
+  "expected": [
+   "3.11"
+  ],
+  "id": "mp26",
+  "mode": "contains",
+  "prompt": "convert 5 kilomters to myles"
+ },
+ {
+  "category": "mispronunciation",
+  "expected": [
+   "3.11"
+  ],
+  "id": "mp27",
+  "mode": "contains",
+  "prompt": "convert 5 kilometrs to miles"
+ },
+ {
+  "category": "mispronunciation",
+  "expected": [
+   "17 is a prime"
+  ],
+  "id": "mp28",
+  "mode": "contains",
+  "prompt": "is 17 a prime numbr"
+ },
+ {
+  "category": "mispronunciation",
+  "expected": [
+   "17 is a prime"
+  ],
+  "id": "mp29",
+  "mode": "contains",
+  "prompt": "is 17 a prim number"
+ },
+ {
+  "category": "mispronunciation",
+  "expected": [
+   "12"
+  ],
+  "id": "mp30",
+  "mode": "contains",
+  "prompt": "squar root of 144"
+ },
+ {
+  "category": "mispronunciation",
+  "expected": [
+   "12"
+  ],
+  "id": "mp31",
+  "mode": "contains",
+  "prompt": "sqaure root of 144"
+ },
+ {
+  "category": "mispronunciation",
+  "expected": [
+   "12"
+  ],
+  "id": "mp32",
+  "mode": "contains",
+  "prompt": "squareroot of 144"
+ },
+ {
+  "category": "mispronunciation",
+  "expected": [
+   "8"
+  ],
+  "id": "mp33",
+  "mode": "contains",
+  "prompt": "paanch plus teen kitna he"
+ },
+ {
+  "category": "mispronunciation",
+  "expected": [
+   "8"
+  ],
+  "id": "mp34",
+  "mode": "contains",
+  "prompt": "panch plus teen kitna hai"
+ },
+ {
+  "category": "mispronunciation",
+  "expected": [
+   "8"
+  ],
+  "id": "mp35",
+  "mode": "contains",
+  "prompt": "paanch plas teen kitna hai"
+ },
+ {
+  "absent": [
+   "did you mean"
+  ],
+  "category": "mispronunciation",
+  "id": "mp36",
+  "mode": "replied",
+  "prompt": "jok sunao"
+ },
+ {
+  "absent": [
+   "did you mean"
+  ],
+  "category": "mispronunciation",
+  "id": "mp37",
+  "mode": "replied",
+  "prompt": "tell me a jok"
+ },
+ {
+  "category": "mispronunciation",
+  "expected": [
+   "heads",
+   "tails"
+  ],
+  "id": "mp38",
+  "mode": "any_of",
+  "prompt": "flip a con"
+ },
+ {
+  "category": "mispronunciation",
+  "expected": [
+   "heads",
+   "tails"
+  ],
+  "id": "mp39",
+  "mode": "any_of",
+  "prompt": "flip a coyn"
+ },
+ {
+  "category": "mispronunciation",
+  "expected": [
+   "i am peter"
+  ],
+  "id": "mp40",
+  "mode": "contains",
+  "prompt": "tum kon ho"
+ },
+ {
+  "category": "mispronunciation",
+  "expected": [
+   "i am peter"
+  ],
+  "id": "mp41",
+  "mode": "contains",
+  "prompt": "tum kaun ho"
+ },
+ {
+  "category": "mispronunciation",
+  "expected": [
+   "good morning",
+   "good afternoon",
+   "good evening",
+   "good night"
+  ],
+  "id": "mp42",
+  "mode": "any_of",
+  "prompt": "namste"
+ },
+ {
+  "category": "mispronunciation",
+  "expected": [
+   "good morning",
+   "good afternoon",
+   "good evening",
+   "good night"
+  ],
+  "id": "mp43",
+  "mode": "any_of",
+  "prompt": "namastey"
+ },
+ {
+  "category": "mispronunciation",
+  "expected": [
+   "good morning",
+   "good afternoon",
+   "good evening",
+   "good night"
+  ],
+  "id": "mp44",
+  "mode": "any_of",
+  "prompt": "helo"
+ },
+ {
+  "category": "mispronunciation",
+  "expected": [
+   "good morning",
+   "good afternoon",
+   "good evening",
+   "good night"
+  ],
+  "id": "mp45",
+  "mode": "any_of",
+  "prompt": "gud morning"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs01",
+  "mode": "time",
+  "prompt": "time ka ba"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs02",
+  "mode": "time",
+  "prompt": "bhai time bata de"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs03",
+  "mode": "time",
+  "prompt": "arey time kya hua"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs04",
+  "mode": "time",
+  "prompt": "kya time hua hai"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs05",
+  "mode": "time",
+  "prompt": "time kya hai bhai"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs06",
+  "mode": "time",
+  "prompt": "mujhe time batao"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs07",
+  "mode": "time",
+  "prompt": "time batao na"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs08",
+  "mode": "time",
+  "prompt": "time batao yaar"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs09",
+  "mode": "time",
+  "prompt": "arey bhai time batao"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs10",
+  "mode": "time",
+  "prompt": "chalo time batao"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs11",
+  "mode": "time",
+  "prompt": "theek hai time batao"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs12",
+  "mode": "time",
+  "prompt": "samay kya hai yaar"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs13",
+  "mode": "time",
+  "prompt": "samay batao na"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs14",
+  "mode": "time",
+  "prompt": "kya samay hua hai"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs15",
+  "mode": "time",
+  "prompt": "ghadi me kya time hai"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs16",
+  "mode": "time",
+  "prompt": "yaar time kya hua"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs17",
+  "mode": "date",
+  "prompt": "aaj ka din kaunsa hai yaar"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs18",
+  "mode": "date",
+  "prompt": "aaj kaun sa din hai bhai"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs19",
+  "mode": "date",
+  "prompt": "aaj ki date kya hai yaar"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs20",
+  "mode": "date",
+  "prompt": "yaar aaj kya date hai"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs21",
+  "mode": "date",
+  "prompt": "bhai aaj kaun sa din hai"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs22",
+  "mode": "date",
+  "prompt": "din kaunsa hai aaj"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs23",
+  "mode": "date",
+  "prompt": "arey date kya hai"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs24",
+  "mode": "date",
+  "prompt": "bhai date bata de"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs25",
+  "mode": "date",
+  "prompt": "aaj date kya hai"
+ },
+ {
+  "category": "hinglish_slang",
+  "id": "hs26",
+  "mode": "date",
+  "prompt": "date batao"
+ },
+ {
+  "absent": [
+   "did you mean"
+  ],
+  "category": "hinglish_slang",
+  "id": "hs27",
+  "mode": "replied",
+  "prompt": "joke sunao na"
+ },
+ {
+  "absent": [
+   "did you mean"
+  ],
+  "category": "hinglish_slang",
+  "id": "hs28",
+  "mode": "replied",
+  "prompt": "ek joke sunao yaar"
+ },
+ {
+  "absent": [
+   "did you mean"
+  ],
+  "category": "hinglish_slang",
+  "id": "hs29",
+  "mode": "replied",
+  "prompt": "bhai ek joke suna de"
+ },
+ {
+  "absent": [
+   "did you mean"
+  ],
+  "category": "hinglish_slang",
+  "id": "hs30",
+  "mode": "replied",
+  "prompt": "sunao joke"
+ },
+ {
+  "absent": [
+   "did you mean"
+  ],
+  "category": "hinglish_slang",
+  "id": "hs31",
+  "mode": "replied",
+  "prompt": "bhai joke sunao na"
+ },
+ {
+  "absent": [
+   "did you mean"
+  ],
+  "category": "hinglish_slang",
+  "id": "hs32",
+  "mode": "replied",
+  "prompt": "arey joke sunao"
+ },
+ {
+  "category": "hinglish_slang",
+  "expected": [
+   "i am peter"
+  ],
+  "id": "hs33",
+  "mode": "contains",
+  "prompt": "tum kaun ho yaar"
+ },
+ {
+  "category": "hinglish_slang",
+  "expected": [
+   "i am peter"
+  ],
+  "id": "hs34",
+  "mode": "contains",
+  "prompt": "tum kaun ho bhai"
+ },
+ {
+  "category": "hinglish_slang",
+  "expected": [
+   "i am peter"
+  ],
+  "id": "hs35",
+  "mode": "contains",
+  "prompt": "bhai tum kaun ho"
+ },
+ {
+  "category": "hinglish_slang",
+  "expected": [
+   "good morning",
+   "good afternoon",
+   "good evening",
+   "good night"
+  ],
+  "id": "hs36",
+  "mode": "any_of",
+  "prompt": "namaste bhai"
+ },
+ {
+  "category": "hinglish_slang",
+  "expected": [
+   "good morning",
+   "good afternoon",
+   "good evening",
+   "good night"
+  ],
+  "id": "hs37",
+  "mode": "any_of",
+  "prompt": "hello yaar"
+ },
+ {
+  "category": "hinglish_slang",
+  "expected": [
+   "good morning",
+   "good afternoon",
+   "good evening",
+   "good night"
+  ],
+  "id": "hs38",
+  "mode": "any_of",
+  "prompt": "arey hello"
+ },
+ {
+  "category": "hinglish_slang",
+  "expected": [
+   "heads",
+   "tails"
+  ],
+  "id": "hs39",
+  "mode": "any_of",
+  "prompt": "coin flip"
+ },
+ {
+  "category": "hinglish_slang",
+  "expected": [
+   "heads",
+   "tails"
+  ],
+  "id": "hs40",
+  "mode": "any_of",
+  "prompt": "sikka uchhalo"
+ },
+ {
+  "category": "hinglish_slang",
+  "expected": [
+   "heads",
+   "tails"
+  ],
+  "id": "hs41",
+  "mode": "any_of",
+  "prompt": "bhai coin flip karo"
+ },
+ {
+  "category": "hinglish_slang",
+  "expected": [
+   "good morning",
+   "good afternoon",
+   "good evening",
+   "good night"
+  ],
+  "id": "hs42",
+  "mode": "any_of",
+  "prompt": "kya haal hai"
+ },
+ {
+  "category": "hinglish_slang",
+  "expected": [
+   "set a timer",
+   "tell the current time"
+  ],
+  "id": "hs43",
+  "mode": "contains",
+  "prompt": "what can you do yaar"
+ },
+ {
+  "category": "hinglish_slang",
+  "expected": [
+   "set a timer",
+   "tell the current time"
+  ],
+  "id": "hs44",
+  "mode": "contains",
+  "prompt": "what can you do please"
+ },
+ {
+  "category": "hinglish_slang",
+  "expected": [
+   "good morning",
+   "good afternoon",
+   "good evening",
+   "good night"
+  ],
+  "id": "hs45",
+  "mode": "any_of",
+  "prompt": "kya haal hai bhai"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "it is",
+   "today is"
+  ],
+  "id": "ms01",
+  "mode": "contains",
+  "prompt": "tell me the time and tell me the date"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "today is",
+   "it is"
+  ],
+  "id": "ms02",
+  "mode": "contains",
+  "prompt": "tell me the date and tell me the time"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "alex",
+   "it is"
+  ],
+  "id": "ms03",
+  "mode": "contains",
+  "prompt": "hello and what is the time"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "it is",
+   "alex"
+  ],
+  "id": "ms04",
+  "mode": "contains",
+  "prompt": "what is the time and hello"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "i can do these things",
+   "i am peter"
+  ],
+  "id": "ms05",
+  "mode": "contains",
+  "prompt": "what can you do and who are you"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "i am peter",
+   "i can do these things"
+  ],
+  "id": "ms06",
+  "mode": "contains",
+  "prompt": "who are you and what can you do"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "alex",
+   "today is"
+  ],
+  "id": "ms07",
+  "mode": "contains",
+  "prompt": "hello and tell me the date"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "today is",
+   "alex"
+  ],
+  "id": "ms08",
+  "mode": "contains",
+  "prompt": "tell me the date and hello"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "it is"
+  ],
+  "id": "ms09",
+  "mode": "contains",
+  "prompt": "tell me the time and tell me a joke"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "it is"
+  ],
+  "id": "ms10",
+  "mode": "contains",
+  "prompt": "tell me a joke and tell me the time"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "today is"
+  ],
+  "id": "ms11",
+  "mode": "contains",
+  "prompt": "tell me the date and tell me a joke"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "today is"
+  ],
+  "id": "ms12",
+  "mode": "contains",
+  "prompt": "tell me a joke and tell me the date"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "alex"
+  ],
+  "id": "ms13",
+  "mode": "contains",
+  "prompt": "hello and tell me a joke"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "alex"
+  ],
+  "id": "ms14",
+  "mode": "contains",
+  "prompt": "tell me a joke and hello"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "i can do these things",
+   "it is"
+  ],
+  "id": "ms15",
+  "mode": "contains",
+  "prompt": "what can you do and tell me the time"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "it is",
+   "i can do these things"
+  ],
+  "id": "ms16",
+  "mode": "contains",
+  "prompt": "tell me the time and what can you do"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "i am peter",
+   "it is"
+  ],
+  "id": "ms17",
+  "mode": "contains",
+  "prompt": "who are you and tell me the time"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "it is",
+   "i am peter"
+  ],
+  "id": "ms18",
+  "mode": "contains",
+  "prompt": "tell me the time and who are you"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "i can do these things",
+   "today is"
+  ],
+  "id": "ms19",
+  "mode": "contains",
+  "prompt": "what can you do and tell me the date"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "today is",
+   "i can do these things"
+  ],
+  "id": "ms20",
+  "mode": "contains",
+  "prompt": "tell me the date and what can you do"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "i am peter",
+   "today is"
+  ],
+  "id": "ms21",
+  "mode": "contains",
+  "prompt": "who are you and tell me the date"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "today is",
+   "i am peter"
+  ],
+  "id": "ms22",
+  "mode": "contains",
+  "prompt": "tell me the date and who are you"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "it is",
+   "today is"
+  ],
+  "id": "ms23",
+  "mode": "contains",
+  "prompt": "tell me the time and tell me the date and tell me a joke"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "alex",
+   "it is",
+   "today is"
+  ],
+  "id": "ms24",
+  "mode": "contains",
+  "prompt": "hello and what is the time and what is the date today"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "3.11",
+   "it is"
+  ],
+  "id": "ms25",
+  "mode": "contains",
+  "prompt": "convert 5 kilometers to miles and tell me the time"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "it is",
+   "3.11"
+  ],
+  "id": "ms26",
+  "mode": "contains",
+  "prompt": "tell me the time and convert 5 kilometers to miles"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "212",
+   "today is"
+  ],
+  "id": "ms27",
+  "mode": "contains",
+  "prompt": "convert 100 celsius to fahrenheit and tell me the date"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "today is",
+   "212"
+  ],
+  "id": "ms28",
+  "mode": "contains",
+  "prompt": "tell me the date and convert 100 celsius to fahrenheit"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "it is"
+  ],
+  "id": "ms29",
+  "mode": "contains",
+  "prompt": "motivate me and tell me the time"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "it is"
+  ],
+  "id": "ms30",
+  "mode": "contains",
+  "prompt": "tell me the time and motivate me"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "3.11"
+  ],
+  "id": "ms31",
+  "mode": "contains",
+  "prompt": "convert 5 kilometers to miles and convert 5 kilometers to miles"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "212"
+  ],
+  "id": "ms32",
+  "mode": "contains",
+  "prompt": "convert 100 celsius to fahrenheit and convert 100 celsius to fahrenheit"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "it is"
+  ],
+  "id": "ms33",
+  "mode": "contains",
+  "prompt": "time batao aur joke sunao"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "it is"
+  ],
+  "id": "ms34",
+  "mode": "contains",
+  "prompt": "samay kya hai aur joke sunao"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "alex",
+   "it is"
+  ],
+  "id": "ms35",
+  "mode": "contains",
+  "prompt": "namaste and tell me the time"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "it is",
+   "today is"
+  ],
+  "id": "ms36",
+  "mode": "contains",
+  "prompt": "time batao aur aaj ki date kya hai"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "3.11",
+   "212"
+  ],
+  "id": "ms37",
+  "mode": "contains",
+  "prompt": "convert 5 kilometers to miles and convert 100 celsius to fahrenheit"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "212",
+   "3.11"
+  ],
+  "id": "ms38",
+  "mode": "contains",
+  "prompt": "convert 100 celsius to fahrenheit and convert 5 kilometers to miles"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "540",
+   "it is"
+  ],
+  "id": "ms39",
+  "mode": "contains",
+  "prompt": "calculate 45 * 12 and tell me the time"
+ },
+ {
+  "agent_loop": true,
+  "category": "multi_step",
+  "expected": [
+   "it is"
+  ],
+  "id": "ms40",
+  "mode": "contains",
+  "prompt": "tell me the time and flip a coin"
  }
 ]

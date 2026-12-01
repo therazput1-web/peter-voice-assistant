@@ -46,7 +46,6 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO_ROOT)
 sys.path.insert(0, os.path.join(REPO_ROOT, "scripts"))
 
-import bench_llm  # noqa: E402
 from bench_llm import find_llama_cli  # noqa: E402
 from peter.llm import build_prompt_for_bench  # noqa: E402
 

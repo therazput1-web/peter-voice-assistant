@@ -1,0 +1,12 @@
+{"rss_mb": 31.35, "cpu_percent": 32.1, "ts": "2026-12-01T06:45:19", "elapsed_s": 0.3, "turn": 1, "query": "what is the time", "turn_latency_ms": 334.5, "crashes": 0, "battery_percent": null}
+{"rss_mb": 31.45, "cpu_percent": 0.1, "ts": "2026-12-01T06:45:29", "elapsed_s": 10.4, "turn": 2, "query": "what is the date today", "turn_latency_ms": 2.7, "crashes": 0, "battery_percent": null}
+{"rss_mb": 31.45, "cpu_percent": 0.0, "ts": "2026-12-01T06:45:39", "elapsed_s": 20.4, "turn": 3, "query": "what is 12 plus 7", "turn_latency_ms": 2.2, "crashes": 0, "battery_percent": null}
+{"rss_mb": 31.6, "cpu_percent": 0.1, "ts": "2026-12-01T06:45:49", "elapsed_s": 30.5, "turn": 4, "query": "tell me a joke", "turn_latency_ms": 107.5, "crashes": 0, "battery_percent": null}
+{"rss_mb": 31.67, "cpu_percent": 0.0, "ts": "2026-12-01T06:45:59", "elapsed_s": 40.5, "turn": 5, "query": "hello", "turn_latency_ms": 15.5, "crashes": 0, "battery_percent": null}
+{"rss_mb": 31.68, "cpu_percent": 0.1, "ts": "2026-12-01T06:46:09", "elapsed_s": 50.6, "turn": 6, "query": "what is 45 minus 19", "turn_latency_ms": 31.4, "crashes": 0, "battery_percent": null}
+{"rss_mb": 31.7, "cpu_percent": 0.1, "ts": "2026-12-01T06:46:19", "elapsed_s": 60.7, "turn": 7, "query": "who are you", "turn_latency_ms": 16.6, "crashes": 0, "battery_percent": null}
+{"rss_mb": 31.71, "cpu_percent": 0.0, "ts": "2026-12-01T06:46:29", "elapsed_s": 70.8, "turn": 8, "query": "what is 8 times 6", "turn_latency_ms": 77.7, "crashes": 0, "battery_percent": null}
+{"rss_mb": 31.72, "cpu_percent": 0.0, "ts": "2026-12-01T06:46:39", "elapsed_s": 80.8, "turn": 9, "query": "what is the time", "turn_latency_ms": 9.4, "crashes": 0, "battery_percent": null}
+{"rss_mb": 31.72, "cpu_percent": 0.1, "ts": "2026-12-01T06:46:50", "elapsed_s": 90.9, "turn": 10, "query": "what is the date today", "turn_latency_ms": 67.0, "crashes": 0, "battery_percent": null}
+{"rss_mb": 31.72, "cpu_percent": 0.0, "ts": "2026-12-01T06:47:00", "elapsed_s": 100.9, "turn": 11, "query": "what is 12 plus 7", "turn_latency_ms": 10.2, "crashes": 0, "battery_percent": null}
+{"rss_mb": 31.72, "cpu_percent": 0.0, "ts": "2026-12-01T06:47:10", "elapsed_s": 110.9, "turn": 12, "query": "tell me a joke", "turn_latency_ms": 4.7, "crashes": 0, "battery_percent": null}

@@ -263,3 +263,145 @@ def failure_summary(store) -> dict:
     return {"total": len(rows),
             "open": sum(1 for r in rows if r["status"] == "open"),
             "fixed": sum(1 for r in rows if r["status"] == "fixed")}
+
+
+# --- Android failure report (P1 item 20) -------------------------------
+
+
+def _is_real_device_failure(row: dict) -> bool:
+    """True when a failure row says it came from a real device.
+
+    The tracker has no device-origin column, so the marker is the
+    row's own ``source`` / ``detail`` naming the real-device run
+    (e.g. "real device", "phone-test"). A failure recorded from a
+    real device MUST name that run in its source — that is what
+    ``docs/beta-process.md`` already requires of every row. The
+    seeded rows name tracker/roadmap sections only, so they never
+    count here: a VM failure is a real failure, but it is not a
+    real-device failure.
+    """
+    text = f"{row.get('source', '')} {row.get('detail', '')}".lower()
+    return "real device" in text or "phone-test" in text
+
+
+def real_device_failure_count(store) -> int:
+    """How many tracker rows came from a real device. Zero today:
+    the APK has never run on one (P1 item 19 never happened)."""
+    return sum(1 for row in list_failures(store)
+               if _is_real_device_failure(row))
+
+
+def render_failure_report(store, generated_on: str | None = None,
+                          device: str = "", apk_version: str = "",
+                          android_version: str = "",
+                          network: str = "") -> str:
+    """Render the Android failure report from the failure tracker.
+
+    The report follows ``docs/android/failure-report.md``. Every row
+    comes from :func:`list_failures` — an empty tracker renders an
+    honest "0 failures", never an invented row. Severity and repro
+    steps are NOT stored in the tracker, so they render as
+    "not recorded" rather than guessed. Optional ``device`` /
+    ``apk_version`` / ``android_version`` / ``network`` describe the
+    build under test when one exists; left blank they render as
+    "not recorded", because no real device has run the APK yet.
+    """
+    date = generated_on or time.strftime("%Y-%m-%d")
+    summary = failure_summary(store)
+    rows = list_failures(store)
+    real_device = real_device_failure_count(store)
+    lines = [f"# Android Failure Report — {date}",
+             "",
+             "Rendered from the beta failure tracker "
+             "(`peter/beta.py`, table `failures`). Every row below is a "
+             "real recorded failure; nothing here is invented, estimated, "
+             "or filled in from a guess.",
+             "",
+             "## 1. Device / build under test",
+             "",
+             f"- Device: {device or 'not recorded — no real device has '
+                          'run the APK yet'}",
+             f"- Android version: {android_version or 'not recorded'}",
+             f"- APK version / build: {apk_version or 'not recorded'}",
+             f"- Network: {network or 'not recorded'}",
+             "",
+             "## 2. Failure summary",
+             "",
+             f"{summary['total']} failures recorded in the tracker "
+             f"({summary['open']} open, {summary['fixed']} fixed)."]
+    if not rows:
+        lines.append("")
+        lines.append("No failures recorded.")
+    else:
+        lines.append("")
+        lines.append("| ID | Title | Area | Severity | Status | "
+                     "First seen | Repro steps |")
+        lines.append("|---:|---|---|---|---|---|---|")
+        for row in rows:
+            lines.append(
+                f"| {row['id']} | {row['title']} | {row['area']} | "
+                f"not recorded | {row['status']} | {row['first_seen']} | "
+                f"not recorded |")
+        lines.append("")
+        lines.append("Severity and repro steps are not stored in the "
+                     "failure tracker, so they render as \"not recorded\" "
+                     "— never guessed. Detail and source for each row "
+                     "follow in section 4.")
+    lines.append("")
+    lines.append("## 3. Environment")
+    lines.append("")
+    lines.append(f"- Android version: {android_version or 'not recorded'}")
+    lines.append(f"- APK version / build: {apk_version or 'not recorded'}")
+    lines.append(f"- Network: {network or 'not recorded'}")
+    lines.append("- Test run: no real-device test run has happened yet "
+                 "(see section 6).")
+    lines.append("")
+    lines.append("## 4. Logs / evidence")
+    lines.append("")
+    if not rows:
+        lines.append("No failures recorded, so there are no logs or "
+                     "evidence pointers to list.")
+        lines.append("")
+    else:
+        for row in rows:
+            lines.append(f"### Failure #{row['id']}: {row['title']}")
+            lines.append("")
+            lines.append(f"- Area: {row['area']}")
+            lines.append(f"- Status: {row['status']}")
+            lines.append(f"- First seen: {row['first_seen']}")
+            lines.append(f"- Source: {row['source'] or 'not recorded'}")
+            lines.append(f"- Detail: {row['detail'] or 'not recorded'}")
+            lines.append("- Device log: not attached — attach the "
+                         "logcat / screenshot named in the source "
+                         "when the failure is recorded from a device.")
+            lines.append("")
+    lines.append("## 5. Triage notes")
+    lines.append("")
+    if not rows:
+        lines.append("Nothing to triage — the tracker is empty.")
+    else:
+        lines.append(f"{summary['open']} failure(s) open, "
+                     f"{summary['fixed']} fixed. Triage each open row "
+                     "with `main.py failures fix <id>` once a fix lands "
+                     "with a regression test (see `docs/beta-process.md`).")
+    lines.append("")
+    lines.append("## 6. Real-device failures recorded: "
+                 f"{real_device}")
+    lines.append("")
+    if real_device == 0:
+        lines.append("**Zero real-device failures have ever been recorded.**")
+        lines.append("")
+        lines.append("That zero is honest, not a clean bill of health: "
+                     "the APK has never been installed or run on a real "
+                     "device (P1 item 19 never happened), so no failure "
+                     "could have been observed on one. The "
+                     f"{summary['total']} failure(s) in the tracker above "
+                     "were recorded in the VM / from project documents, "
+                     "not from a phone. This section only stops reading "
+                     "0 when a failure row names a real-device run in "
+                     "its source.")
+    else:
+        lines.append(f"{real_device} failure(s) in the tracker came from "
+                     "a real device. See the rows in section 2 whose "
+                     "source names the device run.")
+    return "\n".join(lines) + "\n"

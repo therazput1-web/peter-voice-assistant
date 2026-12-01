@@ -22,17 +22,59 @@ observation, and must be labelled as one.
 
 ## 2. Prompt-set construction
 
-- The set is fixed and versioned in `prompts.json` (30 prompts, v1).
-  A run uses the set as-is. Prompts are never added, removed, or
-  reworded to make a run look better.
+- The set is fixed and versioned in `prompts.json` (205 prompts, v2
+  since 1 Dec 2026, P1 — see the set-change record below). A run uses
+  the set as-is. Prompts are never added, removed, or reworded to make
+  a run look better.
 - Categories: `time_date`, `arithmetic`, `convert`, `math`,
-  `help_intro`, `greeting_fun`, `hinglish`, `llm_path`, `unknown`.
+  `help_intro`, `greeting_fun`, `hinglish`, `llm_path`, `unknown`,
+  plus the four P1 categories — `noisy_speech` (45), `mispronunciation`
+  (45), `hinglish_slang` (45), `multi_step` (40).
 - **Offline-safe by design.** Every prompt must be answerable without
   the network, the microphone, or a model — except the `llm_path`
   category, which deliberately exercises Peter's real answering paths
   (on-device LLM, and the web when routing sends a question there).
   No prompt has side effects: no timers, alarms, reminders, notes,
   messages, calls, purchases, or settings changes.
+- **Noisy speech and mispronunciation are TEXT proxies, not audio.**
+  The harness runs in text mode (no microphone, no audio path), so
+  there is no real speech to be noisy or mispronounced. The
+  `noisy_speech` prompts simulate what an ASR transcript of noisy
+  speech looks like as text — filler words (`umm`, `uh`, `er`, `hmm`),
+  false starts and repetitions (`what what is the time`, `time time
+  batao`), dropped words (`what time`, `date today`), stutters
+  (`wh-what is the time`), and fillers that break the arithmetic
+  parser (`calculate 45 * 12 umm`). The `mispronunciation` prompts
+  simulate it with phonetic misspellings (`wut is the tyme`,
+  `calculet 45 * 12`, `squar root of 144`, `tym batao`). What these
+  categories measure is **text robustness of the router and the
+  skill parsers against ASR-shaped text**. They do NOT measure
+  speech-recognition accuracy, word error rate, or robustness to real
+  acoustic noise — those need a microphone and real audio, which this
+  VM cannot provide (see §7). No number from these categories may
+  ever be described as an audio or ASR measurement.
+- **Multi-step prompts run through the agent loop.** A single
+  `Assistant.handle` call routes to exactly one tool, so it cannot
+  execute a compound command. Prompts flagged `agent_loop` (the
+  whole `multi_step` category) run through `peter.agent.AgentLoop`
+  instead: one planned step per `and`/`aur` clause, with the loop's
+  own per-step verification. A multi-step prompt passes only when
+  the loop finishes (`status == "done"`, every step executed and
+  verified) AND the joined step replies satisfy the prompt's scoring
+  mode (existing `contains` on stable substrings — see §3). The loop
+  runs with `auto_confirm=False`, so a write/sensitive step stops at
+  `awaiting_confirmation` and the prompt fails instead of executing
+  without a user. All shipped multi-step prompts use read-only local
+  tools only (time, date, greeting, help, introduce, joke, quote,
+  convert), and they run inside the run's temporary profile/project
+  directories, which are deleted afterwards — no real user state is
+  ever changed. Two honest loop limitations are measured by design
+  and kept in the set (see "Known failures stay in" below):
+  the loop passes the *full* compound query to every step handler,
+  so two *different* conversions in one command repeat the first
+  conversion's value; and arithmetic, coin-flip, prime-check and
+  square-root clauses cannot be placed by the loop's router (no such
+  tool in the registry), so those runs end in `needs_clarification`.
 - **Known failures stay in.** Three Hinglish prompts are known to fail
   on the current build and are kept in the set on purpose, so the
   benchmark measures the gap instead of hiding it:
@@ -44,6 +86,70 @@ observation, and must be labelled as one.
     "did you mean" suggestion instead of the answer.
   A prompt leaves the set only when the underlying behaviour is fixed
   and the change is recorded — never because a run scored badly.
+- **Update 1 Dec 2026 (v2 baseline,
+  `benchmark-2026-12-01-065214.json`): `b24`, `b25` and `b26` all
+  passed 3/3 on the local path — the gap recorded above is closed on
+  this build. They stay in the set as regression guards. The one
+  original-set prompt that fails in the v2 baseline is `b30`
+  ("zzqx unknown gibberish"): the on-device LLM answers it
+  confidently with the capitals of France and Japan (echoed from the
+  two preceding prompts) instead of clarifying, so no fallback
+  marker appears and the prompt fails.
+- **Known failures stay in (P1 categories).** The new categories
+  deliberately include prompts that fail on the current build, so the
+  benchmark measures the gap instead of hiding it. Failure counts
+  below are from the v2 baseline run (`benchmark-2026-12-01-065214.json`,
+  1 Dec 2026, LLM enabled):
+  - `noisy_speech` (4 failures: `ns26`–`ns29`): a filler word before
+    or after an arithmetic expression breaks the calculator
+    (`calculate 45 * 12 umm`, `umm calculate 45 * 12`,
+    `calculate calculate 45 * 12`, `calculate 100 - 37 umm`).
+    `ns31`/`ns32` (`umm what is 12 times 8`, `what is 12 times 8
+    umm`) pass only through the on-device LLM — they fail local-only.
+  - `mispronunciation` (28 failures: `mp01`, `mp06`–`mp09`, `mp14`,
+    `mp15`, `mp18`, `mp20`–`mp27`, `mp30`–`mp32`, `mp35`–`mp40`,
+    `mp42`–`mp44`): most misspellings fall back to a "did you mean"
+    suggestion instead of the answer (`wut is the tyme`,
+    `tell me the tym`, `tym batao`, `samae kya hai`,
+    `calculet 45 * 12`, `convirt 5 kilometers to miles`,
+    `squar root of 144`, `jok sunao`, `tum kon ho`, `namste`,
+    `helo`, `gud morning`); a misspelled unit is read as a currency
+    code (`convert 5 kilomters to myles` → "I do not know the rate
+    for MYL"). `mp28`/`mp29` (`is 17 a prime numbr` / `is 17 a prim
+    number`) and `mp33`/`mp34` (`paanch plus teen kitna he` /
+    `panch plus teen kitna hai`) pass only through the on-device LLM
+    — they fail local-only.
+  - `hinglish_slang` (4 failures: `hs42`–`hs45`): `what can you do
+    yaar` / `what can you do please` and `kya haal hai` /
+    `kya haal hai bhai` do not route.
+  - `multi_step` (4 failures: `ms37`–`ms40`): two different
+    conversions in one command (`ms37`, `ms38`) — the second step
+    repeats the first value (loop passes the full query to each
+    handler); arithmetic and coin-flip clauses cannot be planned
+    (`ms39`, `ms40` — `needs_clarification`).
+- **Set changes (recorded).** 1 Dec 2026 (P1, tracker 29–30): the set
+  grew from 30 to 205 prompts (v1 → v2) with four new categories
+  (`noisy_speech` 45, `mispronunciation` 45, `hinglish_slang` 45,
+  `multi_step` 40). The original 30 prompts (`b01`–`b30`) are
+  unchanged in id, wording, mode, and expectations. `BENCHMARK_VERSION`
+  in `run_benchmark.py` went from 1 to 2 at the same time, so a v1
+  report (30 prompts) and a v2 report (205 prompts) are never
+  compared as if they were the same set.
+- **v2 baseline run.** 1 Dec 2026, `benchmark-2026-12-01-065214.json`
+  (full run, LLM enabled, 3 runs/prompt, ~7.5 min): 205 attempted,
+  0 skipped, 164 passed — task success 0.80. Per-category:
+  `time_date` 3/3, `arithmetic` 4/4, `convert` 2/2, `math` 2/2,
+  `help_intro` 2/2, `greeting_fun` 4/4, `hinglish` 9/9, `llm_path`
+  3/3, `noisy_speech` 41/45, `mispronunciation` 17/45,
+  `hinglish_slang` 41/45, `multi_step` 36/40, `unknown` 0/1.
+  Latency (all attempts): median 1.6 ms, p95 6842.0 ms, max
+  22390.7 ms; 16 prompts over the 2000 ms budget (the LLM-path
+  ones). Battery: not measured (no sensor on this machine).
+  By answering path: local 155/186, LLM 8/16, web 1/1, no reply 0/2
+  (the two `needs_clarification` multi-step runs). The drop from the
+  v1 24/24 headline is the new categories measuring real gaps, not a
+  regression in the original 30 — 29 of the original 30 pass in this
+  run (only `b30` fails, see above).
 - **Set changes (recorded).** 1 Dec 2026 (Phase 8): `b14` ("hello")
   and `b23` ("namaste") gained `"good night"` in their `expected`
   lists. The prompts are `any_of` greetings; Peter's daypart greeting
@@ -100,6 +206,17 @@ Additional rules:
 - **A crash is a failure**, not a skipped prompt. An exception while
   handling a prompt scores `passed: false` with the exception as the
   detail.
+- **`agent_loop` gate (multi-step only).** A prompt flagged
+  `agent_loop` passes only when the loop run finishes with
+  `status == "done"` (every planned step executed and verified) AND
+  the joined step replies satisfy the prompt's mode. A run that stops
+  early — `needs_clarification`, `awaiting_confirmation`, `failed`,
+  `budget_exceeded` — fails even if the replies produced so far
+  happen to contain the expected values. The per-step outcome (tool,
+  status, verified) is recorded on every attempt as `agent_steps`.
+  Route/LLM stage times are not meaningful for loop runs (routing
+  happens inside the loop, per clause) and are recorded as 0.0; the
+  loop's own latency is the attempt's total latency.
 
 ## 4. Latency budgets
 
@@ -130,7 +247,7 @@ A prompt is "over budget" when its median latency exceeds
   measured", never as passes or failures, and the task success rate
   is computed over attempted prompts only. Use this flag for fast
   local-path runs (e.g. in CI, or on a loaded machine). The full
-  30-prompt baseline must still be run on a quiet machine before any
+  205-prompt baseline must still be run on a quiet machine before any
   headline number is published.
 - **Report:** one JSON file per run,
   `evals/benchmarks/reports/benchmark-YYYY-MM-DD-HHMMSS.json`.
@@ -194,7 +311,11 @@ Honest about the limits — the benchmark runs in text mode in this VM:
 
 Until those are measured on a real phone, no claim about voice
 accuracy, TTS latency, or battery life may be published as a
-benchmark result.
+benchmark result. The same applies to the `noisy_speech` and
+`mispronunciation` categories: they measure robustness to ASR-shaped
+*text*, not to real audio — speech-recognition accuracy on noisy or
+mispronounced speech is still unmeasured until it is recorded
+through a real microphone.
 
 ## 8. Honesty rules
 
