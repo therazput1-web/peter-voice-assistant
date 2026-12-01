@@ -10,7 +10,8 @@ P5 complete and pushed (remote head `48a5b178`; 2,308 tests passing, 9 skipped,
 0 failed), P6 complete and pushed (remote head `df5964ff`; 2,339 tests passing, 9 skipped,
 0 failed), P7 complete and pushed (remote head `775b4108`; 2,370 tests passing, 9 skipped,
 0 failed), P8 complete and pushed (remote head `7fa11342`; 2,394 tests passing, 9 skipped,
-1 failed — the known live-network flake, passes standalone). CI live on main (`6b079fa`, browser route); first CI run failed on
+1 failed — the known live-network flake, passes standalone), P9 complete and pushed (remote head
+`cf94a8fa`; 2,476 tests passing, 9 skipped, 0 failed). CI live on main (`6b079fa`, browser route); first CI run failed on
 lint — P6 fixed the lint errors locally (ruff clean) plus a missing pytest-cov
 break; the updated `ci.yml` + `requirements-dev.txt` still need the browser-route
 push for the next CI run. History rewrite (item 11) verified in the local clone
