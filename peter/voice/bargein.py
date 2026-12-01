@@ -9,7 +9,13 @@ module is the real interruption controller on top of that:
 * While a reply is being spoken, a monitor watches the microphone
   (or, in tests, an injected frame stream). Sustained speech — VAD
   positive for at least ``min_speech_ms`` — is an interruption, not
-  a cough: a single loud frame does not stop the reply.
+  a cough: a single loud frame does not stop the reply. Brief gaps
+  (up to ``max_gap_ms``, default 150 ms) inside an utterance do not
+  reset the run — they are word boundaries, not the end of speech;
+  natural Piper Hindi has 40–200 ms gaps between words, and
+  resetting on any gap meant most real utterances never counted.
+  A longer silence still resets the run, so a cough followed by
+  silence is not an interruption.
 * On interruption the controller sets the shared stop flag
   (:func:`peter.speech.request_stop_speaking`), so the speaker stops
   at the next sentence boundary, records what was interrupted and
@@ -24,18 +30,31 @@ The monitor itself is injectable: ``monitor(frames)`` takes any
 iterable of ``(is_speech, pcm_bytes)`` pairs, so the logic is fully
 testable without a microphone. The live wiring (mic frames while
 speaking) is phone/laptop work listed in ``docs/voice/phase4.md``.
+
+PETER 4.1 adds the demonstrable middle step: :class:`WavMicAdapter`
+(a WAV file standing in for the microphone, paced in real time) plus
+``scripts/demo_bargein.py``, which runs the whole interruption path
+— TTS speaking while the file-backed "mic" delivers an utterance —
+end to end. That is still NOT a live microphone: no live-mic
+demonstration exists anywhere in this VM, and this module says so
+wherever the demo is reported.
 """
 
 from __future__ import annotations
 
 import logging
+import math
+import struct
 import threading
 import time
+import wave
 
 log = logging.getLogger(__name__)
 
 #: Speech must persist this long to count as an interruption, not noise.
 DEFAULT_MIN_SPEECH_MS = 400
+#: A silence gap this short inside an utterance does not reset the run.
+DEFAULT_MAX_GAP_MS = 150.0
 #: How long the monitor watches for an interruption (0 = until stopped).
 DEFAULT_MAX_WAIT_MS = 0
 
@@ -67,8 +86,10 @@ class BargeInController:
     """
 
     def __init__(self, min_speech_ms: float = DEFAULT_MIN_SPEECH_MS,
+                 max_gap_ms: float = DEFAULT_MAX_GAP_MS,
                  on_interrupt=None):
         self.min_speech_ms = min_speech_ms
+        self.max_gap_ms = max_gap_ms
         self._on_interrupt = on_interrupt or self._default_on_interrupt
         self.last_interruption: Interruption | None = None
         self._stop = threading.Event()
@@ -96,6 +117,7 @@ class BargeInController:
         self._stop.clear()
         started = time.monotonic()
         speech_run_ms = 0.0
+        gap_ms = 0.0
         captured: list[bytes] = []
         capturing = False
         for is_speech, pcm in frames:
@@ -105,6 +127,8 @@ class BargeInController:
                 if not capturing:
                     capturing = True
                     speech_run_ms = 0.0
+                    gap_ms = 0.0
+                gap_ms = 0.0
                 speech_run_ms += frame_ms
                 captured.append(pcm)
                 if speech_run_ms >= self.min_speech_ms:
@@ -123,11 +147,158 @@ class BargeInController:
                     self._on_interrupt(interruption)
                     return interruption
             else:
-                # A gap before the threshold resets the run: a cough
-                # followed by silence is not an interruption.
+                # A short gap inside an utterance is a word boundary,
+                # not the end of speech: keep the run (and keep the
+                # gap frames — they belong to the new query's audio).
+                # Only a longer silence resets the run, so a cough
+                # followed by silence is still not an interruption.
                 if not capturing:
                     continue
-                speech_run_ms = 0.0
-                capturing = False
-                captured = []
+                gap_ms += frame_ms
+                captured.append(pcm)
+                if gap_ms > self.max_gap_ms:
+                    speech_run_ms = 0.0
+                    gap_ms = 0.0
+                    capturing = False
+                    captured = []
         return None
+
+
+# ---------------------------------------------------------------------------
+# File-backed microphone (PETER 4.1, item 98).
+#
+# There is no live microphone in this VM, and the laptop path cannot
+# listen on one mic stream while speaking on it — so a live-mic
+# barge-in demonstration is impossible here. What CAN be demonstrated
+# honestly is the whole interruption path with a WAV file standing in
+# for the microphone: :class:`WavMicAdapter` reads a WAV file and
+# yields ``(is_speech, pcm)`` frames exactly like a mic stream would,
+# paced in real time when asked, and the pipeline + controller run
+# unchanged on top of it (see ``scripts/demo_bargein.py``). The audio
+# is whatever the WAV contains — a Piper-synthesised utterance in the
+# demo, a synthetic tone in the unit tests — and is always labelled
+# as such; it is never presented as a live microphone recording.
+# ---------------------------------------------------------------------------
+
+#: RMS level (16-bit PCM scale) above which a frame counts as speech
+#: for the file-backed mic's default VAD. Same value as
+#: ``peter.vad.ENERGY_THRESHOLD``.
+WAV_MIC_ENERGY_THRESHOLD = 500.0
+
+
+def _rms_int16(data: bytes) -> float:
+    """RMS level of little-endian 16-bit PCM bytes. 0.0 for empty data."""
+    if not data or len(data) < 2:
+        return 0.0
+    count = len(data) // 2
+    samples = struct.unpack(f"<{count}h", data[: count * 2])
+    return math.sqrt(sum(s * s for s in samples) / count)
+
+
+def iter_wav_frames(path: str, frame_ms: float = 20.0, vad=None,
+                    pace: bool = False):
+    """Yield ``(is_speech, pcm)`` frames from a WAV file, mic-style.
+
+    The file must be 16-bit mono PCM (any sample rate — the frame
+    size is derived from the file's own rate, so a 22,050 Hz Piper
+    WAV works as-is). Stereo, 8-bit or other widths raise
+    ``ValueError`` rather than being silently mangled. ``vad`` is a
+    ``pcm -> bool`` callable; the default is an RMS-energy check
+    (``threshold`` 500 on the 16-bit scale). With ``pace=True`` each
+    frame is yielded in real time (``frame_ms`` apart), so a monitor
+    consuming the stream sees the utterance when a listener would —
+    without pacing the whole file is consumed instantly and any
+    interruption would fire before the reply even started.
+    """
+    with wave.open(path, "rb") as wav:
+        channels = wav.getnchannels()
+        width = wav.getsampwidth()
+        rate = wav.getframerate()
+        if channels != 1:
+            raise ValueError(
+                f"WAV mic needs mono audio, got {channels} channels: {path}")
+        if width != 2:
+            raise ValueError(
+                f"WAV mic needs 16-bit PCM, got {width * 8}-bit: {path}")
+        samples_per_frame = max(1, int(rate * frame_ms / 1000.0))
+        is_speech = vad
+        if is_speech is None:
+            def is_speech(frame, _t=WAV_MIC_ENERGY_THRESHOLD):
+                return _rms_int16(frame) >= _t
+
+        while True:
+            pcm = wav.readframes(samples_per_frame)
+            if not pcm:
+                return
+            yield is_speech(pcm), pcm
+            if pace:
+                time.sleep(frame_ms / 1000.0)
+
+
+class WavMicAdapter:
+    """A WAV file standing in for a microphone stream.
+
+    ``frames(pace=True)`` yields ``(is_speech, pcm)`` pairs for
+    :meth:`BargeInController.monitor`, in real time when paced.
+    ``duration_s`` / ``sample_rate`` describe the file; the adapter
+    never claims to be a live microphone — ``source`` says so.
+    """
+
+    def __init__(self, path: str, frame_ms: float = 20.0, vad=None):
+        self.path = path
+        self.frame_ms = frame_ms
+        self.vad = vad
+        with wave.open(path, "rb") as wav:
+            self.channels = wav.getnchannels()
+            self.sample_width = wav.getsampwidth()
+            self.sample_rate = wav.getframerate()
+            self.n_frames_total = wav.getnframes()
+        self.duration_s = (
+            self.n_frames_total / self.sample_rate if self.sample_rate else 0.0
+        )
+        self.source = f"wav-file (not a live microphone): {path}"
+
+    def frames(self, pace: bool = False):
+        """The mic-style frame stream for this file."""
+        yield from iter_wav_frames(
+            self.path, frame_ms=self.frame_ms, vad=self.vad, pace=pace)
+
+    def __iter__(self):
+        return self.frames(pace=False)
+
+
+def write_bargein_demo_wav(path: str, silence_s: float = 1.0,
+                           speech_s: float = 1.0,
+                           sample_rate: int = 16000,
+                           freq_hz: float = 440.0) -> dict:
+    """Write a labelled synthetic barge-in WAV: silence, then a tone.
+
+    This is a SYNTHETIC speech-like signal (an amplitude-modulated
+    440 Hz tone), not real speech and not a recording — it exists so
+    the interruption path can be exercised without any audio hardware
+    or TTS model. Returns ``{"path", "sample_rate", "silence_s",
+    "speech_s", "kind"}`` with ``kind == "synthetic-tone"`` so every
+    consumer can label it honestly. For a real synthesised utterance
+    use :class:`peter.piper_tts.PiperSpeaker` instead (the demo script
+    does that when Piper is available).
+    """
+    silence_n = int(sample_rate * silence_s)
+    speech_n = int(sample_rate * speech_s)
+    samples = [0] * silence_n
+    for i in range(speech_n):
+        t = i / sample_rate
+        # 440 Hz tone, amplitude-modulated at 4 Hz like syllables.
+        envelope = 0.6 + 0.4 * math.sin(2.0 * math.pi * 4.0 * t)
+        samples.append(int(12000 * envelope * math.sin(2.0 * math.pi * freq_hz * t)))
+    with wave.open(path, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(sample_rate)
+        wav.writeframes(struct.pack(f"<{len(samples)}h", *samples))
+    return {
+        "path": path,
+        "sample_rate": sample_rate,
+        "silence_s": silence_s,
+        "speech_s": speech_s,
+        "kind": "synthetic-tone",
+    }

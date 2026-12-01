@@ -15,6 +15,44 @@ Phase 4 re-checked the only on-device-shaped lead on 1 Dec 2026:
   Sarvavox docs-only, indic-tts "coming soon"): not phone-ready,
   not runnable, or unevaluated. Do not ship.
 
+Re-checked 1 Dec 2026 (PETER 4.1, P4 item 95) — MMS-TTS Bhojpuri
+is STILL gated (HTTP 401 from the Hugging Face API, same as
+1 Dec morning), and no Piper ``bho`` voice exists anywhere in the
+official Piper voice set. New downloadable leads found that day —
+all UNVERIFIED, none downloaded, none listened to by a fluent
+speaker, so the item stays MISSING:
+
+* ``Harshil748/VoiceAPI-Models`` (MIT, gated: false): VITS
+  checkpoints ``bho_male/checkpoint_200000.pth`` and
+  ``bho_female/checkpoint_340000.pth`` + ``config.json`` each.
+  Most concrete lead (a real downloadable Bhojpuri checkpoint),
+  but per-file sizes were not checked, the repo carries a
+  Hugging Face "files scanned as suspicious" flag (18 files),
+  and nothing about quality is known. Needs a size check, a
+  sandboxed download, and a fluent-speaker listening test before
+  anything ships. Reported to the coordinator, NOT downloaded.
+* ``Vpedux-Vardan/bhojpuri-f5-tts-v2``: F5-TTS DiT, 1.35 GB
+  ``model.pt`` (Apache 2.0), needs torch + f5-tts + vocos and a
+  reference recording; 41 downloads last month. GPU-class model,
+  not phone-ready, quality unverified.
+* ``gentleman101/bhojpuri-f5-tts``: IndicF5 LoRA on 9.4 h of the
+  SYSPIN Bhojpuri corpus; the author states plainly that no
+  native-speaker listening evaluation has been done yet.
+* ``SYSPIN/tts-hifigan-BhojpuriMale``: a 55.8 MB HiFi-GAN vocoder
+  checkpoint only — not a complete TTS system.
+* ``vikash06/bhojpuri_tts``: SpeechT5 fine-tune, 578 MB, still
+  "training in progress", unevaluated.
+* ``twomuchlabs/sarvavox-bhojpuri-v1``: model card only — "Model
+  weights and checkpoints are not publicly distributed."
+* ``hik63382/TTS-Multi_language_High_Quality`` (OmniVoice, Qwen3):
+  claims Bhojpuri among 600+ languages, but it is a large
+  zero-shot cloning model, not a downloadable Bhojpuri voice,
+  and the claim is unverified here.
+
+Unblock path, unchanged: a downloadable Bhojpuri checkpoint that
+a fluent Bhojpuri speaker has judged on real sentences. The
+Harshil748 VITS checkpoints are the first lead worth that test.
+
 So this module does two honest things and refuses a third:
 
 1. :func:`bhojpuri_tts_status` — the checkable truth: no real voice,
@@ -59,6 +97,21 @@ MMS_BHO_UNBLOCK = (
     "fluent Bhojpuri speaker judges a test sentence before anything ships"
 )
 
+#: Downloadable Bhojpuri TTS leads found 1 Dec 2026 (PETER 4.1).
+#: Every entry is UNVERIFIED — found by web search, never
+#: downloaded, never listened to. The item stays MISSING until one
+#: of them passes a fluent-speaker listening test.
+BHOJPURI_RESEARCH_2026_12_01 = (
+    "Harshil748/VoiceAPI-Models bho_male/bho_female VITS checkpoints "
+    "(most concrete lead; sizes unchecked, repo flagged suspicious); "
+    "Vpedux-Vardan/bhojpuri-f5-tts-v2 (1.35 GB F5-TTS, GPU-class); "
+    "gentleman101/bhojpuri-f5-tts (IndicF5 LoRA, no listening eval); "
+    "SYSPIN/tts-hifigan-BhojpuriMale (vocoder only); "
+    "vikash06/bhojpuri_tts (SpeechT5, training in progress); "
+    "twomuchlabs/sarvavox-bhojpuri-v1 (docs only, no weights); "
+    "no Piper bho voice exists."
+)
+
 
 def bhojpuri_tts_status() -> dict:
     """The checkable truth about Bhojpuri TTS right now."""
@@ -73,6 +126,7 @@ def bhojpuri_tts_status() -> dict:
         "espeak_bhojpuri_voice": False,
         "fallback": "hindi-voice (labelled)",
         "fallback_disclosure": FALLBACK_DISCLOSURE,
+        "research_2026_12_01": BHOJPURI_RESEARCH_2026_12_01,
         "cloud_opt_in": cloud == "panini" and bool(cloud_key),
         "cloud_provider": cloud or None,
     }

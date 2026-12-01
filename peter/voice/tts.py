@@ -65,26 +65,34 @@ class StreamingSpeaker:
     ``synthesize_fn`` is ``text -> wav bytes | None``; when None the
     Piper speaker for ``lang`` is used. ``first_audio_ms`` is set by
     the last :meth:`speak_streaming` run (None when nothing audible
-    was produced).
+    was produced). ``speech_rate`` (1.0 = normal, >1 faster, <1
+    slower, clamped to [0.5, 2.0]) is passed to the Piper speaker as
+    ``length_scale=1/rate`` (P4 item 106); injected ``synthesize_fn``
+    callers ignore it.
     """
 
-    def __init__(self, lang: str = "hi", synthesize_fn=None, on_audio=None):
+    def __init__(self, lang: str = "hi", synthesize_fn=None, on_audio=None,
+                 speech_rate: float = 1.0):
         self.lang = lang
         self._synthesize_fn = synthesize_fn
         self._on_audio = on_audio
         self._piper = None
         self.first_audio_ms: float | None = None
         self.last_engine_used = "none"
+        from ..piper_tts import clamp_speech_rate
+
+        self.speech_rate = clamp_speech_rate(speech_rate)
 
     def _piper_speaker(self):
         """A PiperSpeaker for the reply language, or None when unavailable."""
         if self._piper is None:
             from ..piper_tts import PiperSpeaker
 
-            self._piper = PiperSpeaker(lang=self.lang)
+            self._piper = PiperSpeaker(lang=self.lang,
+                                       speech_rate=self.speech_rate)
         return self._piper if self._piper.available() else None
 
-    def _synthesize(self, sentence: str) -> tuple[bytes | None, str]:
+    def _synthesize(self, sentence: str, speech_rate: float | None = None) -> tuple[bytes | None, str]:
         """(wav bytes or None, engine name) for one sentence."""
         if self._synthesize_fn is not None:
             try:
@@ -96,7 +104,10 @@ class StreamingSpeaker:
         piper = self._piper_speaker()
         if piper is None:
             return None, "none"
-        wav = piper.synthesize_wav(sentence)
+        wav = piper.synthesize_wav(
+            sentence,
+            speech_rate=self.speech_rate if speech_rate is None
+            else speech_rate)
         return wav, "piper" if wav else "none"
 
     def warmup(self) -> bool:
@@ -112,7 +123,7 @@ class StreamingSpeaker:
             return False
         return self._piper_speaker() is not None
 
-    def speak_streaming(self, text: str, on_audio=None):
+    def speak_streaming(self, text: str, on_audio=None, speech_rate=None):
         """Yield one :class:`TTSChunk` per sentence, in order.
 
         ``on_audio`` (optional) is called with each chunk as it is
@@ -120,7 +131,8 @@ class StreamingSpeaker:
         later sentences are still being synthesised. When ``on_audio``
         is not passed here, the speaker's constructor default is used.
         ``first_audio_ms`` is the time from this call to the first
-        chunk with audio.
+        chunk with audio. ``speech_rate`` overrides the speaker's
+        rate for this call only.
         """
         self.first_audio_ms = None
         started = time.monotonic()
@@ -128,7 +140,7 @@ class StreamingSpeaker:
         sentences = split_sentences(text or "")
         for sentence in sentences:
             synth_started = time.monotonic()
-            wav, engine = self._synthesize(sentence)
+            wav, engine = self._synthesize(sentence, speech_rate=speech_rate)
             chunk = TTSChunk(
                 sentence, wav, engine,
                 synth_ms=(time.monotonic() - synth_started) * 1000.0,
@@ -140,7 +152,7 @@ class StreamingSpeaker:
                 on_audio(chunk)
             yield chunk
 
-    def speak(self, text: str, on_audio=None) -> dict:
+    def speak(self, text: str, on_audio=None, speech_rate=None) -> dict:
         """Synthesise every sentence; return a timing summary.
 
         Returns ``{"chunks": [...], "first_audio_ms": ...,
@@ -148,7 +160,8 @@ class StreamingSpeaker:
         when no chunk produced audio.
         """
         started = time.monotonic()
-        chunks = list(self.speak_streaming(text, on_audio=on_audio))
+        chunks = list(self.speak_streaming(text, on_audio=on_audio,
+                                           speech_rate=speech_rate))
         return {
             "chunks": [chunk.to_dict() for chunk in chunks],
             "first_audio_ms": (

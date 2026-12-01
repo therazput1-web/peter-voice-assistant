@@ -215,3 +215,28 @@ reported, never the 30 Nov figures.
 - Probe report re-read from disk (`evals/reports/tools-2026-12-01.json`):
   F6 17/18, A8 23/24, C12 35/36, D14 42/42 value-exact; action-correct
   18/18, 24/24, 36/36, 42/42 — matches the worker's report exactly.
+
+## P4 close-out runs (coordinator, 1 Dec 2026)
+
+### Main repo full suite — GREEN
+- Command: `/home/hatch/workspace/peter-test-venv/bin/python -m pytest tests/ -q
+  -p no:cacheprovider` in the repo dir (venv Python 3.12).
+- Result: **2,150 passed, 9 skipped, 0 failed** (2,159 collected,
+  326.39 s, 1 warning — the pre-existing onnxruntime CUDA-provider
+  warning). +100 tests vs P3 (40 barge-in/mic-recovery/latency +
+  37 voices/denoise + 19 languages/STT/code-mixed + 4 coordinator
+  speech-rate wiring tests). No failures to fix this phase.
+
+### Targeted runs (coordinator re-runs of each worker's tests)
+- `tests/test_p4_bargein.py` + `tests/test_p4_mic_recovery.py` +
+  `tests/test_p4_latency.py`: 40 passed.
+- `tests/test_p4_voices.py` + `tests/test_p4_denoise.py`: 37 passed.
+- `tests/test_p4_languages.py` + `tests/test_p4_stt_measure.py` +
+  `tests/test_p4_codemixed.py`: 19 passed.
+- `tests/test_p4_speech_rate.py` (coordinator) + `tests/test_p4_voices.py` +
+  `tests/test_p4_denoise.py`: 41 passed; `-k config`: 24 passed.
+- STT results JSONs re-read from disk (`evals/voice/bhojpuri_stt_proxy_results.json`,
+  `evals/voice/hindi_stt_expanded_results.json`): Bhojpuri mean WER 0.296
+  (n=24), Hindi mean WER 0.033 (n=15) — match the worker's report.
+  Name check on `evals/voice/codemixed_results.json`: zero occurrences
+  of the user's name (redaction to `<name>` verified).

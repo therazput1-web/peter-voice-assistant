@@ -1,5 +1,19 @@
 # PETER 4.1 Changelog
 
+## 4.1.0 — P4 Voice, Speech and Indian Languages complete (1 Dec 2026)
+
+- File-backed mic barge-in demo: `WavMicAdapter` (WAV as mic stream, real-time paced, RMS VAD) + pipeline monitoring while speaking; `scripts/demo_bargein.py` proves interruption with a real Piper utterance ("रुको, रुको, बस करो", interruption at 2,059–2,457 ms, reply stopped after 3 of 4 chunks, 3/3 runs). Controller gained a 150 ms gap tolerance (natural Piper Hindi word gaps are 40–200 ms). No live microphone exists in this VM — item stays PARTIAL.
+- Mic-failure recovery (`peter/speech.py`): `open_mic_with_recovery` (retry + exponential backoff, then next-device reselection), `ResilientMic` (mid-listen recovery), `mic_failure_prompt` (names tried devices + attempts, text fallback). Verified only against scripted fake mic sources.
+- Latency first-chunk fast path (`split_first_chunk`, danda-aware — `split_sentences` does not recognise "।" — + `FirstChunkCache` of exact-sentence Piper audio): 2-sentence Hindi reply first audio 593/494 ms → 418/498 ms (cache miss), ~0 ms (cache hit). Budgets NOT weakened (300 ms / 1 s) and still NOT met for any novel sentence (best novel median 418 ms).
+- Speaking rate: `speech_rate` (1.0 default, clamped [0.5, 2.0]) via `SynthesisConfig(length_scale=1/rate)`, measured on real Piper (rate 1.5 → 30,464 frames; 1.0 → 39,936; 0.67 → 58,112); wired through `PiperSpeaker` + `StreamingSpeaker` + main `Speaker` path (`config.speech_rate`, `PETER_SPEECH_RATE`). Only ONE Piper voice exists (hi_IN-pratham-medium) — no other accent exists to select.
+- SSML/prosody for Piper: verified installed Piper does NOT honour SSML (phonemiser speaks tags as words), so `parse_ssml` pre-processes — `<prosody rate>` honoured per segment, `<break time>` inserts real silence (capped 5 s), `<emphasis>` stripped + logged. `<break time="2s"/>` adds 2,058 ms of frames. No second TTS engine.
+- Noise cancellation (`peter/voice/denoise.py`, new): spectral subtraction, numpy only. Measured on deterministic white-noise audio: +8.13 dB @ 5 dB, +8.05 dB @ 10 dB, +7.63 dB @ 20 dB (noise-profile mode). White-noise-measured only.
+- Telugu groundwork added to the Indic registry (same footing as mr/ta/bn; model-card WER 11.5% quoted, not measured); `validate_registry()` + `detect_language()` returns `"te"`. No model downloaded.
+- Bhojpuri STT measured for the first time as an explicit synthetic proxy: 24 Bhojpuri sentences via gTTS Hindi → Hindi acoustic model, mean WER 0.296; Hindi set expanded 5 → 15 phrases, mean WER 0.033. Code-mixed text eval: 26 Hinglish turns, intent-routing 26/26, but replies stay in English templates (the real finding).
+- Bhojpuri TTS research (1 Dec 2026): `facebook/mms-tts-bho` still HTTP 401; no Piper `bho` voice; leads listed unverified (Harshil748 VITS most concrete — needs a decision before any download). Item stays MISSING.
+- NOTE: the 39 STT measurement WAVs (`evals/voice/audio/`, 2.5 MB) are NOT in this push — the snapshot-push tool accepts UTF-8 files only, no binary contents. The phrase lists, measurement scripts and results JSONs are pushed, so the measurement is reproducible from them; the WAVs remain locally for re-verification.
+- Full suite (coordinator re-run): **2,150 passed, 9 skipped, 0 failed** (2,159 collected). Tracker: 67 verified / 10 not-verified / 65 partial / 19 missing / 29 blocked; implementable remaining 94.
+
 ## 4.1.0 — P3 Advanced AI Brain complete (1 Dec 2026)
 
 - Claude provider added (`peter/claude.py`, Messages API) behind the same opt-in + own-key gate as Gemini, per-provider; registered in the router and selector. No live Claude call made yet — model id `claude-haiku-4-5` and API shape verified from docs write-ups only.

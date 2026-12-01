@@ -55,6 +55,10 @@ DEFAULTS = {
     # update check is a network call, so it only runs when the user
     # turns it on (or passes --check-update). Check-only, never installs.
     "update_check_on_startup": False,
+    # Piper speaking-speed multiplier (P4 item 106): 1.0 = normal,
+    # 0.5–2.0 (clamped by PiperSpeaker). Only the Piper path uses it;
+    # pyttsx3 keeps using voice_rate above.
+    "speech_rate": 1.0,
 }
 
 _ENV_MAP = {
@@ -74,6 +78,7 @@ _ENV_MAP = {
     "PETER_VOICE_CONTINUATION": "voice_continuation",
     "PETER_WAKE_VERIFY": "wake_verify",
     "PETER_UPDATE_CHECK": "update_check_on_startup",
+    "PETER_SPEECH_RATE": "speech_rate",
 }
 
 _BOOL_KEYS = {"vad_enabled", "offline", "gemini_enabled", "battery_saver",
@@ -110,6 +115,8 @@ class Config:
     wake_verify: bool = True
     # Update check on startup (Phase 8, 2F.34): off by default.
     update_check_on_startup: bool = False
+    # Piper speaking-speed multiplier (P4 item 106): 1.0 = normal.
+    speech_rate: float = 1.0
 
     @property
     def display_name(self) -> str:
@@ -134,6 +141,9 @@ class Config:
         if self.voice_rate < 50 or self.voice_rate > 400:
             raise ConfigError(
                 f"voice_rate must be 50-400, got {self.voice_rate}")
+        if self.speech_rate < 0.5 or self.speech_rate > 2.0:
+            raise ConfigError(
+                f"speech_rate must be 0.5-2.0, got {self.speech_rate}")
         if self.language not in ("en-IN", "hi-IN", "bho-IN", "en", "hi", "bho"):
             raise ConfigError(f"unsupported language: {self.language!r}")
         if self.tts_engine not in ("auto", "piper"):
@@ -186,6 +196,8 @@ class Config:
                 value = os.environ[env_key]
                 if cfg_key == "voice_rate":
                     value = int(value)
+                elif cfg_key == "speech_rate":
+                    value = float(value)
                 elif cfg_key in _BOOL_KEYS:
                     value = str(value).strip().lower() in ("1", "true", "yes", "on")
                 data[cfg_key] = value

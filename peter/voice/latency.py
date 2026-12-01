@@ -29,6 +29,8 @@ can be replayed stage by stage.
 
 from __future__ import annotations
 
+import hashlib
+import os
 import time
 
 # --- Brief budgets (do not change without a tracker note) -------------
@@ -125,13 +127,16 @@ class VoiceStageTimer:
         return out
 
 
-def check_voice_budgets(stages: dict) -> dict:
+def check_voice_budgets(stages: dict, had_audio: bool = False) -> dict:
     """Which voice budgets a turn's timings broke.
 
     Returns ``{"response_start": bool, "first_audio": bool,
     "stages": [names...]}`` — ``True`` means the budget was *met*.
     A turn with no first audio (nothing was spoken) reports both
     brief budgets as unmet with ``"no_audio"`` in ``stages``.
+    ``had_audio`` is True when the turn actually produced audio: a
+    cache-hit first chunk is available at reply-ready time, so its
+    measured 0.0 ms is genuinely instant, not "no audio".
     """
     response = stages.get("response_start_ms", 0.0)
     first_audio = stages.get("first_audio_ms", 0.0)
@@ -140,11 +145,17 @@ def check_voice_budgets(stages: dict) -> dict:
         for name, budget in STAGE_BUDGETS_MS.items()
         if name in stages and stages[name] > budget
     ]
-    if response <= 0.0 or first_audio <= 0.0:
-        broken_stages.append("no_audio")
+    if had_audio:
+        response_met = 0.0 <= response <= RESPONSE_START_MS
+        first_audio_met = 0.0 <= first_audio <= FIRST_AUDIO_MS
+    else:
+        response_met = 0.0 < response <= RESPONSE_START_MS
+        first_audio_met = 0.0 < first_audio <= FIRST_AUDIO_MS
+        if response <= 0.0 or first_audio <= 0.0:
+            broken_stages.append("no_audio")
     return {
-        "response_start": 0.0 < response <= RESPONSE_START_MS,
-        "first_audio": 0.0 < first_audio <= FIRST_AUDIO_MS,
+        "response_start": response_met,
+        "first_audio": first_audio_met,
         "stages": sorted(set(broken_stages)),
     }
 
@@ -165,3 +176,133 @@ def format_voice_latency(stages: dict) -> str:
             continue
         parts.append(f"{name}={stages[name]:.0f}ms")
     return "; ".join(parts)
+
+
+# ---------------------------------------------------------------------------
+# First-chunk fast path (PETER 4.1, item 105).
+#
+# Measured 1 Dec 2026 on this VM (Piper hi_IN-pratham-medium, warm
+# speaker, medians of 5 runs): synthesising a whole multi-sentence
+# Hindi reply as one chunk costs ~2,270 ms before the first audio,
+# while the first danda-sentence alone costs ~800–1,000 ms. The
+# reason is in the splitter, not the synthesiser:
+# ``peter.features.split_sentences`` splits only on ``.!?`` and does
+# NOT recognise the Devanagari danda ("।"), so a Hindi reply such as
+# "आज का मौसम अच्छा है। हल्की धूप निकली है।" reaches the speaker as
+# ONE chunk and the user waits for the whole reply to synthesise.
+# Splitting the first danda-sentence out first cuts first-audio
+# latency by roughly half on multi-sentence Hindi replies — still
+# above the 300 ms budget on this VM (Piper synthesis alone is
+# ~400–1,000 ms here), so the budget stays unmet; the gain is real
+# but partial. See ``split_first_chunk`` and ``FirstChunkCache``.
+# ---------------------------------------------------------------------------
+
+#: Sentence terminators recognised by :func:`split_first_chunk`.
+#: The danda (U+0964) is the Hindi sentence end; ``.!?`` cover
+#: English/Hinglish. Commas are deliberately NOT terminators: cutting
+#: a sentence mid-clause would change its prosody and meaning.
+FIRST_CHUNK_TERMINATORS = ("।", ".", "!", "?")
+
+
+def split_first_chunk(reply: str) -> tuple[str, str]:
+    """Split ``reply`` into (first sentence, rest).
+
+    The split is at the first sentence terminator (danda or ``.!?``),
+    terminator included in the first part. ``("whole reply", "")`` when
+    there is no terminator. Empty/blank replies give ``("", "")``.
+    The split never invents words: ``first + rest`` rejoined with the
+    original spacing is the original reply up to stripped whitespace.
+    """
+    text = (reply or "").strip()
+    if not text:
+        return "", ""
+    for i, ch in enumerate(text):
+        if ch in FIRST_CHUNK_TERMINATORS:
+            return text[: i + 1], text[i + 1:].strip()
+    return text, ""
+
+
+#: Maximum first-chunk audio entries kept in memory.
+FIRST_CHUNK_CACHE_MAX_ENTRIES = 200
+
+
+class FirstChunkCache:
+    """Cache of synthesised first-chunk audio, keyed by exact sentence.
+
+    A repeated first sentence (greetings, confirmations, "samay ...")
+    is served from the cache instead of re-synthesised: the first
+    audio is then available immediately instead of after a ~0.4–1 s
+    Piper synthesis. Only audio for the *exact* sentence text (and
+    language) is ever returned — a cache hit can never speak different
+    words than the reply's first sentence. Entries are genuine Piper
+    output stored by the pipeline after a real synthesis; nothing is
+    synthesised or invented here.
+
+    ``cache_dir`` (optional) persists entries as ``<sha256>.wav`` so
+    repeats survive a restart. The cache never blocks a turn: a disk
+    read/write failure is swallowed and treated as a miss.
+    """
+
+    def __init__(self, cache_dir: str | None = None,
+                 max_entries: int = FIRST_CHUNK_CACHE_MAX_ENTRIES):
+        self.cache_dir = cache_dir
+        self.max_entries = max_entries
+        self._memory: dict[str, bytes] = {}
+        self.hits = 0
+        self.misses = 0
+
+    @staticmethod
+    def _key(sentence: str, lang: str) -> str:
+        return hashlib.sha256(
+            f"{lang}\0{sentence}".encode("utf-8")).hexdigest()
+
+    def get(self, sentence: str, lang: str = "hi") -> bytes | None:
+        """Cached WAV bytes for ``sentence``, or None (a miss)."""
+        if not (sentence or "").strip():
+            self.misses += 1
+            return None
+        key = self._key(sentence, lang)
+        wav = self._memory.get(key)
+        if wav is None and self.cache_dir is not None:
+            path = os.path.join(self.cache_dir, f"{key}.wav")
+            try:
+                with open(path, "rb") as f:
+                    wav = f.read()
+                if wav:
+                    self._memory[key] = wav
+            except OSError:
+                wav = None
+        if wav:
+            self.hits += 1
+            return wav
+        self.misses += 1
+        return None
+
+    def put(self, sentence: str, lang: str, wav: bytes) -> bool:
+        """Store ``wav`` for ``sentence``. False when nothing stored."""
+        if not (sentence or "").strip() or not wav:
+            return False
+        key = self._key(sentence, lang)
+        if key not in self._memory and len(self._memory) >= self.max_entries:
+            # FIFO eviction: drop the oldest-inserted entry.
+            self._memory.pop(next(iter(self._memory)))
+        self._memory[key] = wav
+        if self.cache_dir is not None:
+            try:
+                os.makedirs(self.cache_dir, exist_ok=True)
+                if len(os.listdir(self.cache_dir)) < self.max_entries:
+                    path = os.path.join(self.cache_dir, f"{key}.wav")
+                    if not os.path.exists(path):
+                        with open(path, "wb") as f:
+                            f.write(wav)
+            except OSError:
+                pass
+        return True
+
+    def stats(self) -> dict:
+        """Cache size and hit/miss counts (for traces and reports)."""
+        return {
+            "entries": len(self._memory),
+            "hits": self.hits,
+            "misses": self.misses,
+        }

@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import time
 
 from .features import next_voice_index, split_sentences
 
@@ -30,6 +31,331 @@ STOP_SPEAKING = threading.Event()
 def request_stop_speaking() -> None:
     """Ask the current speech to stop at the next sentence boundary."""
     STOP_SPEAKING.set()
+
+
+# ---------------------------------------------------------------------------
+# Microphone failure recovery (PETER 4.1, item 107).
+#
+# Until now a dead microphone only degraded gracefully: ``Listener``
+# returned None / "" and VAD listening fell back to a fixed 10 s
+# listen. There was no retry, no device reselection, no user prompt
+# and no test for any of it. This section adds dedicated recovery,
+# driven through an injectable :class:`MicSource` so tests can
+# simulate a device disappearing mid-listen, an open that fails
+# twice then succeeds, and every device failing at once — none of
+# which has ever been exercised on a real microphone in this VM
+# (there is none here), and this module does not claim otherwise.
+# ---------------------------------------------------------------------------
+
+class MicOpenError(Exception):
+    """Opening a microphone input failed (all devices / retries spent)."""
+
+
+class MicReadError(Exception):
+    """Reading from an open microphone stream failed irrecoverably."""
+
+
+class MicFailureReport:
+    """What mic recovery tried, and what happened. For traces/tests."""
+
+    def __init__(self):
+        self.attempts = 0
+        self.devices_tried: list[dict] = []
+        self.mid_listen_failures = 0
+        self.recovered = False
+        self.device_index = None
+        self.device_name: str | None = None
+        self.prompt: str | None = None
+
+    def to_dict(self) -> dict:
+        return {
+            "attempts": self.attempts,
+            "devices_tried": self.devices_tried,
+            "mid_listen_failures": self.mid_listen_failures,
+            "recovered": self.recovered,
+            "device_index": self.device_index,
+            "device_name": self.device_name,
+            "prompt": self.prompt,
+        }
+
+
+def mic_failure_prompt(report: MicFailureReport) -> str:
+    """User-facing explanation of a mic failure and the fallback."""
+    tried = ", ".join(
+        d.get("name") or f"device {d.get('index')}"
+        for d in report.devices_tried
+    ) or "no input device"
+    return (
+        "Microphone problem: I could not open any microphone "
+        f"(tried: {tried}; {report.attempts} attempts). "
+        "Falling back to text input — please type your command instead."
+    )
+
+
+class MicRecoveryConfig:
+    """Retry policy for opening a microphone input."""
+
+    def __init__(self, attempts_per_device: int = 3,
+                 backoff_base_s: float = 0.5, backoff_max_s: float = 4.0,
+                 try_all_devices: bool = True):
+        self.attempts_per_device = attempts_per_device
+        self.backoff_base_s = backoff_base_s
+        self.backoff_max_s = backoff_max_s
+        self.try_all_devices = try_all_devices
+
+
+class MicSource:
+    """Injectable microphone source (real or fake).
+
+    ``list_input_devices`` returns ``[{"index": int, "name": str}]``
+    in preference order; ``open_input(index)`` returns a stream with
+    ``read(n_frames) -> bytes`` and ``close()``. ``index`` may be
+    None for "the default input". Tests inject fakes; production uses
+    :class:`PyAudioMicSource`.
+    """
+
+    def list_input_devices(self) -> list[dict]:
+        raise NotImplementedError
+
+    def open_input(self, device_index):
+        raise NotImplementedError
+
+
+class _PyAudioMicStream:
+    """A pyaudio input stream plus its PyAudio instance (for cleanup)."""
+
+    def __init__(self, stream, audio, frames_per_buffer: int = 320):
+        self._stream = stream
+        self._audio = audio
+        self.frames_per_buffer = frames_per_buffer
+
+    def read(self, n_frames: int) -> bytes:
+        return self._stream.read(n_frames, exception_on_overflow=False)
+
+    def close(self) -> None:
+        try:
+            self._stream.stop_stream()
+        except Exception:
+            pass
+        try:
+            self._stream.close()
+        except Exception:
+            pass
+        try:
+            self._audio.terminate()
+        except Exception:
+            pass
+
+
+class PyAudioMicSource(MicSource):
+    """The real microphone source, via pyaudio (lazy import)."""
+
+    def __init__(self, rate: int = 16000, channels: int = 1,
+                 frames_per_buffer: int = 320):
+        self.rate = rate
+        self.channels = channels
+        self.frames_per_buffer = frames_per_buffer
+
+    def list_input_devices(self) -> list[dict]:
+        import pyaudio
+
+        audio = pyaudio.PyAudio()
+        try:
+            devices = []
+            for i in range(audio.get_device_count()):
+                info = audio.get_device_info_by_index(i)
+                if info.get("maxInputChannels", 0) > 0:
+                    devices.append({
+                        "index": i,
+                        "name": str(info.get("name") or f"device {i}"),
+                    })
+            return devices
+        finally:
+            audio.terminate()
+
+    def open_input(self, device_index):
+        import pyaudio
+
+        audio = pyaudio.PyAudio()
+        try:
+            stream = audio.open(
+                format=pyaudio.paInt16, channels=self.channels,
+                rate=self.rate, input=True,
+                input_device_index=device_index,
+                frames_per_buffer=self.frames_per_buffer,
+            )
+        except Exception:
+            audio.terminate()
+            raise
+        return _PyAudioMicStream(stream, audio, self.frames_per_buffer)
+
+
+def open_mic_with_recovery(source: MicSource,
+                           config: MicRecoveryConfig | None = None,
+                           sleep=time.sleep, prompt_fn=None,
+                           devices: list[dict] | None = None):
+    """Open a mic input: retry with backoff, then the next device.
+
+    Tries each device in order, ``attempts_per_device`` times with
+    exponential backoff (``backoff_base_s``, doubling, capped at
+    ``backoff_max_s``). Returns ``(stream, device_index, report)``;
+    on total failure the stream is None, the report carries every
+    error, and the user-facing prompt is delivered once via
+    ``prompt_fn`` (default: printed + logged). ``devices`` overrides
+    the source's device list (used for mid-listen reselection, where
+    only the devices *after* the failed one are candidates).
+    """
+    config = config or MicRecoveryConfig()
+    report = MicFailureReport()
+    if devices is None:
+        try:
+            devices = source.list_input_devices()
+        except Exception as exc:
+            log.warning("Could not list microphones: %s", exc)
+            devices = []
+    if not devices:
+        devices = [{"index": None, "name": "default input"}]
+    for dev in devices:
+        errors: list[str] = []
+        for attempt in range(1, config.attempts_per_device + 1):
+            report.attempts += 1
+            try:
+                stream = source.open_input(dev.get("index"))
+                report.recovered = True
+                report.device_index = dev.get("index")
+                report.device_name = dev.get("name")
+                report.devices_tried.append({
+                    "index": dev.get("index"), "name": dev.get("name"),
+                    "errors": errors,
+                })
+                return stream, dev.get("index"), report
+            except Exception as exc:  # noqa: BLE001 - every open error counts
+                errors.append(str(exc) or exc.__class__.__name__)
+                if attempt < config.attempts_per_device:
+                    delay = min(
+                        config.backoff_base_s * (2 ** (attempt - 1)),
+                        config.backoff_max_s,
+                    )
+                    sleep(delay)
+        report.devices_tried.append({
+            "index": dev.get("index"), "name": dev.get("name"),
+            "errors": errors,
+        })
+        if not config.try_all_devices:
+            break
+    report.prompt = mic_failure_prompt(report)
+    if prompt_fn is not None:
+        prompt_fn(report.prompt)
+    else:
+        print(report.prompt)
+        log.warning("Microphone unavailable: %s", report.prompt)
+    return None, None, report
+
+
+class ResilientMic:
+    """A microphone input that survives open/read failures.
+
+    ``open()`` uses :func:`open_mic_with_recovery` (retry + device
+    reselection). ``read(n_frames)`` returns PCM bytes; when a read
+    fails it closes the broken stream and reopens on the next
+    available device, returning the next frames from there. It
+    returns None only when no device can be (re)opened — the caller
+    then falls back to text, and the prompt has already been
+    delivered. ``report`` accumulates every attempt and failure.
+    """
+
+    def __init__(self, source: MicSource | None = None,
+                 config: MicRecoveryConfig | None = None,
+                 sleep=time.sleep, prompt_fn=None):
+        self.source = source or PyAudioMicSource()
+        self.config = config or MicRecoveryConfig()
+        self._sleep = sleep
+        self._prompt_fn = prompt_fn
+        self.stream = None
+        self.device_index = None
+        self.report = MicFailureReport()
+        self._devices: list[dict] = []
+        self._device_pos = 0
+
+    def _deliver_prompt(self) -> None:
+        if self.report.prompt is None:
+            self.report.prompt = mic_failure_prompt(self.report)
+        if self._prompt_fn is not None:
+            self._prompt_fn(self.report.prompt)
+        else:
+            print(self.report.prompt)
+            log.warning("Microphone unavailable: %s", self.report.prompt)
+
+    def open(self) -> bool:
+        """Open the mic (retry + reselection). True when a stream is live."""
+        try:
+            self._devices = self.source.list_input_devices() or []
+        except Exception:
+            self._devices = []
+        stream, index, report = open_mic_with_recovery(
+            self.source, self.config, sleep=self._sleep,
+            prompt_fn=self._prompt_fn, devices=self._devices or None)
+        self.stream = stream
+        self.device_index = index
+        self.report = report
+        if index is not None:
+            for pos, dev in enumerate(self._devices):
+                if dev.get("index") == index:
+                    self._device_pos = pos
+                    break
+        return stream is not None
+
+    def read(self, n_frames: int) -> bytes | None:
+        """Read ``n_frames`` of PCM, recovering from read failures.
+
+        Returns bytes, or None when the mic is gone for good (the
+        failure prompt has been delivered by then).
+        """
+        if self.stream is None:
+            return None
+        try:
+            return self.stream.read(n_frames)
+        except Exception as exc:  # noqa: BLE001 - any read failure recovers
+            log.warning("Microphone read failed (%s); reselecting device.",
+                        exc)
+            self.report.mid_listen_failures += 1
+            try:
+                self.stream.close()
+            except Exception:
+                pass
+            self.stream = None
+            remaining = self._devices[self._device_pos + 1:]
+            if remaining:
+                stream, index, retry = open_mic_with_recovery(
+                    self.source, self.config, sleep=self._sleep,
+                    prompt_fn=lambda _p: None, devices=remaining)
+                self.report.attempts += retry.attempts
+                self.report.devices_tried.extend(retry.devices_tried)
+                if stream is not None:
+                    self.stream = stream
+                    self.device_index = index
+                    for pos, dev in enumerate(self._devices):
+                        if dev.get("index") == index:
+                            self._device_pos = pos
+                            break
+                    self.report.recovered = True
+                    self.report.device_name = retry.device_name
+                    try:
+                        return self.stream.read(n_frames)
+                    except Exception:
+                        self.report.mid_listen_failures += 1
+                        return None
+            self._deliver_prompt()
+            return None
+
+    def close(self) -> None:
+        """Close the current stream, if any."""
+        if self.stream is not None:
+            try:
+                self.stream.close()
+            except Exception:
+                pass
+            self.stream = None
 
 
 class Speaker:
@@ -60,12 +386,17 @@ class Speaker:
         self._piper_warned = False
 
     def _piper_speaker(self):
-        """A PiperSpeaker for the reply language, or None when unavailable."""
+        """A PiperSpeaker for the reply language, or None when unavailable.
+
+        The speaker honours ``config.speech_rate`` (P4 item 106 — the
+        Piper speaking-speed multiplier, 1.0 = normal).
+        """
         if self._piper is None:
             from .piper_tts import PiperSpeaker
 
             lang = "hi" if str(self._config.language).lower().startswith("hi") else "en"
-            self._piper = PiperSpeaker(lang=lang)
+            rate = float(getattr(self._config, "speech_rate", 1.0) or 1.0)
+            self._piper = PiperSpeaker(lang=lang, speech_rate=rate)
         return self._piper if self._piper.available() else None
 
     def _speak_piper(self, text: str) -> bool:
@@ -263,6 +594,9 @@ class Listener:
 
     def __init__(self, config):
         self._config = config
+        # Last mic-recovery report (dict), set by listen_with_recovery /
+        # record_pcm_with_recovery; None when recovery never ran.
+        self.last_recovery_report: dict | None = None
 
     def _recognition_language(self) -> str:
         """The Google recognition language (Bhojpuri uses the Hindi one)."""
@@ -309,6 +643,111 @@ class Listener:
             except Exception:
                 pass
             audio.terminate()
+        return b"".join(frames)
+
+    def listen_with_recovery(self, mic_source: MicSource | None = None,
+                             prompt_fn=None,
+                             config: MicRecoveryConfig | None = None,
+                             recognize_fn=None,
+                             max_seconds: int = 30) -> str:
+        """Listen for one command, recovering from mic failures.
+
+        Opens the mic with retry + device reselection
+        (:class:`ResilientMic`); if the device dies mid-listen the
+        read is retried on the next device. When no mic can be opened
+        or recovered, the user-facing prompt is delivered (via
+        ``prompt_fn``, else printed) and "" is returned — the caller
+        falls back to text input. ``recognize_fn`` (``pcm -> text``)
+        is injectable for tests; the default is Google recognition
+        like :meth:`listen_vad`. The full attempt record is left on
+        :attr:`last_recovery_report`.
+        """
+        from .vad import SpeechSegmenter, VoiceActivityDetector, record_until_silence
+
+        mic = ResilientMic(source=mic_source, config=config,
+                           prompt_fn=prompt_fn)
+        if not mic.open():
+            self.last_recovery_report = mic.report.to_dict()
+            return ""
+        detector = VoiceActivityDetector(sample_rate=16000)
+        segmenter = SpeechSegmenter(
+            max_seconds=max_seconds, wait_for_speech=5.0,
+            silence_after_speech=1.5,
+        )
+
+        class _MicLost(Exception):
+            """The mic died mid-listen and no device could replace it."""
+
+        def _read_frame():
+            frame = mic.read(320)
+            if frame is None:
+                raise _MicLost()
+            return frame
+
+        try:
+            print("Listening... (speak — I stop ~1.5s after you finish)")
+            frames, reason = record_until_silence(
+                _read_frame, detector, segmenter)
+        except _MicLost:
+            self.last_recovery_report = mic.report.to_dict()
+            return ""
+        finally:
+            mic.close()
+        self.last_recovery_report = mic.report.to_dict()
+        if not frames or reason == "no-speech":
+            return ""
+        pcm = b"".join(frames)
+        if recognize_fn is not None:
+            try:
+                return (recognize_fn(pcm) or "").lower()
+            except Exception:
+                log.exception("Injected recogniser failed.")
+                return ""
+        import speech_recognition as sr
+
+        recogniser = sr.Recognizer()
+        audio_data = sr.AudioData(pcm, 16000, 2)
+        try:
+            text = recogniser.recognize_google(
+                audio_data, language=self._recognition_language())
+            print(f"You said: {text}")
+            return text.lower()
+        except sr.UnknownValueError:
+            return ""
+        except sr.RequestError:
+            log.warning("Speech recognition unreachable (no internet?).")
+            return ""
+        except Exception:
+            log.exception("Listening failed.")
+            return ""
+
+    def record_pcm_with_recovery(
+            self, seconds: int = 2, mic_source: MicSource | None = None,
+            prompt_fn=None,
+            config: MicRecoveryConfig | None = None) -> bytes | None:
+        """Record raw 16 kHz mono PCM with mic-failure recovery.
+
+        Same recovery as :meth:`listen_with_recovery`, without
+        recognition. Returns None when no microphone could be opened
+        or the device died mid-record (prompt delivered, report on
+        :attr:`last_recovery_report`).
+        """
+        mic = ResilientMic(source=mic_source, config=config,
+                           prompt_fn=prompt_fn)
+        if not mic.open():
+            self.last_recovery_report = mic.report.to_dict()
+            return None
+        frames: list[bytes] = []
+        try:
+            for _ in range(int(seconds * 16000 / 320)):
+                frame = mic.read(320)
+                if frame is None:
+                    self.last_recovery_report = mic.report.to_dict()
+                    return None
+                frames.append(frame)
+        finally:
+            mic.close()
+        self.last_recovery_report = mic.report.to_dict()
         return b"".join(frames)
 
     def listen(self) -> str:

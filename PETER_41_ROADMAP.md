@@ -3,9 +3,10 @@
 Version 4.1.0 (audit baseline: 1 Dec 2026). Progress: P0 complete (remote head
 `473683bd`), P1 complete and pushed (remote head `6201ec53`; 1,802 tests passing,
 9 skipped, 0 failed; 77 tools), P2 complete and pushed (remote head
-`75faaddf`; 1,921 tests passing, 9 skipped, 0 failed), P3 complete
-(2,050 tests passing, 9 skipped, 0 failed; push pending — remote head
-still `75faaddf`). Audit: `PETER_41_AUDIT.md`. Tracker:
+`75faaddf`; 1,921 tests passing, 9 skipped, 0 failed), P3 complete and pushed
+(remote head `89e5b1f6`; 2,050 tests passing, 9 skipped, 0 failed), P4 complete
+(2,150 tests passing, 9 skipped, 0 failed; push pending — remote head
+still `89e5b1f6`). Audit: `PETER_41_AUDIT.md`. Tracker:
 `docs/v41-tracker.md` (190 items). Test report: `PETER_41_TEST_REPORT.md`.
 Changelog: `PETER_41_CHANGELOG.md`.
 
@@ -108,21 +109,30 @@ Build now:
 
 Blocked: MiniLM embeddings (80 — user decision on the download retry).
 
-## P4 — Voice, Speech and Indian Languages (17 items: 2 verified, 1 not-verified, 9 partial, 3 missing, 2 blocked)
+## P4 — Voice, Speech and Indian Languages (17 items: 3 verified, 0 not-verified, 10 partial, 2 missing, 2 blocked — P4 BUILD COMPLETE 1 Dec 2026; full suite 2,150 passed, 9 skipped, 0 failed)
 
 Build now:
 - Live-mic barge-in demonstration path (item 98 — code exists, only injected-frame
-  tests).
+  tests). DONE — file-backed mic demo (WAV as mic stream) + `scripts/demo_bargein.py`;
+  still NOT a live mic (item 98 PARTIAL).
 - Mic-failure recovery (item 107): retry + device reselection + user prompt + test.
-- Speaking-speed/rate control and accent selection (item 106).
+  DONE — VERIFIED on scripted fake mic sources only (no real mic in this VM).
+- Speaking-speed/rate control and accent selection (item 106). DONE — rate control
+  measured + wired through all three speech paths; only ONE Piper voice exists
+  (hi_IN), so no other accent exists to select (item 106 stays PARTIAL).
 - Real Indic models (item 93): register Marathi/Tamil/Bengali properly; add Telugu
   to the registry (even as groundwork with an honest status); document that no
-  model files are downloaded without the user's decision.
+  model files are downloaded without the user's decision. DONE — Telugu groundwork
+  added; no model downloaded.
 - Bhojpuri STT measurement (item 94) on a real Bhojpuri set when recordings exist;
   genuine Bhojpuri TTS (item 95) stays missing until a real voice path exists —
-  do not relabel the Hindi fallback.
+  do not relabel the Hindi fallback. DONE — Bhojpuri measured as an explicit
+  synthetic proxy (WER 0.296); item 95 researched, still MISSING (mms-tts-bho
+  still 401; Harshil748 VITS lead needs a decision before any download).
 - Speaker verification (item 102) and noise cancellation (item 104) are missing by
   design in 4.0; implement only with real data/models, never with synthetic claims.
+  DONE in part — denoiser implemented + measured on white noise only (item 104
+  PARTIAL); item 102 untouched (needs real voices).
 
 Blocked: real traffic/crowd/outdoor testing (100–101 — needs real-world recordings).
 

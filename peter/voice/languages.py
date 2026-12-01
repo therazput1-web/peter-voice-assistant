@@ -24,17 +24,18 @@ Status levels: ``"full"`` (measured on-device), ``"partial"``
   commands, unmeasured, and the reply TTS is the honest Hindi-voice
   fallback (see :mod:`peter.voice.bhojpuri`). Never presented as a
   native Bhojpuri path.
-* Marathi / Tamil / Bengali (``mr``/``ta``/``bn``): groundwork.
-  Per-language IndicConformer 600M int8 files exist
+* Marathi / Tamil / Bengali / Telugu (``mr``/``ta``/``bn``/``te``):
+  groundwork. Per-language IndicConformer 600M int8 files exist
   (``Docglasses-AI/indic-conformer-600m-sherpa-onnx-int8`` on
   Hugging Face: ``indicconformer-mr.int8.onnx``,
   ``indicconformer-ta.int8.onnx``, ``indicconformer-bn.int8.onnx``,
+  ``indicconformer-te.int8.onnx``,
   ~659 MB each, shared ``indicconformer-tokens.txt``). The model
   card's own WERs on synthetic medical dialogues are mr 11.5%,
-  bn 16.6%, ta 18.1% — *model-card numbers, not measured here*.
-  None of the three is downloaded or measured in this phase; enabling
-  one means downloading ~659 MB and running the Phase 4 eval on it
-  first. No TTS voice is claimed for any of them.
+  bn 16.6%, ta 18.1%, te 11.5% — *model-card numbers, not measured
+  here*. None of the four is downloaded or measured in this phase;
+  enabling one means downloading ~659 MB and running the Phase 4
+  eval on it first. No TTS voice is claimed for any of them.
 """
 
 from __future__ import annotations
@@ -106,6 +107,17 @@ LANGUAGES: dict[str, dict] = {
         "tts": None,
         "tts_status": "groundwork",
     },
+    "te": {
+        "name": "Telugu",
+        "script": "Telugu",
+        "stt_model": "Docglasses-AI/indic-conformer-600m-sherpa-onnx-int8",
+        "stt_model_file": "indicconformer-te.int8.onnx",
+        "stt_model_size_mb": 659,
+        "stt_model_card_wer": 0.115,
+        "stt_status": "groundwork",
+        "tts": None,
+        "tts_status": "groundwork",
+    },
 }
 
 #: Languages whose STT path is measured and shippable.
@@ -155,7 +167,7 @@ def detect_script(text: str) -> str:
 def detect_language(text: str) -> str:
     """Best-guess language code for recognised text.
 
-    Script first (Tamil/Bengali are unambiguous), then Bhojpuri
+    Script first (Tamil/Bengali/Telugu are unambiguous), then Bhojpuri
     marker words inside Devanagari, then Hindi as the Devanagari
     default, Latin as English. This is a *guess* for routing replies
     and STT models — it never claims certainty, and the caller falls
@@ -164,7 +176,7 @@ def detect_language(text: str) -> str:
     """
     text = text or ""
     script = detect_script(text)
-    if script in ("bn", "ta"):
+    if script in ("bn", "ta", "te"):
         return script
     if script == "devanagari":
         if any(marker in text for marker in BHOJPURI_MARKERS):
@@ -201,3 +213,55 @@ def language_status(lang: str) -> dict:
 def supported_languages() -> list[str]:
     """All language codes in the registry, in registry order."""
     return list(LANGUAGES)
+
+
+#: Script name (as stored in a registry entry, lowercased) -> the
+#: script tag :func:`detect_script` reports for it. Latin has no
+#: Unicode range entry (it is the ``isalpha`` fallback), so English
+#: is exempt from the range check in :func:`validate_registry`.
+_SCRIPT_NAME_TO_TAG = {
+    "devanagari": "devanagari",
+    "bengali": "bn",
+    "tamil": "ta",
+    "telugu": "te",
+}
+
+
+def validate_registry() -> list[str]:
+    """Problems in :data:`LANGUAGES`, or [] when it is complete.
+
+    Every entry needs a name, a script and a status. A
+    ``"groundwork"`` entry additionally needs a named STT model
+    file with a size (the model is named, not downloaded) and a
+    script range in :data:`_SCRIPT_RANGES` so :func:`detect_script`
+    can actually see its script. A ``"partial"`` entry needs either
+    a model or an explicit note saying whose model it borrows
+    (Bhojpuri borrows Hindi's). Model-card WERs are *not* checked
+    here — they are quoted numbers, never measured ones.
+    """
+    problems: list[str] = []
+    range_tags = {name for _, _, name in _SCRIPT_RANGES}
+    for code, info in LANGUAGES.items():
+        for field in ("name", "script", "stt_status"):
+            if not info.get(field):
+                problems.append(f"{code}: missing {field}")
+        status = info.get("stt_status")
+        if status == "groundwork":
+            for field in ("stt_model", "stt_model_file",
+                          "stt_model_size_mb"):
+                if not info.get(field):
+                    problems.append(f"{code}: groundwork entry missing "
+                                    f"{field}")
+            tag = _SCRIPT_NAME_TO_TAG.get(
+                str(info.get("script", "")).lower())
+            if tag is None or tag not in range_tags:
+                problems.append(f"{code}: script "
+                                f"{info.get('script')!r} has no Unicode "
+                                f"range in _SCRIPT_RANGES")
+        elif status == "partial":
+            if not info.get("stt_model") and not info.get("stt_model_note"):
+                problems.append(f"{code}: partial entry names neither a "
+                                f"model nor a borrowed-model note")
+        elif status not in ("full",):
+            problems.append(f"{code}: unknown stt_status {status!r}")
+    return problems

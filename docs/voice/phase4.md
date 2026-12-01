@@ -180,3 +180,73 @@ as the old 1.5 s default — robustness, not speed.
   sherpa 198 MB + SraVaani 659 MB + Vosk 44 MB + Piper 63 MB.
   Voice-mode startup loads the STT + TTS models (~500 MB RAM,
   ~4 s on this VM) — the price of the warmup.
+
+## 8. PETER 4.1, P4 voice slice — speaking rate, SSML, denoiser, Bhojpuri (1 Dec 2026)
+
+Work by the P4 voices worker; tests `tests/test_p4_voices.py`
+(24 tests) and `tests/test_p4_denoise.py` (13 tests), all passing.
+
+**Speaking rate (item 106).** Piper exposes no "rate" knob; the
+installed piper-tts passes speed as
+`SynthesisConfig(length_scale=...)` ("< 1 is faster, > 1 is
+slower"). Peter now stores `speech_rate` in voice profiles
+(1.0 = normal, clamped to [0.5, 2.0]) and passes
+`length_scale = 1/rate`. Measured on the hi_IN voice,
+"Namaste, aap kaise hain" (22,050 Hz): rate 1.5 -> 30,464
+frames, 1.0 -> 39,936, 0.67 -> 58,112. Wired through
+`PiperSpeaker` (constructor + per-call override) and
+`StreamingSpeaker.speak_streaming/speak`.
+
+**Accents (item 106).** `piper_tts.list_available_voices()` lists
+only voice files actually installed. On 1 Dec 2026 that is
+exactly one voice: `hi_IN-pratham-medium` — Hindi (India).
+`en_US-lessac-medium` and `en_GB-alan-medium` are named in
+`VOICE_NAMES` as download candidates; their files are NOT
+installed, so no American/British accent exists to select, and
+`add_profile` / `PiperSpeaker(voice_id=...)` reject them with
+the installed list. Any other accent needs a voice file first.
+
+**SSML / prosody (item 96).** Verified against the installed
+piper-tts: Piper does NOT honour SSML — its phonemiser speaks
+the tags as words ("break time", "prosody rate slow",
+"emphasis level strong"). So `piper_tts.parse_ssml` handles
+tags before Piper sees the text: `<prosody rate="...">` is
+honoured per segment (x-slow 1.6 / slow 1.3 / medium 1.0 /
+fast 0.8 / x-fast 0.65 as length_scale; `150%` -> 0.667;
+`2s`/`500ms` breaks insert real silence, capped at 5 s);
+`<emphasis>` is stripped and logged as NOT honoured (Piper
+has no emphasis control); unknown tags are stripped and
+logged. Measured: `<break time="2s"/>` adds 2,058 ms of frames;
+prosody-slow audio is >1.3x prosody-fast; an `<emphasis>`-tagged
+sentence is within 25% of the plain words' length (tags add no
+spoken words). No second TTS engine was added — Piper is still
+the only engine; "natural TTS beyond Piper" remains partial.
+
+**Noise cancellation (item 104).** New `peter/voice/denoise.py`:
+spectral subtraction over STFT frames (periodic Hann, 512/256,
+reflect-padded to fix an edge blow-up found by measurement),
+numpy only, no new dependency. Measured on deterministic test
+audio (three sine tones + seeded white noise, 16 kHz, 2 s):
+noise-profile mode +8.13 dB @ 5 dB, +8.05 dB @ 10 dB,
++7.63 dB @ 20 dB (5.00 -> 13.13, 10.00 -> 18.05,
+20.00 -> 27.63); blind per-frame-median mode +8.68 / +8.64 /
++8.29 dB on the same audio. White-noise-measured only — real
+traffic/crowd audio is still unmeasured (items 100-101), and
+non-stationary noise is outside what spectral subtraction does.
+
+**Bhojpuri TTS (item 95) — research only, still MISSING.**
+`facebook/mms-tts-bho` re-checked 1 Dec 2026: still HTTP 401.
+No Piper `bho` voice exists. New downloadable leads, all
+unverified (never downloaded, never listened to):
+`Harshil748/VoiceAPI-Models` VITS checkpoints `bho_male` /
+`bho_female` (most concrete; per-file sizes unchecked, repo
+carries an HF "suspicious files" flag); `Vpedux-Vardan/
+bhojpuri-f5-tts-v2` (1.35 GB F5-TTS, GPU-class);
+`gentleman101/bhojpuri-f5-tts` (IndicF5 LoRA, author states no
+native-speaker listening eval yet); `SYSPIN/tts-hifigan-
+BhojpuriMale` (vocoder only); `vikash06/bhojpuri_tts`
+(SpeechT5, training in progress); `twomuchlabs/sarvavox-
+bhojpuri-v1` (docs only, no weights). Full notes in
+`peter/voice/bhojpuri.py` (`BHOJPURI_RESEARCH_2026_12_01`).
+The fallback stays labelled `fallback-hindi-voice`; nothing
+was relabelled as genuine.

@@ -20,7 +20,18 @@ without a microphone, a model or a speaker:
   with ``speak_streaming(text)`` yielding chunks with ``.sentence``,
   ``.wav`` and ``.engine``.
 * ``barge_in`` — a :class:`peter.voice.bargein.BargeInController`,
-  or None (no interruption monitoring).
+  or None (no interruption monitoring). Pass ``barge_in_frames`` to
+  :meth:`VoicePipeline.handle_voice_text` to watch a frame stream
+  (live mic, or a file-backed one from
+  :class:`peter.voice.bargein.WavMicAdapter`) while the reply is
+  spoken; an interruption stops the reply after the current chunk.
+
+* First-chunk fast path (PETER 4.1, item 105): the reply's first
+  sentence is split out danda-aware (``split_sentences`` does not
+  recognise "।") and synthesised on its own, so first audio does not
+  wait for the whole reply; identical first sentences are served
+  from a :class:`peter.voice.latency.FirstChunkCache` instead of
+  being re-synthesised.
 
 **Continuation mode (3C.14) is opt-in only.** After a reply, the
 pipeline listens for a follow-up *without* the wake word only when
@@ -39,12 +50,18 @@ the reply.
 from __future__ import annotations
 
 import logging
+import threading
 import time
 
 from .bargein import BargeInController
-from .latency import VoiceStageTimer, check_voice_budgets
+from .latency import (
+    FirstChunkCache,
+    VoiceStageTimer,
+    check_voice_budgets,
+    split_first_chunk,
+)
 from .languages import detect_language
-from .tts import StreamingSpeaker
+from .tts import StreamingSpeaker, TTSChunk
 
 log = logging.getLogger(__name__)
 
@@ -57,7 +74,9 @@ class VoiceTurn:
 
     def __init__(self, query: str, reply: str, stages: dict,
                  language: str, interrupted: bool = False,
-                 continuation: bool = False, trace_id: str | None = None):
+                 continuation: bool = False, trace_id: str | None = None,
+                 first_chunk_cache: str = "disabled",
+                 had_audio: bool = False):
         self.query = query
         self.reply = reply
         self.stages = stages
@@ -65,7 +84,8 @@ class VoiceTurn:
         self.interrupted = interrupted
         self.continuation = continuation
         self.trace_id = trace_id
-        self.budgets = check_voice_budgets(stages)
+        self.first_chunk_cache = first_chunk_cache
+        self.budgets = check_voice_budgets(stages, had_audio=had_audio)
 
     def to_dict(self) -> dict:
         return {
@@ -77,6 +97,7 @@ class VoiceTurn:
             "interrupted": self.interrupted,
             "continuation": self.continuation,
             "trace_id": self.trace_id,
+            "first_chunk_cache": self.first_chunk_cache,
             "voice": True,
         }
 
@@ -123,7 +144,9 @@ class VoicePipeline:
     def __init__(self, answer=None, stt=None, speaker=None,
                  tracer=None, barge_in: BargeInController | None = None,
                  continuation: ContinuationSession | None = None,
-                 lang: str = "hi"):
+                 lang: str = "hi",
+                 first_chunk_cache: FirstChunkCache | None = None,
+                 cache_first_chunk: bool = True):
         self.answer = answer or (lambda query: query)
         self._stt = stt
         self._speaker = speaker
@@ -131,6 +154,14 @@ class VoicePipeline:
         self.barge_in = barge_in
         self.continuation = continuation or ContinuationSession(enabled=False)
         self.lang = lang
+        # First-chunk fast path (item 105): ``first_chunk_cache`` is a
+        # shared / disk-backed cache when given, else a fresh in-memory
+        # one; ``cache_first_chunk=False`` disables the fast path.
+        self.first_chunk_cache = (
+            None if not cache_first_chunk
+            else (first_chunk_cache or FirstChunkCache())
+        )
+        self.last_first_chunk_cache = "disabled"
         self.last_turn: VoiceTurn | None = None
 
     @property
@@ -167,6 +198,7 @@ class VoicePipeline:
             return self._finish_turn(
                 query="", reply=reply, timer=timer, language=self.lang,
                 stt_backend=self.stt.backend,
+                had_audio=any(chunk.has_audio for chunk in chunks),
             )
         timer.mark("stt_decode")
         result = self.stt.transcribe_pcm(pcm)
@@ -180,7 +212,9 @@ class VoicePipeline:
                      stt_backend: str | None = None,
                      interrupted: bool = False,
                      chunks: int | None = None,
-                     tts_engine: str | None = None) -> VoiceTurn:
+                     tts_engine: str | None = None,
+                     first_chunk_cache: str = "disabled",
+                     had_audio: bool = False) -> VoiceTurn:
         """Build the VoiceTurn and record it in the trace log."""
         stages = timer.as_dict()
         trace_id = None
@@ -192,9 +226,10 @@ class VoicePipeline:
                 "language": language,
                 "stt_backend": stt_backend,
                 "stages_ms": {k: round(v, 1) for k, v in stages.items()},
-                "budgets": check_voice_budgets(stages),
+                "budgets": check_voice_budgets(stages, had_audio=had_audio),
                 "interrupted": interrupted,
                 "continuation": continuation,
+                "first_chunk_cache": first_chunk_cache,
             }
             if chunks is not None:
                 entry["chunks"] = chunks
@@ -204,22 +239,126 @@ class VoicePipeline:
         turn = VoiceTurn(
             query=query, reply=reply, stages=stages, language=language,
             interrupted=interrupted, continuation=continuation,
-            trace_id=trace_id,
+            trace_id=trace_id, first_chunk_cache=first_chunk_cache,
+            had_audio=had_audio,
         )
         self.last_turn = turn
         if self.continuation.enabled:
             self.continuation.open()
         return turn
 
+    def _speak_with_fast_first_chunk(
+            self, reply: str, timer: VoiceStageTimer,
+            barge_in_frames=None) -> tuple[list, str]:
+        """Speak ``reply`` with the first-chunk fast path (item 105).
+
+        The first sentence (danda-aware split) is synthesised on its
+        own, so first audio does not wait for the whole reply — and
+        when its audio is already cached from an earlier identical
+        sentence it is available immediately. Returns ``(chunks,
+        cache_status)`` where ``cache_status`` is ``"hit"``, ``"miss"``
+        or ``"disabled"``.
+
+        With ``barge_in_frames`` (an iterable of ``(is_speech, pcm)``
+        pairs — a live mic stream, or a file-backed one from
+        :class:`peter.voice.bargein.WavMicAdapter`) and a configured
+        :attr:`barge_in` controller, the monitor runs in a background
+        thread while the reply is spoken, and speaking stops after the
+        current chunk as soon as an interruption is detected.
+        """
+        from ..speech import STOP_SPEAKING  # shared stop flag
+
+        first, rest = split_first_chunk(reply)
+        if not first and not rest:
+            return [], "disabled"
+        # A stale stop flag from an earlier turn must not cut this
+        # reply short before it starts (Speaker.speak does the same).
+        STOP_SPEAKING.clear()
+        total_chars = max(1, len(first) + len(rest))
+        spoken_chars = {"n": 0}
+        monitor_thread = None
+        if barge_in_frames is not None and self.barge_in is not None:
+            def _progress():
+                return spoken_chars["n"] / total_chars
+
+            def _monitor():
+                self.barge_in.monitor(
+                    barge_in_frames, reply_progress_fn=_progress)
+
+            monitor_thread = threading.Thread(target=_monitor, daemon=True)
+            monitor_thread.start()
+
+        def _interrupted() -> bool:
+            return (
+                self.barge_in is not None
+                and self.barge_in.last_interruption is not None
+            ) or STOP_SPEAKING.is_set()
+
+        chunks: list = []
+        cache_status = "disabled"
+        first_audio_marked = False
+
+        def _note_chunk(chunk) -> None:
+            nonlocal first_audio_marked
+            chunks.append(chunk)
+            spoken_chars["n"] += len(chunk.sentence or "")
+            if chunk.has_audio and not first_audio_marked:
+                timer.mark_first_audio()
+                first_audio_marked = True
+
+        try:
+            cache = self.first_chunk_cache
+            if cache is not None and first:
+                cached = cache.get(first, self.lang)
+                if cached is not None:
+                    cache_status = "hit"
+                    _note_chunk(TTSChunk(first, cached, "piper-cached", 0.0))
+                else:
+                    cache_status = "miss"
+                    for chunk in self.speaker.speak_streaming(first):
+                        _note_chunk(chunk)
+                        if (
+                            chunk.has_audio and chunk.engine == "piper"
+                            and chunk.wav and chunk.sentence == first
+                        ):
+                            cache.put(first, self.lang, chunk.wav)
+                        if _interrupted():
+                            break
+            elif first:
+                for chunk in self.speaker.speak_streaming(first):
+                    _note_chunk(chunk)
+                    if _interrupted():
+                        break
+            if rest and not _interrupted():
+                for chunk in self.speaker.speak_streaming(rest):
+                    _note_chunk(chunk)
+                    if _interrupted():
+                        break
+        finally:
+            if monitor_thread is not None:
+                if self.barge_in is not None:
+                    self.barge_in.stop()
+                monitor_thread.join(timeout=2.0)
+        self.last_first_chunk_cache = cache_status
+        return chunks, cache_status
+
     def handle_voice_text(self, query: str, timer: VoiceStageTimer | None = None,
                           continuation: bool = False,
-                          stt_backend: str | None = None) -> VoiceTurn:
+                          stt_backend: str | None = None,
+                          barge_in_frames=None) -> VoiceTurn:
         """Voice turn from recognised text: agent, then spoken reply.
 
         The agent reply is timed, the reply is spoken sentence by
-        sentence (streaming TTS), and the whole turn — stages,
-        budgets, language, interruption, continuation — is recorded
-        in the trace log when a tracer is configured.
+        sentence (streaming TTS, first-chunk fast path — see
+        :meth:`_speak_with_fast_first_chunk`), and the whole turn —
+        stages, budgets, language, interruption, continuation — is
+        recorded in the trace log when a tracer is configured.
+
+        ``barge_in_frames`` is an optional iterable of ``(is_speech,
+        pcm)`` pairs watched while the reply is spoken (a live mic
+        stream, or a file-backed one from
+        :class:`peter.voice.bargein.WavMicAdapter`); an interruption
+        stops the reply after the current chunk.
         """
         timer = timer or VoiceStageTimer()
         language = detect_language(query) if query else self.lang
@@ -227,20 +366,24 @@ class VoicePipeline:
         reply = self.answer(query)
         timer.stop("agent_local")
         timer.mark_reply_ready()
-        chunks = list(self.speaker.speak_streaming(reply))
-        if any(chunk.has_audio for chunk in chunks):
-            timer.mark_first_audio()
+        chunks, cache_status = self._speak_with_fast_first_chunk(
+            reply, timer, barge_in_frames=barge_in_frames)
         interrupted = (
             self.barge_in is not None
             and self.barge_in.last_interruption is not None
         )
+        tts_engine = (
+            self.speaker.last_engine_used
+            if hasattr(self.speaker, "last_engine_used") else "unknown"
+        )
+        if cache_status == "hit" and chunks and all(
+                chunk.engine == "piper-cached" for chunk in chunks):
+            tts_engine = "piper-cached"
         turn = self._finish_turn(
             query=query, reply=reply, timer=timer, language=language,
             continuation=continuation, stt_backend=stt_backend,
             interrupted=interrupted, chunks=len(chunks),
-            tts_engine=(
-                self.speaker.last_engine_used
-                if hasattr(self.speaker, "last_engine_used") else "unknown"
-            ),
+            tts_engine=tts_engine, first_chunk_cache=cache_status,
+            had_audio=any(chunk.has_audio for chunk in chunks),
         )
         return turn

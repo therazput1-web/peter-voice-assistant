@@ -14,12 +14,21 @@ shipped, never silently enabled. Until a candidate ships, the
 shipped wake word is the only one that listens.
 
 **Voice profiles.** A profile is a *hint* only: a name, an optional
-preferred voice/language, and a free-form note (e.g. "Alex prefers
-short replies"). Voice recognition alone NEVER authorises a
-financial or sensitive action — :func:`voice_authorises` always
-returns False, and the PIN gate (S5.3 / G12) is the only
+preferred voice/language, a speaking rate, and a free-form note
+(e.g. "Alex prefers short replies"). Voice recognition alone NEVER
+authorises a financial or sensitive action — :func:`voice_authorises`
+always returns False, and the PIN gate (S5.3 / G12) is the only
 authorisation. Profiles change how Peter talks to a recognised
 speaker, never what it is allowed to do.
+
+Speaking rate (P4 item 106): ``speech_rate`` is a multiplier on
+normal speed (1.0 = normal, >1 faster, <1 slower, clamped to
+[0.5, 2.0]) and is passed to Piper as ``length_scale = 1/rate``.
+``preferred_voice`` is a Piper ``voice_id`` from
+``peter.piper_tts.list_available_voices`` — only an installed voice
+file can be selected. On 1 Dec 2026 the only installed voice is
+``hi_IN-pratham-medium`` (Hindi, India); no other accent exists
+until another voice file is installed.
 
 Both live in the user's profile directory
 (``~/.peter/voice-profiles.json``) — never in the repo.
@@ -158,19 +167,87 @@ def list_profiles(path=None) -> list[dict[str, Any]]:
 
 
 def add_profile(name: str, *, preferred_language: str | None = None,
-                note: str = "", path=None) -> dict[str, Any]:
-    """Add a voice profile (a hint, never an authorisation)."""
+                note: str = "", path=None,
+                speech_rate: float | None = None,
+                preferred_voice: str | None = None) -> dict[str, Any]:
+    """Add a voice profile (a hint, never an authorisation).
+
+    ``speech_rate`` (default 1.0, clamped to [0.5, 2.0]) is the
+    speaking-speed multiplier; ``preferred_voice`` must be an
+    installed Piper voice id (see
+    ``peter.piper_tts.list_available_voices``) — an accent with no
+    voice file cannot be selected and raises ValueError.
+    """
+    from ..piper_tts import (
+        DEFAULT_SPEECH_RATE, clamp_speech_rate, list_available_voices)
+
     name = (name or "").strip()
     if not _NAME_RE.match(name):
         raise ValueError("profile name must start with a letter")
     if preferred_language is not None and preferred_language not in ("hi", "en", "bho"):
         raise ValueError("preferred_language must be hi, en or bho")
+    rate = (DEFAULT_SPEECH_RATE if speech_rate is None
+            else clamp_speech_rate(speech_rate))
+    voice_id = None
+    if preferred_voice is not None:
+        installed = {v["voice_id"] for v in list_available_voices()}
+        if preferred_voice not in installed:
+            raise ValueError(
+                f"voice {preferred_voice!r} is not installed; installed "
+                f"voices: {sorted(installed) or ['none']}")
+        voice_id = preferred_voice
     data = _load(path)
     if any(p["name"].lower() == name.lower() for p in data["profiles"]):
         raise ValueError(f"voice profile {name!r} already exists")
     entry = {"name": name, "preferred_language": preferred_language,
-             "note": note}
+             "note": note, "speech_rate": rate,
+             "preferred_voice": voice_id}
     data["profiles"].append(entry)
+    _save(data, path)
+    return entry
+
+
+def set_speech_rate(name: str, speech_rate: float, path=None) -> dict[str, Any]:
+    """Change a profile's speaking rate (clamped to [0.5, 2.0])."""
+    from ..piper_tts import clamp_speech_rate
+
+    data = _load(path)
+    entry = next((p for p in data["profiles"]
+                  if p["name"].lower() == name.lower()), None)
+    if entry is None:
+        raise ValueError(f"voice profile {name!r} does not exist")
+    entry["speech_rate"] = clamp_speech_rate(speech_rate)
+    _save(data, path)
+    return entry
+
+
+def get_speech_rate(name: str, path=None) -> float:
+    """A profile's speaking rate (1.0 when unset or unknown)."""
+    from ..piper_tts import DEFAULT_SPEECH_RATE, clamp_speech_rate
+
+    data = _load(path)
+    entry = next((p for p in data["profiles"]
+                  if p["name"].lower() == name.lower()), None)
+    if entry is None:
+        return DEFAULT_SPEECH_RATE
+    return clamp_speech_rate(entry.get("speech_rate", DEFAULT_SPEECH_RATE))
+
+
+def set_preferred_voice(name: str, voice_id: str, path=None) -> dict[str, Any]:
+    """Change a profile's Piper voice (must be installed)."""
+    from ..piper_tts import list_available_voices
+
+    installed = {v["voice_id"] for v in list_available_voices()}
+    if voice_id not in installed:
+        raise ValueError(
+            f"voice {voice_id!r} is not installed; installed voices: "
+            f"{sorted(installed) or ['none']}")
+    data = _load(path)
+    entry = next((p for p in data["profiles"]
+                  if p["name"].lower() == name.lower()), None)
+    if entry is None:
+        raise ValueError(f"voice profile {name!r} does not exist")
+    entry["preferred_voice"] = voice_id
     _save(data, path)
     return entry
 
