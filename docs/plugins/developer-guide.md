@@ -399,3 +399,78 @@ The marketplace lists each package's `signature_status`
 installed. To verify a plugin without a keyring, pass no
 `--keyring` — a signed plugin then reports `unverifiable`
 instead of `verified`, which is the honest answer.
+
+## 10. Publishing a plugin (PETER 4.1 P8, item 172)
+
+Publishing means packaging a plugin directory into a **signed,
+distributable `.zip`** that another Peter user can drop into their
+local marketplace directory and install. There is **no hosted
+marketplace** — distribution is a file you hand to someone (a
+shared folder, a cloned repo, a USB stick), and the signature is
+what lets the recipient check it arrived unchanged.
+
+```bash
+# 1. Make a signing key once (kept in a keyring file, mode 0600,
+#    never printed, never committed).
+python main.py plugin gen-key --keyring ~/.peter/plugin-keys.json
+
+# 2. Package + sign. The source directory is NOT modified: the
+#    signature is written into a temp copy, which is then zipped.
+python main.py plugin publish ./my-plugin \
+    --keyring ~/.peter/plugin-keys.json \
+    --output ./my-plugin-1.0.0.zip [--overwrite]
+# Published my-plugin v1.0.0 to ./my-plugin-1.0.0.zip
+#   (signed with key 'default', self-verified; 2 file(s)).
+
+# 3. Anyone with the key can verify the package without installing it.
+python main.py plugin verify ./my-plugin-1.0.0.zip \
+    --keyring ~/.peter/plugin-keys.json
+# ./my-plugin-1.0.0.zip: signature verified (key default) — ...
+
+# 4. Share the zip: drop it in a marketplace directory and install
+#    from there, exactly like any other marketplace package.
+python main.py plugin list --marketplace ~/shared-plugins
+python main.py plugin install-marketplace my-plugin --marketplace ~/shared-plugins
+```
+
+**What the zip contains:** a one-level `<name>/` wrapper directory
+holding `plugin.json` (with the `signature` object added), the
+entry-point file, and every other file in the plugin directory
+(`__pycache__` excluded). The default output name is
+`<name>-<version>.zip` in the current directory when `--output` is
+omitted; an existing file is refused unless `--overwrite` is passed.
+
+**What publish guarantees, and what it does not:**
+
+- The zip is **self-verified before it is handed out**: after
+  zipping, `publish_plugin()` re-verifies the archive under the
+  signing key, and refuses to return a package that does not verify.
+  A package that fails verification after sharing (a byte changed
+  in transit) reports `tampered` on `plugin verify` and can never
+  be installed — the loader refuses it before copying anything.
+- A signature proves **integrity + origin** (the holder of the
+  signing key signed these exact files). It does **not** prove the
+  plugin is safe: a signed plugin goes through the same manifest,
+  version-range and sandbox checks as an unsigned one, and the
+  recipient still has to trust the key holder. `author` in the
+  manifest is free text and is not authenticated by the signature.
+- Publishing does **not** submit the plugin anywhere: there is no
+  hosted store to submit to, no review queue, and no external
+  developer programme yet (item 160 is blocked on real people).
+  The two bundled examples (`peter/plugins/examples/notes/` and
+  `peter/plugins/examples/calculator/`) are the reference packages
+  for this flow — see `tests/test_p8_publish.py`, which publishes
+  both, verifies the zips, installs them from a marketplace
+  directory, and proves a tampered zip is refused.
+
+**Python API** (`peter.plugins.marketplace`):
+
+```python
+from peter.plugins.marketplace import publish_plugin
+
+package = publish_plugin("./my-plugin", "./my-plugin-1.0.0.zip",
+                         key, "default")
+# {"name": ..., "version": ..., "key_id": "default",
+#  "path": "./my-plugin-1.0.0.zip", "files": [...],
+#  "signature_status": "verified"}
+```

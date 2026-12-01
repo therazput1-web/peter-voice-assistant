@@ -373,3 +373,30 @@ reported, never the 30 Nov figures.
   `test_voice_stt.py`. The remaining clone failure is a load flake
   (`test_real_sherpa_engine_transcribes_clean_hindi`, decode 864 ms
   vs 500 ms budget once under load; passes on re-run).
+
+## P8 close-out runs (coordinator, 1 Dec 2026)
+
+### Main repo full suite — GREEN modulo one known flake
+- Command: `/home/hatch/workspace/peter-test-venv/bin/python -m pytest tests/ -q
+  -p no:cacheprovider` in the repo dir (venv Python 3.12).
+- Result: **2,394 passed, 9 skipped, 1 failed** (2,404 collected,
+  261.79 s, 8 warnings — 1 pre-existing onnxruntime CUDA-provider
+  warning + 7× the `get_sentence_embedding_dimension` FutureWarning).
+  +25 tests vs P7 (9 docker + 16 publish = 25, exact). The single
+  failure is the known live-network flake
+  `tests/android/test_android.py::test_speed_and_cricket_live_android`
+  (`speed_test` downloads 1 MB from speed.cloudflare.com + pings
+  8.8.8.8; under full-suite load no "download speed" line was
+  produced). It is NOT a P8 regression — no P8 file is in that path —
+  and it passed standalone twice on immediate re-run (3.94 s, 2.29 s),
+  the same flake worker B documented in P6.
+
+### Targeted runs (coordinator re-runs of the worker's tests)
+- `tests/test_p8_docker.py` + `tests/test_p8_publish.py`: **25 passed**
+  (9 docker + 16 publish). Ruff clean on all changed/new Python files.
+- Benchmark re-run verified from the report JSON itself (coordinator):
+  `evals/benchmarks/reports/benchmark-2026-12-01-121417.json` —
+  164/205 passed, task success 0.80, median 1.8 ms, p95 5,697.1 ms,
+  max 76,642.8 ms; v2 baseline (`benchmark-2026-12-01-065214.json`)
+  is 164/205, 0.80, median 1.6 ms, p95 6,842.0 ms, max 22,390.7 ms
+  — identical on every pass count.

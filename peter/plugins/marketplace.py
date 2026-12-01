@@ -28,6 +28,8 @@ attempted here.
 from __future__ import annotations
 
 import json
+import shutil
+import tempfile
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -36,6 +38,7 @@ from .loader import PluginInstallError, PluginLoader
 from .manifest import ManifestError, load_manifest
 from .signing import (
     STATUS_TAMPERED,
+    sign_plugin,
     verify_plugin,
     verify_plugin_zip,
 )
@@ -182,3 +185,91 @@ def install_from_marketplace(name: str, marketplace_dir: str | Path,
     if trusted_keys is not None and loader.trusted_keys is None:
         loader.trusted_keys = trusted_keys
     return loader.install(match["source"], overwrite=overwrite)
+
+
+def default_package_name(manifest) -> str:
+    """Distributable file name for a plugin: ``<name>-<version>.zip``."""
+    return f"{manifest.name}-{manifest.version}.zip"
+
+
+def publish_plugin(source_dir: str | Path, output_path: str | Path | None,
+                   key: bytes, key_id: str, *, overwrite: bool = False) -> dict[str, Any]:
+    """Package + sign a plugin directory into a distributable ``.zip``.
+
+    The plugin is copied to a temp directory (the author's source is
+    never modified), signed there with :func:`peter.plugins.signing.sign_plugin`
+    (the signature lands in the *copy's* ``plugin.json``), zipped with
+    a one-level ``<name>/`` wrapper directory, and then verified with
+    :func:`peter.plugins.signing.verify_plugin_zip` under the same key
+    before anything is returned. A package that does not verify is
+    never handed out: the output file is removed and
+    :class:`PluginInstallError` is raised.
+
+    The zip is what a local marketplace directory holds (see
+    :func:`list_available` / :func:`install_from_marketplace`): install
+    re-validates the signature, so a tampered zip is refused there too.
+
+    Returns ``{"name", "version", "key_id", "path", "files",
+    "signature_status": "verified"}``. Raises :class:`PluginInstallError`
+    when the source is not a plugin, the output already exists
+    (unless ``overwrite=True``), or verification fails; signing errors
+    (bad key/id) surface as :class:`peter.plugins.signing.SigningError`.
+
+    A signature proves integrity + origin (holder of the key) only —
+    it does not prove the plugin is safe, and the signed package goes
+    through the same manifest, version and sandbox checks as any
+    other install.
+    """
+    from .signing import SigningError  # local import: signing stays optional
+
+    source_dir = Path(source_dir)
+    try:
+        manifest = load_manifest(source_dir)
+    except ManifestError as exc:
+        raise PluginInstallError(f"{source_dir}: cannot publish — {exc}") from exc
+    if output_path is None:
+        output_path = Path.cwd() / default_package_name(manifest)
+    else:
+        output_path = Path(output_path)
+    if output_path.exists() and not overwrite:
+        raise PluginInstallError(
+            f"{output_path} already exists — pass overwrite=True to replace it"
+        )
+    if output_path.suffix.lower() != ".zip":
+        raise PluginInstallError(f"publish output must be a .zip file: {output_path}")
+    staging = Path(tempfile.mkdtemp(prefix="peter-plugin-publish-"))
+    try:
+        staged = staging / manifest.name
+        shutil.copytree(
+            source_dir, staged,
+            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+        )
+        try:
+            signature = sign_plugin(staged, key, key_id)
+        except SigningError:
+            raise
+        files = [entry["path"] for entry in signature["files"]]
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(output_path, "w", zipfile.ZIP_DEFLATED) as archive:
+            for file_path in sorted(staged.rglob("*")):
+                if not file_path.is_file():
+                    continue
+                rel = file_path.relative_to(staged).as_posix()
+                archive.write(file_path, f"{manifest.name}/{rel}")
+        verification = verify_plugin_zip(output_path, {key_id: key})
+        if verification.status != "verified":
+            output_path.unlink(missing_ok=True)
+            raise PluginInstallError(
+                f"published package {output_path} failed self-verification "
+                f"({verification.status}: {verification.message}) — not handed out"
+            )
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+    return {
+        "name": manifest.name,
+        "version": manifest.version,
+        "key_id": key_id,
+        "path": str(output_path),
+        "files": files,
+        "signature_status": "verified",
+    }

@@ -17,6 +17,29 @@ setup required.
 > **is** reachable from the host. State-changing endpoints stay
 > token-gated; only publish the port on networks you trust.
 
+## Verify the build yourself (never run here)
+
+No Docker binary exists in the VM where this was written, so the
+steps below have **never** been run against these files. Static
+checks only are covered by `tests/test_p8_docker.py` (pinned base
+image, non-root user, healthcheck port == `DASHBOARD_PORT`, COPY
+sources exist, compose file parses). Before publishing or announcing
+the image, run this on a machine with Docker:
+
+```bash
+docker build -t peter-voice-assistant .
+docker compose up -d
+docker ps            # expect: peter, healthy (healthcheck probes GET / on 8765)
+curl http://127.0.0.1:8765/   # expect: the dashboard status page
+docker compose logs -f peter  # first run prints the dashboard token
+docker compose down
+```
+
+If any step fails, the failure — not a workaround — is the result to
+report. In particular: a `pip install` failure means a dependency
+needs a system library the slim image lacks; do not silently pin
+around it without recording the change.
+
 ## Quick start
 
 ```bash
@@ -69,15 +92,20 @@ Stop with `docker compose down`. Your data survives in the
 
 ## Honest limitations
 
-- **Dashboard not yet reachable from the host.** The dashboard
-  currently binds `127.0.0.1` only (`peter/dashboard.py`), so the
-  `8765:8765` port mapping in `docker-compose.yml` does **not** make
-  it reachable from the host yet — it documents the port the Phase 8
-  dashboard bind-host option will publish. The healthcheck proves the
-  dashboard is up *inside* the container. Until that wiring lands,
-  use the dashboard from inside the container
-  (`docker exec peter curl http://127.0.0.1:8765/`) or run Peter
-  outside Docker for dashboard access.
+- **Dashboard reachable from the host (Phase 7 fix, verified in code).**
+  The dashboard now takes a bind-host option (`--dashboard-host`,
+  default `127.0.0.1`; `peter/dashboard.py::start_dashboard(host=...)`,
+  wired in `main.py`), and the Dockerfile CMD passes
+  `--dashboard-host 0.0.0.0`, so the `8765:8765` port mapping in
+  `docker-compose.yml` **does** make the dashboard reachable from the
+  host. (An earlier version of this doc said the dashboard bound
+  `127.0.0.1` only — that was true before the Phase 7 fix and is now
+  stale; the fix is covered by `tests/test_p8_docker.py`, which checks
+  the healthcheck port against `peter.dashboard.DASHBOARD_PORT`.)
+  State-changing endpoints stay token-gated; only publish the port
+  on networks you trust. Reachability has still **not** been proven
+  by a real `docker compose up` here (no Docker in this VM — see the
+  note at the top), only by reading the code paths above.
 - **No voice in the container.** There is no microphone, speaker or
   GUI in the image, so wake-word listening, speech recognition and
   spoken replies are unavailable. Text mode + dashboard only.

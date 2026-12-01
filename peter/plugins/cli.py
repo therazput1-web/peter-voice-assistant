@@ -13,6 +13,8 @@
     plugin gen-key --keyring FILE [--key-id ID]   # signing key (P7, item 149)
     plugin sign <dir> --keyring FILE [--key-id ID]
     plugin verify <dir-or-zip> [--keyring FILE]
+    plugin publish <dir> --keyring FILE [--key-id ID] [--output FILE]
+        # package + sign into a distributable .zip (P8, item 172)
 
 Install/remove/enable/disable are explicit user commands — nothing
 here runs on its own, and install re-validates the plugin before
@@ -45,7 +47,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("action", choices=[
         "list", "enable", "disable", "install", "install-marketplace",
         "remove", "check-updates", "test", "scaffold",
-        "gen-key", "sign", "verify",
+        "gen-key", "sign", "verify", "publish",
     ])
     parser.add_argument("target", nargs="?", default=None,
                         help="Plugin name, path, or directory, depending on the action.")
@@ -60,8 +62,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--name", default=None,
                         help="Plugin name for a scaffolded plugin (scaffold).")
     parser.add_argument("--keyring", default=None,
-                        help="Signing keyring file (gen-key / sign / verify). "
+                        help="Signing keyring file (gen-key / sign / verify / publish). "
                              "Default: ~/.peter/plugin-keys.json.")
+    parser.add_argument("--output", default=None,
+                        help="Output .zip for publish (default: <name>-<version>.zip "
+                             "in the current directory).")
     parser.add_argument("--key-id", default="default",
                         help="Signing key id in the keyring (gen-key / sign). "
                              "Default: 'default'.")
@@ -259,6 +264,41 @@ def main(argv: list[str] | None = None) -> int:
               + (f" (key {result.key_id})" if result.key_id else "")
               + f" — {result.message}")
         return 0 if result.status in ("verified", "unsigned") else 1
+    if args.action == "publish":
+        from .marketplace import publish_plugin
+        from .signing import (
+            DEFAULT_KEYRING_PATH,
+            SigningError,
+            load_keyring,
+        )
+
+        if not args.target:
+            print("Usage: plugin publish <plugin-directory> --keyring FILE "
+                  "[--key-id ID] [--output FILE]")
+            return 2
+        keyring = Path(args.keyring) if args.keyring else DEFAULT_KEYRING_PATH
+        try:
+            keys = load_keyring(keyring)
+            key = keys[args.key_id]
+        except SigningError as exc:
+            print(f"publish failed: {exc}")
+            return 1
+        except KeyError:
+            print(f"publish failed: key {args.key_id!r} is not in keyring {keyring}")
+            return 1
+        try:
+            package = publish_plugin(args.target, args.output, key, args.key_id,
+                                     overwrite=args.overwrite)
+        except PluginInstallError as exc:
+            print(f"publish failed: {exc}")
+            return 1
+        except SigningError as exc:
+            print(f"publish failed: {exc}")
+            return 1
+        print(f"Published {package['name']} v{package['version']} to "
+              f"{package['path']} (signed with key {package['key_id']!r}, "
+              f"self-verified; {len(package['files'])} file(s)).")
+        return 0
     if args.action == "scaffold":
         if not args.target:
             print("Usage: plugin scaffold <directory> [--name NAME]")

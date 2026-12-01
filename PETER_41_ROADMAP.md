@@ -8,6 +8,7 @@ Version 4.1.0 (audit baseline: 1 Dec 2026). Progress: P0 complete (remote head
 and pushed (remote head `8a81f496`; 2,150 tests passing, 9 skipped, 0 failed),
 P5 complete and pushed (remote head `48a5b178`; 2,308 tests passing, 9 skipped,
 0 failed), P6 complete and pushed (remote head `df5964ff`; 2,339 tests passing, 9 skipped,
+0 failed), P7 complete and pushed (remote head `775b4108`; 2,370 tests passing, 9 skipped,
 0 failed). CI live on main (`6b079fa`, browser route); first CI run failed on
 lint — P6 fixed the lint errors locally (ruff clean) plus a missing pytest-cov
 break; the updated `ci.yml` + `requirements-dev.txt` still need the browser-route
@@ -206,7 +207,9 @@ Build now:
 Blocked: demo videos (153), website publishing (154), labels (158), GitHub Projects
 (159), external contributors (160) — user/GitHub actions.
 
-## P8 — Advanced Expansion (11 items: 1 verified, 3 partial, 7 blocked)
+## P8 — Advanced Expansion (11 items: 1 verified, 3 partial, 0 missing, 7 blocked — P8 BUILD COMPLETE 1 Dec 2026)
+
+**Status (1 Dec 2026):** P8 build complete. Docker statically verified (9 tests) with the stale dashboard note fixed and honest "build never ran" docs; plugin ecosystem expanded (2 more real example plugins + local `plugin publish` flow, 16 tests); Peter-only benchmark re-run and published (164/205, 0.80, reproduces the v2 baseline exactly). Items 162–163 (fair comparison), 165–167 (smart home/wearable/car) and 168–169 (Nmap/defensive — need the user's per-use go-ahead) stay BLOCKED. See `docs/v41-tracker.md` P8 close-out and `PETER_41_TEST_REPORT.md`.
 
 Build now:
 - Docker (item 171): fix the stale "Dashboard not yet reachable" note; document
