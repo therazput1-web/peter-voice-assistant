@@ -77,7 +77,8 @@ def test_supervisor_restarts_then_gives_up(tmp_path):
 
     log = str(tmp_path / "c.jsonl")
     result = run_supervised(["peter"], max_restarts=2, run=fake_run,
-                            sleep=sleeps.append, crash_log=log)
+                            sleep=sleeps.append, crash_log=log,
+                            crash_reporting_opt_in=True)
     assert result["exit_code"] == 1
     assert result["restarts"] == 2
     assert result["gave_up"] is True
@@ -107,7 +108,8 @@ def test_supervisor_does_not_restart_unstartable_command(tmp_path):
 
     log = str(tmp_path / "c.jsonl")
     result = run_supervised(["/nonexistent/peter"], run=fake_run,
-                            sleep=lambda s: None, crash_log=log)
+                            sleep=lambda s: None, crash_log=log,
+                            crash_reporting_opt_in=True)
     assert result["exit_code"] == -1
     assert result["restarts"] == 0
     assert result["gave_up"] is True

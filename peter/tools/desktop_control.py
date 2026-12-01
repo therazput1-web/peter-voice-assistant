@@ -137,7 +137,7 @@ TOOL = register(
                   "press key", "click at", "move mouse"),
         examples=("focus window notes", "launch firefox",
                   "list processes"),
-        permissions=("read", "write"),
+        permissions=("read", "write", "execute"),
         handler=_desktop_control_handler,
     )
 )

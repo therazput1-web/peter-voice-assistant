@@ -79,7 +79,7 @@ TOOL = register(
                   "system monitor", "clipboard", "open in vscode", "vs code"),
         examples=("create html page shopping list", "make a pdf notes",
                   "system monitor"),
-        permissions=("read", "write"),
+        permissions=("read", "write", "execute"),
         handler=_coding_handler,
     )
 )

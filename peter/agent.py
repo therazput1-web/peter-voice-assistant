@@ -23,6 +23,18 @@ Plan → act → observe → verify, over the SAME declarative tool layer
   against state when a verifier is registered for them (2C.17).
   A failed step is retried once, then the loop asks for
   clarification instead of looping forever.
+- **PIN challenge (Phase 4.1, P2 item 43).** A ``sensitive`` tool
+  additionally needs an active PIN session: the loop takes an
+  optional :class:`peter.pin.PinSession` (Argon2id, 5-minute
+  unlock, as built in ``peter/pin.py``) and refuses to execute a
+  sensitive step while it is locked — the run stops with status
+  ``awaiting_pin`` and the step never runs. The gate is active
+  only when a session is supplied: when no PIN is configured the
+  loop passes ``None`` and the nonce confirmation remains the
+  gate, exactly as before (a check that is not set up does not
+  block, mirroring the voiceprint gate in ``peter/skills.py``).
+  The gate is checked at execution time, *after* confirmation —
+  a nonce says the user heard the proposal, it is not a PIN.
 - **Budget + cancellation (G4/G5).** At most ``MAX_STEPS`` steps;
   :meth:`cancel` stops the run before the next step, and a cancelled
   run reports the steps it already finished.
@@ -88,7 +100,7 @@ class AgentRun:
 
     query: str
     status: str  # "done" | "needs_clarification" | "awaiting_confirmation"
-    # | "budget_exceeded" | "cancelled" | "failed" | "no_tool"
+    # | "awaiting_pin" | "budget_exceeded" | "cancelled" | "failed" | "no_tool"
     steps: list[AgentStep] = field(default_factory=list)
     clarification: str = ""
     proposal: dict | None = None
@@ -148,7 +160,8 @@ class AgentLoop:
                  step_timeout_s: float = DEFAULT_STEP_TIMEOUT_S,
                  tracer=None, confirm_manager=None,
                  verifiers: dict | None = None,
-                 auto_confirm: bool = False):
+                 auto_confirm: bool = False,
+                 pin_session=None):
         from .tools import all_tools as _all_tools
 
         self.ctx = ctx
@@ -159,6 +172,13 @@ class AgentLoop:
         self.step_timeout_s = step_timeout_s
         self.tracer = tracer
         self.confirm_manager = confirm_manager
+        # P2 item 43: the Argon2id PIN session (``peter.pin``), or
+        # None when no PIN is configured — the gate is then inactive
+        # and the nonce confirmation remains the only gate. A
+        # supplied session must be unlocked for a ``sensitive`` tool
+        # to execute; a locked or expired session stops the run with
+        # ``awaiting_pin`` instead of running the step.
+        self.pin_session = pin_session
         if verifiers is None:
             # Phase 3 (3B.12): computer tools verify against real
             # state by default (file exists, window open, ...). A
@@ -319,6 +339,34 @@ class AgentLoop:
                     detail="needs user confirmation",
                 ))
                 break
+            # P2 item 43: a sensitive tool needs an active PIN
+            # session at execution time — after confirmation, not
+            # instead of it. A nonce says the user heard the
+            # proposal; it is not a PIN, and ``auto_confirm`` does
+            # not bypass this gate. The step never runs while the
+            # session is locked or expired; the caller asks the user
+            # for the PIN and re-runs from a fresh proposal.
+            if ("sensitive" in tool.permissions
+                    and self.pin_session is not None
+                    and not self.pin_session.is_unlocked()):
+                run.status = "awaiting_pin"
+                run.clarification = (
+                    "This needs your PIN first. Unlock with your "
+                    "PIN, then try again."
+                )
+                run.proposal = {
+                    "tool": tool.name,
+                    "query": query,
+                    "note": (
+                        f"Run {tool.name}? ({tool.description})"
+                    ),
+                }
+                run.steps.append(AgentStep(
+                    tool=tool.name, confidence=confidence,
+                    status="proposed",
+                    detail="needs PIN unlock",
+                ))
+                break
             step = self._run_step(tool, query)
             step.confidence = confidence
             # Verify, retry once on failure (2C.17), then clarify.
@@ -387,7 +435,9 @@ class AgentLoop:
 
         The caller (Assistant) asks the user first; this method only
         runs after an explicit yes. The proposal step is re-run with
-        confirmation satisfied.
+        confirmation satisfied. A ``sensitive`` tool may still stop
+        at ``awaiting_pin`` here when the PIN session is locked or
+        expired (P2 item 43) — confirmation is not a PIN.
         """
         if run.status != "awaiting_confirmation" or not run.proposal:
             return run

@@ -20,10 +20,39 @@ notice) is deliberately NOT done here — another Phase 8 stream owns
     python -m peter.update
 
 Exit codes: 0 = up to date, 1 = update available, 2 = could not check.
+
+Signed-release verification (PETER 4.1 P2 item 56): this module
+is check-only and NEVER downloads an artifact, so it cannot verify
+a release itself. What it does:
+
+* :func:`find_verification_assets` — scans a release's asset list
+  for checksum/signature files (``SHA256SUMS``, ``*.sha256``,
+  ``*.sig``, ``*.asc``) and reports what the release publishes.
+* :func:`verify_release_file` — the verification path for a file
+  the user already downloaded: a published SHA-256 checksum that
+  matches means ``"verified"``; a mismatch means ``"tampered"``.
+  A ``.sig``/``.asc`` file with no trusted signing key configured
+  is ``"unverifiable"`` — present but uncheckable — and a release
+  with no checksum or signature at all is ``"unsigned"``.
+* ``check_for_update`` reports the release's verification posture
+  in ``UpdateCheckResult.verification``: ``"not_checked"`` when
+  checksums exist but were not verified by this check-only step,
+  ``"unsigned"`` when the release publishes nothing to verify
+  against. It NEVER reports ``"verified"`` — that claim belongs
+  only to :func:`verify_release_file` after it has hashed the
+  actual downloaded bytes.
+
+There is NO signing infrastructure yet: no signing key, no
+certificate, no trusted public key is configured anywhere in
+Peter, and none is invented here. Until a real signing key and
+its trust root exist, every release is honestly reported as
+unsigned / unverifiable — never as verified.
 """
 
 from __future__ import annotations
 
+import hashlib
+import os
 import re
 import sys
 from dataclasses import dataclass
@@ -65,13 +94,135 @@ def parse_version(tag: str) -> tuple[int, int, int] | None:
 @dataclass(frozen=True)
 class UpdateCheckResult:
     """Outcome of one update check. ``latest_version`` is ``None`` when
-    the check could not determine the latest release."""
+    the check could not determine the latest release.
+
+    ``verification`` describes the latest release's verification
+    posture — NOT a verdict on any downloaded file (this module
+    never downloads one):
+
+    * ``"not_checked"`` — the release publishes checksums, but this
+      check-only step did not verify them; run
+      :func:`verify_release_file` on the downloaded artifact first.
+    * ``"unsigned"`` — the release publishes no checksum or
+      signature at all, so verification is unavailable.
+    * ``"unverifiable"`` — a signature file exists, but no trusted
+      signing key is configured, so it cannot be checked.
+    * ``"unknown"`` — the check failed before any release was seen.
+    * ``"verified"`` is NEVER set here; only
+      :func:`verify_release_file` may claim that, after hashing the
+      actual bytes.
+    """
 
     status: str  # "update_available" | "up_to_date" | "offline" | "error"
     current_version: str
     latest_version: str | None
     release_url: str | None
     message: str
+    verification: str = "unknown"
+    verification_message: str = ""
+
+
+@dataclass(frozen=True)
+class VerificationResult:
+    """Outcome of verifying one already-downloaded release file.
+
+    ``status`` is ``"verified"`` (checksum matched),
+    ``"tampered"`` (checksum mismatch — do NOT install),
+    ``"unsigned"`` (no checksum or signature was supplied, so
+    verification is unavailable), or ``"unverifiable"`` (a
+    signature file was supplied, but no trusted signing key is
+    configured, so it cannot be checked). ``checksum`` is the
+    SHA-256 actually computed, when one was computed.
+    """
+
+    status: str  # "verified" | "tampered" | "unsigned" | "unverifiable"
+    message: str
+    checksum: str | None = None
+
+
+def find_verification_assets(assets) -> dict:
+    """What verification material a release publishes (item 56).
+
+    ``assets`` is the ``"assets"`` list from a GitHub Releases
+    payload (each item a dict with a ``"name"``). Returns
+    ``{"sha256sums": <name or None>, "checksums": [...],
+    "signatures": [...]}``. Anything else is ignored. A release
+    with empty lists publishes nothing to verify against.
+    """
+    found = {"sha256sums": None, "checksums": [], "signatures": []}
+    if not isinstance(assets, list):
+        return found
+    for asset in assets:
+        if not isinstance(asset, dict):
+            continue
+        name = asset.get("name")
+        if not isinstance(name, str):
+            continue
+        lower = name.lower()
+        if lower in ("sha256sums", "sha256sums.txt"):
+            found["sha256sums"] = name
+        elif lower.endswith(".sha256"):
+            found["checksums"].append(name)
+        elif lower.endswith((".sig", ".asc")):
+            found["signatures"].append(name)
+    return found
+
+
+def verify_release_file(path: str, *, expected_sha256: str | None = None,
+                       signature_path: str | None = None
+                       ) -> VerificationResult:
+    """Verify one already-downloaded release file (item 56).
+
+    * With ``expected_sha256`` (the checksum published with the
+      release): the file is hashed and compared in constant time.
+      A match is ``"verified"``; a mismatch is ``"tampered"``.
+    * With only ``signature_path`` (a ``.sig``/``.asc`` file): the
+      signature EXISTS but there is no trusted signing key
+      configured anywhere in Peter, so it cannot be checked —
+      ``"unverifiable"``, never ``"verified"``.
+    * With neither: ``"unsigned"`` — verification unavailable.
+
+    Raises FileNotFoundError when the file (or the signature file)
+    does not exist, and ValueError on a malformed checksum.
+    Never invents a key, a certificate, or a trust root.
+    """
+    if expected_sha256 is not None:
+        expected = expected_sha256.strip().lower()
+        if not re.fullmatch(r"[0-9a-f]{64}", expected):
+            raise ValueError(
+                f"expected checksum {expected_sha256!r} is not a "
+                "SHA-256 hex digest")
+        digest = hashlib.sha256()
+        with open(path, "rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+        actual = digest.hexdigest()
+        if actual == expected:
+            return VerificationResult(
+                status="verified",
+                message="SHA-256 checksum matches the published value.",
+                checksum=actual)
+        return VerificationResult(
+            status="tampered",
+            message="SHA-256 checksum DOES NOT match the published "
+                    "value — the file may be corrupted or tampered "
+                    "with. Do not install it.",
+            checksum=actual)
+    if signature_path is not None:
+        if not os.path.exists(signature_path):
+            raise FileNotFoundError(
+                f"signature file not found: {signature_path}")
+        return VerificationResult(
+            status="unverifiable",
+            message="A signature file is present, but no trusted "
+                    "signing key is configured in Peter, so the "
+                    "signature cannot be checked. The release is "
+                    "NOT verified.")
+    return VerificationResult(
+        status="unsigned",
+        message="No checksum or signature was supplied with this "
+                "release, so verification is unavailable — the "
+                "release is unsigned as far as this check can tell.")
 
 
 def check_for_update(
@@ -175,6 +326,31 @@ def check_for_update(
     latest = tag.lstrip("v")
     url = payload.get("html_url") if isinstance(payload.get("html_url"), str) else None
 
+    # Item 56: report what the release publishes to verify against.
+    # This check never downloads anything, so a published checksum
+    # is "not_checked", never "verified" — and a release with no
+    # checksum/signature material at all is honestly "unsigned".
+    verification_assets = find_verification_assets(payload.get("assets"))
+    if verification_assets["sha256sums"] or verification_assets["checksums"]:
+        verification = "not_checked"
+        verification_message = (
+            "This release publishes SHA-256 checksums, but this check "
+            "never downloads anything, so they were NOT verified here. "
+            "Verify the downloaded file with verify_release_file "
+            "before installing.")
+    elif verification_assets["signatures"]:
+        verification = "unverifiable"
+        verification_message = (
+            "This release publishes a signature file, but no trusted "
+            "signing key is configured in Peter, so the signature "
+            "cannot be checked. The release is NOT verified.")
+    else:
+        verification = "unsigned"
+        verification_message = (
+            "This release publishes no checksum or signature, so "
+            "verification is unavailable — the update is unsigned as "
+            "far as this check can tell.")
+
     if latest_parsed > current_parsed:
         return UpdateCheckResult(
             status="update_available",
@@ -182,6 +358,8 @@ def check_for_update(
             latest_version=latest,
             release_url=url,
             message=f"Peter {latest} is available (installed: {current}).",
+            verification=verification,
+            verification_message=verification_message,
         )
     return UpdateCheckResult(
         status="up_to_date",
@@ -189,6 +367,8 @@ def check_for_update(
         latest_version=latest,
         release_url=url,
         message=f"Peter is up to date ({current}).",
+        verification=verification,
+        verification_message=verification_message,
     )
 
 
@@ -200,6 +380,8 @@ def main(argv: list[str] | None = None) -> int:
     """
     result = check_for_update()
     print(result.message)
+    if result.verification_message:
+        print(result.verification_message)
     if result.status == "update_available" and result.release_url:
         print(f"See: {result.release_url}")
         print("This check never downloads or installs anything — "

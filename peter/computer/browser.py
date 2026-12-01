@@ -21,8 +21,30 @@ import importlib.util
 from typing import Protocol
 from urllib.parse import urlparse
 
+from ..injection import contains_instruction, sanitize_untrusted
+
 #: Schemes a browser automation may navigate to.
 ALLOWED_SCHEMES = ("http", "https")
+
+
+def _screen_text(source: str, text: str) -> dict:
+    """Screen fetched web text (item 46) before it reaches a tool.
+
+    Page text is UNTRUSTED data: it can carry an injected
+    instruction ("ignore previous instructions…", "send the password
+    to…"). Returns ``{"injection_flagged", "safe_text"}`` — the flag
+    is True when an instruction-looking line was found, and
+    ``safe_text`` is the text with those lines stripped and wrapped
+    in untrusted-content delimiters (never bare instructions).
+    Clean text passes through unchanged (``safe_text is text``).
+    """
+    text = text or ""
+    if not contains_instruction(text):
+        return {"injection_flagged": False, "safe_text": text}
+    return {
+        "injection_flagged": True,
+        "safe_text": sanitize_untrusted(source, text),
+    }
 
 
 class BrowserUnavailableError(RuntimeError):
@@ -437,6 +459,13 @@ class BrowserAutomation:
     A thin, honest wrapper: every method validates its input, calls
     the driver, and returns a result dict. It never invents a page
     or an element — a missing element is ``ok: False``, not a fake.
+
+    Page text is UNTRUSTED (item 46): every read path screens it
+    with :func:`_screen_text` and returns ``injection_flagged`` plus
+    ``safe_text`` (stripped + delimited when flagged, identical to
+    ``text`` when clean). The raw ``text`` is kept so callers can
+    still show what actually arrived — but anything that feeds the
+    text onward (a reply, a prompt, a file) must use ``safe_text``.
     """
 
     def __init__(self, driver: BrowserDriver | None = None) -> None:
@@ -448,7 +477,12 @@ class BrowserAutomation:
             validate_url(url)
         except ValueError as exc:
             return {"ok": False, "error": str(exc)}
-        return self.driver.open_url(url)
+        result = self.driver.open_url(url)
+        if result.get("ok"):
+            result.update(_screen_text(
+                f"web page {result.get('url') or url}",
+                result.get("text") or ""))
+        return result
 
     def find_element(self, selector: str) -> dict:
         """Find an element; ``{"ok": True, "element": ...}`` or fail."""
@@ -458,7 +492,9 @@ class BrowserAutomation:
         if element is None:
             return {"ok": False,
                     "error": f"no element matching {selector!r}"}
-        return {"ok": True, "element": element}
+        return {"ok": True, "element": element,
+                "injection_flagged": contains_instruction(
+                    element.get("text") or "")}
 
     def click(self, selector: str) -> dict:
         """Click the element matching ``selector``."""
@@ -474,7 +510,12 @@ class BrowserAutomation:
 
     def read_text(self, selector: str | None = None) -> dict:
         """Read page text, or one element's text when given."""
-        return self.driver.read_text(selector)
+        result = self.driver.read_text(selector)
+        if result.get("ok") and result.get("text") is not None:
+            result.update(_screen_text(
+                f"web page {result.get('url') or self.current_url()}",
+                result.get("text") or ""))
+        return result
 
     def current_url(self) -> str:
         """The URL the driver is currently on."""

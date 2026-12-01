@@ -73,8 +73,14 @@ def apply_pending_expense(
     here). The note is the merchant name, falling back to the
     suggested category. The entry date comes from the parsed SMS date
     when it is a valid ``YYYY-MM-DD`` date, otherwise today.
+
+    A parsed expense flagged ``injection_flagged`` (item 46) is
+    NEVER applied: an SMS carrying an injected instruction stays
+    pending for the user's own review, even with the autopilot on.
     """
     if not isinstance(pending, dict) or pending.get("pending") is not True:
+        return None
+    if pending.get("injection_flagged"):
         return None
     if pending.get("type") != "debit":
         return None
@@ -117,11 +123,15 @@ def process_incoming_sms(
        store at once; a parsed credit is skipped, never written.
     3. When opted out (the default), the parsed debit stays pending
        for the user's review — v3.7.0 behaviour exactly.
+    4. A parsed debit flagged ``injection_flagged`` (item 46) is
+       quarantined: it stays pending for the user's review even
+       when the autopilot is on, and is never auto-applied.
 
     Returns ``{"status", "pending", "entry"}`` where status is one
     of ``"not-a-bank-sms"``, ``"pending"``, ``"applied"``,
-    ``"credit-skipped"`` or ``"failed"``. The SMS body is never
-    logged or stored — only the parsed dict is returned.
+    ``"credit-skipped"``, ``"injection-flagged"`` or ``"failed"``.
+    The SMS body is never logged or stored — only the parsed dict
+    is returned.
     """
     parsed = sms_expenses.parse_sms(sender, body, date)
     if parsed is None:
@@ -129,6 +139,8 @@ def process_incoming_sms(
     status, entry = autopilot_apply(expenses_path, autopilot_path, parsed, when)
     if status == "disabled":
         return {"status": "pending", "pending": parsed, "entry": None}
+    if status == "injection-flagged":
+        return {"status": "injection-flagged", "pending": parsed, "entry": None}
     return {"status": status, "pending": parsed, "entry": entry}
 
 
@@ -144,6 +156,9 @@ def autopilot_apply(
     - ``"rejected"`` — not a parsed pending expense (e.g. an OTP or a
       personal message, which ``parse_sms`` already returned None for).
     - ``"credit-skipped"`` — a parsed credit; never written to expenses.
+    - ``"injection-flagged"`` — the parsed expense carries an
+      injected instruction (item 46); quarantined for the user's
+      review, never auto-applied, even when opted in.
     - ``"applied"`` — the debit was written to ``expenses.json``.
     - ``"failed"`` — the write itself failed.
     """
@@ -151,6 +166,8 @@ def autopilot_apply(
         return "disabled", None
     if not isinstance(pending, dict) or pending.get("pending") is not True:
         return "rejected", None
+    if pending.get("injection_flagged"):
+        return "injection-flagged", None
     if pending.get("type") == "credit":
         return "credit-skipped", None
     entry = apply_pending_expense(expenses_path, pending, when)

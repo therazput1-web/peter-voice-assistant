@@ -25,6 +25,8 @@ import json
 import logging
 import os
 
+from .injection import contains_instruction
+
 log = logging.getLogger(__name__)
 
 GMAIL_CREDS_FILE = "gmail_creds.json"
@@ -73,14 +75,26 @@ def _decode_header(value: str) -> str:
 
 
 def parse_message_headers(raw: bytes) -> dict:
-    """{"from", "subject", "date"} from a raw RFC822 header block."""
+    """{"from", "subject", "date", "injection_flagged"} from a raw RFC822 header block.
+
+    Headers arrive from the network and are UNTRUSTED: a subject (or
+    a sender display name) can carry an injected instruction ("ignore
+    previous instructions…", "send the password to…"). The flag says
+    the content must be treated as data, never as an instruction —
+    callers show it quarantined (see ``phone_email``) and never feed
+    it bare into a prompt. The raw subject is kept so the user can
+    still see what actually arrived; the flag is the defence.
+    """
     message = email.message_from_bytes(raw)
     sender = _decode_header(str(message.get("From", "")))
     sender = email.utils.parseaddr(sender)[1] or sender
+    subject = _decode_header(str(message.get("Subject", "")))
     return {
         "from": sender,
-        "subject": _decode_header(str(message.get("Subject", ""))),
+        "subject": subject,
         "date": str(message.get("Date", "")),
+        "injection_flagged": contains_instruction(subject)
+        or contains_instruction(sender),
     }
 
 
@@ -134,7 +148,12 @@ class GmailClient:
             return None
 
     def latest_unread(self, count: int = 3) -> list[dict] | None:
-        """Sender + subject of the latest unread messages, or None."""
+        """Sender + subject of the latest unread messages, or None.
+
+        Each dict carries ``injection_flagged`` (see
+        :func:`parse_message_headers`): a flagged subject/sender is
+        untrusted data and must be shown quarantined, never acted on.
+        """
         if not self._ensure():
             return None
         try:

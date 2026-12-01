@@ -17,6 +17,25 @@ Two small, honest pieces of production reliability:
   crash — it is logged once and NOT restarted, because restarting
   it would fail the same way forever. ``main.py run-supervised``
   is the CLI front end.
+
+Crash-reporting consent (PETER 4.1 P2 item 55): crash logs are
+collected ONLY when the user has explicitly opted in —
+:func:`is_crash_reporting_enabled` (default OFF: no consent file
+means no collection) and :func:`set_crash_reporting_opt_in`
+(recorded in ``~/.peter/crash_reporting_consent.json``, mode
+0600). ``run_supervised`` consults that flag unless the caller
+passes ``crash_reporting_opt_in`` explicitly. Two honest limits:
+
+* the flag gates LOCAL collection only. There is NO reporting
+  endpoint and nothing is ever sent anywhere — "sent" does not
+  exist yet. Any future endpoint must ask for consent again
+  before a single byte leaves the machine.
+* :func:`record_crash` itself is the low-level writer and stays
+  ungated: it writes exactly what its caller asked it to write.
+  The consent check belongs to the caller — use
+  :func:`record_crash_if_consented` or ``run_supervised`` —
+  because test harnesses (``scripts/soak.py``) record their own
+  crash samples deliberately and must not be silently gated.
 """
 
 from __future__ import annotations
@@ -33,6 +52,63 @@ DEFAULT_MAX_RESTARTS = 3
 
 #: Where the crash log lives by default (local-only, never in the repo).
 DEFAULT_CRASH_LOG = os.path.expanduser("~/.peter/crashes.jsonl")
+
+#: Where the crash-reporting opt-in lives (local-only, mode 0600).
+#: A missing file, a corrupt file, or ``{"enabled": false}`` all
+#: mean the same thing: NOT opted in. Opt-in is explicit only.
+DEFAULT_CRASH_CONSENT_FILE = os.path.expanduser(
+    "~/.peter/crash_reporting_consent.json")
+
+
+def is_crash_reporting_enabled(consent_path: str | None = None) -> bool:
+    """True only when the user has explicitly opted in (item 55).
+
+    Default OFF: a missing consent file is NOT consent, and neither
+    is a corrupt one. The flag is read fresh on every call, so the
+    user can revoke it at any time by deleting the file or opting
+    out — the next crash is then not collected.
+    """
+    path = consent_path or DEFAULT_CRASH_CONSENT_FILE
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError):
+        return False
+    return isinstance(data, dict) and data.get("enabled") is True
+
+
+def set_crash_reporting_opt_in(enabled: bool,
+                               consent_path: str | None = None) -> bool:
+    """Record the user's crash-reporting choice. False on failure.
+
+    The file is written mode 0600 (owner read/write only). Passing
+    ``False`` opts out again — collection stops from the next crash.
+    """
+    path = consent_path or DEFAULT_CRASH_CONSENT_FILE
+    try:
+        parent = os.path.dirname(path)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump({"enabled": bool(enabled)}, handle)
+        os.chmod(path, 0o600)
+        return True
+    except OSError:
+        return False
+
+
+def crash_reporting_status(consent_path: str | None = None) -> dict:
+    """One honest row describing crash reporting as it stands today."""
+    path = consent_path or DEFAULT_CRASH_CONSENT_FILE
+    return {
+        "opted_in": is_crash_reporting_enabled(path),
+        "consent_file": path,
+        # No endpoint exists: "reporting" today is a local log file
+        # only. Nothing leaves the machine, and that must be stated
+        # wherever this status is shown.
+        "reporting": "local-only — no reporting endpoint exists, "
+                     "nothing is sent anywhere",
+    }
 
 
 class RateLimitTracker:
@@ -117,6 +193,43 @@ def record_crash(log_path: str, command: list[str], exit_code: int,
     return entry
 
 
+def record_crash_if_consented(log_path: str, command: list[str],
+                              exit_code: int, attempt: int, error: str = "",
+                              *, opted_in: bool | None = None,
+                              consent_path: str | None = None
+                              ) -> tuple[dict, bool]:
+    """Record a crash only when the user opted in (item 55).
+
+    ``opted_in`` overrides the consent file when given; otherwise
+    the flag file is consulted (default OFF). Returns
+    ``(entry, collected)``: ``collected`` is False — and nothing is
+    written — when the user has not opted in. The entry itself is
+    still built and returned, so the caller can report the crash
+    in-memory (e.g. in a supervisor result) without persisting it.
+    """
+    collect = opted_in if opted_in is not None \
+        else is_crash_reporting_enabled(consent_path)
+    entry = {
+        "ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "command": list(command),
+        "exit_code": exit_code,
+        "attempt": attempt,
+        "error": error,
+        "collected": bool(collect),
+    }
+    if not collect:
+        return entry, False
+    try:
+        parent = os.path.dirname(log_path)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        with open(log_path, "a", encoding="utf-8") as handle:
+            handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+    return entry, True
+
+
 def read_crashes(log_path: str, limit: int = 50) -> list[dict]:
     """Crash entries, newest last. A missing log is empty, not an error."""
     if not log_path or not os.path.exists(log_path):
@@ -152,7 +265,9 @@ def run_supervised(command: list[str], *, max_restarts: int = DEFAULT_MAX_RESTAR
                    backoff_max: float = DEFAULT_BACKOFF_MAX_S,
                    crash_log: str | None = None,
                    sleep: callable = time.sleep,
-                   run: callable = subprocess.run) -> dict:
+                   run: callable = subprocess.run,
+                   crash_reporting_opt_in: bool | None = None,
+                   consent_path: str | None = None) -> dict:
     """Run ``command``; restart it on non-zero exit with backoff.
 
     Returns ``{"exit_code", "restarts", "crashes", "gave_up"}``.
@@ -161,8 +276,20 @@ def run_supervised(command: list[str], *, max_restarts: int = DEFAULT_MAX_RESTAR
     A clean exit (0) stops the loop at once with ``gave_up`` False.
     A child that cannot start (OSError from the runner) is logged
     once and NOT restarted.
+
+    Crash-reporting consent (item 55): the crash LOG is written
+    only when the user opted in. ``crash_reporting_opt_in`` forces
+    the choice when given; otherwise the consent flag file is
+    consulted (default OFF — a missing file means no collection).
+    Opting out does NOT change supervision: restarts, exit codes
+    and ``gave_up`` behave identically, and the returned
+    ``"crashes"`` list still reports each crash in memory for this
+    run — only the persistent log file is gated. That is the whole
+    point of the flag: the log file is the collection.
     """
     log_path = crash_log or DEFAULT_CRASH_LOG
+    collect = crash_reporting_opt_in if crash_reporting_opt_in is not None \
+        else is_crash_reporting_enabled(consent_path)
     restarts = 0
     crashes: list[dict] = []
     while True:
@@ -170,8 +297,9 @@ def run_supervised(command: list[str], *, max_restarts: int = DEFAULT_MAX_RESTAR
             result = run(command)
             exit_code = getattr(result, "returncode", 0)
         except OSError as exc:
-            entry = record_crash(log_path, command, -1, restarts,
-                                 error=f"could not start: {exc}")
+            entry, _ = record_crash_if_consented(
+                log_path, command, -1, restarts,
+                error=f"could not start: {exc}", opted_in=collect)
             crashes.append(entry)
             return {"exit_code": -1, "restarts": restarts,
                     "crashes": crashes, "gave_up": True,
@@ -179,8 +307,9 @@ def run_supervised(command: list[str], *, max_restarts: int = DEFAULT_MAX_RESTAR
         if exit_code == 0:
             return {"exit_code": 0, "restarts": restarts,
                     "crashes": crashes, "gave_up": False}
-        entry = record_crash(log_path, command, exit_code, restarts,
-                             error=f"exited with code {exit_code}")
+        entry, _ = record_crash_if_consented(
+            log_path, command, exit_code, restarts,
+            error=f"exited with code {exit_code}", opted_in=collect)
         crashes.append(entry)
         if restarts >= max_restarts:
             return {"exit_code": exit_code, "restarts": restarts,

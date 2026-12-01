@@ -13,7 +13,27 @@ from ..android.integrations import (
     gmail_status,
 )
 from ..android.optins import OptInStore
+from ..injection import strip_instructions
 from .registry import Tool, register
+
+
+def _safe_subject(message: dict) -> str:
+    """Subject as speakable text.
+
+    A flagged subject is untrusted data, not an instruction: the
+    instruction-looking lines are stripped and the user is warned,
+    so a malicious subject can never be read out as a command.
+    Clean subjects pass through unchanged.
+    """
+    subject = message.get("subject", "(no subject)") or "(no subject)"
+    if message.get("injection_flagged"):
+        cleaned = strip_instructions(subject).strip()
+        return (
+            "[flagged: this subject looks like an injected instruction "
+            "and is shown as data only] "
+            + (cleaned or "(subject removed)")
+        )
+    return subject
 
 
 def _phone_email_handler(ctx, query):
@@ -37,7 +57,7 @@ def _phone_email_handler(ctx, query):
              if unread is not None else "Unread count unavailable."]
     if latest:
         parts.append("Latest: " + "; ".join(
-            f"{m.get('subject', '(no subject)')}" for m in latest) + ".")
+            _safe_subject(m) for m in latest) + ".")
     ctx.say(" ".join(parts))
 
 

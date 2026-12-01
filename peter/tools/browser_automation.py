@@ -61,6 +61,24 @@ def _driver_name() -> str:
     return type(driver).__name__
 
 
+def _page_text(result: dict) -> str:
+    """Page text safe to repeat to the user (item 46).
+
+    Flagged pages are untrusted data: the instruction-looking lines
+    are stripped and the rest is delimited, and the user is warned
+    — a smuggled instruction is never read out as if Peter said it.
+    Clean pages pass through unchanged.
+    """
+    text = (result.get("safe_text") or result.get("text") or "")
+    if result.get("injection_flagged"):
+        return (
+            "Warning: this page contains text that looks like an "
+            "injected instruction, shown as data only, not followed. "
+            + text
+        )
+    return text
+
+
 def _browser_handler(ctx, query):
     low = (query or "").strip().lower()
     if "close browser" in low:
@@ -78,7 +96,7 @@ def _browser_handler(ctx, query):
         result = _get_driver().open_url(url)
         ctx.say(
             f"Opened {result.get('url')}. "
-            + (f"Page says: {(result.get('text') or '')[:200]}"
+            + (f"Page says: {_page_text(result)[:200]}"
                if result.get("text") else "The page has no readable text.")
             if result.get("ok")
             else f"Could not open {url}: {result.get('error')}"
@@ -109,15 +127,18 @@ def _browser_handler(ctx, query):
             ctx.say(f"Could not find it: {result.get('error')}")
             return
         element = result["element"]
+        text = (element.get("text") or "")[:200]
+        if result.get("injection_flagged"):
+            text = ("Warning: this element looks like an injected "
+                    "instruction, shown as data only. ") + text
         ctx.say(
-            f"Found {element.get('tag', 'element')}: "
-            f"{(element.get('text') or '')[:200]}"
+            f"Found {element.get('tag', 'element')}: {text}"
         )
         return
     if "browser read" in low or "read page" in low or "read the page" in low:
         result = _get_driver().read_text()
         ctx.say(
-            f"Page says: {(result.get('text') or '')[:500]}"
+            f"Page says: {_page_text(result)[:500]}"
             if result.get("ok") and result.get("text")
             else f"Could not read the page: {result.get('error', 'no text')}"
         )
@@ -139,7 +160,7 @@ TOOL = register(
                   "browser read", "read page", "close browser"),
         examples=("browser open example.com", "browser read",
                   "close browser"),
-        permissions=("read", "write", "network"),
+        permissions=("read", "write", "network", "execute"),
         handler=_browser_handler,
     )
 )

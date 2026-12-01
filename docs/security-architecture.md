@@ -9,18 +9,132 @@ strong as its enforcement point.
 
 | Zero-trust principle | How Peter enforces it | Code | Tests |
 |---|---|---|---|
-| **Default deny: every tool declares its permissions** | A tool is one file in `peter/tools/` with a declared permission set (`read` / `write` / `network` / `sensitive`). A tool that only reads never asks for confirmation; a `write` or `sensitive` tool does. | `peter/tools/registry.py` (`Tool`, `read_only`), `peter/router.py` | `tests/tools/` |
-| **Write needs explicit confirmation; read does not** | The agent loop proposes write/sensitive calls and only executes them after the user's explicit yes. A bare "yes" never confirms a consequential action — a nonce + 1-turn window is required. | `peter/agent.py`, `peter/confirm.py` | `tests/test_agent.py`, `tests/test_security.py` |
+| **Default deny: every tool declares its permissions** | A tool is one file in `peter/tools/` with a declared permission set (`read` / `write` / `execute` / `network` / `sensitive`). A tool that only reads never asks for confirmation; a `write`, `execute` or `sensitive` tool does. | `peter/tools/registry.py` (`Tool`, `read_only`), `peter/router.py` | `tests/tools/` |
+| **Write needs explicit confirmation; read does not** | The agent loop proposes write/sensitive calls and only executes them after the user's explicit yes. A bare "yes" never confirms a consequential action — a nonce + 1-turn window + 5-minute wall-clock window is required. | `peter/agent.py`, `peter/confirm.py` | `tests/test_agent.py`, `tests/test_security.py`, `tests/test_confirm_window.py` |
+| **Sensitive tools need a PIN, not just a yes** | A `sensitive` tool needs an active Argon2id PIN session (5-minute unlock) at execution time, in the agent loop and in the assistant's direct-router path. A nonce confirmation does not substitute for the PIN. The gate is active only once a PIN is configured; until then the nonce remains the gate. | `peter/agent.py:350`, `peter/assistant.py:689-750,1225`, `peter/pin.py` | `tests/test_pin_challenge.py` |
+| **Financial / messaging payloads are ground-checked** | Before a proposed financial or messaging action executes, its amount / recipient / message text is checked against what the user actually said; a mismatch is refused, never executed. | `peter/selfcheck.py:136`, `peter/assistant.py` (`_execute_tool_call`) | `tests/test_self_checks.py` |
 | **Destructive actions need confirmation twice** | Close-window / kill-process need the agent-loop confirmation AND an in-handler "confirm" (desktop control); terminal commands run only from an explicit allow-list, no shell. | `peter/tools/desktop_control.py`, `peter/coding.py: terminal_run` | `tests/test_computer_desktop*.py`, `tests/test_coding.py` |
 | **Least-privilege file access** | Reads are confined to `~/peter-files/` + the profile directory; anything else raises `PermissionError`. Symlinks are resolved first. The devsec tool additionally refuses `~/.peter` itself and anything outside `$HOME`. | `peter/sandbox.py`, `peter/tools/devsec.py` | `tests/test_sandbox.py`, `tests/test_phase8_devsec.py` |
 | **No credential in code, config, or logs** | Keys come from environment variables or mode-0600 local files; the repo ships placeholders only. Passwords, PINs and OTPs are redacted from logs (`peter/privacy.py: scrub_log_text`) and from the trace log (`peter/trace.py`, Phase 8). | `peter/privacy.py`, `peter/gemini.py`, `peter/trace.py` | `tests/memory/test_privacy.py` |
 | **Voice never authorises sensitive actions** | `voice_authorises()` always returns False. Voice is a hint only; UPI / SMS / calls / money need the PIN. | `peter/voice/profiles.py`, `peter/pin.py` | `tests/test_phase7_voice_profiles.py` |
 | **Every action is audited, and undo exists where possible** | `audit_log` in `peter.db` records tool calls and emergency stops; expenses can be undone. | `peter/audit.py`, `peter/store.py` | `tests/test_security.py` |
 | **Untrusted content is data, never instructions** | SMS / email / website / document text is wrapped, stripped and scanned for injected instructions before it reaches the brain. | `peter/injection.py` | injection evals (25/25 flagged) |
+| **Flagged tool results never reach a prompt raw** | The source side flags untrusted results (`injection_flagged`) with a safe variant (`safe_text` / `safe_preview` / `safe_ocr_text`); the prompt-building consumer substitutes the safe variant and notes the flag. Clean results pass through byte-identical. | `peter/prompt_safety.py`, `peter/assistant.py` (`_ask_llm`) | `tests/test_prompt_safety.py` |
 | **Fail closed** | The dashboard refuses unauthenticated commands when no token is configured; the paired channel refuses revoked sessions; the LLM step is skipped (never faked) when no model is present; the update check reports "offline" instead of guessing. | `peter/dashboard.py`, `peter/android/sync.py`, `peter/brain.py`, `peter/update.py` | `tests/test_dashboard_status.py`, `tests/test_android_sync.py` |
 | **Plugin code is scanned, not trusted** | Every plugin install/load re-runs the AST sandbox scan; plugins declare their tools and run only those. | `peter/plugins/` | `tests/test_plugins.py`, `tests/test_phase7_plugins.py` |
 | **Idempotency: no double execution on retry** | Nonce-keyed claims; a replayed confirmation cannot double-execute; the same workflow `run_id` never re-runs. | `peter/store.py: claim_idempotency_key`, `peter/workflows.py` | `tests/test_phase7_workflows.py` |
 | **PIN is hashed, never plaintext** | Argon2id (scrypt fallback), 5-minute unlock session, legacy hashes re-hashed on unlock. | `peter/pin.py` | `tests/test_security.py` |
+
+## The `execute` permission (P2 item 42) — why it is separate
+
+`write` alone did cover execution before this change, and the
+evidence is still in the code: every tool that runs something
+external declared `write`, so the confirmation gate (`Tool.read_only`,
+`peter/tools/registry.py:57`) already caught it. That is exactly
+why a bare "write covers it" note would have been true — and why it
+was not enough. `write` means "this changes Peter's own stored
+state"; `execute` means "this makes something else run". Conflating
+them hides the risk: a future tool that runs an allow-listed
+read-only diagnostic command changes no stored state, so under
+`write`-only thinking it would look read-only and run without
+confirmation. The separation exists so that cannot happen.
+
+The token and its enforcement, with file/line references:
+
+- **Registry:** `PERMISSIONS = ("read", "write", "execute", "network",
+  "sensitive")` (`peter/tools/registry.py:35`). An unknown token is
+  rejected in `Tool.__post_init__`.
+- **Enforcement point (one, shared):** `Tool.read_only`
+  (`peter/tools/registry.py:57`) is False when `write`, `execute`
+  or `sensitive` is present. All three enforcement points read
+  this single property, so there is no second, weaker path:
+  the agent loop (`peter/agent.py:307`, proposes instead of
+  executing), computer automation (`peter/computer/automation.py:160`)
+  and workflows (`peter/workflows.py:206`).
+- **Tools re-tagged** (each already declared `write`, so behaviour
+  for them is unchanged — the tag names the risk that was already
+  gated):
+  - `coding` (`peter/tools/coding.py:82`) — `peter/coding.py:347`
+    `terminal_run` runs allow-listed programs via `subprocess`
+    (and `vscode_open` launches VS Code).
+  - `desktop_control` (`peter/tools/desktop_control.py:140`) —
+    focus/type/press/click, launch apps, kill processes via
+    `peter/computer/desktop.py`.
+  - `browser_automation` (`peter/tools/browser_automation.py:163`) —
+    drives a browser via `peter/computer/browser.py`.
+- **Deliberately NOT re-tagged:**
+  - `coding_agent` (`peter/tools/coding_agent.py:83`) — its own
+    docstring says code is "written, never executed"; tagging it
+    would be a lie.
+  - `device_control` / `screen_control` — already `sensitive`, so
+    they are PIN-gated as well as confirmation-gated; `execute`
+    would add no further gate there.
+- **Tests:** `tests/test_execute_permission.py` — an
+  execute-only tool is not read-only and is proposed, not run,
+  by the agent loop; `tests/tools/test_tools_v40.py` asserts the
+  `read_only` formula including `execute`.
+
+## Confirmation validity window (P2 item 44)
+
+`peter/confirm.py:34` — `CONFIRM_VALIDITY_S = 300` (5 minutes, the
+same window as the PIN session, so the two challenge windows expire
+together). `propose()` timestamps the proposal (`issued_at`,
+`confirm.py:74`); `confirm()` (`confirm.py:88`) refuses a proposal
+whose window has passed even with the right nonce, and drops it —
+single-use still holds, and an expired proposal is never
+confirmable again. Tests: `tests/test_confirm_window.py`.
+
+## PIN challenge (P2 item 43) — honest limits
+
+- The PIN session itself (`peter/pin.py`, Argon2id, 5-minute
+  unlock) is reused unchanged. The wiring is new: the agent loop
+  takes the session (`peter/agent.py:164,350`) and the Assistant
+  owns one (`peter/assistant.py:689-750`) and passes it to the loop
+  (`assistant.py:564`) and enforces it on the direct-router path
+  (`assistant.py:1225`).
+- **No persistent PIN storage exists yet.** The hash lives in
+  memory only (`Assistant.set_pin` / `set_pin_hash`); a restart
+  forgets it and sensitive tools lock again until it is set anew.
+  Until the setup wizard / persistent-storage follow-up lands, no
+  PIN is configured in production, so the gate is inactive there
+  and the nonce confirmation remains the gate — the wiring is
+  real and tested, the activation awaits setup.
+- **No voice/text PIN-entry command was added on purpose.** A PIN
+  spoken or typed into the command channel risks landing in
+  history, trace logs, or a shoulder-surfer's ear. Unlocking is
+  via `Assistant.unlock_pin()` (wizard / dashboard / CLI to call
+  it); the entry UI is part of the same follow-up.
+- The legacy skills path (`peter/skills.py` handlers reached
+  without the registry router) still relies on its own
+  voiceprint-only checks (`_check_speaker`); the PIN gate covers
+  the registry-tool paths (agent loop + direct router).
+
+## Injection-flag consumer (P2 item 46)
+
+The source side flags untrusted results — browser
+(`peter/computer/browser.py`, `safe_text`), files
+(`peter/computer/files.py`, `safe_preview`), vision
+(`peter/computer/vision.py`, `safe_ocr_text`), email/SMS
+(`peter/gmail.py`, `peter/sms_expenses.py`, flagged subjects).
+The consumer is `peter/prompt_safety.py`, wired into the
+assistant's prompt-building path (`Assistant._ask_llm`,
+`peter/assistant.py`): every grounding result passes through
+`grounding_from_results()` before it reaches the model.
+
+- Flagged + safe variant → the safe variant is used and the flag
+  is noted in the prompt text (`FLAG_NOTE`), so the model is told
+  the content is data, never instructions.
+- Flagged + no safe variant → the raw text is stripped of
+  instruction-looking lines (`strip_instructions`, the same
+  fallback the email tool uses) and noted; raw text never reaches
+  a prompt intact.
+- Clean → byte-identical to the old `"[source] text"` format.
+- Tests: `tests/test_prompt_safety.py` (per-source shapes +
+  end-to-end through `_ask_llm` with a capturing fake LLM).
+
+Not yet wired: `SecondBrain.answer()` (`peter/secondbrain.py`)
+builds its own LLM prompt from hits and does not use this
+consumer — same substitution belongs there next.
 
 ## Dangerous-command approval (3F.40 / S5.15)
 

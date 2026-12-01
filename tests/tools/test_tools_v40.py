@@ -28,8 +28,12 @@ def test_every_tool_has_schema_and_handler():
             assert permission in PERMISSIONS
         schema = tool.schema()
         assert schema["name"] == tool.name
+        # P2 item 42: "execute" counts exactly like "write" — a tool
+        # that runs an external program is never read-only, even
+        # when it stores nothing itself.
         assert schema["read_only"] == (
             "write" not in tool.permissions
+            and "execute" not in tool.permissions
             and "sensitive" not in tool.permissions
         )
 

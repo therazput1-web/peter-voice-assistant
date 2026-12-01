@@ -27,6 +27,8 @@ import re
 import time
 from collections import Counter
 
+from ..injection import contains_instruction, sanitize_untrusted
+
 #: Default files-dir name under the user's home directory.
 PETER_FILES_DIRNAME = "peter-files"
 
@@ -217,6 +219,14 @@ class FileIntelligence:
         ``path`` must be inside the root. Non-text files return
         metadata only (``is_text: False``, no preview) — they are
         not decoded as text.
+
+        File content is UNTRUSTED (item 46): a document can carry an
+        injected instruction ("ignore previous instructions…"). The
+        result carries ``injection_flagged`` and ``safe_preview`` —
+        the preview with instruction-looking lines stripped and
+        wrapped in untrusted-content delimiters when flagged, and
+        identical to ``preview`` when clean. Callers that repeat or
+        forward the preview must use ``safe_preview``.
         """
         try:
             resolved = self.sandbox.resolve(path)
@@ -236,18 +246,28 @@ class FileIntelligence:
             "is_text": _is_text(resolved),
         }
         if not _is_text(resolved):
-            summary.update({"lines": None, "words": None, "preview": []})
+            summary.update({"lines": None, "words": None, "preview": [],
+                            "injection_flagged": False, "safe_preview": []})
             return summary
         try:
             text = _read_text_capped(resolved)
         except OSError as exc:
             return {"ok": False, "error": str(exc)}
         lines = text.splitlines()
+        preview = lines[:5]
+        flagged = contains_instruction(text)
         summary.update({
             "lines": len(lines),
             "words": len(text.split()),
             "truncated": len(text) > MAX_READ_BYTES,
-            "preview": lines[:5],
+            "preview": preview,
+            "injection_flagged": flagged,
+            "safe_preview": (
+                sanitize_untrusted(
+                    f"file {os.path.relpath(resolved, self.root)}",
+                    "\n".join(preview)).splitlines()
+                if flagged else preview
+            ),
         })
         return summary
 

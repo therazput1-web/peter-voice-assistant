@@ -25,8 +25,10 @@ repo as `Peter-Setup-4.0.0.exe`.
 - `webrtcvad` needs Microsoft C++ Build Tools and aborts the whole
   `pip install -r requirements.txt` when it fails. Peter works
   without it: voice-activity detection falls back to RMS loudness
-  detection, which is good enough. The installer therefore never
-  tries to install it.
+  detection, which is good enough. The installer therefore installs
+  from a staged copy, `requirements-install.txt`, with the
+  `webrtcvad` line removed (the original `requirements.txt` is
+  untouched — the test suite still needs it).
 
 ## Not yet built
 

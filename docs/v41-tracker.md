@@ -9,14 +9,14 @@ The 4.0 claim "1,763 passed + 9 skipped, 0 failed" was true on 30 Nov; the 1 fai
 
 | Class | Count | Share |
 |---|---|---|
-| ALREADY IMPLEMENTED AND VERIFIED | 48 | 25.3% |
+| ALREADY IMPLEMENTED AND VERIFIED | 56 | 29.5% |
 | IMPLEMENTED BUT NOT VERIFIED | 11 | 5.8% |
-| PARTIALLY IMPLEMENTED | 81 | 42.6% |
+| PARTIALLY IMPLEMENTED | 73 | 38.4% |
 | MISSING | 21 | 11.1% |
 | BLOCKED BY HARDWARE, API OR USER PERMISSION | 29 | 15.3% |
 | **Total** | **190** | **100%** |
 
-Implementable remaining (not-verified + partial + missing): **113 items (59.5%)** (was 116 after P0; P1 closed 3).
+Implementable remaining (not-verified + partial + missing): **105 items (55.3%)** (was 113 after P1; P2 closed 8).
 
 Classes: `VERIFIED` = code exists AND a passing test or measured evidence proves it.
 `NOT-VERIFIED` = code exists but no test/evidence, or verification is stale.
@@ -78,25 +78,25 @@ Classes: `VERIFIED` = code exists AND a passing test or measured evidence proves
 | 39 | Secure key-loss and recovery policy | BLOCKED | No policy, code, or recovery flow. Cannot be written until the 37/38 key decision is made. |
 | 40 | Protect API keys/credentials using secure storage | VERIFIED | `peter/privacy.py` mode-0600 writes; `peter/gemini.py` loads key from env/local file only; `tests/memory/test_privacy.py`. Note: secure storage, NOT encrypted storage (see 37). |
 | 41 | Zero-trust tool permissions | VERIFIED | Registry `read_only` + router + agent + confirm; `docs/security-architecture.md` maps principles to code + tests. Limit: in-process enforcement, no OS isolation. |
-| 42 | Separate read, write, execute and sensitive-action permissions | PARTIAL | `PERMISSIONS = ("read", "write", "network", "sensitive")` enforced. No distinct `execute` permission anywhere (implied by write/sensitive). |
-| 43 | Strong confirmation for UPI, payments, SMS, calls, destructive actions | PARTIAL | Confirm gate + nonce flow + Argon2id PIN (5-min session) exist; `voice_authorises()` always False. Missing: no PIN challenge wired into assistant/agent path before sensitive tools; no UPI/payment tool (prefilled link only). |
-| 44 | Replay-resistant confirmation (nonce + short validity windows) | PARTIAL | Nonce done + tested (`peter/confirm.py`: fresh 4-digit, single-use, one-turn; bare "yes" never confirms). Missing: no wall-clock validity window (no timestamp/expiry in `confirm.py`). |
+| 42 | Separate read, write, execute and sensitive-action permissions | VERIFIED | `execute` added to `PERMISSIONS` (`peter/tools/registry.py:35`); `Tool.read_only` is False for `write`/`execute`/`sensitive`, enforced through the single property by the agent loop (`peter/agent.py:307`), computer automation (`peter/computer/automation.py:160`) and workflows (`peter/workflows.py:206`). Re-tagged `coding` (`terminal_run` allow-listed subprocess), `desktop_control` (launch/kill), `browser_automation` (drives browser) — all already `write`, so behaviour unchanged. Not tagged: `coding_agent` ("written, never executed") and `device_control`/`screen_control` (already `sensitive`/PIN-gated). Reasoning with file/line refs in `docs/security-architecture.md`. Tests `tests/test_execute_permission.py` (8). |
+| 43 | Strong confirmation for UPI, payments, SMS, calls, destructive actions | PARTIAL | PIN challenge wired, reusing Argon2id `PinSession` (5-min) unchanged: `AgentLoop(pin_session=...)` stops sensitive steps with `awaiting_pin` at execution time, after nonce confirmation; Assistant owns the session, passes it to the loop and enforces it on the direct-router path (previously ungated). Tests `tests/test_pin_challenge.py` (11). NOT DONE: no PIN configured in production — no persistent storage (hash is memory-only) and no setup/unlock UI, so the gate is inactive until the setup follow-up lands; no voice/text PIN-entry command (deliberate); `agents.py`/`main.py agent` still pass no session; no UPI/payment tool (prefilled link only). |
+| 44 | Replay-resistant confirmation (nonce + short validity windows) | VERIFIED | Wall-clock window added: `CONFIRM_VALIDITY_S = 300` (5 min, same as PIN session) in `peter/confirm.py:34`; `propose()` timestamps (`issued_at`), `confirm()` refuses expired proposals even with the right nonce and drops them; single-use/replay protection unchanged. Tests `tests/test_confirm_window.py` (7): fresh confirms, expired refused, just-inside-window confirms, replay rejected, expired nonce stays dead. |
 | 45 | Improve prompt-injection protection | VERIFIED | `peter/injection.py` (~25 patterns); `tests/test_security.py`; 25/25 injection-eval prompts flagged. |
-| 46 | Protect against malicious instructions in emails, SMS, websites, documents | PARTIAL | Defence code exists (45) but wired only in `peter/llm.py:275-280` (second-brain notes). No callers in `gmail.py`, `sms_autopilot.py`, `sms_expenses.py`, or browser/computer paths. |
+| 46 | Protect against malicious instructions in emails, SMS, websites, documents | PARTIAL | Source-side flags landed: gmail.py flags subject/sender; sms_expenses flags bodies + drops injected merchant names; sms_autopilot quarantines flagged debits (new "injection-flagged" status, never auto-applied); browser open_url/read_text/find_element return injection_flagged + safe_text; files summarize_file returns injection_flagged + safe_preview; vision describe_screen flags OCR + window titles (safe_ocr_text). Consumer wired: `peter/prompt_safety.py` feeds the safe variant into LLM prompts in `Assistant._ask_llm` (flagged + no safe variant → instruction lines stripped, never raw; clean byte-identical). Tests `tests/test_injection_wiring.py` (16) + `tests/test_prompt_safety.py` (12). NOT DONE: `SecondBrain.answer()` builds its own LLM prompt from hits and does not use the consumer yet. |
 | 47 | Plugin sandboxing + restricted filesystem/network access | VERIFIED | `peter/plugins/sandbox.py` (AST scan, allow-lists, DenialLog) + manifest Permissions; `tests/test_plugins.py`, `tests/test_phase7_plugins.py`, `tests/test_sandbox.py`. Limit: cooperative in-process, not OS-level. |
 | 48 | Secure device pairing and revocable sessions | PARTIAL | Pairing implemented + loopback-tested (`peter/pairing/pairing.py`, `channel.py` TLS + HMAC, `pairing_db.py`; `tests/test_pairing_flow.py`). Never verified on a real phone; phone-side responder not built; production cert provisioning open. |
-| 49 | Tamper-resistant audit logging | PARTIAL | Audit log exists (`store.py` `audit()`/`audit_list()`, `audit_log` table, wired into tool calls). Tamper-resistance MISSING: no hash chain/HMAC/signature/append-only — plain SQLite rows. |
-| 50 | Undo and rollback where technically possible | PARTIAL | Exactly one undo: `audit.py::undo_last_expense` (tested). No general undo for other tools, reminders, memory edits, file writes, workflows. |
+| 49 | Tamper-resistant audit logging | VERIFIED | Tamper-evident audit log: `store.py` `audit()` extends a SHA-256 hash chain (`prev_hash`/`chain_hash` columns, fresh DBs via `_SCHEMA`, existing DBs via idempotent ALTER in `_migrate_schema`; lock serialises read-last/insert). `verify_audit_chain(store)` detects content tampering, deleted middle rows and rewritten links; `undone` excluded from the hash by design (legitimate `audit.py` undo does not break the chain). Pre-chain rows are NOT rewritten: counted as `legacy_rows`, chain starts at documented genesis anchor `AUDIT_GENESIS_HASH = SHA256("peter-audit-log-genesis")`. Tests `tests/test_audit_chain.py` (8). `SCHEMA_VERSION` stays 4 (documented). Limitation: detection only, not prevention — DB file still protected by profile-dir permissions only. |
+| 50 | Undo and rollback where technically possible | VERIFIED | General undo added (`peter/audit.py`): `undo_last()` LIFO dispatcher + `undo_last_reminder()` (removes reminder row + `reminder:<id>` scheduler job; refuses already-fired reminders); existing `undo_last_expense` kept. Non-undoable actions report honestly with reasons (memory edit/delete: previous text not recorded; file writes: no prior-content backup; sent SMS/calls/payments: effect already left the machine; wipe: irreversible by design). Tests `tests/test_p2_undo.py` (10). |
 | 51 | Emergency stop mechanism for active automations | VERIFIED | `peter/emergency.py` (engage/disengage/is_engaged, flag file) + voice commands + `main.py emergency-stop/resume`; `tests/test_security.py`. |
 | 52 | Independent security audit (SMS, UPI, Accessibility) | BLOCKED | No audit exists; `docs/security-architecture.md`: self-assessment, not an audit. Needs an external auditor / third party. |
-| 53 | Secure data export and import | PARTIAL | Export/import exists + tested (`store.py` export/import_memories, `sync.py`, `main.py memory export\|import`). Missing "secure": plaintext JSON, no encryption/auth/integrity check (unlike backups' SHA-256 manifest). |
+| 53 | Secure data export and import | VERIFIED | Encrypted exports added (`store.py`): `export_memories_encrypted` / `import_memories_encrypted` — PBKDF2-HMAC-SHA256 (200k iterations, random salt, split enc/MAC keys), HMAC keystream XOR + HMAC integrity tag, stdlib only (NOT AES); passphrase user-supplied at export/import, never stored/logged; wrong passphrase or tampering fails the MAC check before any import; encrypted file mode 0600, no plaintext in it. Plaintext export only as explicit `export_memories_plaintext` with a warning (legacy `export_memories` kept for compat). Item 37 not pre-empted. Tests `tests/test_p2_encrypted_export.py` (8). |
 | 54 | Test complete backup and restore | VERIFIED | `peter/backup.py` (create/verify/restore, SHA-256 manifest, refuses unverified); `tests/test_phase8_backup.py` (round-trip, tamper detection). |
-| 55 | Optional local crash reporting with user consent | PARTIAL | Local crash logging exists (`reliability.py` record_crash/read_crashes, run_supervised; `tests/test_phase8_reliability.py`). Missing: no reporting/sending, no consent flag/opt-in anywhere. |
-| 56 | Automatic update checks using signed releases | PARTIAL | Update check exists + tested (`peter/update.py`, GitHub Releases API, check-only). Missing "signed": no signature verification (no GPG/cosign/apksigner verify). |
+| 55 | Optional local crash reporting with user consent | VERIFIED | Consent flag added (`peter/reliability.py`): `is_crash_reporting_enabled` / `set_crash_reporting_opt_in` / `crash_reporting_status` / `record_crash_if_consented`; consent file `~/.peter/crash_reporting_consent.json` mode 0600, default OFF (missing/corrupt = no consent); `run_supervised` consults the flag — supervision unchanged when opted out, only the persistent log is gated. Honest limit: no reporting endpoint exists; "reporting" today is local collection only, nothing is ever sent. Tests `tests/test_p2_crash_consent.py` (9) + 2 existing reliability tests updated to opt in explicitly. Remaining: CLI opt-in/out wiring in `main.py`. |
+| 56 | Automatic update checks using signed releases | VERIFIED | Verification path added (`peter/update.py`): `verify_release_file` (SHA-256 match → verified; mismatch → tampered; `.sig`/`.asc` with no trusted key → unverifiable; neither → unsigned), `find_verification_assets`, `check_for_update` reports posture (`not_checked` / `unsigned` / `unverifiable`) and NEVER `verified`. No signing key/certificate/trust root invented — none exists yet. Tests `tests/test_p2_update_verification.py` (14). |
 | 57 | Publish signed APK releases through GitHub Releases | BLOCKED | No signed release APK, no GitHub Release (`update.py`: "No releases published"). Needs signing decision + browser route. Only debug-key signing in `build-manual.sh`. |
 | 58 | Generate SHA-256 checksums | VERIFIED | `scripts/make_release.py` sha256_file/checksums → `SHA256SUMS` + release-notes.md; verified on scratch dir (Phase 8); `tests/test_phase7_release.py`. (No real release published yet — see 57.) |
 | 59 | Publish version notes and release documentation | PARTIAL | Generation tooling verified (`CHANGELOG.md` 4.0.0 entry; `make_release.py` writes release-notes.md). Publication NOT done — no GitHub Release exists (blocked on 57). |
-| 60 | Professional one-click Windows installer | PARTIAL | Installer exists (`installer/windows/peter.iss` Inno Setup 6 + `build_installer.py` + README). Never built/tested on Windows (Linux VM only, "verified by reading"); no code signing; degrades to manual staging without Inno Setup. |
+| 60 | Professional one-click Windows installer | PARTIAL | Real defect found by reading and FIXED: `install_deps.bat` used `pip install -r requirements.txt --ignore-installed webrtcvad`, but `--ignore-installed` takes no value, so `webrtcvad` was installed as an extra package — the exact package the installer claims to skip, aborting the install without MSVC build tools. Fix: stage `requirements-install.txt` (requirements.txt minus the webrtcvad line; original untouched) and install from it; PyAudio wheel install now guarded with `if exist`. Verified by running the build script in staging-only mode (ISCC absent on Linux) and checking the staged files; staging removed. `peter.iss` (v4.0.0 matches `__version__`) otherwise verified correct by reading. Still never built/tested on Windows — needs a Windows machine with Inno Setup 6; no code signing. Tests `tests/test_p2_installer.py` (3). |
 
 ## P3 — Advanced AI Brain and Autonomous Intelligence (61–90)
 
@@ -126,7 +126,7 @@ Classes: `VERIFIED` = code exists AND a passing test or measured evidence proves
 | 82 | Contextual follow-ups ("usko hata do", "wahi wala") | PARTIAL | Narrow forms implemented + tested (`reference.py`, `conversation.py` 6-turn window; `tests/test_reference.py`). Missing: bare "usko hata do" with no object noun — falls through to clarification; no generic "delete that" resolution. |
 | 83 | Clarification when the user's intent is ambiguous | VERIFIED | `agent.py::plan` returns clarification; AgentRun `needs_clarification`; `tests/test_agent.py`. |
 | 84 | Response grounding and source verification | VERIFIED | `grounding.py` guard_answer; `secondbrain.py` answer returns (answer, sources); `llm_eval.py` score_answer; model eval hallucination 0.0; quality eval traps 13/13 refused. |
-| 85 | Self-checking for financial, messaging and other sensitive tasks | PARTIAL | Generic self-check exists (AgentLoop.verify + computer verifiers; error replies never verified). Missing: no financial/messaging-specific self-check; no PIN challenge before sensitive execution (see 43). |
+| 85 | Self-checking for financial, messaging and other sensitive tasks | VERIFIED | Financial/messaging grounding check added: `peter/selfcheck.py::grounding_check()` — proposed expense amount must appear in the user's own words; proposed message recipient must be named by the user and message text must match; mismatch is refused with audit (`tool_call.grounding_refused`), never executed. Wired into `Assistant._execute_tool_call` (direct + nonce-confirmed LLM paths). Tests `tests/test_self_checks.py` (13) incl. Assistant-level expense refused/saved. Scope: the check applies where a payload is proposed (LLM path); agent-loop/direct-router handlers parse the user's own words directly, so there is no model-generated payload to ground there. PIN challenge for sensitive execution is item 43. |
 | 86 | Idempotency keys to prevent duplicate actions | VERIFIED | `store.py` claim_idempotency_key/idempotency_seen (UNIQUE table); used by `assistant.py` (nonce as key), `workflows.py`, `android/sync.py`; `tests/test_security.py`, `tests/memory/test_store.py`. |
 | 87 | Agent execution budgets and maximum step limits | VERIFIED | `MAX_STEPS = 5`, per-step timeout, `budget_exceeded`/`timeout` statuses; analytics counts budget_exceeded as failure; `tests/test_agent.py`. |
 | 88 | Token usage and monthly API cost controls | MISSING | Only a reporting stub: `analytics.py` sums tokens only when recorded; "0 turns recorded token counts" — assistant never records them. No monthly limit, cost computation, cap, or alerting anywhere. |
@@ -335,3 +335,37 @@ report re-reads, targeted + full-suite re-runs).
   scripts/ F401 fixes (verified local ≠ remote, diffs are exactly the
   one-line unused-import removals). They ride along in the P1 push,
   disclosed here.
+
+## P2 close-out (coordinator, 1 Dec 2026)
+
+P2 build complete for everything implementable without a user decision or
+a third party. 3 workers (confirmations/permissions, injection+audit
+chain, undo/exports/crash-consent/signed-updates/installer), all verified
+independently by the coordinator (file checks, targeted re-runs, one clean
+full-suite run).
+- Main repo full suite: **1,921 passed, 9 skipped, 0 failed** (1,930
+  collected, 183.32 s, 1 pre-existing onnxruntime CUDA warning). +119
+  tests vs P1 (24 injection/audit + 44 undo/exports/consent/updates/
+  installer + 51 confirm/execute/PIN/self-check/prompt-safety).
+- The workers' own full runs each showed 1–3 failures (reliability
+  supervisor, STT timing, confirm-window, android_sync) — NONE reproduced
+  in the coordinator's clean run. All were ordering/timing flakes under
+  concurrent-edit load, not regressions. The suite is green as reported.
+- Items closed: 42, 44, 49, 50, 53, 55, 56 → VERIFIED (plus P3 item 85 →
+  VERIFIED, done early with P2 per the roadmap). Items 43, 46, 60 stay
+  PARTIAL with honest gaps (see rows). Items 37–39, 52, 57 stay BLOCKED.
+- Counts now: 56 verified, 11 not-verified, 73 partial, 21 missing,
+  29 blocked. Implementable remaining: 105.
+- Security findings from the work: (1) the assistant's direct-router path
+  executed `sensitive` handlers with NO confirmation or PIN gate — now
+  PIN-gated when a PIN is configured; (2) `PinSession` existed but was
+  never instantiated in product code (test-only) — now wired, but no
+  persistent storage and no setup/unlock UI, so the gate is inactive until
+  the setup follow-up lands; (3) real installer defect fixed —
+  `build_installer.py` installed the `webrtcvad` it claimed to skip
+  (`--ignore-installed` takes no value); (4) voice-path agent-loop
+  proposals can never be confirmed (pre-existing, not fixed here).
+- Remaining gaps to carry forward: PIN setup/unlock UI + persistent
+  mode-0600 hash storage; `SecondBrain.answer()` still builds its own LLM
+  prompt without the prompt-safety consumer; crash-report CLI opt-in/out
+  wiring in `main.py`; signing infrastructure for real `verified` updates.

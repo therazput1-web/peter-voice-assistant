@@ -10,10 +10,11 @@ What it does:
    win_amd64) into staging/vendor/ — PyAudio is installed from
    that wheel, NOT via pipwin.exe, which Device Guard blocks on
    some machines.
-3. Writes staging/install_deps.bat (pip install -r requirements.txt
-   but SKIPPING webrtcvad — it needs MSVC build tools; Peter falls
-   back to RMS loudness detection without it) and staging/peter.bat
-   / setup.bat launchers.
+3. Writes staging/install_deps.bat (pip install from
+   staging/requirements-install.txt — a copy of requirements.txt
+   with the webrtcvad line removed, because webrtcvad needs MSVC
+   build tools; Peter falls back to RMS loudness detection
+   without it) and staging/peter.bat / setup.bat launchers.
 4. Runs ISCC.exe on peter.iss (skipped with a warning when Inno
    Setup is not installed — the staging dir is still usable as a
    manual install).
@@ -70,16 +71,60 @@ def fetch_pyaudio() -> str | None:
         return None
 
 
+def write_filtered_requirements() -> str:
+    """Stage a requirements file WITHOUT webrtcvad (item 60 fix).
+
+    The old ``install_deps.bat`` ran ``pip install -r
+    requirements.txt --ignore-installed webrtcvad`` — but
+    ``--ignore-installed`` is a boolean flag, so ``webrtcvad`` was
+    parsed as an EXTRA package to install, not as a package to
+    skip. The installer therefore tried to install exactly the
+    package it claims to skip, and webrtcvad aborts the whole
+    install on machines without MSVC build tools. Filtering the
+    requirement line out of a staged copy is the correct skip:
+    the original ``requirements.txt`` is left untouched (the test
+    suite still needs webrtcvad — see its header comment).
+    """
+    src = os.path.join(REPO_ROOT, "requirements.txt")
+    dst = os.path.join(STAGING, "requirements-install.txt")
+    kept = []
+    with open(src, encoding="utf-8") as handle:
+        for line in handle:
+            stripped = line.strip()
+            # A requirement line naming webrtcvad (with any version
+            # specifier); comments and other packages are kept.
+            if stripped and not stripped.startswith("#"):
+                name = stripped.split("=", 1)[0].split("<", 1)[0] \
+                    .split(">", 1)[0].split("!", 1)[0].split("~", 1)[0] \
+                    .split(";", 1)[0].split("[", 1)[0].strip().lower()
+                if name == "webrtcvad":
+                    continue
+            kept.append(line)
+    with open(dst, "w", encoding="utf-8") as handle:
+        handle.write(
+            "# Staged by build_installer.py: requirements.txt WITHOUT\n"
+            "# webrtcvad (needs MSVC build tools; Peter falls back to\n"
+            "# RMS loudness detection). Do not edit by hand.\n")
+        handle.writelines(kept)
+    return dst
+
+
 def write_launchers() -> None:
     with open(os.path.join(STAGING, "install_deps.bat"), "w") as handle:
         handle.write(
             "@echo off\r\n"
             "REM Install Peter's dependencies. webrtcvad is skipped on\r\n"
             "REM purpose (needs MSVC build tools); Peter falls back to\r\n"
-            "REM RMS loudness detection for voice activity.\r\n"
+            "REM RMS loudness detection for voice activity. The skip is\r\n"
+            "REM done by installing from requirements-install.txt, a\r\n"
+            "REM staged copy of requirements.txt with the webrtcvad\r\n"
+            "REM line removed — `pip install -r requirements.txt\r\n"
+            "REM --ignore-installed webrtcvad` does NOT skip it (the\r\n"
+            "REM flag takes no value, so webrtcvad was installed).\r\n"
             "python -m pip install --upgrade pip\r\n"
-            "python -m pip install vendor\\PyAudio-*.whl\r\n"
-            "python -m pip install -r requirements.txt --ignore-installed webrtcvad\r\n"
+            "if exist vendor\\PyAudio-*.whl python -m pip install vendor\\PyAudio-*.whl\r\n"
+            "if not exist vendor\\PyAudio-*.whl echo WARNING: PyAudio wheel not found - install PyAudio yourself if audio input fails.\r\n"
+            "python -m pip install -r requirements-install.txt\r\n"
             "echo Done. Run setup.bat to introduce yourself to Peter.\r\n"
             "pause\r\n"
         )
@@ -92,6 +137,7 @@ def write_launchers() -> None:
 def build() -> int:
     stage_repo()
     fetch_pyaudio()
+    write_filtered_requirements()
     write_launchers()
     iss = os.path.join(os.path.dirname(__file__), "peter.iss")
     iscc = shutil.which("ISCC.exe") or shutil.which("iscc")

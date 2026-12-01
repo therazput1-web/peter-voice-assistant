@@ -1,5 +1,16 @@
 # PETER 4.1 Changelog
 
+## 4.1.0 — P2 Security, Privacy and Production Release complete (1 Dec 2026)
+
+- Confirmations now carry a 5-minute wall-clock validity window (`CONFIRM_VALIDITY_S = 300`); expired proposals are refused even with the right nonce.
+- Distinct `execute` permission added to the registry and enforced through the single `read_only` property at all three enforcement points; `coding`/`desktop_control`/`browser_automation` re-tagged (behaviour unchanged — all were already `write`).
+- PIN challenge wired into the assistant/agent path (reused Argon2id `PinSession`, unchanged): sensitive steps stop with `awaiting_pin` after nonce confirmation; the previously ungated direct-router path is now PIN-gated when a PIN is configured. PARTIAL: no persistent PIN storage and no setup/unlock UI yet, so the gate is inactive until that follow-up lands.
+- Injection defence wired into Gmail/SMS/browser/computer sources (flags + safe variants) and into the LLM prompt consumer (`peter/prompt_safety.py`); `SecondBrain.answer()` still unwired.
+- Tamper-evident audit log: SHA-256 hash chain with `verify_audit_chain()`; legacy rows counted, never rewritten.
+- General undo (`undo_last()` LIFO + `undo_last_reminder()`); passphrase-encrypted exports (PBKDF2, stdlib HMAC construction, NOT AES); crash-report consent flag (default OFF); signed-release verification path (never reports `verified` — no signing infrastructure exists); installer defect fixed (`--ignore-installed webrtcvad` installed the package it claimed to skip).
+- Financial/messaging self-checks (`grounding_check()`): proposed amounts/recipients must match the user's own words or the action is refused with audit.
+- Full suite (coordinator re-run): **1,921 passed, 9 skipped, 0 failed** (1,930 collected). Tracker: 56 verified / 11 not-verified / 73 partial / 21 missing / 29 blocked; implementable remaining 105.
+
 ## 4.1.0 — P1 Real-World Testing complete (1 Dec 2026)
 
 - Benchmark expanded 30 → 205 prompts (v2): +45 noisy-speech, +45 mispronunciation, +45 Hinglish slang, +40 multi-step (AgentLoop, status-done gate). Original 30 unchanged. Full baseline run: **205 attempted, 0 skipped, 164 passed (task success 0.80)** — noisy-speech 41/45, mispronunciation 17/45, Hinglish slang 41/45, multi-step 36/40. Noisy-speech/mispronunciation are documented TEXT proxies for ASR errors, not real-audio measurement. Product gaps measured: mispronunciation routing, filler-tolerant arithmetic, AgentLoop clause coverage (P3/P4).

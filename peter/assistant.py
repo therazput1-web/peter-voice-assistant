@@ -42,6 +42,7 @@ from .grounding import facts_text, is_personal_question
 from .knowledge import load_knowledge, load_private_info
 from .nudges import due_nudges
 from .offline import OfflineRecognizer
+from .pin import PinSession, hash_pin, needs_rehash
 from .privacy import scrub_log_text
 from .speech import Listener, Speaker
 from .suggest import suggest_command
@@ -194,6 +195,20 @@ class Assistant:
         # it for backwards compatibility (tests + _execute_tool_call).
         self._confirmations = ConfirmationManager()
         self._pending_nonce: str | None = None
+        # Phase 4.1 (P2 item 43): the Argon2id PIN session
+        # (``peter/pin.py`` — reused, not rebuilt). One session per
+        # Assistant, 5-minute unlock as built. The stored hash comes
+        # from ``config.pin_hash`` when a PIN has been set up; until
+        # then ``pin_session`` is None and the PIN gate is inactive
+        # (a check that is not set up does not block — same rule as
+        # the voiceprint gate in :meth:`check_speaker`). The hash is
+        # held in memory only: no persistent PIN storage exists yet
+        # (see :meth:`set_pin`), so a restart locks sensitive tools
+        # again until the PIN is set/unlocked anew.
+        self._pin_session = PinSession()
+        self._pin_hash: str | None = (
+            getattr(config, "pin_hash", None) or None
+        )
         # Set by CLI flags: --wake-word, --conversation.
         self.wake_word = False
         # --conversation, or config voice_continuation (opt-in only).
@@ -545,12 +560,39 @@ class Assistant:
         from .agent import AgentLoop
 
         try:
-            loop = AgentLoop(ctx=self, store=self.store)
+            loop = AgentLoop(ctx=self, store=self.store,
+                             pin_session=self.pin_session)
             run = loop.run(query)
         except Exception:
             log.exception("Agent loop failed on voice query.")
             return ""
         replies = [step.reply for step in run.steps if step.reply]
+        if run.status == "awaiting_pin":
+            # P2 item 43: the loop proposed a sensitive step but the
+            # PIN session is locked. Speak the challenge, not the
+            # proposal's "say yes" note — a yes is not a PIN.
+            return run.clarification or (
+                "This needs your PIN first. Unlock with your PIN, "
+                "then try again."
+            )
+        if run.status == "awaiting_confirmation" and run.proposal:
+            # P2 item 43: the loop proposed a sensitive step. Do not
+            # invite a "yes" that cannot execute — the PIN gate would
+            # refuse it at execution time. Challenge for the PIN
+            # first; the user re-asks once unlocked.
+            proposed = next(
+                (t for t in loop.tools
+                 if t.name == run.proposal.get("tool")),
+                None,
+            )
+            if (proposed is not None
+                    and "sensitive" in proposed.permissions
+                    and self.pin_session is not None
+                    and not self.pin_session.is_unlocked()):
+                return (
+                    "This needs your PIN first. Unlock with your "
+                    "PIN, then try again."
+                )
         if run.clarification:
             # The agent loop could not place the query (e.g. a Hindi
             # time question the router does not cover yet). Fall back
@@ -659,6 +701,73 @@ class Assistant:
             self.say(self.t("voice_not_you"))
             return False
         return True
+
+    # -- PIN challenge (Phase 4.1, P2 item 43) -----------------------
+    @property
+    def pin_configured(self) -> bool:
+        """True when a PIN hash is set (a PIN has been set up)."""
+        return bool(self._pin_hash)
+
+    @property
+    def pin_session(self):
+        """The active PIN session, or None when no PIN is configured.
+
+        The agent loop gates ``sensitive`` tools only when it is
+        given a session; returning None here keeps the gate inactive
+        until a PIN exists, so existing behaviour is unchanged for
+        users who never set one.
+        """
+        return self._pin_session if self._pin_hash else None
+
+    @property
+    def pin_unlocked(self) -> bool:
+        """True when a PIN is configured and the session is unlocked."""
+        session = self.pin_session
+        return session is not None and session.is_unlocked()
+
+    def set_pin(self, pin: str) -> None:
+        """Set (or change) the PIN, hashing it with Argon2id.
+
+        Session-only: the hash is held in memory and is NOT written
+        to disk — there is no persistent PIN storage yet, so a
+        restart forgets the PIN and sensitive tools lock again.
+        The setup wizard / persistent storage is follow-up work;
+        this method is the seam it will call. Setting a PIN locks
+        the session: the user must unlock before sensitive tools run.
+        """
+        self._pin_hash = hash_pin(pin)
+        self._pin_session.lock()
+
+    def set_pin_hash(self, stored: str) -> None:
+        """Install an already-hashed PIN (tests / future setup flow).
+
+        ``stored`` is a ``hash_pin`` output (or a legacy SHA-256
+        hash, still accepted by ``verify_pin``). Locks the session.
+        """
+        self._pin_hash = stored or None
+        self._pin_session.lock()
+
+    def unlock_pin(self, pin: str) -> bool:
+        """Unlock the PIN session with ``pin``; False when wrong.
+
+        False also when no PIN is configured — there is nothing to
+        verify against. On a successful unlock of a legacy hash the
+        in-memory hash is upgraded to Argon2id (the persisted
+        upgrade still needs the storage follow-up).
+        Never call this with a PIN read from a log or a transcript:
+        the caller supplies the PIN the user just entered.
+        """
+        if not self._pin_hash:
+            return False
+        if not self._pin_session.unlock(pin, self._pin_hash):
+            return False
+        if needs_rehash(self._pin_hash):
+            self._pin_hash = hash_pin(pin)
+        return True
+
+    def lock_pin(self) -> None:
+        """Lock the PIN session at once (sensitive tools stop)."""
+        self._pin_session.lock()
 
     def record_voice_samples(self, count: int = 3) -> list[bytes]:
         """Record ``count`` short voice samples for enrollment."""
@@ -1003,9 +1112,13 @@ class Assistant:
                 # S5.8: the idempotency key IS the nonce — a replayed
                 # confirmation can never double-execute, while a fresh
                 # proposal may legitimately record the same expense.
+                # P2 item 85: the source query rides along so the
+                # executor can ground-check the proposed action
+                # against what the user actually said.
                 self._execute_tool_call(
                     confirmed.action, confirmed.args,
                     idempotency_key=f"tool_call:{confirmed.nonce}",
+                    user_query=confirmed.source_query or None,
                 )
                 return
             if query.strip().lower() in _TOOL_NO:
@@ -1121,6 +1234,22 @@ class Assistant:
         self._last_route_ms = (time.monotonic() - _route_start) * 1000.0
         self._last_route = routed
         if routed.tool is not None and routed.tool.handler is not None:
+            # P2 item 43: a sensitive tool needs an active PIN
+            # session before its handler runs — the direct router
+            # path is the assistant path, not only the agent loop.
+            # A locked or expired session refuses the call outright;
+            # a nonce confirmation elsewhere does not substitute.
+            # When no PIN is configured the gate is inactive.
+            if ("sensitive" in routed.tool.permissions
+                    and self.pin_session is not None
+                    and not self.pin_session.is_unlocked()):
+                self._audit("tool_call.pin_refused", routed.tool.name,
+                            "PIN session locked")
+                self.say(
+                    "This needs your PIN first. Unlock with your "
+                    "PIN, then try again."
+                )
+                return
             try:
                 routed.tool.handler(self, query)
             except skills.StopAssistant:
@@ -1245,9 +1374,13 @@ class Assistant:
             brain = self.second_brain()
             hits = brain.search(query, limit=3) if brain is not None else []
             if hits:
-                notes = "\n---\n".join(
-                    f"[{hit['source']}] {hit['text']}" for hit in hits
-                )
+                # P2 item 46 (consumer): a hit flagged as injected
+                # instructions contributes its safe variant, not the
+                # raw text, and the flag is noted in the prompt.
+                # Clean hits are formatted exactly as before.
+                from .prompt_safety import grounding_from_results
+
+                notes = grounding_from_results(hits)
             else:
                 notes = None
         except Exception:
@@ -1289,7 +1422,9 @@ class Assistant:
                 if tool is not None:
                     action, args = tool
                     if is_consequential(action):
-                        nonce = self._confirmations.propose(action, args)
+                        nonce = self._confirmations.propose(
+                            action, args, source_query=query
+                        )
                         self._pending_tool_call = (action, args)
                         self._pending_nonce = nonce
                         self.say(
@@ -1301,7 +1436,8 @@ class Assistant:
                             time.monotonic() - started
                         ) * 1000.0
                         return True
-                    self._execute_tool_call(action, args)
+                    self._execute_tool_call(action, args,
+                                            user_query=query)
                     self._last_llm_ms = (
                         time.monotonic() - started
                     ) * 1000.0
@@ -1359,7 +1495,8 @@ class Assistant:
         return True
 
     def _execute_tool_call(
-        self, action: str, args: dict, idempotency_key: str | None = None
+        self, action: str, args: dict, idempotency_key: str | None = None,
+        user_query: str | None = None,
     ) -> None:
         """Run a VALIDATED tool call through the existing skill code.
 
@@ -1371,11 +1508,27 @@ class Assistant:
         Each branch reuses the skill that already does the job, so
         there is no second implementation of timers, alarms or
         expenses to drift.
+
+        P2 item 85: when ``user_query`` is given, a financial or
+        messaging action is ground-checked against what the user
+        actually said before it executes — a proposed amount,
+        recipient or message that does not match is refused, even
+        after the nonce confirmation.
         """
         from . import skills
         from .expenses import EXPENSES_FILE, add_expense
         from .features import SCHEDULES_FILE, load_json_file, save_json_file
+        from .selfcheck import grounding_check
 
+        if user_query is not None:
+            ok, reason = grounding_check(action, args, user_query)
+            if not ok:
+                self._audit("tool_call.grounding_refused", action, reason)
+                self.say(
+                    "I didn't run that — " + reason + ". Please say "
+                    "it again with the right details."
+                )
+                return
         self._audit("tool_call.execute", action, str(args))
         if action == "set_timer":
             skills.set_timer(self, f"set a timer for {args['minutes']} minutes")

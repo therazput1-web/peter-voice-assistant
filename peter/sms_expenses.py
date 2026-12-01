@@ -25,6 +25,8 @@ from __future__ import annotations
 
 import re
 
+from .injection import contains_instruction, strip_instructions
+
 #: Sender IDs of major Indian banks / UPI apps (6-char IDs; the
 #: network prefixes them, e.g. "VM-HDFCBK" — stripped before matching).
 BANK_SENDER_PATTERNS = (
@@ -175,6 +177,14 @@ def parse_sms(sender: str, body: str, date: str | None = None) -> dict | None:
     messages without an amount or a transaction keyword. The result
     is pending: it must be approved before it ever enters
     ``expenses.json``. The full SMS body is never in the result.
+
+    The SMS body is UNTRUSTED data (item 46): ``injection_flagged``
+    is True when it contains an injected-instruction line. A flagged
+    message is quarantined — the autopilot never auto-applies it
+    (see ``sms_autopilot``) — and the merchant name is stripped of
+    instruction-looking text, so a smuggled command can never ride
+    into the expense note and from there into a prompt. Clean
+    messages are unchanged.
     """
     if rejection_reason(sender, body) is not None:
         return None
@@ -184,6 +194,11 @@ def parse_sms(sender: str, body: str, date: str | None = None) -> dict | None:
     low = (body or "").lower()
     tx_type = "credit" if any(w in low for w in _CREDIT_WORDS) else "debit"
     merchant = _extract_merchant(body)
+    flagged = contains_instruction(body)
+    if flagged and merchant:
+        # A merchant name pulled out of an injected line is not a
+        # merchant — drop it rather than store the attacker's text.
+        merchant = strip_instructions(merchant).strip() or None
     return {
         "pending": True,
         "type": tx_type,
@@ -193,4 +208,5 @@ def parse_sms(sender: str, body: str, date: str | None = None) -> dict | None:
         "category": suggest_category(merchant, body),
         "sender": normalise_sender(sender),
         "date": date,
+        "injection_flagged": flagged,
     }

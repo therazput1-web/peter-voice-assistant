@@ -67,10 +67,16 @@ def _file_intelligence_handler(ctx, query):
                 f"{result['relative']} is not a text file "
                 f"({result['size_bytes']} bytes).")
             return
+        preview = " ".join(
+            result.get("safe_preview") or result.get("preview") or [])[:300]
+        warning = (
+            "Warning: this file contains text that looks like an "
+            "injected instruction, shown as data only, not followed. "
+            if result.get("injection_flagged") else ""
+        )
         ctx.say(
             f"{result['relative']}: {result['lines']} lines, "
-            f"{result['words']} words. "
-            + " ".join(result.get("preview") or [])[:300]
+            f"{result['words']} words. {warning}" + preview
         )
         return
     if "find duplicates" in low or "duplicate files" in low:

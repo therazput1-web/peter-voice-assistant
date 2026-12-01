@@ -23,12 +23,16 @@ Phase 2 work, done one module at a time with its tests.
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import json
 import os
 import re
 import sqlite3
 import threading
 import time
+import warnings
 
 from .knowledge import profile_dir
 from .proactive.goals import GOALS_TABLE_SCHEMA
@@ -42,8 +46,60 @@ from .proactive.goals import GOALS_TABLE_SCHEMA
 #: v4 (Phase 8): ``beta_feedback`` + ``failures`` tables for the beta
 #: program (1F.3/1F.4) — same pattern, created by ``CREATE TABLE IF
 #: NOT EXISTS`` in ``_SCHEMA``; the bump only records the version.
+#: The 4.1 P2 audit hash chain (item 49) deliberately does NOT bump
+#: the version: its columns are added idempotently by ALTER TABLE in
+#: ``_migrate_schema`` (a fresh database gets them from ``_SCHEMA``),
+#: and the version value is asserted by existing tests.
 SCHEMA_VERSION = 4
 DB_FILENAME = "peter.db"
+
+#: Encrypted memory export (PETER 4.1 P2 item 53). Envelope format
+#: marker — import refuses anything else, so a plaintext import can
+#: never silently swallow an encrypted file (and vice versa).
+_ENCRYPTED_EXPORT_FORMAT = "peter-memories-encrypted-v1"
+#: PBKDF2 work factor for the export passphrase. 200k iterations of
+#: HMAC-SHA256 is deliberately slow for an offline guesser while
+#: staying under a second for one export/import on this machine.
+_PBKDF2_ITERATIONS = 200_000
+_EXPORT_SALT_BYTES = 16
+
+
+def _derive_export_keys(passphrase: str, salt: bytes) -> tuple[bytes, bytes]:
+    """Two independent 32-byte keys from one passphrase (PBKDF2).
+
+    The 64-byte derived key is split: first half encrypts, second
+    half authenticates. The passphrase itself is never stored.
+    """
+    derived = hashlib.pbkdf2_hmac(
+        "sha256", passphrase.encode("utf-8"), salt,
+        _PBKDF2_ITERATIONS, dklen=64)
+    return derived[:32], derived[32:]
+
+
+def _xor_keystream(key: bytes, salt: bytes, data: bytes) -> bytes:
+    """XOR ``data`` with an HMAC-SHA256 keystream (encrypt = decrypt).
+
+    Keystream block ``i`` is ``HMAC(key, salt || i)``. This is a
+    stdlib-only stream construction, NOT AES: it is honest
+    confidentiality + the separate HMAC tag for integrity, and it
+    must not be described as AES anywhere. A reused (key, salt)
+    pair would reuse the keystream — the salt is fresh random
+    per export, so that never happens in practice.
+    """
+    out = bytearray()
+    counter = 0
+    while len(out) < len(data):
+        block = hmac.new(
+            key, salt + counter.to_bytes(8, "big"),
+            hashlib.sha256).digest()
+        out.extend(block)
+        counter += 1
+    return bytes(b ^ k for b, k in zip(data, out))
+
+#: Audit-log hash chain (item 49, P2): the anchor every chain
+#: starts from. It is a fixed, documented constant — not a secret.
+AUDIT_GENESIS_HASH = hashlib.sha256(
+    b"peter-audit-log-genesis").hexdigest()
 
 #: Legacy JSON files the migration looks for (project root first,
 #: then the profile directory). Missing files are simply skipped.
@@ -111,7 +167,9 @@ CREATE TABLE IF NOT EXISTS audit_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     ts TEXT NOT NULL, actor TEXT NOT NULL DEFAULT 'user',
     action TEXT NOT NULL, target TEXT NOT NULL DEFAULT '',
-    detail TEXT NOT NULL DEFAULT '', undone INTEGER NOT NULL DEFAULT 0);
+    detail TEXT NOT NULL DEFAULT '', undone INTEGER NOT NULL DEFAULT 0,
+    prev_hash TEXT NOT NULL DEFAULT '',
+    chain_hash TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS idempotency_keys (
     key TEXT PRIMARY KEY, scope TEXT NOT NULL,
     created_at TEXT NOT NULL, result TEXT NOT NULL DEFAULT '');
@@ -146,6 +204,94 @@ CREATE TABLE IF NOT EXISTS failures (
     detail TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL);
 """
+
+
+def _audit_chain_hash(prev_hash: str, ts: str, actor: str, action: str,
+                      target: str, detail: str) -> str:
+    """SHA-256 link for one audit row (item 49).
+
+    The hash covers the previous row's link plus this row's content,
+    joined on ``\\x1f`` (a byte that cannot appear in the fields via
+    normal input, so the join is unambiguous). Two fields are
+    deliberately NOT hashed:
+
+    - ``id`` — unknown until the row is inserted.
+    - ``undone`` — ``audit.py`` flips it to 1 when an expense is
+      undone; hashing it would make every legitimate undo look like
+      tampering. The undo itself is a separate audit event only in
+      the sense that the flag changes — the content that was
+      audited stays covered.
+    """
+    payload = "\x1f".join(
+        [prev_hash, ts, actor, action, target, detail])
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def verify_audit_chain(store: "PeterStore") -> dict:
+    """Verify the audit-log hash chain (item 49).
+
+    Returns ``{"ok", "rows_checked", "legacy_rows", "genesis_used",
+    "broken"}``:
+
+    - ``ok`` — True when every chained row verifies (hash matches
+      its content AND links to the previous chained row).
+    - ``rows_checked`` — chained rows verified.
+    - ``legacy_rows`` — rows written before the chain existed
+      (``chain_hash`` empty). They are NOT rewritten and NOT claimed
+      to have been chained: they are counted separately and skipped.
+      The chain starts at the genesis anchor on the first chained
+      row after them (``genesis_used`` True), so a pre-chain row can
+      never be silently re-dated into the chain.
+    - ``broken`` — ``[{"id", "reason"}]`` for every chained row
+      whose hash does not match its content (``"hash mismatch"``)
+      or whose ``prev_hash`` does not equal the previous chained
+      row's link (``"broken link"`` / ``"bad genesis link"``).
+
+    A tampered row, a deleted middle row, or a reordered row all
+    break the chain and are reported here. This detects tampering;
+    it cannot prevent it — the database file itself is still only
+    protected by the profile directory's permissions.
+    """
+    rows = store.conn.execute(
+        "SELECT id, ts, actor, action, target, detail, prev_hash, "
+        "chain_hash FROM audit_log ORDER BY id ASC"
+    ).fetchall()
+    report: dict = {
+        "ok": True,
+        "rows_checked": 0,
+        "legacy_rows": 0,
+        "genesis_used": False,
+        "broken": [],
+    }
+    expected_prev: str | None = None
+    for row in rows:
+        chain_hash = row["chain_hash"] or ""
+        if not chain_hash:
+            # Pre-chain row: history is left exactly as it was.
+            report["legacy_rows"] += 1
+            continue
+        prev_hash = row["prev_hash"] or ""
+        if expected_prev is None:
+            if prev_hash != AUDIT_GENESIS_HASH:
+                report["ok"] = False
+                report["broken"].append({
+                    "id": row["id"], "reason": "bad genesis link"})
+            else:
+                report["genesis_used"] = True
+        elif prev_hash != expected_prev:
+            report["ok"] = False
+            report["broken"].append({
+                "id": row["id"], "reason": "broken link"})
+        expected = _audit_chain_hash(
+            prev_hash, row["ts"], row["actor"], row["action"],
+            row["target"], row["detail"])
+        if expected != chain_hash:
+            report["ok"] = False
+            report["broken"].append({
+                "id": row["id"], "reason": "hash mismatch"})
+        expected_prev = chain_hash
+        report["rows_checked"] += 1
+    return report
 
 
 def table_has_rows(store: "PeterStore", table: str) -> bool:
@@ -206,6 +352,9 @@ class PeterStore:
         self._local = threading.local()
         self._connections: set = set()
         self._connections_lock = threading.Lock()
+        # Item 49: serialises the audit read-last/insert pair so two
+        # threads cannot fork the hash chain.
+        self._audit_lock = threading.Lock()
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.execute("PRAGMA foreign_keys=ON")
         self.conn.row_factory = sqlite3.Row
@@ -250,6 +399,12 @@ class PeterStore:
         so this only records the new version.
         v3 -> v4: the ``beta_feedback`` / ``failures`` tables are
         created the same way (Phase 8); this only records the version.
+        4.1 P2 (item 49): the ``audit_log.prev_hash`` /
+        ``audit_log.chain_hash`` columns are added here when missing
+        (fresh databases get them from ``_SCHEMA``). Existing rows
+        keep their empty links — they are legacy rows, never
+        back-filled, and :func:`verify_audit_chain` reports them as
+        such. No version bump (see the ``SCHEMA_VERSION`` note).
         """
         columns = [
             row[1]
@@ -259,6 +414,20 @@ class PeterStore:
             self.conn.execute(
                 "ALTER TABLE deadlines ADD COLUMN kind TEXT "
                 "NOT NULL DEFAULT 'assignment'"
+            )
+        audit_columns = [
+            row[1]
+            for row in self.conn.execute("PRAGMA table_info(audit_log)")
+        ]
+        if "prev_hash" not in audit_columns:
+            self.conn.execute(
+                "ALTER TABLE audit_log ADD COLUMN prev_hash TEXT "
+                "NOT NULL DEFAULT ''"
+            )
+        if "chain_hash" not in audit_columns:
+            self.conn.execute(
+                "ALTER TABLE audit_log ADD COLUMN chain_hash TEXT "
+                "NOT NULL DEFAULT ''"
             )
         self.conn.execute(
             "INSERT INTO meta(key, value) VALUES ('schema_version', ?) "
@@ -294,10 +463,29 @@ class PeterStore:
     # -- audit log (S5.1) ------------------------------------------
     def audit(self, action: str, target: str = "", detail: str = "",
               actor: str = "user") -> int:
-        cur = self.conn.execute(
-            "INSERT INTO audit_log(ts, actor, action, target, detail) "
-            "VALUES (?, ?, ?, ?, ?)", (_now(), actor, action, target, detail))
-        self.conn.commit()
+        """Append one audit row, extending the hash chain (item 49).
+
+        The row's ``chain_hash`` links it to the previous chained
+        row (or to the genesis anchor when it is the first chained
+        row — including when pre-chain legacy rows exist above it,
+        which are left untouched). A lock serialises the read-last /
+        insert pair so two threads cannot fork the chain.
+        """
+        ts = _now()
+        with self._audit_lock:
+            last = self.conn.execute(
+                "SELECT chain_hash FROM audit_log "
+                "WHERE chain_hash != '' ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+            prev_hash = (
+                last["chain_hash"] if last else AUDIT_GENESIS_HASH)
+            chain_hash = _audit_chain_hash(
+                prev_hash, ts, actor, action, target, detail)
+            cur = self.conn.execute(
+                "INSERT INTO audit_log(ts, actor, action, target, detail, "
+                "prev_hash, chain_hash) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (ts, actor, action, target, detail, prev_hash, chain_hash))
+            self.conn.commit()
         return cur.lastrowid
 
     def audit_list(self, limit: int = 100) -> list[dict]:
@@ -389,19 +577,136 @@ class PeterStore:
         return cur.rowcount > 0
 
     def export_memories(self, path: str) -> int:
-        """Export live memories to a JSON file (F1.25); returns count."""
+        """Export live memories to a JSON file (F1.25); returns count.
+
+        NOTE (PETER 4.1 P2 item 53): this is the legacy PLAINTEXT
+        export, kept for backward compatibility (``main.py memory
+        export`` and existing callers). Prefer
+        :meth:`export_memories_encrypted` for anything that leaves
+        the machine, or :meth:`export_memories_plaintext` when you
+        explicitly want plaintext — that one warns, so the choice
+        is visible instead of silent.
+        """
         rows = self.list_memories(limit=10000)
         with open(path, "w", encoding="utf-8") as handle:
             json.dump(rows, handle, ensure_ascii=False, indent=2)
         return len(rows)
 
-    def import_memories(self, path: str) -> int:
-        """Import memories from a JSON file (F1.25); returns new count.
+    # -- encrypted export / import (PETER 4.1 P2 item 53) --------------
+    # Stdlib only: PBKDF2-HMAC-SHA256 key derivation (hashlib) +
+    # an HMAC-SHA256 keystream XOR "cipher" + HMAC-SHA256 integrity
+    # tag. This is NOT AES — there is no AES in the standard library
+    # — and it must not be presented as such. What it does provide:
+    # the payload is unreadable without the passphrase, and any
+    # tampering (or a wrong passphrase) fails the integrity check
+    # BEFORE anything is imported. The passphrase is supplied by
+    # the user at export/import time, is never stored, never
+    # written to disk, and never logged. Item 37 (encrypted memory
+    # at rest) is a separate, BLOCKED decision about a user-held
+    # key for the live database — this export encryption does NOT
+    # pre-empt it: the live store stays exactly as it was.
+    def export_memories_encrypted(self, path: str, passphrase: str) -> int:
+        """Export live memories ENCRYPTED with ``passphrase``.
 
-        Duplicates (same normalized text + category) are skipped.
+        Returns the exported count. The file is a JSON envelope
+        (``peter-memories-encrypted-v1``) holding the salt, the
+        ciphertext and its HMAC tag, all base64 — the plaintext
+        never touches the file. Raises ValueError on an empty
+        passphrase. The output file is written mode 0600.
         """
+        if not passphrase:
+            raise ValueError(
+                "an export passphrase is required — encrypted export "
+                "refuses to run without one")
+        rows = self.list_memories(limit=10000)
+        plaintext = json.dumps(rows, ensure_ascii=False).encode("utf-8")
+        salt = os.urandom(_EXPORT_SALT_BYTES)
+        enc_key, mac_key = _derive_export_keys(passphrase, salt)
+        ciphertext = _xor_keystream(enc_key, salt, plaintext)
+        tag = hmac.new(mac_key, salt + ciphertext, hashlib.sha256).digest()
+        envelope = {
+            "format": _ENCRYPTED_EXPORT_FORMAT,
+            "kdf": "pbkdf2-hmac-sha256",
+            "iterations": _PBKDF2_ITERATIONS,
+            "salt": base64.b64encode(salt).decode("ascii"),
+            "ciphertext": base64.b64encode(ciphertext).decode("ascii"),
+            "mac": base64.b64encode(tag).decode("ascii"),
+        }
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(envelope, handle, indent=2)
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
+        return len(rows)
+
+    def export_memories_plaintext(self, path: str) -> int:
+        """Explicit PLAINTEXT export (opt-in only, with a warning).
+
+        Same file as :meth:`export_memories`, but the caller has to
+        say so by calling this name, and a warning is issued: the
+        file contains the memories readable by anyone who can read
+        the file. Use :meth:`export_memories_encrypted` whenever
+        the export leaves this machine.
+        """
+        warnings.warn(
+            "Plaintext memory export: the file contains your memories "
+            "readable by anyone who can read it. Prefer "
+            "export_memories_encrypted with a passphrase when the "
+            "export leaves this machine.",
+            UserWarning, stacklevel=2)
+        return self.export_memories(path)
+
+    def import_memories_encrypted(self, path: str, passphrase: str) -> int:
+        """Import memories from an encrypted export (item 53).
+
+        The integrity tag is verified BEFORE any decryption or
+        import, so a wrong passphrase — or a tampered file — fails
+        cleanly with ValueError and imports NOTHING. Raises
+        ValueError on an empty passphrase, a non-encrypted file,
+        an unknown envelope format, a failed integrity check, or
+        a payload that is not a memory list.
+        """
+        if not passphrase:
+            raise ValueError(
+                "an import passphrase is required — encrypted import "
+                "refuses to run without one")
         with open(path, encoding="utf-8") as handle:
-            rows = json.load(handle)
+            envelope = json.load(handle)
+        if not isinstance(envelope, dict) or \
+                envelope.get("format") != _ENCRYPTED_EXPORT_FORMAT:
+            raise ValueError(
+                "not an encrypted Peter memory export — use "
+                "import_memories for plaintext exports")
+        try:
+            salt = base64.b64decode(envelope["salt"])
+            ciphertext = base64.b64decode(envelope["ciphertext"])
+            tag = base64.b64decode(envelope["mac"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(
+                "corrupt encrypted export: missing or malformed "
+                "envelope fields") from exc
+        enc_key, mac_key = _derive_export_keys(passphrase, salt)
+        expected = hmac.new(mac_key, salt + ciphertext,
+                            hashlib.sha256).digest()
+        if not hmac.compare_digest(tag, expected):
+            raise ValueError(
+                "wrong passphrase or corrupted export: integrity "
+                "check failed — nothing was imported")
+        plaintext = _xor_keystream(enc_key, salt, ciphertext)
+        try:
+            rows = json.loads(plaintext.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError) as exc:
+            raise ValueError(
+                "corrupt encrypted export: payload is not valid "
+                "JSON") from exc
+        if not isinstance(rows, list):
+            raise ValueError(
+                "corrupt encrypted export: payload is not a memory list")
+        return self._import_memory_rows(rows)
+
+    def _import_memory_rows(self, rows: list) -> int:
+        """Shared dedup import loop for plaintext + encrypted rows."""
         added = 0
         for row in rows:
             if not isinstance(row, dict) or not row.get("text"):
@@ -417,6 +722,25 @@ class PeterStore:
             after = self.conn.execute("SELECT COUNT(*) FROM memories").fetchone()[0]
             added += after - before
         return added
+
+    def import_memories(self, path: str) -> int:
+        """Import memories from a JSON file (F1.25); returns new count.
+
+        Duplicates (same normalized text + category) are skipped.
+        An ENCRYPTED export is refused here with a clear ValueError
+        — use :meth:`import_memories_encrypted` with the passphrase
+        instead of silently importing nothing.
+        """
+        with open(path, encoding="utf-8") as handle:
+            rows = json.load(handle)
+        if isinstance(rows, dict) and \
+                rows.get("format") == _ENCRYPTED_EXPORT_FORMAT:
+            raise ValueError(
+                "this is an encrypted Peter memory export — import it "
+                "with import_memories_encrypted and the passphrase")
+        if not isinstance(rows, list):
+            raise ValueError("memory export must be a JSON list")
+        return self._import_memory_rows(rows)
 
     def supersede_memory(self, memory_id: int, replacement_id: int) -> None:
         self.conn.execute(

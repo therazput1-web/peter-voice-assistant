@@ -1,9 +1,10 @@
 # PETER 4.1 Roadmap — Ultimate Master Development Roadmap
 
-Version 4.1.0 (audit baseline: 1 Dec 2026). Starting point: PETER 4.0 complete and pushed
-(remote head `51a6ea70`; 1,762 tests passing + 1 date-dependent failure + 9 skipped;
-77 tools). Audit: `PETER_41_AUDIT.md`. Tracker: `docs/v41-tracker.md` (190 items).
-Test report: `PETER_41_TEST_REPORT.md`. Changelog: `PETER_41_CHANGELOG.md`.
+Version 4.1.0 (audit baseline: 1 Dec 2026). Progress: P0 complete (remote head
+`473683bd`), P1 complete and pushed (remote head `6201ec53`; 1,802 tests passing,
+9 skipped, 0 failed; 77 tools). Audit: `PETER_41_AUDIT.md`. Tracker:
+`docs/v41-tracker.md` (190 items). Test report: `PETER_41_TEST_REPORT.md`.
+Changelog: `PETER_41_CHANGELOG.md`.
 
 Priority order (per the brief): P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9.
 Implement in order; report after each phase; full suite green before any push.
@@ -47,22 +48,29 @@ wake-word retrain (21–22), beta testers (27), multi-device testing (33) — al
 real hardware and real people. Wake-word FAR/TPR (24) and phone latency (25–26)
 cannot improve without real-voice data.
 
-## P2 — Security, Privacy and Production Release (24 items: 7 verified, 12 partial, 5 blocked)
+## P2 — Security, Privacy and Production Release (24 items: 14 verified, 5 partial, 5 blocked — P2 BUILD COMPLETE 1 Dec 2026; full suite 1,921 passed, 9 skipped, 0 failed)
 
 Build now:
 - Wire injection defence into Gmail/SMS/browser/computer paths (item 46 — code
-  exists, only one caller uses it).
-- Add a wall-clock validity window to confirmations (item 44).
+  exists, only one caller uses it). DONE — source flags + prompt consumer;
+  `SecondBrain.answer()` still unwired (item 46 stays PARTIAL).
+- Add a wall-clock validity window to confirmations (item 44). DONE — 300 s window.
 - Add the missing `execute` permission or document why write/sensitive covers it
   (item 42); wire a PIN challenge into the assistant/agent path before sensitive
   tools (item 43) and add financial/messaging self-checks (item 85, with P3).
-- Tamper-evident audit log (item 49): hash-chain or HMAC over audit rows.
-- General undo (item 50): extend beyond expenses, where safe.
+  DONE — `execute` added + enforced; PIN wired (item 43 stays PARTIAL: no
+  persistent storage/setup UI, gate inactive until then); self-checks done (85 VERIFIED).
+- Tamper-evident audit log (item 49): hash-chain or HMAC over audit rows. DONE.
+- General undo (item 50): extend beyond expenses, where safe. DONE.
 - Encrypted exports (item 53) and a consent flag for local crash reporting (item 55).
+  DONE.
 - Signed-release verification in the update checker (item 56) — verify checksums
   against signatures once signing exists; until then, document the gap honestly.
+  DONE — verification path added, never reports `verified` (no signing infra).
 - Windows installer (item 60): the sources exist; a real build needs a Windows
-  machine — verify by reading, do not claim a tested installer.
+  machine — verify by reading, do not claim a tested installer. DONE — real
+  `--ignore-installed webrtcvad` defect found and fixed by reading; still never
+  built on Windows (item 60 stays PARTIAL).
 
 Blocked: encrypted memory + keys + key-loss policy (37–39 — user-held key decision);
 independent audit (52 — third party); signed APK releases (57 — signing decision +

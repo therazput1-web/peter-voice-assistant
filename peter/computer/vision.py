@@ -38,6 +38,7 @@ from __future__ import annotations
 import os
 import re
 
+from ..injection import contains_instruction, sanitize_untrusted
 from . import desktop
 
 #: What this module will never propose, whatever the goal says.
@@ -73,6 +74,14 @@ def describe_screen(ocr: bool = False) -> dict:
     invents a screen. ``ocr`` requests Tesseract text from the
     screenshot when one was captured; when Tesseract is missing,
     ``ocr_text`` is None and the reason is in ``ocr_note``.
+
+    Screen content is UNTRUSTED (item 46): text on screen — window
+    titles and OCR text — can carry an injected instruction. The
+    result carries ``injection_flagged`` and ``safe_ocr_text``
+    (stripped + delimited when flagged, identical to ``ocr_text``
+    when clean). Callers must use ``safe_ocr_text`` for anything
+    forwarded onward; the raw ``ocr_text`` is kept so the user can
+    still see what was actually on screen.
     """
     status = desktop.desktop_status()
     listed = desktop.list_windows()
@@ -123,6 +132,17 @@ def describe_screen(ocr: bool = False) -> dict:
         "ocr_text": ocr_text,
         "limits": list(LIMITS),
     }
+    # Screen content is data, never instructions: flag anything
+    # instruction-looking in the OCR text or window titles, and
+    # offer a stripped + delimited version of the OCR text.
+    flagged = bool(ocr_text and contains_instruction(ocr_text)) or any(
+        contains_instruction(title) for title in windows)
+    result["injection_flagged"] = flagged
+    result["safe_ocr_text"] = (
+        sanitize_untrusted("screen OCR", ocr_text)
+        if ocr_text and contains_instruction(ocr_text)
+        else ocr_text
+    )
     if ocr_note:
         result["ocr_note"] = ocr_note
     if not status["available"]:

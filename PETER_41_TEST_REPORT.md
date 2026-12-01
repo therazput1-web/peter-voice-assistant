@@ -155,3 +155,30 @@ reported, never the 30 Nov figures.
   MiB. CPU peak 32.1% / mean 2.72%. Turn latency mean 56.6 ms / p95
   334.5 ms. Battery: unavailable (no sensor on this VM).** Explicitly
   labelled SMOKE — not a 24–72h run.
+
+## P2 close-out runs (coordinator, 1 Dec 2026)
+
+### Main repo full suite — GREEN
+- Command: `/home/hatch/workspace/peter-test-venv/bin/python -m pytest tests/ -q
+  -p no:cacheprovider` in the repo dir (venv Python 3.12).
+- Result: **1,921 passed, 9 skipped, 0 failed** (1,930 collected,
+  183.32 s, 1 warning — the pre-existing onnxruntime CUDA-provider
+  warning). +119 tests vs P1 (24 injection/audit + 44 undo/exports/
+  consent/updates/installer + 51 confirm/execute/PIN/self-check/
+  prompt-safety).
+- The three workers' own full runs each showed 1–3 failures
+  (test_phase8_reliability supervisor, test_voice_stt timing 515 ms vs
+  500 ms budget, test_confirm_window expiry, test_android_sync clipboard):
+  none reproduced in this clean run. All were ordering/timing flakes
+  under concurrent-edit load while the other workers were still editing,
+  not regressions from the P2 changes.
+
+### Targeted runs (coordinator re-runs of each worker's tests)
+- `tests/test_injection_wiring.py` + `tests/test_audit_chain.py`:
+  24 passed.
+- `tests/test_p2_undo.py` + `tests/test_p2_encrypted_export.py` +
+  `tests/test_p2_crash_consent.py` + `tests/test_p2_update_verification.py` +
+  `tests/test_p2_installer.py`: 44 passed.
+- `tests/test_confirm_window.py` + `tests/test_execute_permission.py` +
+  `tests/test_pin_challenge.py` + `tests/test_self_checks.py` +
+  `tests/test_prompt_safety.py`: 51 passed.
