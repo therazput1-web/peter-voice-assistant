@@ -11,19 +11,30 @@ passwords (16 letters, spaces removed) and put it in the file. The
 README documents this step by step.
 
 Off by default — Peter only touches Gmail when the user asks. The
-password is sent only to imap.gmail.com over TLS, and only message
-headers (sender, subject, date) are read — never bodies.
+password is sent only to imap.gmail.com / smtp.gmail.com over TLS,
+and only message headers (sender, subject, date) are read — never
+bodies.
+
+Sending (v4.1.0, P5 item 110) is SMTP SSL with the same app
+password and the same 15 s timeout — and it always goes through
+the nonce confirmation flow (:mod:`peter.confirm`): a send is
+proposed with :meth:`GmailClient.propose_send`, which returns a
+4-digit nonce to speak to the user, and only ``yes <nonce>`` on
+the very next turn runs it via :meth:`GmailClient.send_confirmed`.
+A bare "yes", a wrong nonce, or a stale proposal never sends.
 """
 
 from __future__ import annotations
 
 import email
 import email.header
+import email.message
 import email.utils
 import imaplib
 import json
 import logging
 import os
+import smtplib
 
 from .injection import contains_instruction
 
@@ -32,6 +43,10 @@ log = logging.getLogger(__name__)
 GMAIL_CREDS_FILE = "gmail_creds.json"
 IMAP_HOST = "imap.gmail.com"
 IMAP_PORT = 993
+SMTP_HOST = "smtp.gmail.com"
+SMTP_PORT = 465
+#: Same 15 s timeout discipline as the IMAP path.
+SMTP_TIMEOUT_S = 15
 
 
 def load_creds(project_root: str) -> dict | None:
@@ -196,3 +211,92 @@ class GmailClient:
             except Exception:
                 pass
             self._imap = None
+
+    # -- send (SMTP SSL, nonce-confirmed) --------------------------------------
+
+    def propose_send(
+        self, manager, to: str, subject: str, body: str,
+        source_query: str = "",
+    ) -> str:
+        """Arm a send proposal; returns the nonce to speak to the user.
+
+        ``manager`` is a :class:`peter.confirm.ConfirmationManager`.
+        Nothing is sent here — only ``yes <nonce>`` on the very
+        next turn, via :meth:`send_confirmed`, sends it. Raises
+        :class:`ValueError` for a missing/invalid recipient or an
+        empty subject or body, so a malformed send can never be
+        armed. The email body is never logged.
+        """
+        recipient = (to or "").strip()
+        subject = (subject or "").strip()
+        body = body or ""
+        if "@" not in recipient or not recipient:
+            raise ValueError(f"not a valid recipient address: {to!r}")
+        if not subject:
+            raise ValueError("an email needs a subject")
+        if not body.strip():
+            raise ValueError("an email needs a body")
+        return manager.propose(
+            "gmail_send",
+            {"to": recipient, "subject": subject, "body": body},
+            source_query=source_query,
+        )
+
+    def send_email(
+        self, to: str, subject: str, body: str, smtp_factory=None
+    ) -> bool:
+        """Send one plain-text email over SMTP SSL. True when sent.
+
+        Same gate as the read path (the caller's opt-in check +
+        the user's own app password) and the same 15 s timeout
+        discipline. ``smtp_factory`` is injectable (tests); the
+        default is :class:`smtplib.SMTP_SSL`. False on any failure
+        — login, network, or send — with the failure logged but
+        the password and the body never logged.
+        """
+        message = email.message.EmailMessage()
+        message["From"] = self.address
+        message["To"] = to
+        message["Subject"] = subject
+        message.set_content(body)
+        factory = smtp_factory or smtplib.SMTP_SSL
+        try:
+            if factory is smtplib.SMTP_SSL:
+                smtp = factory(SMTP_HOST, SMTP_PORT, timeout=SMTP_TIMEOUT_S)
+            else:
+                smtp = factory(SMTP_HOST, SMTP_PORT)
+            try:
+                smtp.login(self.address, self.app_password)
+                smtp.send_message(message)
+            finally:
+                try:
+                    smtp.quit()
+                except Exception:
+                    pass
+        except Exception:
+            log.warning("Gmail SMTP send failed.")
+            return False
+        return True
+
+    def send_confirmed(
+        self, manager, text: str, smtp_factory=None
+    ) -> bool | None:
+        """Run a proposed send when ``text`` is ``yes <nonce>``.
+
+        Returns True when the email was sent, False when the send
+        was attempted and failed, and None when the text did not
+        confirm the pending proposal (wrong nonce, bare "yes", or
+        expired proposal) — in which case nothing is sent and the
+        proposal is dropped, exactly like every other confirmed
+        action in :mod:`peter.confirm`.
+        """
+        pending = manager.confirm(text)
+        if pending is None:
+            return None
+        if pending.action != "gmail_send":
+            return None
+        args = pending.args or {}
+        return self.send_email(
+            str(args.get("to", "")), str(args.get("subject", "")),
+            str(args.get("body", "")), smtp_factory=smtp_factory,
+        )

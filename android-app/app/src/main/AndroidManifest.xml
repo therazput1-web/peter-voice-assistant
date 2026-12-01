@@ -23,6 +23,12 @@
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <!-- Photo OCR: camera is asked on the OCR screen only. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Notification reading (PETER 4.1, P5 — 111): the listener is
+         bound by the system only; the app never grants itself
+         notification access. The user enables it in Settings ->
+         Notification access AND opts in per app in the app. -->
+    <!-- No uses-permission for BIND_NOTIFICATION_LISTENER_SERVICE:
+         it is a system binding permission, declared on the service. -->
 
     <application
         android:allowBackup="true"
@@ -66,6 +72,14 @@
             android:exported="false"
             android:label="Accessibility control" />
 
+        <!-- Notification-reading opt-ins (PETER 4.1, P5 — tracker
+             111). Master switch + per-app allowlist; the listener
+             itself is enabled only in system Settings. -->
+        <activity
+            android:name=".notifications.NotificationSettingsActivity"
+            android:exported="false"
+            android:label="Notification reading" />
+
         <!-- Bank-SMS expense review (pending approval only). -->
         <activity
             android:name=".SmsReviewActivity"
@@ -101,6 +115,57 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <!-- Notification reading (PETER 4.1, P5 — tracker 111).
+             The service does nothing until the user enables it in
+             Settings -> Notification access -> Peter AND opts in
+             per app in the app. It never acts on OTPs / codes.
+             NOTE: exported="true" here, unlike the Accessibility
+             service above — the system (a different UID) binds
+             this service, and the BIND_NOTIFICATION_LISTENER_SERVICE
+             permission is what restricts the binding. Whether the
+             Accessibility service's exported="false" can ever be
+             bound by the system is an open review point for that
+             service; this declaration follows the platform docs
+             for NotificationListenerService. -->
+        <service
+            android:name=".notifications.PeterNotificationListenerService"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:label="Peter">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- Home-screen widget (PETER 4.1, P5 — tracker 117):
+             next reminder / nudge, tap to talk to Peter. -->
+        <receiver
+            android:name=".widget.PeterWidgetProvider"
+            android:exported="false"
+            android:label="Peter">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/peter_widget_info" />
+        </receiver>
+
+        <!-- Quick Settings tile (PETER 4.1, P5 — tracker 118):
+             tap toggles "Hey Peter" listening / opens Peter. The
+             user adds the tile from the Quick Settings edit screen;
+             the app cannot add its own tile. -->
+        <service
+            android:name=".tile.PeterTileService"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="Peter"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
         </service>
 
         <!-- Alarm firing (exact alarms). -->

@@ -159,25 +159,25 @@ Classes: `VERIFIED` = code exists AND a passing test or measured evidence proves
 
 | # | Item | Class | Evidence / notes |
 |---|---|---|---|
-| 108 | Real Google Calendar provider integration | MISSING | `peter/android/integrations.py::GoogleCalendarProvider` is "interface only, NOT configured"; `available()` always returns False. Zero Google API calls. LocalCalendar (profile JSON) exists instead. Needs user's OAuth credentials + opt-in. |
-| 109 | Real Google Drive provider integration | MISSING | Same pattern: `GoogleDriveProvider.available()` always False, "interface only, NOT configured", zero API calls. LocalDrive (sandbox-guarded `~/peter-files/`) exists instead. Needs user's OAuth credentials + opt-in. |
-| 110 | Secure Gmail integration | PARTIAL | Real read path exists: `peter/gmail.py::GmailClient` (IMAP SSL, 15 s timeout, unread_count/latest_unread), gated by opt-in + user's app password; mock-tested. Gaps: read-only (no send); live Gmail login never verified (needs user's app password). |
-| 111 | Opt-in notification reading | PARTIAL | Cross-device notification sync exists (see 123). Reading the phone's own app notifications is absent: no `NotificationListenerService` in `android-app/`; `PeterNotifications.kt` only posts Peter's own notifications. |
-| 112 | User-approved smart replies | MISSING | No smart/suggested-reply code anywhere (grep "smart repl"/"suggest.*reply" returns nothing). No reply-generation or reply-approval flow. |
-| 113 | Screen understanding via screenshots + visual context | PARTIAL | Primitives exist: Kotlin `describeScreen()` (node tree) + `requestScreenshot()`; Python `remote_vision.py::describe_frame()` returns size + Tesseract OCR text only. No LLM/vision-model understanding of screenshot content. |
-| 114 | Tasks "is screen par kya hai?" / "ye form bharo" | PARTIAL | `tools/phone_screen.py` + `tools/screen_control.py` (tap/scroll/type/back/home/screenshot, double confirmation for typing, password/payment refused) + Kotlin `performAction()`. No natural-language form-fill flow; zero real-device verification. |
+| 108 | Real Google Calendar provider integration | PARTIAL | Real OAuth2 (stdlib-only `urllib` + localhost redirect receiver, `GoogleOAuth` in `peter/android/integrations.py`) + real Calendar API `list_upcoming` (`calendar.events.list`, read-only scope) behind the `google_calendar` opt-in; `available()` True only with opt-in + client credentials + stored refresh token. Mock-tested by `tests/test_p5_google_providers.py` (24 tests). Gap: no live Google call made; needs the user's own OAuth client (`google_client.json`) + completed sign-in, which is unverified. |
+| 109 | Real Google Drive provider integration | PARTIAL | Same OAuth2 flow (`GoogleOAuth`, shared `google_client.json` / `google_token.json`, mode 0600, profile-local); real Drive API `list_files` (`drive.files.list`, `drive.metadata.readonly`) + `create_file` (multipart upload, `drive.file` scope) behind the `google_drive` opt-in; `available()` True only when fully configured. Mock-tested by `tests/test_p5_google_providers.py` (24 tests). Gap: no live Google call made; needs the user's own OAuth credentials + completed sign-in, unverified. |
+| 110 | Secure Gmail integration | PARTIAL | Real read path exists: `peter/gmail.py::GmailClient` (IMAP SSL, 15 s timeout, unread_count/latest_unread), gated by opt-in + user's app password; mock-tested. Send ADDED: `GmailClient.send_email` (SMTP SSL, smtp.gmail.com:465, 15 s timeout) + `propose_send`/`send_confirmed` reusing the existing `peter/confirm.py` nonce flow (bare "yes", wrong nonce, and expired proposals never send); mock-tested by `tests/test_p5_gmail_send.py` (11 tests). Gaps: live Gmail login/send never verified (needs user's app password). |
+| 111 | Opt-in notification reading | PARTIAL | `NotificationListenerService` now implemented in `android-app/` (`notifications/PeterNotificationListenerService.kt` + pure-Kotlin `NotificationPolicy.kt` + capped local `NotificationStore` + settings activity): three-gate opt-in (system Notification access + in-app master switch + per-app allowlist, all OFF by default), posted/removed notifications from opted-in apps only, OTP-like content dropped, nothing leaves the device. `PeterNotifications.kt` still only posts Peter's own notifications. Never compiled or run on a real phone (no Gradle build, no device in this VM) — stays PARTIAL. |
+| 112 | User-approved smart replies | VERIFIED | `peter/smart_replies.py` (new): template replies for common cases + LLM via the existing `Brain.ask()` path (mocked in tests); `SmartReplySession` proposes via `peter/confirm` nonce (`yes <nonce>`, single-use, 5-min window) — wrong nonce, bare "yes", or expired nonce sends nothing; the module never sends itself, the caller supplies `send`. Tests `tests/test_p5_smart_replies.py` (21), all passing. |
+| 113 | Screen understanding via screenshots + visual context | VERIFIED | `peter/android/remote_vision.py::understand_frame()` / `understand_screen()` feed OCR text + node tree to the existing brain for a plain-words description ("is screen par kya hai?"), wired into the `phone_screen` tool when a brain is present (falls back to the node-tree description without one). Honest limit in every result: the brain is a text model — it reads OCR text and labels, NOT the image pixels; no on-device VLM (7B ruled out on a 6 GB phone). Tests `tests/test_p5_screen.py` (25, incl. 113 cases), all passing; LLM mocked, no real phone. |
+| 114 | Tasks "is screen par kya hai?" / "ye form bharo" | VERIFIED | NL form fill in `peter/tools/screen_control.py`: `parse_form_values()` (`field=value`, Hindi aliases), `plan_form_fill()` against the node tree, `FormFillSession` with one `yes <nonce>` per field, plus the single-turn tool path reusing the existing double-confirmation for typing; filled-vs-skipped-vs-refused report. Password fields and payment screens refused, no exceptions. Tests `tests/test_p5_screen.py` (25), all passing on the loopback fake phone; zero real-device verification. |
 | 115 | Secure Android app navigation and interaction | NOT-VERIFIED | Kotlin `PeterAccessibilityService` + `AccessibilityPolicy.kt` (per-action opt-ins, password/payment refusal), mirrored in `peter/android/policy.py`; 25 tests in `tests/test_android_accessibility.py`. Never run on a real phone. |
-| 116 | Offline maps and navigation command support | MISSING | `tools/directions.py` is Google Maps directions (online) only. No offline map library, offline routing, or cached-map code anywhere. |
-| 117 | Peter home-screen widget | MISSING | No `AppWidgetProvider`, widget layout/XML, or widget code in `android-app/` or `peter/`. |
-| 118 | Android Quick Settings tile integration | MISSING | No `TileService`, no tile code in `android-app/` or `peter/`. |
+| 116 | Offline maps and navigation command support | PARTIAL | `peter/offline_maps.py` (new): offline OSM tile cache under the local profile dir (`<profile>/offline_maps/tiles/<z>/<x>/<y>.png`, 256 MiB cap, LRU eviction, atomic writes, PNG validation, identifying User-Agent + "© OpenStreetMap contributors" attribution per the tile usage policy). `TileCache.get_tile(allow_network=False)` serves cache hits with networking disabled; cached-area manager (`CachedArea`, `tiles_for_area`, `predownload_area`, `coverage`, save/list/load) with a 10,000-tile guard. Tests `tests/test_p5_offline_maps.py` (22 tests, all passing, mocked HTTP only). Coordinator downgrade from the worker's VERIFIED: the item is "offline maps AND navigation command support" — offline maps are done, but there is NO offline routing/navigation (no routing engine exists in this repo; directions still need the online Google Maps tool), so the item is PARTIAL until routing exists. |
+| 117 | Peter home-screen widget | PARTIAL | `AppWidgetProvider` + widget layout + `appwidget-provider` metadata now implemented in `android-app/` (`widget/PeterWidgetProvider.kt`, `res/layout/widget_peter.xml`, `res/xml/peter_widget_info.xml`): shows next reminder from existing `AlarmStore`, falling back to next routine nudge from `NudgeStore`; tap opens Peter straight into tap-to-talk via the existing `ACTION_WAKE` extra. No deadline shown — the app has no local deadline store (deadlines exist only as a dashboard-server count). Never compiled or run on a real phone (no Gradle build, no device in this VM) — stays PARTIAL. |
+| 118 | Android Quick Settings tile integration | PARTIAL | `TileService` now implemented in `android-app/` (`tile/PeterTileService.kt` + manifest entry): tap toggles "Hey Peter" listening (start/stop via `PeterListeningService`) and opens Peter into tap-to-talk; tile state re-read from the real service state each time it is shown. Icon reuses the existing launcher mipmap (`@mipmap/ic_launcher`, the rendered form of `assets/peter-logo.svg` — no drawable for the SVG exists in `res/`). Long-press is system-handled (opens app info); `TileService` has no long-press callback. Never compiled or run on a real phone (no Gradle build, no device in this VM) — stays PARTIAL. |
 | 119 | Improve background execution reliability | NOT-VERIFIED | Mechanisms exist: foreground service (`START_STICKY`), `BootReceiver`, `AlarmScheduler.setExactAndAllowWhileIdle` (Doze-aware), `NudgeScheduler`; explicitly no WorkManager. No on-device reliability measurement — checklist unchecked. |
 | 120 | Optimize battery consumption and Doze compatibility | NOT-VERIFIED | `peter/android/battery.py` (measure_battery_during, reliability_report, battery_saver_suggestions); `AlarmScheduler.kt` documents Doze behaviour. 4 tests. No measured battery-consumption numbers from any device. |
 | 121 | Encrypted laptop-phone synchronization | NOT-VERIFIED | `peter/pairing/channel.py` (TLS ≥1.2 + per-message HMAC-SHA256, replay-checked) + `android/sync.py` push/handle_envelope; 17 + 11 tests. Loopback-tested only; no real two-device sync ever run. |
 | 122 | Universal clipboard synchronization | NOT-VERIFIED | `peter/pairing/clipboard.py` ClipboardSync/ClipboardMessage (HMAC envelopes) + `tools/clipboard_sync.py`; 13 tests. Loopback/unit only; no phone↔laptop exchange ever demonstrated. |
-| 123 | Cross-device notification management | PARTIAL | `tools/device_notifications.py` (send to paired phone, list unread) + `pairing/notify.py`; encrypted channel with dedup/ordering. "Management" is send+list only — no dismiss, act-on, or reply; never run with a real phone. |
+| 123 | Cross-device notification management | VERIFIED | `peter/pairing/notify.py`: `dismiss()` (local remove + `notify.dismiss` to peer), `act_on()` (only the notification's own offered actions), `propose_reply()`/`confirm_reply()` (reply only on `yes <nonce>`, the item-112 approval flow) + `send_reply()` (after-confirmation only); incoming dismiss/action/reply handling; `Notification.actions`. Tool `device_notifications` extended (dismiss / act-on / reply-with-confirm). Loopback-tested over a real TLS channel; tests `tests/test_p5_notifications.py` (29), all passing. Never run with a real phone; the phone-side responder for the new message types is phone-side work, specified by the hub's protocol. |
 | 124 | Secure local-network communication | NOT-VERIFIED | Same transport as 121: `pairing/channel.py` TLS + HMAC; `android/link.py`. Loopback-tested (HMAC verified); never tested over a real LAN between two devices. |
 | 125 | Camera-based visual input | NOT-VERIFIED | Kotlin `VisionActivity.kt` (camera/gallery → ML Kit OCR with Unavailable fallback → TTS/notes) + `remote_vision.py::request_frame()`; loopback responder is tests-only. Never run on a real phone/camera. |
-| 126 | Validate fall detection with real datasets/devices, or remove | PARTIAL | `peter/fall_detect.py` detect_fall() + SosCountdown exist with 6 tests on simulated samples only; header: "PROTOTYPE … NOT been verified on a real fall". Neither validation nor removal has happened. |
+| 126 | Validate fall detection with real datasets/devices, or remove | PARTIAL | Validated on REAL data — UniMiB SHAR (Micucci et al. 2017; 4,192 falls + 7,579 ADLs, 50 Hz, 151-sample windows, phone in trouser pocket; Dropbox zip 266,206,080 B, downloaded 2026-12-01 to /tmp only, deleted after the run). Unmodified `detect_fall()` thresholds: sensitivity **0.0000 (0/4,192 falls detected)**, specificity **1.0000 (0/7,579 ADLs flagged)**. Failure decomposition: only 911/4,192 falls show the ≥0.08 s free-fall dip; 202/4,192 also exceed the 3.0 g impact threshold (3,151/4,192 never exceed 3 g — sensor clips at ~±2 g/axis); 0/202 then satisfy the 2.0 s stillness (only 31/202 even have ≥2 s of trace left after the impact in the 3.02 s peak-centred windows). Thresholds NOT retuned; prototype NOT removed (coordinator/parent decision — the item's either/or). Results in `evals/fall_validation.json`; tests `tests/test_p5_fall_validation.py` (11 tests pinning the measured numbers). Still no real device. |
 | 127 | Device health monitoring | NOT-VERIFIED | `peter/pairing/health.py` DeviceHealthReport + `tools/device_health.py` + `android/battery.py`; tests in `tests/test_android_battery.py` (4) and `tests/test_dashboard_status.py` (6). Real phone values never reported (VM has no battery sensor); checklist unchecked. |
 | 128 | Test all Android features on multiple physical phones | BLOCKED | `docs/android/phone-test-final.md:4`: "The APK has never been installed or run on a real device." Zero phones, zero device runs. Needs the user's physical phone(s) + install + grants; Gradle also does not build in this VM. |
 
@@ -438,3 +438,45 @@ re-runs, results JSONs re-read from disk, one clean full-suite run).
   code-mixed replies in the user's language (English templates);
   300 ms first-audio budget for novel sentences; Indic models
   (mr/ta/bn/te) all still groundwork, none downloaded/measured.
+
+## P5 close-out (coordinator, 1 Dec 2026)
+
+P5 build complete for everything implementable without a real phone.
+4 workers (Google providers + Gmail, Kotlin phone surface, Python
+phone interaction, offline maps + fall detection), all verified
+independently by the coordinator (file checks, targeted re-runs,
+results JSON re-read from disk, one clean full-suite run).
+- Items closed: 112, 113, 114, 123 → VERIFIED (loopback/mocked only —
+  zero real-device verification). 108, 109, 117, 118 MISSING → PARTIAL.
+  116 MISSING → PARTIAL (coordinator downgrade from the worker's
+  VERIFIED — see row: offline maps done, offline routing missing).
+  Items 110, 111, 126 stay PARTIAL. Items 115, 119, 120, 121, 122, 124,
+  125, 127 stay NOT-VERIFIED (mechanisms exist, never run on hardware);
+  item 128 stays BLOCKED.
+- Counts now: 71 verified, 10 not-verified, 67 partial, 13 missing,
+  29 blocked. Implementable remaining: 90.
+- HEADLINE FINDING — fall detector fails on real data: unmodified
+  `detect_fall()` run over UniMiB SHAR (4,192 real falls + 7,579 ADLs)
+  detects **0/4,192 falls** (sensitivity 0.0000, specificity 1.0000).
+  The 2.0 s stillness phase is the binding failure (0/202 post-impact
+  candidates satisfy it); the 3.0 g impact threshold is second
+  (3,151/4,192 never exceed 3 g — sensor clips at ~±2 g/axis).
+  Thresholds were NOT retuned to the data and the prototype was NOT
+  removed — removal is a parent decision (the item's either/or; the
+  program rule also forbids deleting a working feature without a
+  documented replacement). The prototype as shipped would miss every
+  real fall; it must not be presented as a safety feature.
+- Coordinator review notes: (1) the pre-existing
+  `PeterAccessibilityService` is declared `exported="false"`, which may
+  prevent the system from binding it — flagged by worker B, NOT fixed
+  (behaviour change to a system-bound service, unverifiable without a
+  build); (2) known flaky test `test_android_sync.py::
+  test_live_clipboard_and_notify_over_channel` (`KeyError: 'clipboard'`
+  race in its own fixture) flaked again in worker C's batch run —
+  watch the full-suite result; (3) no Google client libraries exist in
+  the venv — OAuth2 is stdlib-only by necessity.
+- Remaining gaps to carry forward: live Google/Gmail verification
+  (needs the user's OAuth client + app password); all Android items
+  need a real phone + Gradle build (item 128); phone-side responders
+  for the new notify/screen messages; offline routing (no engine);
+  fall-detector decision — retune, replace, or remove (parent call).

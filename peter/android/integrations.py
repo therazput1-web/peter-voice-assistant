@@ -5,26 +5,49 @@ Each integration sits behind its own explicit opt-in (see
 silently, never with shared or hardcoded credentials:
 
 - **Calendar** — a local calendar (profile-local JSON, add/list/
-  upcoming) works now; Google Calendar is an interface whose
-  ``available()`` is False until the user opts in AND supplies
-  credentials. Calendar awareness (G8) reads the local calendar.
+  upcoming) works now; Google Calendar is a real provider over
+  the Calendar API, behind the ``google_calendar`` opt-in AND the
+  user's own OAuth credentials (see :class:`GoogleOAuth`).
+  ``available()`` is False until the user completes OAuth with
+  their own Google account — no shared key, no fake success.
 - **Contacts** — the existing local contacts store, behind the
   ``contacts`` opt-in. No contact is ever read or spoken without it.
 - **Email** — the existing Gmail IMAP client, behind the ``email``
   opt-in and the user's own app password (``gmail_creds.json`` or
   env, as before). No credentials are stored or created here.
 - **Drive** — the local ``~/peter-files/`` folder (sandbox-guarded)
-  works now; Google Drive is an interface whose ``available()``
-  is False until the user opts in AND supplies credentials.
+  works now; Google Drive is a real provider over the Drive API,
+  behind the ``google_drive`` opt-in AND the user's own OAuth
+  credentials. ``available()`` is False until OAuth is complete.
 
-Anything not configured says exactly what is missing and how to
-fix it. Nothing here pretends a cloud integration works.
+Google OAuth2 here is stdlib-only (``urllib`` + a localhost
+redirect receiver + ``webbrowser``): the venv has no
+``google-api-python-client`` / ``google-auth-oauthlib`` /
+``google-auth`` installed, so no Google client library is used.
+The user creates their own OAuth client in Google Cloud Console
+and drops the downloaded ``google_client.json`` into their
+profile folder; tokens land in ``google_token.json`` in the same
+folder (mode 0600, never in the repo). Every Google API call has
+a 15 s timeout, matching the Gmail discipline.
 """
 
 from __future__ import annotations
 
 import datetime
+import http.server
+import json
+import logging
 import os
+import secrets
+import socketserver
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import webbrowser
+
+log = logging.getLogger(__name__)
 
 from .. import contacts as _contacts
 from .. import gmail as _gmail
@@ -51,6 +74,533 @@ def _require_optin(optins: OptInStore | None, name: str) -> None:
             f"{name} is not enabled — opt in first "
             f"(`python main.py phone optin {name} on`), then try again."
         )
+
+
+# -- Google OAuth2 (stdlib-only) ---------------------------------------------
+
+#: The user's own OAuth client credentials, downloaded from Google
+#: Cloud Console (APIs & Services > Credentials > OAuth client ID,
+#: application type "Desktop app") and placed in the profile
+#: folder. Never in the repo, never shared, never logged.
+GOOGLE_CLIENT_FILE = "google_client.json"
+#: Stored OAuth tokens (access + refresh + expiry), profile-local,
+#: mode 0600 via :func:`save_json_file`.
+GOOGLE_TOKEN_FILE = "google_token.json"
+
+GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke"
+CALENDAR_API_BASE = "https://www.googleapis.com/calendar/v3"
+DRIVE_API_BASE = "https://www.googleapis.com/drive/v3"
+DRIVE_UPLOAD_BASE = "https://www.googleapis.com/upload/drive/v3"
+
+#: Same 15 s timeout discipline as Gmail (``peter/gmail.py``).
+GOOGLE_HTTP_TIMEOUT_S = 15
+#: Refresh the access token this many seconds before it expires.
+TOKEN_REFRESH_LEEWAY_S = 60
+
+#: Read-only Calendar scope — the provider lists events, never
+#: writes them, so it asks for nothing more.
+CALENDAR_SCOPES = ("https://www.googleapis.com/auth/calendar.readonly",)
+#: Drive scopes: list/search metadata, plus create files of its
+#: own (``drive.file``). No full-drive access is requested.
+DRIVE_SCOPES = (
+    "https://www.googleapis.com/auth/drive.metadata.readonly",
+    "https://www.googleapis.com/auth/drive.file",
+)
+
+
+class GoogleApiError(Exception):
+    """A Google API / OAuth endpoint answered with an error."""
+
+    def __init__(self, message: str, status: int | None = None):
+        super().__init__(message)
+        self.status = status
+
+
+def default_google_client_path() -> str:
+    return os.path.join(profile_dir(), GOOGLE_CLIENT_FILE)
+
+
+def default_google_token_path() -> str:
+    return os.path.join(profile_dir(), GOOGLE_TOKEN_FILE)
+
+
+def _save_private_json(path: str, data: dict) -> bool:
+    """Write ``data`` as JSON, creating the parent dir if needed."""
+    parent = os.path.dirname(path)
+    if parent:
+        try:
+            os.makedirs(parent, exist_ok=True)
+        except OSError:
+            return False
+    return save_json_file(path, data)
+
+
+class GoogleOAuth:
+    """OAuth2 authorization-code flow for Google, stdlib-only.
+
+    No Google client library is installed in the venv (no
+    ``google-api-python-client`` / ``google-auth-oauthlib`` /
+    ``google-auth``), so the flow is implemented directly against
+    Google's OAuth2 endpoints with ``urllib``:
+
+    1. The user creates their own OAuth client (Desktop app) in
+       Google Cloud Console and saves the downloaded JSON as
+       ``google_client.json`` in their profile folder.
+    2. :meth:`start_oauth_flow` builds the consent URL, opens it
+       in the browser, and listens on a localhost redirect
+       (``http://127.0.0.1:<port>/`` — loopback redirects need no
+       registration for Desktop-app clients).
+    3. The authorization code is exchanged for tokens; the
+       refresh token is stored in ``google_token.json`` (mode
+       0600) and the access token is refreshed automatically.
+
+    Nothing here makes a Google call until the user has completed
+    this flow with their own account. ``urlopen`` is injectable
+    (tests) — it must behave like ``urllib.request.urlopen``.
+    """
+
+    def __init__(
+        self,
+        scopes,
+        client_path: str | None = None,
+        token_path: str | None = None,
+        urlopen=None,
+    ) -> None:
+        self.scopes = tuple(scopes)
+        self.client_path = client_path or default_google_client_path()
+        self.token_path = token_path or default_google_token_path()
+        self._urlopen = urlopen or urllib.request.urlopen
+
+    # -- stored credentials -------------------------------------------------
+
+    def load_client_secrets(self) -> dict | None:
+        """``{"client_id", "client_secret"}`` or None when absent/broken.
+
+        Accepts Google's downloaded formats (``{"installed": {...}}``
+        or ``{"web": {...}}``) and a flat ``{"client_id", ...}``
+        file. The secret value is never logged.
+        """
+        data = load_json_file(self.client_path)
+        if not isinstance(data, dict):
+            return None
+        section = data.get("installed") or data.get("web") or data
+        if not isinstance(section, dict):
+            return None
+        client_id = str(section.get("client_id") or "").strip()
+        client_secret = str(section.get("client_secret") or "").strip()
+        if not client_id or not client_secret:
+            return None
+        return {"client_id": client_id, "client_secret": client_secret}
+
+    def client_configured(self) -> bool:
+        return self.load_client_secrets() is not None
+
+    def load_token(self) -> dict | None:
+        """Stored token dict, or None when absent/broken/incomplete."""
+        data = load_json_file(self.token_path)
+        if not isinstance(data, dict):
+            return None
+        if not data.get("access_token") or not data.get("refresh_token"):
+            return None
+        return data
+
+    def token_configured(self) -> bool:
+        """True when a refresh token is stored (OAuth completed)."""
+        return self.load_token() is not None
+
+    def save_token(self, token: dict) -> bool:
+        """Persist a token dict (mode 0600). Returns False on failure."""
+        return _save_private_json(self.token_path, token)
+
+    def clear_token(self) -> None:
+        """Forget stored tokens (sign out). Best effort."""
+        try:
+            os.remove(self.token_path)
+        except OSError:
+            pass
+
+    # -- authorization URL / code exchange ----------------------------------
+
+    def authorization_url(
+        self, redirect_uri: str, state: str | None = None
+    ) -> tuple[str, str]:
+        """Consent URL + the ``state`` to verify on return.
+
+        Raises :class:`IntegrationNotConfigured` when no client
+        credentials are stored.
+        """
+        secrets_ = self.load_client_secrets()
+        if secrets_ is None:
+            raise IntegrationNotConfigured(
+                "Google OAuth client credentials are not set up — "
+                "create your own OAuth client in Google Cloud Console "
+                f"and save it as {GOOGLE_CLIENT_FILE} in your profile "
+                "folder first; Peter never uses a shared key."
+            )
+        state = state or secrets.token_urlsafe(16)
+        params = {
+            "client_id": secrets_["client_id"],
+            "redirect_uri": redirect_uri,
+            "response_type": "code",
+            "scope": " ".join(self.scopes),
+            "access_type": "offline",
+            "prompt": "consent",
+            "state": state,
+        }
+        return (
+            GOOGLE_AUTH_URL + "?" + urllib.parse.urlencode(params),
+            state,
+        )
+
+    def _post_token_endpoint(self, fields: dict) -> dict:
+        """POST form fields to the token endpoint; parsed JSON back."""
+        body = urllib.parse.urlencode(fields).encode("utf-8")
+        request = urllib.request.Request(
+            GOOGLE_TOKEN_URL, data=body, method="POST",
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
+        try:
+            with self._urlopen(request, timeout=GOOGLE_HTTP_TIMEOUT_S) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            detail = ""
+            try:
+                detail = json.loads(exc.read().decode("utf-8")).get(
+                    "error_description", "")
+            except Exception:
+                pass
+            raise GoogleApiError(
+                f"Google token endpoint failed ({exc.code})"
+                + (f": {detail}" if detail else ""),
+                status=exc.code,
+            ) from exc
+        except (urllib.error.URLError, OSError, ValueError) as exc:
+            raise GoogleApiError(f"Google token endpoint unreachable: {exc}") from exc
+        if not isinstance(data, dict) or "access_token" not in data:
+            raise GoogleApiError(
+                "Google token endpoint answered without an access token"
+            )
+        return data
+
+    def exchange_code(self, code: str, redirect_uri: str) -> dict:
+        """Exchange an authorization code for tokens and store them.
+
+        Returns the stored token dict. The refresh token is kept
+        across refreshes (Google only issues it on the first
+        exchange unless ``prompt=consent`` is repeated).
+        """
+        secrets_ = self.load_client_secrets()
+        if secrets_ is None:
+            raise IntegrationNotConfigured(
+                "Google OAuth client credentials are not set up.")
+        data = self._post_token_endpoint({
+            "code": code,
+            "client_id": secrets_["client_id"],
+            "client_secret": secrets_["client_secret"],
+            "redirect_uri": redirect_uri,
+            "grant_type": "authorization_code",
+        })
+        token = {
+            "access_token": data["access_token"],
+            "refresh_token": data.get("refresh_token") or "",
+            "expires_at": time.time() + float(data.get("expires_in", 3600)),
+            "scope": data.get("scope", ""),
+            "token_type": data.get("token_type", "Bearer"),
+        }
+        if not token["refresh_token"]:
+            previous = self.load_token() or {}
+            token["refresh_token"] = str(previous.get("refresh_token") or "")
+        if not self.save_token(token):
+            raise OSError(f"could not save Google tokens to {self.token_path}")
+        return token
+
+    def refresh_access_token(self) -> str | None:
+        """Exchange the refresh token for a new access token.
+
+        Returns the new access token, or None when there is no
+        refresh token or Google refuses it.
+        """
+        secrets_ = self.load_client_secrets()
+        stored = self.load_token()
+        if secrets_ is None or stored is None:
+            return None
+        try:
+            data = self._post_token_endpoint({
+                "refresh_token": stored["refresh_token"],
+                "client_id": secrets_["client_id"],
+                "client_secret": secrets_["client_secret"],
+                "grant_type": "refresh_token",
+            })
+        except GoogleApiError:
+            log.warning("Google token refresh failed.")
+            return None
+        token = {
+            "access_token": data["access_token"],
+            "refresh_token": data.get("refresh_token")
+            or stored.get("refresh_token", ""),
+            "expires_at": time.time() + float(data.get("expires_in", 3600)),
+            "scope": data.get("scope", stored.get("scope", "")),
+            "token_type": data.get("token_type", "Bearer"),
+        }
+        if not self.save_token(token):
+            return None
+        return token["access_token"]
+
+    def access_token(self) -> str | None:
+        """A valid access token, refreshing first when it expired.
+
+        None when OAuth has not been completed (no refresh token)
+        or the refresh is refused — callers must then send the
+        user back through :meth:`start_oauth_flow`.
+        """
+        stored = self.load_token()
+        if stored is None:
+            return None
+        expires_at = stored.get("expires_at")
+        if isinstance(expires_at, (int, float)) and (
+            expires_at - time.time() > TOKEN_REFRESH_LEEWAY_S
+        ):
+            return str(stored["access_token"])
+        return self.refresh_access_token()
+
+    def revoke(self) -> bool:
+        """Revoke the stored tokens at Google and forget them locally."""
+        stored = self.load_token()
+        if stored is None:
+            return True
+        body = urllib.parse.urlencode(
+            {"token": stored.get("refresh_token") or stored["access_token"]}
+        ).encode("utf-8")
+        request = urllib.request.Request(
+            GOOGLE_REVOKE_URL, data=body, method="POST",
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
+        try:
+            with self._urlopen(request, timeout=GOOGLE_HTTP_TIMEOUT_S):
+                pass
+        except Exception:
+            log.warning("Google token revoke failed.")
+            return False
+        finally:
+            self.clear_token()
+        return True
+
+    # -- interactive setup ----------------------------------------------------
+
+    def start_oauth_flow(
+        self, timeout: int = 180, open_browser: bool = True
+    ) -> tuple[bool, str]:
+        """Run the full consent flow in the browser; store the tokens.
+
+        Opens the Google consent page, waits up to ``timeout``
+        seconds for the localhost redirect, exchanges the code.
+        Returns ``(True, message)`` on success, ``(False, reason)``
+        otherwise. This is interactive — the user signs in with
+        their own Google account in their own browser.
+        """
+        if not self.client_configured():
+            return False, (
+                "Google OAuth client credentials are not set up — "
+                f"save your own {GOOGLE_CLIENT_FILE} in your profile "
+                "folder first."
+            )
+        # Bind the loopback receiver FIRST so the redirect URI (with
+        # its real port) is known before the consent URL is built.
+        server = _start_code_receiver()
+        redirect_uri = server.redirect_uri
+        try:
+            url, expected_state = self.authorization_url(redirect_uri)
+        except IntegrationNotConfigured as exc:
+            _stop_code_receiver(server)
+            return False, str(exc)
+        if open_browser:
+            webbrowser.open(url)
+        if not server.got_code.wait(timeout=timeout):
+            _stop_code_receiver(server)
+            return False, (
+                "No authorization code arrived — the sign-in was not "
+                "completed in the browser within the time limit."
+            )
+        received = server.received
+        _stop_code_receiver(server)
+        if received is None:
+            return False, "Google did not return an authorization code."
+        if received.get("error"):
+            return False, (
+                "Google sign-in was refused: "
+                f"{received.get('error')!r}."
+            )
+        code = received.get("code")
+        if not code:
+            return False, "Google did not return an authorization code."
+        if received.get("state") != expected_state:
+            return False, (
+                "Google sign-in state did not match — the reply was "
+                "not for this sign-in attempt."
+            )
+        try:
+            self.exchange_code(code, redirect_uri)
+        except (GoogleApiError, OSError) as exc:
+            return False, f"Google sign-in failed: {exc}"
+        return True, (
+            "Google sign-in complete — tokens are stored in your "
+            "profile folder only."
+        )
+
+
+class _OAuthCodeHandler(http.server.BaseHTTPRequestHandler):
+    """Captures ``?code=`` / ``?error=`` from Google's redirect."""
+
+    def do_GET(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler name
+        query = urllib.parse.parse_qs(
+            urllib.parse.urlparse(self.path).query)
+        self.server.received = {
+            "code": query.get("code", [None])[0],
+            "state": query.get("state", [None])[0],
+            "error": query.get("error", [None])[0],
+            "redirect_uri": self.server.redirect_uri,
+        }
+        body = (
+            b"<html><body><h1>Peter sign-in complete</h1>"
+            b"<p>You can close this tab and return to Peter.</p>"
+            b"</body></html>"
+        )
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+        self.server.got_code.set()
+
+    def log_message(self, *args) -> None:  # keep test output quiet
+        pass
+
+
+def _start_code_receiver(port: int = 0):
+    """Bind a loopback receiver for Google's OAuth redirect.
+
+    Returns the running server; its ``redirect_uri`` (with the
+    real port) is what the consent URL must carry, and
+    ``server.got_code`` is set when a redirect arrives. Only
+    loopback traffic is ever accepted; nothing leaves this machine.
+    Call :func:`_stop_code_receiver` when done.
+    """
+    server = socketserver.TCPServer(
+        ("127.0.0.1", port), _OAuthCodeHandler)
+    server.allow_reuse_address = True
+    actual_port = server.server_address[1]
+    server.redirect_uri = f"http://127.0.0.1:{actual_port}/"
+    server.received = None
+    server.got_code = threading.Event()
+    thread = threading.Thread(target=server.serve_forever,
+                              kwargs={"poll_interval": 0.1}, daemon=True)
+    server._receiver_thread = thread
+    thread.start()
+    return server
+
+
+def _stop_code_receiver(server) -> None:
+    """Shut a receiver started by :func:`_start_code_receiver` down."""
+    server.shutdown()
+    server.server_close()
+    server._receiver_thread.join(timeout=2)
+
+
+def receive_authorization_code(
+    timeout: int = 180, port: int = 0
+) -> dict | None:
+    """Listen on ``127.0.0.1`` for Google's OAuth redirect.
+
+    Binds a loopback port first (``port=0`` picks a free one) and
+    returns the query it receives — ``{"code", "state", "error",
+    "redirect_uri"}`` — or None on timeout. The returned
+    ``redirect_uri`` (``http://127.0.0.1:<port>/``) is what the
+    consent URL must carry; callers that need the URL first use
+    :func:`_start_code_receiver` directly so the port is known
+    before the consent page opens.
+    """
+    server = _start_code_receiver(port)
+    try:
+        if server.got_code.wait(timeout=timeout):
+            return server.received
+        return None
+    finally:
+        _stop_code_receiver(server)
+
+
+def _urllib_json(
+    method: str, url: str, headers: dict, body: bytes | None,
+    timeout: int = GOOGLE_HTTP_TIMEOUT_S,
+) -> dict:
+    """One JSON request over ``urllib``; parsed dict back.
+
+    Raises :class:`GoogleApiError` (with ``status``) on any HTTP
+    error or unparseable answer — never a guessed payload.
+    """
+    request = urllib.request.Request(
+        url, data=body, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = ""
+        try:
+            payload = json.loads(exc.read().decode("utf-8"))
+            detail = str(payload.get("error", {}).get("message", "") or payload)
+        except Exception:
+            pass
+        raise GoogleApiError(
+            f"Google API request failed ({exc.code})"
+            + (f": {detail}" if detail else ""),
+            status=exc.code,
+        ) from exc
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        raise GoogleApiError(f"Google API request failed: {exc}") from exc
+    if not isinstance(data, dict):
+        raise GoogleApiError("Google API answered with non-JSON data")
+    return data
+
+
+class _GoogleApiClient:
+    """Bearer-token JSON calls to one Google API.
+
+    ``http_request`` is injectable (tests): a callable of
+    ``(method, url, headers, body_bytes) -> parsed JSON dict``.
+    A 401 refreshes the token once and retries — a stale access
+    token must not fail a call the user already authorized.
+    """
+
+    def __init__(self, oauth: GoogleOAuth, http_request=None) -> None:
+        self.oauth = oauth
+        self._http_request = http_request or _urllib_json
+
+    def request(
+        self, method: str, url: str,
+        body: bytes | None = None, content_type: str | None = None,
+    ) -> dict:
+        token = self.oauth.access_token()
+        if not token:
+            raise IntegrationNotConfigured(
+                "Google sign-in is not finished yet — complete the "
+                "OAuth flow with your own Google account first; no "
+                "credentials are stored until you do."
+            )
+        headers = {"Authorization": f"Bearer {token}",
+                   "Accept": "application/json"}
+        if content_type:
+            headers["Content-Type"] = content_type
+        try:
+            return self._http_request(method, url, headers, body)
+        except GoogleApiError as exc:
+            if exc.status != 401:
+                raise
+            fresh = self.oauth.refresh_access_token()
+            if not fresh:
+                raise
+            headers["Authorization"] = f"Bearer {fresh}"
+            return self._http_request(method, url, headers, body)
 
 
 # -- calendar -----------------------------------------------------------------
@@ -124,14 +674,28 @@ class LocalCalendar:
 
 
 class GoogleCalendarProvider:
-    """Google Calendar — interface only, NOT configured.
+    """Google Calendar over the Calendar API (read-only).
 
-    No API calls, no credentials, no silent fallback: ``available()``
-    is False until the user opts in to ``google_calendar`` AND
-    supplies OAuth credentials. This class exists so the opt-in
-    gate and the unblock steps are testable, not so the feature can
-    be mistaken for working.
+    Real OAuth2 behind the ``google_calendar`` opt-in: the user
+    completes sign-in once with their own Google account (see
+    :class:`GoogleOAuth`), and ``available()`` is True only while
+    the opt-in is on AND client credentials AND a refresh token
+    are stored. Until then it is False with the exact missing
+    piece — never a pretended success. ``list_upcoming`` calls
+    the real ``calendar.events.list`` endpoint; the access token
+    refreshes itself when it expires. ``http_request`` is
+    injectable (tests) — see :class:`_GoogleApiClient`.
     """
+
+    def __init__(
+        self, client_path: str | None = None,
+        token_path: str | None = None, http_request=None,
+        urlopen=None,
+    ) -> None:
+        self.oauth = GoogleOAuth(
+            CALENDAR_SCOPES, client_path=client_path,
+            token_path=token_path, urlopen=urlopen)
+        self._api = _GoogleApiClient(self.oauth, http_request=http_request)
 
     def available(self, optins: OptInStore | None = None) -> tuple[bool, str]:
         store = optins or OptInStore()
@@ -140,11 +704,66 @@ class GoogleCalendarProvider:
                 "Google Calendar is not enabled — opt in first "
                 "(`python main.py phone optin google_calendar on`)."
             )
-        return False, (
-            "Google Calendar credentials are not set up yet — supply "
-            "your own OAuth credentials first; Peter never uses a "
-            "shared key."
-        )
+        if not self.oauth.client_configured():
+            return False, (
+                "Google Calendar credentials are not set up yet — supply "
+                "your own OAuth credentials first "
+                f"({GOOGLE_CLIENT_FILE} in your profile folder); "
+                "Peter never uses a shared key."
+            )
+        if not self.oauth.token_configured():
+            return False, (
+                "Google Calendar credentials are not set up yet — "
+                "finish sign-in with your own Google account "
+                "(the OAuth flow stores your tokens locally); "
+                "no credentials are stored until you do."
+            )
+        return True, "Google Calendar is configured."
+
+    def list_upcoming(
+        self, days: int = 7, max_results: int = 10,
+        optins: OptInStore | None = None,
+        now: datetime.datetime | None = None,
+    ) -> list[dict]:
+        """Upcoming events from the user's primary Google Calendar.
+
+        Each event is ``{"id", "title", "start", "end",
+        "location", "description"}``; ``start``/``end`` are the
+        RFC 3339 timestamps (or plain dates for all-day events)
+        exactly as Google returns them. Raises
+        :class:`IntegrationNotEnabled` without the opt-in and
+        :class:`IntegrationNotConfigured` before OAuth is done.
+        """
+        _require_optin(optins, "google_calendar")
+        start = now or datetime.datetime.now(datetime.timezone.utc)
+        if start.tzinfo is None:
+            start = start.replace(tzinfo=datetime.timezone.utc)
+        end = start + datetime.timedelta(days=max(days, 0))
+        params = {
+            "timeMin": start.isoformat(),
+            "timeMax": end.isoformat(),
+            "singleEvents": "true",
+            "orderBy": "startTime",
+            "maxResults": str(max(1, max_results)),
+        }
+        url = (CALENDAR_API_BASE + "/calendars/primary/events?"
+               + urllib.parse.urlencode(params))
+        data = self._api.request("GET", url)
+        out = []
+        for event in data.get("items", []) or []:
+            if not isinstance(event, dict):
+                continue
+            start_info = event.get("start") or {}
+            end_info = event.get("end") or {}
+            out.append({
+                "id": event.get("id"),
+                "title": event.get("summary", ""),
+                "start": start_info.get("dateTime") or start_info.get("date"),
+                "end": end_info.get("dateTime") or end_info.get("date"),
+                "location": event.get("location", ""),
+                "description": event.get("description", ""),
+            })
+        return out
 
 
 def calendar_events(
@@ -280,12 +899,28 @@ class LocalDrive:
 
 
 class GoogleDriveProvider:
-    """Google Drive — interface only, NOT configured.
+    """Google Drive over the Drive API (list + create files).
 
-    See :class:`GoogleCalendarProvider`: no API calls, no
-    credentials, ``available()`` is False until the user opts in
-    to ``google_drive`` AND supplies credentials.
+    Same OAuth2 discipline as :class:`GoogleCalendarProvider`:
+    ``available()`` is True only while the ``google_drive``
+    opt-in is on AND client credentials AND a refresh token are
+    stored. ``list_files`` calls ``drive.files.list`` (most
+    recently modified first); ``create_file`` uploads one text
+    file with a ``multipart/related`` request. Only the
+    ``drive.metadata.readonly`` + ``drive.file`` scopes are
+    requested — no full-drive access. ``http_request`` is
+    injectable (tests).
     """
+
+    def __init__(
+        self, client_path: str | None = None,
+        token_path: str | None = None, http_request=None,
+        urlopen=None,
+    ) -> None:
+        self.oauth = GoogleOAuth(
+            DRIVE_SCOPES, client_path=client_path,
+            token_path=token_path, urlopen=urlopen)
+        self._api = _GoogleApiClient(self.oauth, http_request=http_request)
 
     def available(self, optins: OptInStore | None = None) -> tuple[bool, str]:
         store = optins or OptInStore()
@@ -294,11 +929,104 @@ class GoogleDriveProvider:
                 "Google Drive is not enabled — opt in first "
                 "(`python main.py phone optin google_drive on`)."
             )
-        return False, (
-            "Google Drive credentials are not set up yet — supply "
-            "your own OAuth credentials first; Peter never uses a "
-            "shared key."
+        if not self.oauth.client_configured():
+            return False, (
+                "Google Drive credentials are not set up yet — supply "
+                "your own OAuth credentials first "
+                f"({GOOGLE_CLIENT_FILE} in your profile folder); "
+                "Peter never uses a shared key."
+            )
+        if not self.oauth.token_configured():
+            return False, (
+                "Google Drive credentials are not set up yet — "
+                "finish sign-in with your own Google account "
+                "(the OAuth flow stores your tokens locally); "
+                "no credentials are stored until you do."
+            )
+        return True, "Google Drive is configured."
+
+    def list_files(
+        self, page_size: int = 10, query: str | None = None,
+        optins: OptInStore | None = None,
+    ) -> list[dict]:
+        """Files in the user's Drive, most recently modified first.
+
+        Each file is ``{"id", "name", "mimeType", "size",
+        "modifiedTime"}``. ``query`` is a Drive search string
+        (e.g. ``"name contains 'notes'"``) passed through as
+        ``q``; trashed files are always excluded. Raises
+        :class:`IntegrationNotEnabled` without the opt-in and
+        :class:`IntegrationNotConfigured` before OAuth is done.
+        """
+        _require_optin(optins, "google_drive")
+        params = {
+            "pageSize": str(max(1, page_size)),
+            "orderBy": "modifiedTime desc",
+            "fields": "files(id,name,mimeType,size,modifiedTime)",
+        }
+        clauses = ["trashed = false"]
+        if query:
+            clauses.append(f"({query})")
+        params["q"] = " and ".join(clauses)
+        url = DRIVE_API_BASE + "/files?" + urllib.parse.urlencode(params)
+        data = self._api.request("GET", url)
+        out = []
+        for item in data.get("files", []) or []:
+            if not isinstance(item, dict):
+                continue
+            out.append({
+                "id": item.get("id"),
+                "name": item.get("name", ""),
+                "mimeType": item.get("mimeType", ""),
+                "size": item.get("size"),
+                "modifiedTime": item.get("modifiedTime"),
+            })
+        return out
+
+    def create_file(
+        self, name: str, content: str, mime_type: str = "text/plain",
+        optins: OptInStore | None = None,
+    ) -> dict:
+        """Upload one file to the user's Drive; its metadata back.
+
+        Returns ``{"id", "name", "mimeType", "size",
+        "modifiedTime"}`` for the created file. Raises
+        :class:`IntegrationNotEnabled` without the opt-in,
+        :class:`IntegrationNotConfigured` before OAuth is done,
+        and :class:`ValueError` for an empty name.
+        """
+        _require_optin(optins, "google_drive")
+        name = (name or "").strip()
+        if not name:
+            raise ValueError("a file needs a name")
+        boundary = "peter-drive-" + secrets.token_hex(8)
+        metadata = json.dumps({"name": name, "mimeType": mime_type})
+        body = (
+            f"--{boundary}\r\n"
+            "Content-Type: application/json; charset=UTF-8\r\n\r\n"
+            f"{metadata}\r\n"
+            f"--{boundary}\r\n"
+            f"Content-Type: {mime_type}\r\n\r\n"
+            f"{content}\r\n"
+            f"--{boundary}--"
+        ).encode("utf-8")
+        params = {
+            "uploadType": "multipart",
+            "fields": "id,name,mimeType,size,modifiedTime",
+        }
+        url = (DRIVE_UPLOAD_BASE + "/files?"
+               + urllib.parse.urlencode(params))
+        data = self._api.request(
+            "POST", url, body=body,
+            content_type=f"multipart/related; boundary={boundary}",
         )
+        return {
+            "id": data.get("id"),
+            "name": data.get("name", name),
+            "mimeType": data.get("mimeType", mime_type),
+            "size": data.get("size"),
+            "modifiedTime": data.get("modifiedTime"),
+        }
 
 
 def drive_list(
@@ -319,3 +1047,81 @@ def drive_read(
     """Gated Drive read (opt-in ``drive`` required)."""
     _require_optin(optins, "drive")
     return (drive or LocalDrive()).read_text(relpath)
+
+
+# -- Google providers (gated) --------------------------------------------------
+
+def google_setup_status(
+    name: str,
+    optins: OptInStore | None = None,
+    provider=None,
+) -> dict:
+    """Setup state for ``google_calendar`` / ``google_drive``.
+
+    ``{"opted_in", "client_configured", "token_configured",
+    "available", "next_step"}`` — the next step is the exact
+    missing piece, so the user is never left guessing. No network
+    is touched: this only reads the opt-in store and local files.
+    """
+    if name not in ("google_calendar", "google_drive"):
+        raise ValueError(f"unknown Google integration: {name!r}")
+    store = optins or OptInStore()
+    if provider is None:
+        provider = (GoogleCalendarProvider() if name == "google_calendar"
+                    else GoogleDriveProvider())
+    opted_in = store.integration_enabled(name)
+    client_ok = provider.oauth.client_configured()
+    token_ok = provider.oauth.token_configured()
+    available, _ = provider.available(store)
+    if not opted_in:
+        step = (f"opt in first (`python main.py phone optin {name} on`).")
+    elif not client_ok:
+        step = (f"create your own OAuth client in Google Cloud Console "
+                f"and save it as {GOOGLE_CLIENT_FILE} in your profile "
+                f"folder.")
+    elif not token_ok:
+        step = ("finish Google sign-in with your own account "
+                "(the OAuth flow stores your tokens locally).")
+    else:
+        step = "ready — nothing left to set up."
+    return {
+        "opted_in": opted_in,
+        "client_configured": client_ok,
+        "token_configured": token_ok,
+        "available": available,
+        "next_step": step,
+    }
+
+
+def google_calendar_upcoming(
+    days: int = 7, max_results: int = 10,
+    optins: OptInStore | None = None,
+    provider: GoogleCalendarProvider | None = None,
+    now: datetime.datetime | None = None,
+) -> list[dict]:
+    """Gated read of the user's Google Calendar (opt-in
+    ``google_calendar`` required, OAuth must be complete)."""
+    return (provider or GoogleCalendarProvider()).list_upcoming(
+        days=days, max_results=max_results, optins=optins, now=now)
+
+
+def google_drive_list(
+    page_size: int = 10, query: str | None = None,
+    optins: OptInStore | None = None,
+    provider: GoogleDriveProvider | None = None,
+) -> list[dict]:
+    """Gated listing of the user's Google Drive (opt-in
+    ``google_drive`` required, OAuth must be complete)."""
+    return (provider or GoogleDriveProvider()).list_files(
+        page_size=page_size, query=query, optins=optins)
+
+
+def google_drive_create(
+    name: str, content: str, mime_type: str = "text/plain",
+    optins: OptInStore | None = None,
+    provider: GoogleDriveProvider | None = None,
+) -> dict:
+    """Gated upload of one file to the user's Google Drive (opt-in
+    ``google_drive`` required, OAuth must be complete)."""
+    return (provider or GoogleDriveProvider()).create_file(
+        name, content, mime_type=mime_type, optins=optins)

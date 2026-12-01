@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Peter home-screen widget layout (PETER 4.1, P5 — tracker 117).
+     Whole widget is tappable: opens Peter straight into tap-to-talk. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widgetRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="12dp"
+    android:background="@android:color/white">
+
+    <TextView
+        android:id="@+id/widgetTitleText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Peter"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/widgetNextText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="No reminders yet — set one in Peter."
+        android:textSize="13sp" />
+
+    <Button
+        android:id="@+id/widgetTalkButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Talk to Peter" />
+
+</LinearLayout>

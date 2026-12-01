@@ -1,5 +1,18 @@
 # PETER 4.1 Changelog
 
+## 4.1.0 — P5 Advanced Android and Phone Ecosystem complete (1 Dec 2026)
+
+- Real Google OAuth2 (stdlib-only — no Google client libraries exist in the venv) + Calendar `list_upcoming` (read-only scope) and Drive `list_files`/`create_file` behind opt-in gates; `available()` False until the user completes OAuth with their own credentials. No live Google call made.
+- Gmail send added (`send_email` via SMTP SSL + `propose_send`/`send_confirmed` on the existing nonce flow). Live login/send still unverified (needs the user's app password).
+- Kotlin phone surface (never compiled — no Gradle build, no device): `NotificationListenerService` (three-gate opt-in, OTP-like content dropped, nothing leaves the device), home-screen widget (next reminder/nudge from existing stores; no deadline shown — no local deadline store), Quick Settings tile (toggles listening, state re-read from the real service; icon reuses the launcher mipmap).
+- Smart replies (`peter/smart_replies.py`): templates + LLM fallback, proposed only — sending needs `yes <nonce>`; the module never sends itself.
+- Screen understanding: OCR text + node tree to the existing (text) brain for a plain-words description — the brain reads text, NOT image pixels; no on-device VLM.
+- NL form-fill: `parse_form_values` (incl. Hindi aliases) + `plan_form_fill` + per-field `yes <nonce>`; password/payment fields refused, no exceptions.
+- Notification management: dismiss / act-on (only the notification's own actions) / reply-with-confirm over the paired-phone channel; loopback-tested over real TLS.
+- Offline maps (`peter/offline_maps.py`): OSM tile cache (256 MiB cap, LRU eviction, PNG validation, attribution) + cached-area manager. NO offline routing — no routing engine exists; item stays PARTIAL on the coordinator's call.
+- Fall detection validated on REAL data (UniMiB SHAR, 4,192 falls + 7,579 ADLs): unmodified `detect_fall()` detects **0/4,192 falls** (sensitivity 0.0000, specificity 1.0000). The 2.0 s stillness phase is the binding failure. Thresholds NOT retuned; prototype NOT removed (parent decision). It must not be presented as a safety feature.
+- Full suite (coordinator re-run): **2,308 passed, 9 skipped, 0 failed** (2,317 collected). Tracker: 71 verified / 10 not-verified / 67 partial / 13 missing / 29 blocked; implementable remaining 90.
+
 ## 4.1.0 — P4 Voice, Speech and Indian Languages complete (1 Dec 2026)
 
 - File-backed mic barge-in demo: `WavMicAdapter` (WAV as mic stream, real-time paced, RMS VAD) + pipeline monitoring while speaking; `scripts/demo_bargein.py` proves interruption with a real Piper utterance ("रुको, रुको, बस करो", interruption at 2,059–2,457 ms, reply stopped after 3 of 4 chunks, 3/3 runs). Controller gained a 150 ms gap tolerance (natural Piper Hindi word gaps are 40–200 ms). No live microphone exists in this VM — item stays PARTIAL.

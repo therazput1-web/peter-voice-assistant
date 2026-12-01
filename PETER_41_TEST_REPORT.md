@@ -240,3 +240,32 @@ reported, never the 30 Nov figures.
   (n=24), Hindi mean WER 0.033 (n=15) — match the worker's report.
   Name check on `evals/voice/codemixed_results.json`: zero occurrences
   of the user's name (redaction to `<name>` verified).
+
+## P5 close-out runs (coordinator, 1 Dec 2026)
+
+### Main repo full suite — GREEN
+- Command: `/home/hatch/workspace/peter-test-venv/bin/python -m pytest tests/ -q
+  -p no:cacheprovider` in the repo dir (venv Python 3.12).
+- Result: **2,308 passed, 9 skipped, 0 failed** (2,317 collected,
+  417.13 s, 1 warning — the pre-existing onnxruntime CUDA-provider
+  warning). +158 tests vs P4 (35 Google providers/Gmail + 15 Android
+  surface + 75 smart-replies/screen/notifications + 33 offline-maps/
+  fall-validation). The known flaky
+  `test_android_sync.py::test_live_clipboard_and_notify_over_channel`
+  (race in its own fixture) did NOT fail in this run.
+
+### Targeted runs (coordinator re-runs of each worker's tests)
+- `tests/test_p5_google_providers.py` + `tests/test_p5_gmail_send.py`:
+  35 passed. Library check: `googleapiclient`, `google_auth_oauthlib`,
+  `google.auth` all absent from the venv — stdlib-only OAuth2 was
+  necessary, not a preference.
+- `tests/test_p5_android_surface.py`: 15 passed (structural checks only
+  — XML well-formedness, manifest declarations, class/resource
+  references; prove consistent wiring, not compilation).
+- `tests/test_p5_smart_replies.py` + `tests/test_p5_screen.py` +
+  `tests/test_p5_notifications.py`: 75 passed.
+- `tests/test_p5_offline_maps.py` + `tests/test_p5_fall_validation.py`:
+  33 passed. `evals/fall_validation.json` re-read from disk:
+  sensitivity 0.0, specificity 1.0, falls_total 4192 — matches the
+  worker's report; dataset deleted from /tmp after the run (only a
+  507-byte inspect script remains).

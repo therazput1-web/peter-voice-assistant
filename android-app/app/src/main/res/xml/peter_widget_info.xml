@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Peter home-screen widget metadata (PETER 4.1, P5 — tracker 117).
+     Declared from AndroidManifest.xml via android.appwidget.provider.
+     updatePeriodMillis is 30 minutes: Android enforces that as the
+     minimum, and the app refreshes the widget itself when a reminder
+     is added (see PeterWidgetProvider.updateAllWidgets). -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/widget_peter"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen"
+    android:previewImage="@mipmap/ic_launcher" />

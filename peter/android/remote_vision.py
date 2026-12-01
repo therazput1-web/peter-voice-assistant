@@ -161,6 +161,154 @@ def describe_frame(frame: RemoteVisionFrame) -> dict:
     return result
 
 
+#: What the LLM screen-understanding path is, stated honestly in
+#: every result: the brain here is a TEXT model (the local Qwen or
+#: an opted-in cloud model via :mod:`peter.brain`). It reads the
+#: OCR text and the node-tree labels — it does NOT see the image
+#: pixels. There is no on-device vision model: a 7B VLM does not
+#: fit a 6 GB phone (see ``peter.llm.RULED_OUT_LOCAL_MODELS``).
+UNDERSTANDING_LIMITS = (
+    "The brain is a text model: it reads OCR text and node-tree "
+    "labels, not the image pixels.",
+    "No on-device vision model exists — a 7B VLM is ruled out on a "
+    "6 GB phone; this is the existing local/cloud text brain, "
+    "labelled as such.",
+    "The description is only as good as the OCR text and the node "
+    "tree; a screen with no readable text or labels yields a thin "
+    "description, said so plainly.",
+)
+
+
+def _understanding_prompt(ocr_text: str | None, node_text: str | None,
+                          app: str) -> str:
+    """Build the prompt: OCR + node tree, nothing invented."""
+    ocr_part = ocr_text.strip() if ocr_text else "(no text was read from the screen)"
+    node_part = node_text.strip() if node_text else "(no node tree available)"
+    return (
+        "Describe in plain, simple words what is on this phone screen, "
+        "as if answering 'is screen par kya hai?'. Use only the "
+        "information below — do not invent apps, messages or buttons "
+        "that are not listed. Reply in the same language as the "
+        "screen text where possible, in 2-4 short sentences.\n\n"
+        f"App on screen: {app or 'unknown'}\n\n"
+        f"Text read from the screen (OCR):\n{ocr_part}\n\n"
+        f"Screen elements (node tree, labels only):\n{node_part}"
+    )
+
+
+def understand_frame(frame: RemoteVisionFrame, snapshot=None,
+                     brain=None) -> dict:
+    """Understand one frame with the brain (LLM), not just OCR.
+
+    Feeds the frame's OCR text (via :func:`describe_frame`) and,
+    when given, the Accessibility node tree (``snapshot`` — a
+    :class:`peter.android.policy.ScreenSnapshot` or anything with
+    a ``describe()`` method) to the brain and returns its
+    natural-language description of what is on screen.
+
+    The image pixels themselves are NOT sent to the brain: the
+    brain is a text model. That limit is disclosed in the result.
+    Without a brain, or when the brain returns nothing, the result
+    says so and falls back to the plain OCR + node-tree text —
+    a description is never invented.
+    """
+    described = describe_frame(frame)
+    ocr_text = described.get("ocr_text")
+    node_text = None
+    app = ""
+    if snapshot is not None:
+        try:
+            node_text = snapshot.describe()
+            app = getattr(snapshot, "package_name", "") or ""
+        except Exception:  # noqa: BLE001 — node tree is optional
+            node_text = None
+    base = {
+        "ok": True,
+        "source": frame.source,
+        "width": frame.width,
+        "height": frame.height,
+        "ocr_text": ocr_text,
+        "node_text": node_text,
+        "limits": list(LIMITS) + list(UNDERSTANDING_LIMITS),
+    }
+    if brain is None:
+        base["ok"] = False
+        base["error"] = (
+            "No brain available to understand the screen — only the "
+            "OCR text and node tree are reported, no description made."
+        )
+        base["description"] = None
+        base["provider"] = None
+        return base
+    try:
+        answer = brain.ask(_understanding_prompt(ocr_text, node_text, app))
+    except Exception:  # noqa: BLE001 — brain failure is not a description
+        answer = None
+    if not answer or not str(answer).strip():
+        base["ok"] = False
+        base["error"] = (
+            "The brain returned no description for this screen."
+        )
+        base["description"] = None
+        base["provider"] = getattr(brain, "last_provider", None)
+        return base
+    base["description"] = str(answer).strip()
+    base["provider"] = getattr(brain, "last_provider", None)
+    return base
+
+
+def understand_screen(snapshot, brain=None, frame=None) -> dict:
+    """Understand a screen snapshot with the brain (LLM).
+
+    ``snapshot`` is a :class:`peter.android.policy.ScreenSnapshot`
+    (from a phone bridge's ``describe()``). When a camera/screenshot
+    ``frame`` is also supplied its OCR text joins the prompt; the
+    node tree alone is enough for a description. Same honesty
+    rules as :func:`understand_frame`: no brain means no
+    description, only the plain node-tree text.
+    """
+    node_text = None
+    app = ""
+    if snapshot is not None:
+        try:
+            node_text = snapshot.describe()
+            app = getattr(snapshot, "package_name", "") or ""
+        except Exception:  # noqa: BLE001 — snapshot is the input
+            node_text = None
+    ocr_text = None
+    if frame is not None:
+        described = describe_frame(frame)
+        ocr_text = described.get("ocr_text")
+    result = {
+        "ok": True,
+        "app": app,
+        "ocr_text": ocr_text,
+        "node_text": node_text,
+        "description": None,
+        "provider": None,
+        "limits": list(UNDERSTANDING_LIMITS),
+    }
+    if brain is None:
+        result["ok"] = False
+        result["error"] = (
+            "No brain available to understand the screen — the node "
+            "tree above is all there is, no description made."
+        )
+        return result
+    try:
+        answer = brain.ask(_understanding_prompt(ocr_text, node_text, app))
+    except Exception:  # noqa: BLE001 — brain failure is not a description
+        answer = None
+    if not answer or not str(answer).strip():
+        result["ok"] = False
+        result["error"] = "The brain returned no description for this screen."
+        result["provider"] = getattr(brain, "last_provider", None)
+        return result
+    result["description"] = str(answer).strip()
+    result["provider"] = getattr(brain, "last_provider", None)
+    return result
+
+
 class LoopbackVisionResponder:
     """Phone side of remote vision (tests ONLY).
 

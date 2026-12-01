@@ -1,0 +1,141 @@
+{
+  "dataset": "UniMiB SHAR (Micucci et al., 2017, doi:10.3390/app7101101)",
+  "source": "http://www.sal.disco.unimib.it/technologies/unimib-shar/ (Dropbox UniMiB-SHAR.zip, 266206080 bytes, downloaded 2026-12-01, /tmp only)",
+  "method": "Ran peter.fall_detect.detect_fall UNMODIFIED (prototype thresholds) over every 151-sample / 50 Hz window; rows are [x(151), y(151), z(151)] in m/s^2, converted to g by /9.81; times t=i*0.02s. No threshold tuning.",
+  "falls_total": 4192,
+  "adls_total": 7579,
+  "true_positives": 0,
+  "false_negatives": 4192,
+  "false_positives": 0,
+  "true_negatives": 7579,
+  "sensitivity": 0.0,
+  "specificity": 1.0,
+  "fall_per_class": {
+    "falling_forward": {
+      "n": 529,
+      "detected": 0
+    },
+    "falling_right": {
+      "n": 511,
+      "detected": 0
+    },
+    "falling_back": {
+      "n": 526,
+      "detected": 0
+    },
+    "falling_obstacle": {
+      "n": 661,
+      "detected": 0
+    },
+    "falling_protection": {
+      "n": 484,
+      "detected": 0
+    },
+    "falling_chair": {
+      "n": 434,
+      "detected": 0
+    },
+    "falling_syncope": {
+      "n": 513,
+      "detected": 0
+    },
+    "falling_left": {
+      "n": 534,
+      "detected": 0
+    }
+  },
+  "adl_per_class": {
+    "standing_up": {
+      "n": 153,
+      "detected": 0
+    },
+    "getting_up": {
+      "n": 216,
+      "detected": 0
+    },
+    "walking": {
+      "n": 1738,
+      "detected": 0
+    },
+    "running": {
+      "n": 1985,
+      "detected": 0
+    },
+    "going_up": {
+      "n": 921,
+      "detected": 0
+    },
+    "jumping": {
+      "n": 746,
+      "detected": 0
+    },
+    "going_down": {
+      "n": 1324,
+      "detected": 0
+    },
+    "lying_down": {
+      "n": 296,
+      "detected": 0
+    },
+    "sitting_down": {
+      "n": 200,
+      "detected": 0
+    }
+  },
+  "fall_phase_diagnostics": {
+    "freefall": 911,
+    "freefall_impact": 202,
+    "max_mag_lt_3g": 3151,
+    "time_after_impact_lt_2s": 171,
+    "time_after_impact_ge_2s": 31
+  },
+  "adl_phase_diagnostics": {
+    "freefall": 2122,
+    "freefall_impact": 107,
+    "max_mag_lt_3g": 7350,
+    "time_after_impact_lt_2s": 86,
+    "time_after_impact_ge_2s": 21
+  },
+  "notes": [
+    "Sensor clips at +-19.58 m/s^2 (~+-2 g per axis); fall magnitude 99th pct is 2.6 g, below the 3.0 g impact threshold.",
+    "Windows are 3.02 s centred on the 1.5 g peak, so at most ~1.5 s follows the impact; the detector demands 2.0 s of stillness after impact, which the window length cannot supply.",
+    "Prototype thresholds were NOT retuned to this data."
+  ],
+  "date": "2026-12-01",
+  "run_by": "P5 fall-validation worker (subagent), 2026-12-01 IST",
+  "sampling_hz": 50,
+  "window_samples": 151,
+  "window_seconds": 3.02,
+  "units": "m/s^2, converted to g by /9.81; detector thresholds in g",
+  "verdict": "PARTIAL \u2014 validated on real data, and the prototype FAILS on real data: sensitivity 0.0000 (0/4192 falls detected), specificity 1.0000 (0/7579 ADLs flagged). NOT a safety feature; do not present it as one. Thresholds were NOT retuned to this data. Removal is a coordinator/parent decision, not taken here.",
+  "stillness_diagnostic": {
+    "falls_with_freefall_and_impact": 202,
+    "of_those_with_at_least_2s_after_impact": 31,
+    "of_those_with_a_2s_in_band_low_spread_stillness_run": 0,
+    "median_post_impact_magnitude_g": 0.991,
+    "post_impact_magnitude_g_percentiles_10_50_90": [
+      0.92,
+      0.99,
+      1.04
+    ],
+    "interpretation": "Even the 202 falls that show free-fall + a >3 g impact never satisfy the 2.0 s stillness phase: the 3.02 s windows are centred on the impact peak, so only 31/202 have >=2 s of trace left after the impact, and none of those 31 has a 2 s run inside 0.8-1.25 g with spread <=0.3 g (post-fall traces keep moving). The stillness phase is the binding failure; the 3.0 g impact threshold is the second failure (3151/4192 falls never exceed 3 g magnitude \u2014 the sensor clips at ~+-2 g per axis)."
+  },
+  "failure_decomposition_falls": {
+    "falls_with_freefall_dip_ge_0.08s_below_0.4g": 911,
+    "falls_with_freefall_and_impact_gt_3g": 202,
+    "falls_never_exceeding_3g_magnitude": 3151,
+    "falls_detected": 0
+  },
+  "failure_decomposition_adls": {
+    "adls_with_freefall_dip": 2122,
+    "adls_with_freefall_and_impact": 107,
+    "adls_falsely_flagged": 0,
+    "note": "Specificity 1.0 is not a success signal here: the same stillness phase that blocks every real fall also blocks every false alarm."
+  },
+  "limitations": [
+    "UniMiB SHAR falls are acted falls by healthy volunteers (ages 18-60), phone in a trouser pocket, 3.02 s windows centred on the impact peak \u2014 not continuous real-world recordings and not elderly falls.",
+    "No real device was used; no live sensor data was collected.",
+    "Only one dataset was evaluated (SisFall was not attempted: larger, gated download).",
+    "Results apply to the prototype thresholds as shipped; no threshold was changed."
+  ]
+}

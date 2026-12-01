@@ -5,8 +5,12 @@ Version 4.1.0 (audit baseline: 1 Dec 2026). Progress: P0 complete (remote head
 9 skipped, 0 failed; 77 tools), P2 complete and pushed (remote head
 `75faaddf`; 1,921 tests passing, 9 skipped, 0 failed), P3 complete and pushed
 (remote head `89e5b1f6`; 2,050 tests passing, 9 skipped, 0 failed), P4 complete
-(2,150 tests passing, 9 skipped, 0 failed; push pending — remote head
-still `89e5b1f6`). Audit: `PETER_41_AUDIT.md`. Tracker:
+and pushed (remote head `8a81f496`; 2,150 tests passing, 9 skipped, 0 failed),
+P5 complete (2,308 tests passing, 9 skipped, 0 failed; push pending — remote
+head now `6b079fac`: CI workflow landed via the browser route on top of
+`8a81f496`). Audit: `PETER_41_AUDIT.md`. Tracker:
+`docs/v41-tracker.md` (190 items). Test report: `PETER_41_TEST_REPORT.md`.
+Changelog: `PETER_41_CHANGELOG.md`.
 `docs/v41-tracker.md` (190 items). Test report: `PETER_41_TEST_REPORT.md`.
 Changelog: `PETER_41_CHANGELOG.md`.
 
@@ -136,20 +140,28 @@ Build now:
 
 Blocked: real traffic/crowd/outdoor testing (100–101 — needs real-world recordings).
 
-## P5 — Android and Phone Ecosystem (21 items: 0 verified, 8 not-verified, 6 partial, 6 missing, 1 blocked)
+## P5 — Android and Phone Ecosystem (21 items: 4 verified, 8 not-verified, 8 partial, 0 missing, 1 blocked — P5 BUILD COMPLETE 1 Dec 2026; full suite 2,308 passed, 9 skipped, 0 failed)
 
 Build now (code, no device needed):
 - Google Calendar/Drive providers (items 108–109): the interfaces exist; complete
   the OAuth wiring behind the existing opt-in gate, with credentials supplied by the
-  user — no fake API calls, no invented success.
-- Notification reading (item 111): `NotificationListenerService` + opt-in.
-- Smart replies (item 112): generation + user-approval flow.
+  user — no fake API calls, no invented success. DONE — stdlib-only OAuth2 + real
+  API calls, mock-tested; `available()` False until the user completes OAuth.
+- Notification reading (item 111): `NotificationListenerService` + opt-in. DONE —
+  three-gate opt-in, never compiled (no Gradle build).
+- Smart replies (item 112): generation + user-approval flow. DONE — VERIFIED.
 - Screen understanding (items 113–114): visual-context grounding beyond OCR text;
-  a natural-language form-fill flow with the existing policy gates.
+  a natural-language form-fill flow with the existing policy gates. DONE — both VERIFIED
+  (brain reads OCR + labels, NOT pixels; form-fill per-field confirmation).
 - Offline maps (item 116), home-screen widget (item 117), Quick Settings tile (118).
+  DONE — tile cache + widget + tile implemented; item 116 stays PARTIAL (no offline
+  routing); 117/118 PARTIAL (never compiled).
 - Fall detection (item 126): validate with real datasets/devices, or remove the
   feature per the item's own either/or — do not leave a prototype labelled as safety.
+  DONE — validated on UniMiB SHAR: detector finds 0/4,192 real falls. NOT removed
+  (parent decision); must not be presented as a safety feature.
 - Notification management (item 123): dismiss/act-on/reply, behind the encrypted channel.
+  DONE — VERIFIED (loopback TLS; phone-side responders still phone-side work).
 
 Everything in P5 stays NOT-VERIFIED until item 128 happens (blocked: real phone).
 

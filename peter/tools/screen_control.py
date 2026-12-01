@@ -23,6 +23,7 @@ import re
 from ..android import policy as _policy
 from ..android.link import get_link
 from ..android.policy import ActionTarget
+from ..confirm import ConfirmationManager
 from .registry import Tool, register
 
 
@@ -49,6 +50,290 @@ def _say_result(ctx, result, what: str) -> None:
         )
     else:
         ctx.say(f"Could not do that on your phone: {result.reason}")
+
+
+# --- natural-language form fill (P4.1 P5 item 114) -------------------------
+#
+# "ye form bharo naam=Alex, email=alex@example.com" parses into
+# field -> value pairs, matches each pair to an editable element of
+# the current screen's node tree, and fills it. Password fields and
+# payment screens stay refused with no exceptions; a value with no
+# matching field, or a field that is not editable, is reported as
+# skipped, never guessed into another field.
+#
+# Confirmation: the single-turn tool path reuses the existing
+# double-confirmation for typing (agent-loop confirmation + the
+# word "confirm" in the query) — a field is only typed after that
+# check passes, and only with a value the user stated in the query
+# itself. :class:`FormFillSession` adds true per-field nonce
+# confirmation (one ``yes <nonce>`` per field, via
+# :mod:`peter.confirm`) for callers that drive the fill across
+# turns, e.g. the assistant loop.
+
+#: Hindi field words users say, mapped to the English label words
+#: that appear on phone screens.
+FIELD_ALIASES = {
+    "naam": "name",
+    "pata": "address",
+    "umar": "age",
+    "sheher": "city",
+    "shahar": "city",
+    "phone": "phone",
+    "mobile": "phone",
+    "number": "phone",
+    "email": "email",
+    "password": "password",
+    "pincode": "pincode",
+    "pin code": "pincode",
+    "zip": "pincode",
+}
+
+_FORM_PREFIX_RE = re.compile(
+    r"^(?:ye form bharo|form bharo|fill (?:this )?form|bharo)\s*[:\-]?\s*",
+    re.IGNORECASE,
+)
+
+
+def parse_form_values(query: str) -> dict:
+    """Parse ``field=value`` / ``field: value`` pairs from a fill request.
+
+    Pairs are separated by commas or semicolons. A segment without
+    ``=`` or ``:`` is ignored (it cannot be grounded to a field).
+    A trailing "confirm" (the double-confirmation keyword) is
+    stripped before parsing so it never lands in a value.
+    Returns an ordered dict of field word -> value.
+    """
+    text = _FORM_PREFIX_RE.sub("", (query or "").strip())
+    text = re.sub(r"\s+confirm\s*$", "", text, flags=re.IGNORECASE)
+    values: dict[str, str] = {}
+    for segment in re.split(r"[,;]", text):
+        segment = segment.strip()
+        if not segment:
+            continue
+        match = re.split(r"\s*[=:]\s*", segment, maxsplit=1)
+        if len(match) != 2:
+            continue
+        field, value = match[0].strip(), match[1].strip()
+        if field and value:
+            values[field] = value
+    return values
+
+
+def _field_matches(field_word: str, label: str | None) -> bool:
+    """True when the user's field word names this element's label."""
+    if not label:
+        return False
+    key = FIELD_ALIASES.get(field_word.strip().lower(),
+                            field_word.strip().lower())
+    low = label.strip().lower()
+    if key in low:
+        return True
+    return any(word in low for word in key.split() if len(word) > 2)
+
+
+def plan_form_fill(snapshot, values: dict) -> dict:
+    """Match field -> value pairs to the screen's editable elements.
+
+    Returns ``{"ok", "fields", "payment_screen", "error"}`` where
+    each field is ``{"id", "label", "value", "status", "reason"}``
+    with status ``"ready"`` (editable, fillable), ``"refused"``
+    (password field) or ``"skipped"`` (no matching element, or the
+    element is not editable). A payment screen refuses the whole
+    plan; an empty values dict is an error, not an empty plan.
+    """
+    if not values:
+        return {"ok": False,
+                "error": "No field values to fill — say them as "
+                         "field=value pairs, e.g. 'ye form bharo "
+                         "naam=Alex, email=alex@example.com'.",
+                "fields": [], "payment_screen": False}
+    if snapshot is None or not snapshot.available:
+        return {"ok": False,
+                "error": "Your phone screen is not available right now.",
+                "fields": [], "payment_screen": False}
+    payment = _policy.looks_like_payment(snapshot.package_name) or any(
+        _policy.looks_like_payment(el.label) for el in snapshot.elements
+    )
+    if payment:
+        return {"ok": False,
+                "error": "Refused: this screen looks like a payment "
+                         "screen — Peter never fills payment forms.",
+                "fields": [], "payment_screen": True}
+    fields: list[dict] = []
+    for field_word, value in values.items():
+        element = next(
+            (el for el in snapshot.elements
+             if _field_matches(field_word, el.label)),
+            None,
+        )
+        if element is None:
+            fields.append({"id": None, "label": field_word, "value": value,
+                           "status": "skipped",
+                           "reason": "no matching field on this screen"})
+        elif element.is_password:
+            fields.append({"id": element.id, "label": element.label,
+                           "value": value, "status": "refused",
+                           "reason": "password fields are never filled"})
+        elif not element.editable:
+            fields.append({"id": element.id, "label": element.label,
+                           "value": value, "status": "skipped",
+                           "reason": "field is not editable"})
+        else:
+            fields.append({"id": element.id, "label": element.label,
+                           "value": value, "status": "ready", "reason": ""})
+    return {"ok": True, "fields": fields, "payment_screen": False,
+            "error": ""}
+
+
+def fill_report(plan: dict, filled: list[str],
+                skipped: list[tuple[str, str]]) -> str:
+    """Plain-words report: which fields were filled vs skipped."""
+    parts = []
+    if filled:
+        parts.append("Filled: " + ", ".join(filled) + ".")
+    if skipped:
+        parts.append("Skipped: " + "; ".join(
+            f"{label} ({reason})" for label, reason in skipped) + ".")
+    refused = [f for f in plan.get("fields", [])
+               if f["status"] == "refused"]
+    if refused:
+        parts.append("Refused: " + "; ".join(
+            f"{f['label']} ({f['reason']})" for f in refused) + ".")
+    return " ".join(parts) if parts else "Nothing was filled."
+
+
+class FormFillSession:
+    """Fill a planned form one field at a time, nonce per field.
+
+    ``start()`` proposes the first fillable field and returns its
+    nonce; :meth:`confirm` with ``yes <nonce>`` types that field
+    (through the bridge, which re-checks the policy gate) and
+    proposes the next; a wrong nonce, a bare "yes", or "no" skips
+    that field and moves on. When no fields remain the result
+    carries the filled-vs-skipped report. Nothing is typed for a
+    field that was never confirmed.
+    """
+
+    def __init__(self, bridge, plan: dict,
+                 manager: ConfirmationManager | None = None):
+        self.bridge = bridge
+        self.plan = plan
+        self.manager = manager or ConfirmationManager()
+        self.filled: list[str] = []
+        self.skipped: list[tuple[str, str]] = []
+        self._index = 0
+        self._current: dict | None = None
+        self.done = False
+
+    def start(self) -> dict:
+        """Propose the first fillable field (or finish at once)."""
+        return self._propose_next()
+
+    def _propose_next(self) -> dict:
+        while self._index < len(self.plan.get("fields", [])):
+            field = self.plan["fields"][self._index]
+            self._index += 1
+            if field["status"] != "ready":
+                self.skipped.append(
+                    (field["label"], field["reason"] or "not fillable"))
+                continue
+            nonce = self.manager.propose(
+                "form_fill_field",
+                {"field_id": field["id"], "value": field["value"]},
+                source_query=f"fill {field['label']} with {field['value']}",
+            )
+            self._current = field
+            return {"ok": True, "done": False, "nonce": nonce,
+                    "field": field["label"], "value": field["value"],
+                    "filled": list(self.filled),
+                    "skipped": list(self.skipped)}
+        self.done = True
+        self._current = None
+        return {"ok": True, "done": True,
+                "filled": list(self.filled),
+                "skipped": list(self.skipped),
+                "report": fill_report(self.plan, self.filled, self.skipped)}
+
+    def confirm(self, text: str) -> dict:
+        """Confirm the proposed field with ``yes <nonce>`` and type it.
+
+        A wrong nonce (or any non-confirmation) skips the field and
+        proposes the next one — nothing is typed for it.
+        """
+        field = self._current
+        self._current = None
+        if field is None:
+            return {"ok": False, "done": self.done,
+                    "error": "no field is proposed right now"}
+        pending = self.manager.confirm(text)
+        if pending is None or pending.action != "form_fill_field":
+            self.skipped.append(
+                (field["label"], "not confirmed — skipped"))
+            result = self._propose_next()
+            result["field_result"] = "skipped"
+            return result
+        result = self.bridge.perform(
+            "TYPE_TEXT",
+            target=ActionTarget(
+                package_name="", is_password_field=False, is_editable=True,
+                label=field["label"],
+            ),
+            target_id=field["id"],
+            text=field["value"],
+        )
+        if result.ok and result.changed:
+            self.filled.append(field["label"])
+            outcome = "filled"
+        else:
+            self.skipped.append((field["label"], result.reason))
+            outcome = "skipped"
+        result_out = self._propose_next()
+        result_out["field_result"] = outcome
+        return result_out
+
+    def cancel(self, text: str) -> dict:
+        """Skip the proposed field on a "no" and propose the next."""
+        if self._current is None:
+            return {"ok": False, "done": self.done,
+                    "error": "no field is proposed right now"}
+        if not self.manager.cancel(text):
+            return {"ok": False, "done": False,
+                    "error": "that was not a 'no' — the field is still proposed"}
+        field = self._current
+        self._current = None
+        self.skipped.append((field["label"], "you said no — skipped"))
+        return self._propose_next()
+
+    def fill_all_confirmed(self) -> dict:
+        """Type every ready field at once — only after the caller has
+        already passed the double-confirmation for typing (agent-loop
+        confirmation + "confirm" in the query). Used by the
+        single-turn tool path; the nonce-per-field flow above is the
+        per-field alternative.
+        """
+        for field in self.plan.get("fields", []):
+            if field["status"] != "ready":
+                self.skipped.append(
+                    (field["label"], field["reason"] or "not fillable"))
+                continue
+            result = self.bridge.perform(
+                "TYPE_TEXT",
+                target=ActionTarget(
+                    package_name="", is_password_field=False,
+                    is_editable=True, label=field["label"],
+                ),
+                target_id=field["id"],
+                text=field["value"],
+            )
+            if result.ok and result.changed:
+                self.filled.append(field["label"])
+            else:
+                self.skipped.append((field["label"], result.reason))
+        self.done = True
+        return {"ok": True, "done": True,
+                "filled": list(self.filled),
+                "skipped": list(self.skipped),
+                "report": fill_report(self.plan, self.filled, self.skipped)}
 
 
 def _screen_control_handler(ctx, query):
@@ -156,6 +441,38 @@ def _screen_control_handler(ctx, query):
         )
         _say_result(ctx, result, f"type into {element.label or target_id!r}")
         return
+    # Natural-language form fill: "ye form bharo naam=Alex, email=...".
+    if ("form bharo" in low or "fill this form" in low
+            or "fill form" in low or low.strip().startswith("bharo")):
+        values = parse_form_values(query)
+        plan = plan_form_fill(snapshot, values)
+        if not plan.get("ok"):
+            ctx.say(plan.get("error"))
+            return
+        ready = [f for f in plan["fields"] if f["status"] == "ready"]
+        if not ready:
+            ctx.say(
+                "Nothing on this screen can be filled. "
+                + fill_report(plan, [], [
+                    (f["label"], f["reason"])
+                    for f in plan["fields"] if f["status"] == "skipped"
+                ])
+            )
+            return
+        if not _confirmed(ctx, query):
+            ctx.say(
+                "I can fill: " + "; ".join(
+                    f"{f['label']} ← {f['value']!r}" for f in ready) + ". "
+                + fill_report(plan, [], [
+                    (f["label"], f["reason"])
+                    for f in plan["fields"] if f["status"] != "ready"
+                ]) + " Say the same request again with 'confirm' to fill them."
+            )
+            return
+        session = FormFillSession(bridge, plan)
+        outcome = session.fill_all_confirmed()
+        ctx.say("Form filled on your phone. " + outcome["report"])
+        return
     if "screenshot" in low:
         shot = bridge.screenshot()
         ctx.say(
@@ -166,19 +483,22 @@ def _screen_control_handler(ctx, query):
         return
     ctx.say(
         "Say what to do on your phone: 'tap 0/1', 'scroll down', "
-        "'go back', 'go home', or 'type hello into 0/2 confirm'."
+        "'go back', 'go home', 'type hello into 0/2 confirm', or "
+        "'ye form bharo naam=Alex, email=alex@example.com confirm'."
     )
 
 
 TOOL = register(
     Tool(
         name="screen_control",
-        description="Phone app control through Accessibility: tap, scroll, type, back, home",
+        description="Phone app control through Accessibility: tap, scroll, type, back, home, fill forms",
         keywords=("tap on my phone", "click on my phone", "scroll on my phone",
                   "go back on my phone", "go home on my phone",
-                  "type on my phone", "phone tap", "tap 0/"),
+                  "type on my phone", "phone tap", "tap 0/",
+                  "ye form bharo", "form bharo", "fill this form on my phone"),
         examples=("tap on my phone 0/1", "scroll down on my phone",
-                  "go back on my phone"),
+                  "go back on my phone",
+                  "ye form bharo naam=Alex, email=alex@example.com confirm"),
         permissions=("write", "sensitive"),
         handler=_screen_control_handler,
     )

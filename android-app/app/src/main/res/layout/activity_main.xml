@@ -219,6 +219,14 @@
         android:layout_marginTop="8dp"
         android:text="Accessibility settings" />
 
+    <!-- Notification-reading opt-ins (PETER 4.1, P5 — 111) -->
+    <Button
+        android:id="@+id/notificationButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Notification reading settings" />
+
     <!-- Server address (default: this device's Peter on 127.0.0.1:8765) -->
     <LinearLayout
         android:layout_width="match_parent"
