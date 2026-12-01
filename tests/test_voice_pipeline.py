@@ -5,6 +5,10 @@ be labelled real Bhojpuri, and voice alone must never authorise a
 sensitive action, however high the voice score.
 """
 
+from __future__ import annotations
+
+import pytest
+
 from peter.voice import auth as vauth
 from peter.voice import bhojpuri as vbho
 from peter.voice import languages as vlang
@@ -51,6 +55,13 @@ def test_bhojpuri_cloud_needs_explicit_opt_in_plus_key(monkeypatch):
 
 
 def test_bhojpuri_real_voice_label_is_unreachable_without_a_file():
+    # The "fallback-hindi-voice" label requires the Hindi Piper voice
+    # to actually synthesise; without piper-tts the fallback produces
+    # nothing and the label is "none". Skip honestly when piper-tts
+    # is absent — do not fake a Piper voice.
+    pytest.importorskip(
+        "piper", reason="piper-tts not installed; no Hindi voice to fall back to"
+    )
     speaker = vbho.BhojpuriSpeaker(real_voice_path="/nonexistent/bho.onnx")
     wav, label = speaker.speak("रउरा कइसे बानी")
     assert label == "fallback-hindi-voice"

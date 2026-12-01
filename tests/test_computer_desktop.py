@@ -10,12 +10,20 @@ GUI exercised anywhere in this suite.
 
 from __future__ import annotations
 
+import importlib.util
 import sys
 import types
 
 import pytest
 
 from peter.computer import desktop
+
+
+def _installed_backend(name: str) -> str | None:
+    """The backend name ``desktop_status()`` reports when the package
+    is installed, else ``None`` — the status reports what is
+    installed, never more and never less."""
+    return name if importlib.util.find_spec(name) is not None else None
 
 
 def test_status_reports_headless_honestly(monkeypatch):
@@ -25,6 +33,38 @@ def test_status_reports_headless_honestly(monkeypatch):
     assert status["ok"] is True
     assert status["available"] is False
     assert status["has_display"] is False
+    # Headlessness is reported by available/has_display/reasons, not
+    # by hiding installed backends: pyautogui and pygetwindow both
+    # ship in requirements.txt, so a fresh install honestly reports
+    # them as the installed backends even though no display makes
+    # them unusable here. Asserting None would contradict the
+    # shipped requirements, so the expectation follows what is
+    # actually installed.
+    assert status["keyboard_backend"] == _installed_backend("pyautogui")
+    assert status["window_backend"] == _installed_backend("pygetwindow")
+    assert status["reasons"]
+    assert any("no display" in reason for reason in status["reasons"])
+
+
+def test_status_reports_no_backend_when_backends_absent(monkeypatch):
+    """Simulate an environment with no GUI backend installed: the
+    status must report ``None`` for both backends (and stay
+    unavailable) instead of crashing or claiming a backend. This
+    preserves the original no-backend coverage without depending on
+    what the real environment happens to have installed."""
+    real_find_spec = importlib.util.find_spec
+
+    def _blocked_find_spec(name, *args, **kwargs):
+        if name in ("pyautogui", "pygetwindow"):
+            return None
+        return real_find_spec(name, *args, **kwargs)
+
+    monkeypatch.setattr(importlib.util, "find_spec", _blocked_find_spec)
+    monkeypatch.delenv("DISPLAY", raising=False)
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    status = desktop.desktop_status()
+    assert status["ok"] is True
+    assert status["available"] is False
     assert status["keyboard_backend"] is None
     assert status["window_backend"] is None
     assert status["reasons"]

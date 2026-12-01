@@ -225,8 +225,14 @@ def make_assistant(no_llm: bool, profile_seed: str = PROFILE_DIR):
     project_tmp = tempfile.mkdtemp(prefix="bench-project-")
     if os.path.isdir(profile_seed):
         for name in os.listdir(profile_seed):
+            # The shipped fixture is named fictional-profile.json so it
+            # is not excluded by the `knowledge.json` gitignore rule
+            # (local-only profile data); the loader still expects the
+            # file to be called knowledge.json inside a profile dir,
+            # so it is renamed back when the temp profile is seeded.
+            dest = "knowledge.json" if name == "fictional-profile.json" else name
             shutil.copy2(os.path.join(profile_seed, name),
-                         os.path.join(profile_tmp, name))
+                         os.path.join(profile_tmp, dest))
     os.environ["PETER_PROFILE_DIR"] = profile_tmp
     config = Config.load(CONFIG_PATH)
     if no_llm:

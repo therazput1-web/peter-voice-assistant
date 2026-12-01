@@ -2,7 +2,7 @@
 
 Window listing/focus and keyboard/mouse actions, through platform
 backends that are imported only if they are installed. This VM is
-headless (no ``DISPLAY``, no ``pyautogui``/``pygetwindow``), so every
+headless (no ``DISPLAY``), so every
 function here returns a clean ``{"ok": False, "available": False,
 "error": "not available in this environment: ..."}`` result there
 instead of crashing or pretending an action happened.

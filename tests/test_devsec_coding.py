@@ -72,6 +72,12 @@ def test_generate_css_themes():
 
 
 def test_generate_pdf_report_with_reportlab(tmp_path):
+    # reportlab is an optional backend (the text fallback is by
+    # design); skip — do not fail — on a checkout without it.
+    pytest.importorskip(
+        "reportlab",
+        reason="reportlab not installed; PDF backend is optional",
+    )
     out = tmp_path / "alex-report.pdf"
     result = devsec_coding.generate_pdf_report(
         "Alex Report", [("Summary", "Everything is fine.")], out

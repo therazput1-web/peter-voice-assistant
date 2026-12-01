@@ -1,0 +1,203 @@
+# PETER 4.1 Roadmap — Ultimate Master Development Roadmap
+
+Version 4.1.0 (audit baseline: 1 Dec 2026). Starting point: PETER 4.0 complete and pushed
+(remote head `51a6ea70`; 1,762 tests passing + 1 date-dependent failure + 9 skipped;
+77 tools). Audit: `PETER_41_AUDIT.md`. Tracker: `docs/v41-tracker.md` (190 items).
+Test report: `PETER_41_TEST_REPORT.md`. Changelog: `PETER_41_CHANGELOG.md`.
+
+Priority order (per the brief): P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9.
+Implement in order; report after each phase; full suite green before any push.
+
+## P0 — Critical Foundation (17 items: 13 verified, 2 partial, 2 blocked — P0 COMPLETE 1 Dec 2026)
+
+**Status (1 Dec 2026):** P0 done except items 3–4 (CI file verified locally, never pushed — browser route) and 11–12 (blocked: git history rewrite needs the user's decision; credential rotation is the user's action). Main suite green (1,764 passed, 9 skipped, 0 failed); fresh-clone re-run green (1,754 passed, 19 skipped, 0 failed). See `docs/v41-tracker.md` P0 close-out and `PETER_41_TEST_REPORT.md`.
+
+Build now:
+- Fix the date-dependent `test_expenses_store_parity` (item 7) — make the test
+  date-relative; re-run the full suite green.
+- Remove the 2 remaining Kotlin Alex comments (item 13).
+- Correct stale `docs/v40-tracker.md:366` ("NOT LANDED" — the push landed).
+- Clean up: remove stale `build/lib/peter/` copy; fix the 5 ruff F401s in `scripts/`
+  (item 15).
+- Fresh-clone installation test (item 6): copy the tree to a clean directory,
+  install from `requirements.txt` + `requirements-dev.txt`, run the suite.
+- CI file (items 3–4): verify `.github/workflows/ci.yml` contents locally; it is
+  complete (ruff + pytest + coverage + eval gates) and can only reach GitHub via
+  the browser route — flag for the user, do not claim CI is running until it is.
+
+Blocked (flag, do not fake): git history rewrite (11 — needs the user's decision:
+filter-repo vs clean repo); credential rotation (12 — user action in provider consoles).
+
+## P1 — Real-World Testing and Proof (19 items: 1 verified, 9 partial, 3 missing, 6 blocked)
+
+Build now (no device needed):
+- Expand the benchmark from 30 to 200+ prompts (item 29), adding noisy-speech,
+  mispronunciation, Hinglish slang, and multi-step categories (item 30).
+- Android failure-report template (item 20): structure + the beta failure tracker
+  as its input; record zero real-device failures honestly until item 19 happens.
+- Long-duration test harness (item 34): a soak script with memory/CPU/crash/battery
+  sampling (item 35) that can run 24–72 h when a device is available; run a short
+  smoke soak in the VM to prove the harness works.
+
+Blocked (flag, do not fake): Gradle build (18), APK on a real device (19),
+wake-word retrain (21–22), beta testers (27), multi-device testing (33) — all need
+real hardware and real people. Wake-word FAR/TPR (24) and phone latency (25–26)
+cannot improve without real-voice data.
+
+## P2 — Security, Privacy and Production Release (24 items: 7 verified, 12 partial, 5 blocked)
+
+Build now:
+- Wire injection defence into Gmail/SMS/browser/computer paths (item 46 — code
+  exists, only one caller uses it).
+- Add a wall-clock validity window to confirmations (item 44).
+- Add the missing `execute` permission or document why write/sensitive covers it
+  (item 42); wire a PIN challenge into the assistant/agent path before sensitive
+  tools (item 43) and add financial/messaging self-checks (item 85, with P3).
+- Tamper-evident audit log (item 49): hash-chain or HMAC over audit rows.
+- General undo (item 50): extend beyond expenses, where safe.
+- Encrypted exports (item 53) and a consent flag for local crash reporting (item 55).
+- Signed-release verification in the update checker (item 56) — verify checksums
+  against signatures once signing exists; until then, document the gap honestly.
+- Windows installer (item 60): the sources exist; a real build needs a Windows
+  machine — verify by reading, do not claim a tested installer.
+
+Blocked: encrypted memory + keys + key-loss policy (37–39 — user-held key decision);
+independent audit (52 — third party); signed APK releases (57 — signing decision +
+browser route).
+
+## P3 — Advanced AI Brain (30 items: 14 verified, 14 partial, 1 missing, 1 blocked)
+
+Build now:
+- Claude provider (item 62): add an Anthropic provider next to Gemini behind the
+  same opt-in + own-key gate; never ship a key.
+- Task-aware model routing (items 64–65): score tasks by complexity/cost/latency/
+  privacy and pick local vs cloud; keep the user's stored mode as the override.
+- Function calling past 6 tools (items 69–70): router-first design or better
+  prompting; measure every wider set on the reproducible benchmark and ship only
+  sets clearing the 90% bar. Do not claim 30+ until measured.
+- Multi-step runs at 3–5 steps with tests (item 72); agent pause/resume (item 73);
+  live progress reporting (item 74).
+- Wire hybrid search into assistant retrieval with RealEmbedder vectors (item 81);
+  generic "delete that" resolution for bare follow-ups (item 82).
+- Token recording + monthly cost controls (item 88 — the only outright MISSING item
+  in P2/P3): record token counts on every cloud turn, add a monthly cap + alert.
+- Qwen 3B/Gemma options (item 63): register models honestly with hardware notes;
+  7B stays ruled out on the 6 GB phone.
+
+Blocked: MiniLM embeddings (80 — user decision on the download retry).
+
+## P4 — Voice, Speech and Indian Languages (17 items: 2 verified, 1 not-verified, 9 partial, 3 missing, 2 blocked)
+
+Build now:
+- Live-mic barge-in demonstration path (item 98 — code exists, only injected-frame
+  tests).
+- Mic-failure recovery (item 107): retry + device reselection + user prompt + test.
+- Speaking-speed/rate control and accent selection (item 106).
+- Real Indic models (item 93): register Marathi/Tamil/Bengali properly; add Telugu
+  to the registry (even as groundwork with an honest status); document that no
+  model files are downloaded without the user's decision.
+- Bhojpuri STT measurement (item 94) on a real Bhojpuri set when recordings exist;
+  genuine Bhojpuri TTS (item 95) stays missing until a real voice path exists —
+  do not relabel the Hindi fallback.
+- Speaker verification (item 102) and noise cancellation (item 104) are missing by
+  design in 4.0; implement only with real data/models, never with synthetic claims.
+
+Blocked: real traffic/crowd/outdoor testing (100–101 — needs real-world recordings).
+
+## P5 — Android and Phone Ecosystem (21 items: 0 verified, 8 not-verified, 6 partial, 6 missing, 1 blocked)
+
+Build now (code, no device needed):
+- Google Calendar/Drive providers (items 108–109): the interfaces exist; complete
+  the OAuth wiring behind the existing opt-in gate, with credentials supplied by the
+  user — no fake API calls, no invented success.
+- Notification reading (item 111): `NotificationListenerService` + opt-in.
+- Smart replies (item 112): generation + user-approval flow.
+- Screen understanding (items 113–114): visual-context grounding beyond OCR text;
+  a natural-language form-fill flow with the existing policy gates.
+- Offline maps (item 116), home-screen widget (item 117), Quick Settings tile (118).
+- Fall detection (item 126): validate with real datasets/devices, or remove the
+  feature per the item's own either/or — do not leave a prototype labelled as safety.
+- Notification management (item 123): dismiss/act-on/reply, behind the encrypted channel.
+
+Everything in P5 stays NOT-VERIFIED until item 128 happens (blocked: real phone).
+
+## P6 — Code Quality and Engineering (19 items: 2 verified, 12 partial, 5 missing, 0 blocked)
+
+Build now:
+- Replace the 257 broad `except Exception` blocks with typed exceptions (item 132),
+  starting with the highest-traffic modules; enforce the `errors.py` contract in
+  tools (item 133).
+- mypy or Pyright in CI (item 135) + coverage reporting with a minimum threshold
+  (items 136–137, e.g. `--cov-fail-under` once the baseline is measured honestly).
+- Dependency vulnerability scanning (item 143): pip-audit or equivalent in CI.
+- Kotlin tests in CI (item 138) — blocked on Gradle in this VM; keep the kotlinc
+  harness and document the gap.
+- Continue modularization (items 129–131): split `peter_android.py` (9,887 lines),
+  `skills.py`, `main.py`, `assistant.py` incrementally, with the shared-core sync
+  test guarding every move; never break the suite.
+- ADRs for Phases 2–8 decisions (item 146); fix stale architecture figures (item 145).
+- Organize tests: create `tests/voice/` and move the flat voice tests (item 139).
+
+## P7 — Plugin Ecosystem and Community (14 items: 2 verified, 2 not-verified, 4 partial, 1 missing, 5 blocked)
+
+Build now:
+- Plugin signing and verification (item 149): Ed25519/HMAC signature field in the
+  manifest + verification on install/load; unsigned plugins stay installable only
+  from local user-curated sources, with an honest warning.
+- Real process-level isolation (item 150) or a documented decision that cooperative
+  in-process sandboxing is the supported model.
+- Hindi documentation (item 152): translate the getting-started guide at minimum.
+- Confirm live GitHub presence of CONTRIBUTING.md and the issue/PR templates
+  (items 156–157) by reading the remote.
+
+Blocked: demo videos (153), website publishing (154), labels (158), GitHub Projects
+(159), external contributors (160) — user/GitHub actions.
+
+## P8 — Advanced Expansion (11 items: 1 verified, 3 partial, 7 blocked)
+
+Build now:
+- Docker (item 171): fix the stale "Dashboard not yet reachable" note; document
+  that `docker build` has not run in this VM. A verified build needs Docker.
+- Plugin ecosystem expansion (item 172): follows from P7 signing + marketplace.
+
+Blocked: fair comparison (162–164 — real phones + accounts + operator + go-ahead);
+smart home/wearable/car (165–167 — no devices); Nmap/defensive (168–169 — per-use
+go-ahead).
+
+## P9 — World-Class Capabilities (18 items: 3 verified, 10 partial, 5 missing, 0 blocked)
+
+Build now — safety first:
+- **Fix the stale wipe (item 189) first**: add a store-level wipe that deletes
+  `peter.db` (and WAL/SHM) alongside the legacy files; test it.
+- Database integrity checks (item 174): `PRAGMA integrity_check` on startup +
+  a CLI command; corruption detection with automatic restore-from-backup (item 173).
+- Backup scheduling (item 175): a DurableScheduler backup job.
+- Offline capability report (item 176): surface the degradation matrix via CLI
+  and dashboard; stop hardcoding `network: False` / `microphone: False` in detect().
+- Network reconnection recovery (item 178): re-probing + resume loop.
+- Resource-aware model selection (item 180): read RAM/CPU/GPU/battery and
+  auto-downgrade with an honest note.
+- Storage/memory monitoring (item 181): continuous tracking + thresholds + alerts.
+- Retention policies (item 182): a configurable setting + auto-expiry enforcement.
+- System health dashboard (item 183): live CPU/RAM/disk/battery panel in the dashboard.
+- Voice latency analytics (item 186) and cost analytics (item 187): aggregate the
+  measurements that already exist; cost needs item 88's token recording first.
+- Update rollback (item 188): build with any future auto-install; until then, keep
+  update check-only and say so.
+- Accessibility/usability audit (item 190): a real checklist + report on Peter's
+  own UI/CLI/dashboard.
+- Long-duration stability testing (item 184): the soak harness from P1, run and reported.
+
+## Milestones
+
+- M1: P0 complete + suite green (target: 1,772 collected, 0 failed).
+- M2: P1 benchmark expansion + harnesses (200+ prompts, soak harness).
+- M3: P2 security hardening (injection wiring, audit hash-chain, PIN challenge).
+- M4: P3 brain scale-up (Claude, task-aware routing, 30+ tools measured, cost controls).
+- M5: P4 voice (mic recovery, live-mic barge-in, rate control, Indic registry).
+- M6: P5 Android code (providers, notifications, widget, tile, form-fill).
+- M7: P6 engineering (except-Exception pass, mypy, coverage threshold, vuln scan).
+- M8: P7 plugins (signing, isolation decision, Hindi docs).
+- M9: P8 Docker + ecosystem.
+- M10: P9 reliability (wipe fix, integrity checks, scheduled backup, rollback plan).
+- Blocked items stay open with their blocker named; they are never marked done.

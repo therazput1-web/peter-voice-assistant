@@ -151,6 +151,12 @@ def test_streaming_tts_warmup_loads_the_voice_when_present():
 
     if not os.path.isfile("/home/hatch/.peter/piper/hi_IN-pratham-medium.onnx"):
         pytest.skip("Piper Hindi voice not present")
+    # Warmup needs the piper-tts module, not just the voice file: a
+    # checkout with the voice file but no piper-tts would run, then
+    # fail loading the voice. Skip honestly when it is absent.
+    pytest.importorskip(
+        "piper", reason="piper-tts not installed; cannot warm up the Piper voice"
+    )
     speaker = vtts.StreamingSpeaker(lang="hi")
     assert speaker.warmup() is True
     # After warmup the voice is loaded: a short sentence synthesises

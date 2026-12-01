@@ -168,7 +168,11 @@ HINDI_WAV = "/home/hatch/workspace/peter-voice-scratch/stt-eval/hindi/p01.wav"
     reason="IndicConformer model or eval audio not present",
 )
 def test_real_sherpa_engine_transcribes_clean_hindi():
-    import soundfile as sf
+    # soundfile is only a test helper (reads the eval WAV); the STT
+    # product code never imports it. Skip honestly without it.
+    sf = pytest.importorskip(
+        "soundfile", reason="soundfile not installed; cannot read the eval WAV"
+    )
 
     engine = vstt.SherpaIndicConformerEngine(lang="hi")
     assert engine.available() is True
@@ -189,7 +193,9 @@ def test_real_sherpa_engine_transcribes_clean_hindi():
     reason="IndicConformer model or eval audio not present",
 )
 def test_real_sherpa_vad_chunked_segments():
-    import soundfile as sf
+    sf = pytest.importorskip(
+        "soundfile", reason="soundfile not installed; cannot read the eval WAV"
+    )
 
     engine = vstt.SherpaIndicConformerEngine(lang="hi")
     segments = []
@@ -212,7 +218,9 @@ def test_real_sravaani_chunked_feeding_does_not_abort():
     # Phase 4: the naive 100 ms-chunk feed aborted the process
     # (SIGABRT, GetFrames 112 + 121 > 139). The gated recipe must
     # complete a short clip and report a first partial.
-    import soundfile as sf
+    sf = pytest.importorskip(
+        "soundfile", reason="soundfile not installed; cannot read the eval WAV"
+    )
 
     engine = vstt.SraVaaniEngine()
     assert engine.available() is True
@@ -234,7 +242,9 @@ def test_real_sravaani_chunked_feeding_does_not_abort():
     reason="Vosk Hindi model or eval audio not present",
 )
 def test_real_vosk_baseline_transcribes():
-    import soundfile as sf
+    sf = pytest.importorskip(
+        "soundfile", reason="soundfile not installed; cannot read the eval WAV"
+    )
 
     engine = vstt.VoskEngine()
     assert engine.available() is True

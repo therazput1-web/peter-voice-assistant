@@ -23,7 +23,7 @@ import java.nio.FloatBuffer
  * The threshold is 0.7, the same value Peter uses in Termux — and
  * the shipped model is TTS-trained, so "peter pan" scores ~0.97 and
  * WILL wake Peter (v3.6.0 A12 baseline). The real fix is retraining
- * on Alex's voice (B3); this detector reports scores honestly and
+ * on the user's voice (B3); this detector reports scores honestly and
  * never claims a false trigger cannot happen.
  *
  * Battery: ONNX Runtime inference is ~18 ms per 80 ms frame on a

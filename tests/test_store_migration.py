@@ -21,13 +21,18 @@ def _store(tmp_path):
 # -- expenses ---------------------------------------------------------
 def test_expenses_store_parity(tmp_path):
     store = _store(tmp_path)
-    day = datetime.date(2026, 11, 30)
+    # Date-relative: expense_summary() totals the CURRENT month, so the
+    # expenses must be dated today (a fixed 2026-11-30 date passed on
+    # 30 Nov and failed from 1 Dec once the current month moved on).
+    day = datetime.date.today()
     missing = str(tmp_path / "no-expenses.json")  # store path (no JSON)
     assert expenses.add_expense(missing, 100.0, "chai",
-                                datetime.datetime(2026, 11, 30, 9, 0),
+                                datetime.datetime(day.year, day.month, day.day,
+                                                  9, 0),
                                 store=store) is not None
     expenses.add_expense(missing, 50.0, "bus",
-                         datetime.datetime(2026, 11, 30, 10, 0), store=store)
+                         datetime.datetime(day.year, day.month, day.day,
+                                           10, 0), store=store)
     assert expenses.total(expenses.expenses_on(missing, day, store=store)) == 150.0
     assert expenses.expense_summary(missing, store=store)["month"] == 150.0
     removed = expenses.delete_expense(missing, 0, store=store)

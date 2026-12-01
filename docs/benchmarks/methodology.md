@@ -56,7 +56,8 @@ observation, and must be labelled as one.
   expectation, not to Peter, and it is recorded here rather than
   hidden — the earlier report stays in the history untouched.
 - **No real personal data.** The run uses the fictional sample user
-  "Alex" (`benchmark_config.json`, `profile/knowledge.json`). Every
+  "Alex" (`benchmark_config.json`, `profile/fictional-profile.json`).
+  Every
   value in those files is invented. No real name, college, hometown,
   contact, or account may ever appear in the prompt set, the profile,
   or a report. Replies are recorded in the report, so the profile

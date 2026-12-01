@@ -6,7 +6,7 @@ import android.os.PowerManager
 /**
  * The "Hey Peter" opt-in (v3.7.0, B6; study §7 question 2).
  *
- * Alex has NOT decided whether he wants always-on listening — so
+ * The user has NOT decided whether they want always-on listening — so
  * the default is OFF, and turning it on is a visible choice in the
  * app, not a silent default. The setting lives in SharedPreferences
  * (not in the server settings): it is a property of this app on this

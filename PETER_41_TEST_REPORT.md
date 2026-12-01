@@ -1,0 +1,112 @@
+# PETER 4.1 Test Report — Baseline (1 Dec 2026)
+
+## Full suite run (coordinator, re-run from the 4.0 claim)
+
+- Command: `/home/hatch/workspace/peter-test-venv/bin/python -m pytest tests/ -q
+  -p no:cacheprovider` in `/home/hatch/workspace/github-projects/jarvis-voice-assistant/`
+- Duration: 207.21 s. Python 3.12 (venv). Collection: **1,772 tests**.
+- Result: **1,762 passed, 1 failed, 9 skipped, 0 errors.**
+- Warning: 1 pre-existing onnxruntime CUDA-provider warning
+  (`tests/android/test_android_v33.py::test_hotword_real_model_scores_silence_low` —
+  CUDAExecutionProvider not available; CPUExecutionProvider used instead).
+
+## The one failure
+
+`tests/test_store_migration.py::test_expenses_store_parity`
+
+- The test adds expenses dated 30 Nov 2026 and asserts the month summary is 150.0;
+  it got 0.0. The month summary uses the current date, so the test passed on
+  30 Nov (month = November) and fails from 1 Dec onward (month = December).
+- Diagnosis: a date-dependent test bug, not a product bug. Fix (P0 item 7): make
+  the test date-relative (use the current date for the expenses, or pass an
+  explicit reference date to the summary).
+- Consequence: the 4.0 figure "1,763 passed + 9 skipped, 0 failed" was true on
+  30 Nov and is date-dependent. True current numbers are 1,762 passed, 1 failed,
+  9 skipped. No other failure exists.
+
+## Skipped (9, all pre-existing and honest)
+
+- 4 Playwright tests skip (Chromium binary download failed twice in this VM).
+- 5 Kotlin tests skip (JVM loopback TCP blocked by the VM sandbox).
+- Per the 4.0 tracker; the coordinator's run shows the same 9 skips.
+
+## Collection cross-checks
+
+- Worker C independently collected **1,772 tests** via `pytest --collect-only`
+  (same total: 1,762 + 1 + 9).
+- Tests by area (worker C, `def test` counts): `tests/android/` 268,
+  `tests/llm/` 74, `tests/memory/` 53, `tests/tools/` 81, flat `tests/test_*.py`
+  1,158. Voice: pipeline 23, realtime 24, STT 18, retrain 16, VAD 9, Hinglish 17.
+- Worker A could not run pytest in its environment (no pytest installed there);
+  its "not verified" rows were reclassified by the coordinator using this run.
+
+## Measured evidence carried from 4.0 (not re-run here; cited from reports)
+
+- Public benchmark re-run (Phase 8): 24/24 prompts, task success 1.0
+  (`evals/reports/benchmark-phase8-2026-11-30.json`).
+- Quality eval: 84 entries, traps 13/13 refused, hallucination 0.0 measured
+  (`evals/reports/quality-2026-11-30.json`).
+- Offline eval gate: 200 prompts, 138/140 scored (2 pre-existing prompt mismatches).
+- Function-calling probe (real Qwen2.5-1.5B): shipped 6-tool set 6/6 (100%);
+  wider sets F6 16/18 (88.9%), A8 20/24 (83%), C12 29/36 (81%), D14 34/42 (81%)
+  — all below the 90% ship bar.
+- Wake-word on TTS clips: TPR 1.00 (pass), FAR 0.38 (FAIL, target ≤0.05),
+  "peter pan" false-trigger 0.83 (FAIL, target <0.50).
+- Embeddings: related 0.846 vs unrelated 0.808 (nearly no separation), top-1 9/12;
+  MiniLM never loaded (see tracker item 80).
+
+## What "green" means for 4.1
+
+The suite is green when the run shows 0 failed (currently 1 failed — the
+date-dependent test above). Every 4.1 phase must end with a full-suite run at
+0 failed before any push, and the true counts (passed/failed/skipped) must be
+reported, never the 30 Nov figures.
+
+## P0 close-out runs (coordinator, 1 Dec 2026)
+
+### Main repo full suite — GREEN
+- Command: `/home/hatch/workspace/peter-test-venv/bin/python -m pytest tests/ -q
+  -p no:cacheprovider` in the repo dir (venv Python 3.12).
+- Result: **1,764 passed, 9 skipped, 0 failed** (1,773 collected, 156.92 s,
+  1 warning — the pre-existing onnxruntime CUDA-provider warning).
+- Collected grew 1,772 → 1,773: one new test
+  (`test_status_reports_no_backend_when_backends_absent`, P0 round 2).
+- The 9 skips (measured with `-rs`): 4 Playwright (no Chromium binary);
+  `tests/test_v33.py:434` (onnx missing/unusable); `tests/test_v34.py:408`
+  (tesseract not installed); `tests/test_v35a.py:241` (llama_cpp installed —
+  the test skips when it is present); `tests/test_v35a.py:351` (a PDF reader
+  is installed); `tests/test_embeddings_real.py:198` (needs the MiniLM download).
+- Correction to the audit baseline description: the audit said the 9 skips were
+  "4 Playwright + 5 Kotlin". Measured now: no Kotlin test skips — the 57 Kotlin
+  APK tests in `tests/android/test_v37_apk.py` + `test_v38_apk.py` all pass in
+  the dev venv (57 passed, 25.43 s). The audit's skip characterisation was
+  wrong; the count (9) matched by coincidence.
+
+### Fresh-clone re-run — GREEN
+- Method: clean copy via rsync with .gitignore/local-only excludes
+  (personal-data check: 0 hits for `my_info_private.json` / `config.json` /
+  `knowledge.json` / `*key*.txt` / `*token*.txt`; fixture
+  `fictional-profile.json` present); fresh venv; `pip install -r
+  requirements.txt -r requirements-dev.txt` (exit 0).
+- Result: **1,754 passed, 19 skipped, 0 failed** (1,773 collected, 96.41 s).
+- The 19 skips (measured with `-rs`): 4 Playwright; decoded-model absent
+  (`tests/test_v33.py:309`, `tests/android/test_v33.py:516`); openwakeword
+  absent ×2; PIL absent (`tests/test_v34.py:406`); profile files absent
+  (`tests/memory/test_profile.py:314`); reportlab absent
+  (`tests/test_devsec_coding.py:77`); MiniLM (`tests/test_embeddings_real.py:198`);
+  PDF reader present (`tests/test_v35a.py:351`); piper absent ×2; soundfile
+  absent ×4.
+- The 12 first-run failures and their fixes (all verified in the re-run):
+  1. Profile files absent → skip guard (`test_profile.py`).
+  2. Benchmark fixture excluded by gitignore → renamed to
+     `fictional-profile.json` + seeder mapping in `run_benchmark.py`.
+  3. Desktop headless expectation vs shipped `pyautogui` → test fixed to match
+     shipped requirements + companion test.
+  4. `reportlab` absent → `importorskip`.
+  5. Decoded hotword model absent → skip guard.
+  6–7. `piper-tts` absent → `importorskip` ×2.
+  8. `webrtcvad` unimportable → `setuptools<81` in `requirements.txt`
+     (verified by import; unpinned setuptools 84.2.1 does NOT fix it).
+  9–12. `soundfile` absent → `importorskip` ×4.
+- "Green" for 4.1 is now: main repo 0 failed AND fresh clone 0 failed. Both
+  hold after P0.

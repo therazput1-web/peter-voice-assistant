@@ -1,0 +1,295 @@
+# PETER 4.1 Tracker — 190 items (P0–P9)
+
+Audit completed 1 Dec 2026 by 4 parallel audit workers + coordinator baseline run.
+Repo: `/home/hatch/workspace/github-projects/jarvis-voice-assistant/`, remote head `51a6ea70` (verified live).
+Baseline suite (coordinator re-run, 1 Dec 2026): **1,762 passed, 1 failed, 9 skipped** (1,772 collected).
+The 4.0 claim "1,763 passed + 9 skipped, 0 failed" was true on 30 Nov; the 1 failure is date-dependent (see item 7).
+
+## Counts
+
+| Class | Count | Share |
+|---|---|---|
+| ALREADY IMPLEMENTED AND VERIFIED | 45 | 23.7% |
+| IMPLEMENTED BUT NOT VERIFIED | 11 | 5.8% |
+| PARTIALLY IMPLEMENTED | 81 | 42.6% |
+| MISSING | 24 | 12.6% |
+| BLOCKED BY HARDWARE, API OR USER PERMISSION | 29 | 15.3% |
+| **Total** | **190** | **100%** |
+
+Implementable remaining (not-verified + partial + missing): **116 items (61.1%)** (was 121 after the audit; P0 closed 5).
+
+Classes: `VERIFIED` = code exists AND a passing test or measured evidence proves it.
+`NOT-VERIFIED` = code exists but no test/evidence, or verification is stale.
+`PARTIAL` = some of it exists, some missing. `MISSING` = not present.
+`BLOCKED` = needs a real device, a person, a key, a third party, or a user decision.
+
+## P0 — Critical Foundation (1–17)
+
+| # | Item | Class | Evidence / notes |
+|---|---|---|---|
+| 1 | Fix stale tests: about_user/answer_about_user → about_user/answer_about_user | VERIFIED | Zero `about_user` in live .py; `answer_about_user` at `peter/knowledge.py:114`; tests `tests/memory/test_knowledge.py:73-89`, `tests/android/test_android.py:164-175`. Stale traces only in `.pytest_cache` + roadmap history table. |
+| 2 | Update test_knowledge.py, test_android.py, test_android_v34.py, test_skills.py | VERIFIED | Files moved to subpackages and updated: `tests/memory/test_knowledge.py` (9 tests), `tests/android/test_android.py` (99), `tests/android/test_android_v34.py` (61), `tests/tools/test_skills.py` (10). |
+| 3 | Create .github/workflows/ci.yml | PARTIAL | Exists locally (1,140 B). Verified locally in P0 (1 Dec 2026): valid YAML, ONE job `test` (ubuntu-latest, py 3.11/3.12) with steps for ruff, pytest+coverage, eval gates (200 prompts, `--fail-under 0.90`); still in none of 26 sync-record entries. GitHub App cannot push `.github/` paths — needs the browser route. CI is not running anywhere. |
+| 4 | Configure GitHub Actions: Ruff, Pytest, coverage, AI eval gates | PARTIAL | The four gates exist as steps of the single `test` job (not four separate jobs); verified locally in P0. No Actions run has ever executed — file never pushed (browser route). |
+| 5 | Add pytest, numpy, pypdf, ruff to requirements-dev.txt | VERIFIED | `pytest==8.3.4`, `ruff==0.6.9`, `numpy`, `pypdf` (+ `psutil`, `requests`); mirrored in `pyproject.toml` dev extras. |
+| 6 | Fresh-clone installation test | VERIFIED | Performed twice in P0 (1 Dec 2026). First run: install OK (exit 0, 31 packages), 12 failures found. After round-2 fixes, re-run: install OK, **1,754 passed, 19 skipped, 0 failed** (1,773 collected, 96.41s). Docker build still never run (see 147/171). |
+| 7 | Run complete test collection, fix every failure | VERIFIED | Fixed in P0: `test_expenses_store_parity` made date-relative (test-only). Full suite 1 Dec 2026 (coordinator re-run): **1,764 passed, 9 skipped, 0 failed** (1,773 collected, 156.92s). Fresh-clone re-run: 1,754 passed, 19 skipped, 0 failed. |
+| 8 | Fix config.json / config.example.json mismatches | VERIFIED | Byte-identical, same 16 keys, generic placeholders; enforced by `tests/memory/test_profile.py:304 test_shipped_profile_files_are_placeholders_only`. |
+| 9 | Fix missing profile files in benchmark tests | VERIFIED | `evals/benchmarks/profile/knowledge.json` (fictional "Alex"); `tests/test_benchmark.py:222-228` asserts `name == "Alex"`. P0 follow-up: fixture renamed to `fictional-profile.json` — the old name matched the `knowledge.json` gitignore rule and could never ship in a clone; the benchmark seeder maps it to `knowledge.json` in the temp dir only. |
+| 10 | Push PETER 4.0 Phases 4–8 to GitHub | VERIFIED | Commit `3249ce65` (180 files) + `71ca7e5a` + `51a6ea70`; remote head `51a6ea70` verified live. NOTE: `docs/v40-tracker.md:366` still says "NOT LANDED" — stale text to correct in 4.1. |
+| 11 | Remove personal info from Git history (filter-repo / clean repo) | BLOCKED | Needs USER decision (filter-repo vs clean repo). Local copy is not a git repo; old commits ≤`9e99967e` still contain personal values. Do NOT rewrite without the decision. |
+| 12 | Rotate any credentials that may have been exposed | BLOCKED | User action in provider consoles; no rotation record. Mitigation: no live keys found in code (grep); `my_info_private.json` gitignored. |
+| 13 | Remove hardcoded Alex refs from Kotlin files and test fixtures | VERIFIED | Fixed in P0: both Kotlin comments reworded generically (`OnnxWakeWordDetector.kt:26`, `WakeWordSettings.kt:9`). `grep -ril "alex" android-app/` over `*.kt`/`*.xml`: zero hits. (One chance byte-sequence hit inside a base64 ONNX model binary left alone — not a reference; editing it would corrupt the model.) |
+| 14 | Executable permissions on peter.sh, peter-boot.sh, record_hotword_samples.sh | VERIFIED | All `-rwxrwx---` under `android/` (`shortcuts/peter.sh`, `boot/peter-boot.sh`, `scripts/record_hotword_samples.sh`). Brief's root-level paths don't exist. |
+| 15 | Remove duplicate and obsolete implementations | VERIFIED | P0 scope done: stale `build/lib/peter/` copy removed (verified unreferenced first); F401s fixed — ruff found **4, not 5** (audit miscount), `scripts/` now clean (`ruff check scripts/` passes). The `peter_android.py` fork remains — tracked under item 129 (P6 modularization), not this item. |
+| 16 | Fix all critical runtime errors | VERIFIED | Fixed in P0: the date-dependent failure (item 7) is gone; suite green in the main repo and in a fresh clone. Real-device runtime still unverified (P1 domain). |
+| 17 | Preserve existing working functionality | VERIFIED | Regression runner passed (Phase 8); suite green baseline; tools 76→77; no feature deletions recorded. |
+
+## P1 — Real-World Testing and Proof (18–36)
+
+| # | Item | Class | Evidence / notes |
+|---|---|---|---|
+| 18 | Build the APK on a real dev machine using Gradle | BLOCKED | Needs a real dev machine; Gradle does not run in this VM (SSLException / daemon IPC). Manual APK exists (`aligned.apk`, 9,517,196 B) — not a Gradle build. |
+| 19 | Install and run the APK on actual Android devices | BLOCKED | No real device; `docs/android/phone-test-final.md`: never installed/run on a real device. |
+| 20 | Create a detailed Android failure report | MISSING | No failure-report doc exists; `peter/beta.py` failure tracker has zero real-device failures (nothing real to report yet — item 19 never happened). |
+| 21 | Retrain wake-word with 10–20 consenting participants | BLOCKED | Needs 10–20 real consenting people. Harness exists (`peter/voice/retrain.py`, `scripts/train_hotword.py`); no retrained model exists; shipped model is TTS-trained. |
+| 22 | Different voices, accents, distances, noisy environments | BLOCKED | Same as 21; harness instructs variation; zero real clips collected. |
+| 23 | Negative training samples such as "Peter Pan" | PARTIAL | Mechanism enforced (harness requires `peter-pan-*` clips; `tests/test_voice_retrain.py:171`). Measured only on 6 synthetic gTTS clips — and failing (see 24). |
+| 24 | Measure False Acceptance Rate (FAR) and True Positive Rate (TPR) | PARTIAL | Measurement code exists (`scripts/eval_hotword.py`). Measured on TTS: TPR 1.00 pass, FAR **0.38 FAIL** (≤0.05), "peter pan" **0.83 FAIL** (<0.50). Real-voice measurement blocked on 21. |
+| 25 | Measure voice latency on actual phones | PARTIAL | VM latency measured (sherpa RTF 0.098); no phone measurement; phase4-eval warns VM numbers are not phone numbers. |
+| 26 | First audio response within one second | PARTIAL | Piper first audio warm 533–783 ms (within 1 s), cold 1,647 ms (exceeds); 300 ms budget NOT met on VM. Phone unmeasured. |
+| 27 | Recruit 10–20 beta testers | BLOCKED | Needs real people recruited by the user; zero recruited; `docs/beta-process.md` forbids fake users/feedback. |
+| 28 | Beta feedback submission + failure-tracking system | VERIFIED | `peter/beta.py` (submit/list/status/summary, record_failure); `tests/test_phase8_beta.py` (6); `docs/beta-process.md`; CLI + dashboard. No real submissions yet by design. |
+| 29 | Expand the benchmark from 24 to 200+ prompts | PARTIAL | Benchmark `prompts.json` = 30 prompts; Phase 8 re-run 24/24. Separate 200-prompt offline eval gate exists (`evals/run_eval.py`) — a different eval, not the benchmark. |
+| 30 | Benchmark: noisy speech, mispronunciation, Hinglish slang, multi-step | MISSING | Zero prompts tagged noisy / mispronunciation / multi-step in `prompts.json`. Hinglish routing prompts exist separately (`evals/hinglish_prompts.json`). |
+| 31 | Test Android Accessibility Service with real WhatsApp, Maps, YouTube | PARTIAL | Policy + simulated tests exist (`tests/test_android_accessibility.py` 20+). Real workflows never ran — blocked on device + user grants. |
+| 32 | Battery and Android Doze testing | PARTIAL | Simulated coverage (`tests/test_android_battery.py` 4; `evals/battery.py`). Real Doze/battery-drain testing never happened; benchmark battery `available: false`. |
+| 33 | Test on Samsung, Xiaomi, Pixel and other devices | BLOCKED | No devices; tracker 1G.2 pending "no devices". |
+| 34 | Long-duration operation for 24–72 hours | MISSING | No soak / 24 h / 72 h / long-duration test, script, or run record anywhere. |
+| 35 | Record memory usage, CPU, crashes, battery drain | PARTIAL | VM-side measurement exists (`evals/battery.py`, `tests/test_performance.py`, phase4-eval RSS). No real-phone recording. |
+| 36 | Test offline functionality, internet completely disconnected | PARTIAL | Offline code + tests exist (`tests/test_offline_suite.py`, 200-prompt offline eval gate) — flag-simulated in the VM, not a real disconnected device. |
+
+## P2 — Security, Privacy and Production Release (37–60)
+
+| # | Item | Class | Evidence / notes |
+|---|---|---|---|
+| 37 | Encrypted personal memory | BLOCKED | No encryption code anywhere (grep encrypt/Fernet/AES/SQLCipher: nothing). Needs user-held key decision (4.0 item 3F.37). Protection today: mode-0600 files only. |
+| 38 | User-controlled encryption keys + Android Keystore | BLOCKED | No implementation; zero `keystore` hits in code. Same key decision as 37; Android side also needs a real device. |
+| 39 | Secure key-loss and recovery policy | BLOCKED | No policy, code, or recovery flow. Cannot be written until the 37/38 key decision is made. |
+| 40 | Protect API keys/credentials using secure storage | VERIFIED | `peter/privacy.py` mode-0600 writes; `peter/gemini.py` loads key from env/local file only; `tests/memory/test_privacy.py`. Note: secure storage, NOT encrypted storage (see 37). |
+| 41 | Zero-trust tool permissions | VERIFIED | Registry `read_only` + router + agent + confirm; `docs/security-architecture.md` maps principles to code + tests. Limit: in-process enforcement, no OS isolation. |
+| 42 | Separate read, write, execute and sensitive-action permissions | PARTIAL | `PERMISSIONS = ("read", "write", "network", "sensitive")` enforced. No distinct `execute` permission anywhere (implied by write/sensitive). |
+| 43 | Strong confirmation for UPI, payments, SMS, calls, destructive actions | PARTIAL | Confirm gate + nonce flow + Argon2id PIN (5-min session) exist; `voice_authorises()` always False. Missing: no PIN challenge wired into assistant/agent path before sensitive tools; no UPI/payment tool (prefilled link only). |
+| 44 | Replay-resistant confirmation (nonce + short validity windows) | PARTIAL | Nonce done + tested (`peter/confirm.py`: fresh 4-digit, single-use, one-turn; bare "yes" never confirms). Missing: no wall-clock validity window (no timestamp/expiry in `confirm.py`). |
+| 45 | Improve prompt-injection protection | VERIFIED | `peter/injection.py` (~25 patterns); `tests/test_security.py`; 25/25 injection-eval prompts flagged. |
+| 46 | Protect against malicious instructions in emails, SMS, websites, documents | PARTIAL | Defence code exists (45) but wired only in `peter/llm.py:275-280` (second-brain notes). No callers in `gmail.py`, `sms_autopilot.py`, `sms_expenses.py`, or browser/computer paths. |
+| 47 | Plugin sandboxing + restricted filesystem/network access | VERIFIED | `peter/plugins/sandbox.py` (AST scan, allow-lists, DenialLog) + manifest Permissions; `tests/test_plugins.py`, `tests/test_phase7_plugins.py`, `tests/test_sandbox.py`. Limit: cooperative in-process, not OS-level. |
+| 48 | Secure device pairing and revocable sessions | PARTIAL | Pairing implemented + loopback-tested (`peter/pairing/pairing.py`, `channel.py` TLS + HMAC, `pairing_db.py`; `tests/test_pairing_flow.py`). Never verified on a real phone; phone-side responder not built; production cert provisioning open. |
+| 49 | Tamper-resistant audit logging | PARTIAL | Audit log exists (`store.py` `audit()`/`audit_list()`, `audit_log` table, wired into tool calls). Tamper-resistance MISSING: no hash chain/HMAC/signature/append-only — plain SQLite rows. |
+| 50 | Undo and rollback where technically possible | PARTIAL | Exactly one undo: `audit.py::undo_last_expense` (tested). No general undo for other tools, reminders, memory edits, file writes, workflows. |
+| 51 | Emergency stop mechanism for active automations | VERIFIED | `peter/emergency.py` (engage/disengage/is_engaged, flag file) + voice commands + `main.py emergency-stop/resume`; `tests/test_security.py`. |
+| 52 | Independent security audit (SMS, UPI, Accessibility) | BLOCKED | No audit exists; `docs/security-architecture.md`: self-assessment, not an audit. Needs an external auditor / third party. |
+| 53 | Secure data export and import | PARTIAL | Export/import exists + tested (`store.py` export/import_memories, `sync.py`, `main.py memory export\|import`). Missing "secure": plaintext JSON, no encryption/auth/integrity check (unlike backups' SHA-256 manifest). |
+| 54 | Test complete backup and restore | VERIFIED | `peter/backup.py` (create/verify/restore, SHA-256 manifest, refuses unverified); `tests/test_phase8_backup.py` (round-trip, tamper detection). |
+| 55 | Optional local crash reporting with user consent | PARTIAL | Local crash logging exists (`reliability.py` record_crash/read_crashes, run_supervised; `tests/test_phase8_reliability.py`). Missing: no reporting/sending, no consent flag/opt-in anywhere. |
+| 56 | Automatic update checks using signed releases | PARTIAL | Update check exists + tested (`peter/update.py`, GitHub Releases API, check-only). Missing "signed": no signature verification (no GPG/cosign/apksigner verify). |
+| 57 | Publish signed APK releases through GitHub Releases | BLOCKED | No signed release APK, no GitHub Release (`update.py`: "No releases published"). Needs signing decision + browser route. Only debug-key signing in `build-manual.sh`. |
+| 58 | Generate SHA-256 checksums | VERIFIED | `scripts/make_release.py` sha256_file/checksums → `SHA256SUMS` + release-notes.md; verified on scratch dir (Phase 8); `tests/test_phase7_release.py`. (No real release published yet — see 57.) |
+| 59 | Publish version notes and release documentation | PARTIAL | Generation tooling verified (`CHANGELOG.md` 4.0.0 entry; `make_release.py` writes release-notes.md). Publication NOT done — no GitHub Release exists (blocked on 57). |
+| 60 | Professional one-click Windows installer | PARTIAL | Installer exists (`installer/windows/peter.iss` Inno Setup 6 + `build_installer.py` + README). Never built/tested on Windows (Linux VM only, "verified by reading"); no code signing; degrades to manual staging without Inno Setup. |
+
+## P3 — Advanced AI Brain and Autonomous Intelligence (61–90)
+
+| # | Item | Class | Evidence / notes |
+|---|---|---|---|
+| 61 | Universal AI Brain | PARTIAL | Core exists + tested (`peter/brain.py`, `providers.py` ProviderRouter; `tests/test_brain.py` 9). "Universal" overstated: only 2 providers (local Qwen + Gemini), no per-task intelligence, no Claude. |
+| 62 | Integrate Gemini, Claude and supported local LLMs | PARTIAL | Gemini yes (`providers.py`, `gemini.py`; `tests/llm/test_gemini.py`); local Qwen yes (`llm.py`). Claude NO — zero claude/anthropic hits; `CLOUD_PROVIDERS = ("gemini",)` only. |
+| 63 | Qwen 3B–7B and Gemma model options by hardware | PARTIAL | Only Qwen2.5-1.5B + 0.5B (`llm.py`, `model_selector.py` KNOWN_LOCAL_MODELS). No Qwen 3B/7B, no Gemma (research only in `docs/v36-study.md`). 7B ruled out on 6 GB phone. |
+| 64 | Intelligent model routing | PARTIAL | Mode/failure-based routing exists (`brain.py`, ProviderRouter, `model_selector.py`). No task-aware routing (no scoring by complexity/cost/latency/privacy). |
+| 65 | Automatically select local or cloud models by task requirements | PARTIAL | Fallback selection exists (cloud secondary on local failure / cloud-first mode). No per-task selection; choice is the user's stored mode. |
+| 66 | Support offline fallback | VERIFIED | Local-first default (`brain.py`), offline STT (`offline.py`), degradation matrix (`degradation.py`); `tests/test_offline_suite.py`, `tests/test_phase8_degradation.py`. |
+| 67 | Improve contextual understanding in Hindi, English and Hinglish | VERIFIED | `peter/hinglish.py` (normalize/detect/mixed_intent); `evals/hinglish_prompts.json` 40/40 at 1.0; `tests/test_hinglish.py`. Note: LLM eval Hindi facts 3/17 vs English 19/19 (G17) — quality gap remains. |
+| 68 | Replace keyword-only routing with confidence-based intent recognition | VERIFIED | `peter/router.py` `_score` → float confidence, `RouteResult` (tool/confidence/ambiguous/candidates); low-confidence asks clarification. Note: scoring still keyword/example-based underneath. |
+| 69 | Expand function calling to 30+ properly defined tools | PARTIAL | Registry: 77 tools with schemas (verified). Shipped LLM prompt: only 6 tools (`function_calling.py:241` MULTI_TOOL_TOOLS); `build_multi_tool_prompt` refuses others. |
+| 70 | 90%+ tool-selection accuracy on a reproducible benchmark | PARTIAL | Measured honestly, below bar for wide sets: 6-tool 6/6 (100%); F6 16/18 (88.9%), A8 20/24 (83%), C12 29/36 (81%), D14 34/42 (81%). No 90%+ benchmark for 30+ tools. |
+| 71 | Autonomous Plan → Execute → Observe → Verify loops | VERIFIED | `peter/agent.py` AgentLoop (plan/_execute_plan/_run_step/verify) + computer verifiers (`computer/verify.py`); `tests/test_agent.py`, `tests/tools/test_tools_phase3.py`. |
+| 72 | Multi-step tasks involving 3–5 or more actions | PARTIAL | Loop supports max 5 steps (`MAX_STEPS = 5`); tested only at 2 steps; >5 refused by design ("or more" not supported). |
+| 73 | Task cancellation, pause and resume | PARTIAL | Cancellation exists + tested (`agent.py` cancel()/cancelled(), status `cancelled`). Pause/resume DO NOT exist for the agent loop. |
+| 74 | Progress reporting and execution history | PARTIAL | History exists (AgentRun steps, trace log, analytics, goal progress). Live progress reporting during a run does NOT exist (no callback/hook in AgentLoop). |
+| 75 | Automatic error recovery and bounded retries | VERIFIED | RetryPolicy (max 2, exp backoff) + CircuitBreaker + ProviderRouter fallback; agent retries then clarifies; RateLimitTracker. `tests/test_agent.py`. |
+| 76 | Multi-agent collaboration | VERIFIED | `agents.py:272` collaborate() — sequential chaining through named agents, context passed, failures tolerated; `tests/test_phase7_custom_agents.py`. Note: sequential chaining, not parallel/debate. |
+| 77 | Research, Coding, Security, Browser, Productivity, Personal Assistant agents | VERIFIED | All six + Files/Android/System/Planning = 10 in `agents.py` AGENT_SPECS; `can_use` subsets + memory category enforcement; `tests/test_agents.py`. |
+| 78 | Improve long-term memory retrieval | PARTIAL | Retrieval exists + measured but weakly discriminating: RealEmbedder + VectorMemory + hybrid_search; related 0.846 vs unrelated 0.808 (nearly no separation), top-1 9/12; MiniLM never loaded (see 80). |
+| 79 | Memory creation, updating, forgetting and conflict resolution | VERIFIED | `store.py` add/update/delete/supersede_memory + TTL/`expires_at`; dashboard edit/delete; `tests/memory/test_store.py`. |
+| 80 | Fix MiniLM tokenizer/download; verify actual embedding generation | BLOCKED | Not fixed. Tracker 1B.3: weights downloaded, tokenizer files never landed, CAS error, retry pending. RealEmbedder falls through to llama-cpp Qwen fallback (1536-dim); no MiniLM embedding ever generated. Retry needs user decision (download approval timed out, never re-requested). |
+| 81 | Hybrid vector and full-text retrieval | PARTIAL | Both halves exist + tested separately (`embeddings.py` hybrid_search; `secondbrain.py` FTS5; VectorMemory.search). Gaps: hybrid_search uses hashed-TF baseline, not RealEmbedder vectors; no unified hybrid path wired into assistant retrieval (called only from tests/perf scripts). |
+| 82 | Contextual follow-ups ("usko hata do", "wahi wala") | PARTIAL | Narrow forms implemented + tested (`reference.py`, `conversation.py` 6-turn window; `tests/test_reference.py`). Missing: bare "usko hata do" with no object noun — falls through to clarification; no generic "delete that" resolution. |
+| 83 | Clarification when the user's intent is ambiguous | VERIFIED | `agent.py::plan` returns clarification; AgentRun `needs_clarification`; `tests/test_agent.py`. |
+| 84 | Response grounding and source verification | VERIFIED | `grounding.py` guard_answer; `secondbrain.py` answer returns (answer, sources); `llm_eval.py` score_answer; model eval hallucination 0.0; quality eval traps 13/13 refused. |
+| 85 | Self-checking for financial, messaging and other sensitive tasks | PARTIAL | Generic self-check exists (AgentLoop.verify + computer verifiers; error replies never verified). Missing: no financial/messaging-specific self-check; no PIN challenge before sensitive execution (see 43). |
+| 86 | Idempotency keys to prevent duplicate actions | VERIFIED | `store.py` claim_idempotency_key/idempotency_seen (UNIQUE table); used by `assistant.py` (nonce as key), `workflows.py`, `android/sync.py`; `tests/test_security.py`, `tests/memory/test_store.py`. |
+| 87 | Agent execution budgets and maximum step limits | VERIFIED | `MAX_STEPS = 5`, per-step timeout, `budget_exceeded`/`timeout` statuses; analytics counts budget_exceeded as failure; `tests/test_agent.py`. |
+| 88 | Token usage and monthly API cost controls | MISSING | Only a reporting stub: `analytics.py` sums tokens only when recorded; "0 turns recorded token counts" — assistant never records them. No monthly limit, cost computation, cap, or alerting anywhere. |
+| 89 | AI hallucination and tool-result evaluation | VERIFIED | `quality.py` evaluate_reply/evaluate_report + `evals/quality_eval.py` + `llm_eval.py` score_answer; AgentLoop.verify; quality eval 84 entries, traps 13/13, hallucination 0.0; `tests/test_phase8_quality.py`. |
+| 90 | Persistent task scheduling and reminder recovery after restart | VERIFIED | DurableScheduler (`scheduler.py` over store jobs table) fired on startup (`assistant.py:847`); failed jobs marked failed without blocking others; `tests/test_security.py`. |
+
+## P4 — Voice, Speech and Indian Languages (91–107)
+
+| # | Item | Class | Evidence / notes |
+|---|---|---|---|
+| 91 | Improve wake-word detection, eliminate false triggers | PARTIAL | `peter/voice/verifier.py` SecondStageVerifier wired into `wait_for_wake_word`, unit-tested. Measured: FAR **0.38 vs ≤0.05 — FAIL**; "peter pan" **0.83 vs <0.50 — FAIL** (verifier scores it 0.99). Elimination blocked on real-voice retraining. |
+| 92 | Streaming speech-to-text | PARTIAL | `peter/voice/stt.py` SraVaaniEngine.transcribe_chunked() is a true online recognizer (sherpa OnlineRecognizer), tested. But measured WER **0.667**, not adopted as default; default is VAD-chunked offline SherpaIndicConformerEngine. Streaming TTS implemented + tested. |
+| 93 | Real Indic SR models: Marathi, Tamil, Bengali, Telugu | PARTIAL | `peter/voice/languages.py`: mr/ta/bn are "groundwork" only — model files named (~659 MB each), none downloaded, none measured; model-card WERs only. **Telugu absent entirely** (only a Unicode script range, no registry entry, no model). |
+| 94 | Improve Hindi and Bhojpuri speech recognition | PARTIAL | Hindi: SherpaIndicConformerEngine (198 MB int8), WER 0.00 on a 5-phrase clean gTTS set — tiny synthetic set, not a benchmark. Bhojpuri: no Bhojpuri STT model; recognised by Hindi acoustic model, explicitly unmeasured. |
+| 95 | Genuine Bhojpuri text-to-speech | MISSING | `peter/voice/bhojpuri.py` speaks Bhojpuri words through the Hindi Piper voice, labelled `fallback-hindi-voice` with disclosure; `bhojpuri_tts_status()` confirms no real voice. Cloud Pāṇini "Chandan" path is gated opt-in + key, unconfirmed (401). |
+| 96 | Natural Indian-language TTS beyond basic Piper | PARTIAL | Only Piper exists (`piper_tts.py` hi_IN-pratham-medium 63 MB ONNX + `voice/tts.py` StreamingSpeaker, measured). No other TTS engine, no prosody/SSML handling. |
+| 97 | Natural Hindi-English code-mixed conversation | PARTIAL | `peter/hinglish.py` (normalize/detect/mixed_intent/translate_devanagari) wired into `assistant.py:1082`; 17 tests. Query normalisation/detection only — no measured end-to-end code-mixed conversation quality on real voice. |
+| 98 | Reliable barge-in using the live microphone | NOT-VERIFIED | `peter/voice/bargein.py` BargeInController.monitor() + `voice/pipeline.py` wiring; 5 unit tests with injected frames, no microphone. Docstring admits the laptop path cannot do that with one mic stream. No live-mic demonstration. |
+| 99 | Improve voice activity detection | VERIFIED | `peter/vad.py` VoiceActivityDetector + SpeechSegmenter; `voice/endpointing.py` TunedSegmenter + AdaptiveEnergyDetector (silence 1.2 s + 300 ms hangover; 100 ms noise blip rejected); `tests/test_vad.py` (9). Caveat: verified on synthetic/white-noise audio only (see 100/101). |
+| 100 | Test in actual traffic, crowd, outdoor environments | BLOCKED | No such test exists. phase4-eval §7: "NOT measured here: real traffic/crowd noise (white-noise proxy only)". Needs a person recording/using the phone in real settings; no real-world audio corpus in repo. |
+| 101 | Replace white-noise-only testing with real-world audio testing | BLOCKED | Same as 100. All noise testing is deterministic-seed white noise at 5–20 dB SNR; doc states "white noise is not traffic or crowds". Needs real-world recordings by the user. |
+| 102 | Improve speaker verification beyond experimental | MISSING | `peter/voiceprint.py` docstring still "EXPERIMENTAL", WeSpeaker embedding, threshold 0.70, "validated on synthetic voices only, NOT strong security" — unchanged since v3.3.0. No real-voice validation, threshold tuning, or new model. |
+| 103 | Keep voice authentication separate from authorization | VERIFIED | `peter/voice/auth.py`: `authorize_sensitive()` allows only when `pin_verified=True`; `VOICE_ALONE_NEVER_AUTHORIZES=True`; `voice/profiles.py::voice_authorises()` always False. Tests: `tests/test_voice_pipeline.py` (4 auth tests). |
+| 104 | Background noise cancellation | MISSING | Explicitly disclaimed: `docs/voice/phase4.md` §3C.19 — "no denoiser is claimed". No RNNoise/noisereduce/denoiser code anywhere in `peter/`. |
+| 105 | Optimize streaming response latency | PARTIAL | Budgets + measurement exist (`voice/latency.py` VoiceStageTimer, check_voice_budgets()); mitigations shipped (Piper warmup, sentence streaming). Budgets NOT met: TTS first audio warm 533–783 ms vs 300 ms budget; end-to-end response start 2,641 ms and 4,094 ms vs 1 s budget (Piper is the bottleneck). |
+| 106 | Configurable voices, accents, speaking speeds | PARTIAL | Voice choice exists (`tools/change_voice.py`, `speech.py` cycle_voice(), Piper voice by language, `voice/profiles.py` preferred_language). No accent selection and no speaking-speed/rate control found (no length_scale/rate parameter). |
+| 107 | Graceful microphone failure recovery | PARTIAL | Graceful degradation exists (`speech.py` Listener returns None on failed mic; VAD → fixed 10 s fallback; TTS Piper→espeak→gTTS→text chain). No dedicated mic-failure recovery — no retry, device reselection, user prompt, or test for mic failure. |
+
+## P5 — Advanced Android and Phone Ecosystem (108–128)
+
+| # | Item | Class | Evidence / notes |
+|---|---|---|---|
+| 108 | Real Google Calendar provider integration | MISSING | `peter/android/integrations.py::GoogleCalendarProvider` is "interface only, NOT configured"; `available()` always returns False. Zero Google API calls. LocalCalendar (profile JSON) exists instead. Needs user's OAuth credentials + opt-in. |
+| 109 | Real Google Drive provider integration | MISSING | Same pattern: `GoogleDriveProvider.available()` always False, "interface only, NOT configured", zero API calls. LocalDrive (sandbox-guarded `~/peter-files/`) exists instead. Needs user's OAuth credentials + opt-in. |
+| 110 | Secure Gmail integration | PARTIAL | Real read path exists: `peter/gmail.py::GmailClient` (IMAP SSL, 15 s timeout, unread_count/latest_unread), gated by opt-in + user's app password; mock-tested. Gaps: read-only (no send); live Gmail login never verified (needs user's app password). |
+| 111 | Opt-in notification reading | PARTIAL | Cross-device notification sync exists (see 123). Reading the phone's own app notifications is absent: no `NotificationListenerService` in `android-app/`; `PeterNotifications.kt` only posts Peter's own notifications. |
+| 112 | User-approved smart replies | MISSING | No smart/suggested-reply code anywhere (grep "smart repl"/"suggest.*reply" returns nothing). No reply-generation or reply-approval flow. |
+| 113 | Screen understanding via screenshots + visual context | PARTIAL | Primitives exist: Kotlin `describeScreen()` (node tree) + `requestScreenshot()`; Python `remote_vision.py::describe_frame()` returns size + Tesseract OCR text only. No LLM/vision-model understanding of screenshot content. |
+| 114 | Tasks "is screen par kya hai?" / "ye form bharo" | PARTIAL | `tools/phone_screen.py` + `tools/screen_control.py` (tap/scroll/type/back/home/screenshot, double confirmation for typing, password/payment refused) + Kotlin `performAction()`. No natural-language form-fill flow; zero real-device verification. |
+| 115 | Secure Android app navigation and interaction | NOT-VERIFIED | Kotlin `PeterAccessibilityService` + `AccessibilityPolicy.kt` (per-action opt-ins, password/payment refusal), mirrored in `peter/android/policy.py`; 25 tests in `tests/test_android_accessibility.py`. Never run on a real phone. |
+| 116 | Offline maps and navigation command support | MISSING | `tools/directions.py` is Google Maps directions (online) only. No offline map library, offline routing, or cached-map code anywhere. |
+| 117 | Peter home-screen widget | MISSING | No `AppWidgetProvider`, widget layout/XML, or widget code in `android-app/` or `peter/`. |
+| 118 | Android Quick Settings tile integration | MISSING | No `TileService`, no tile code in `android-app/` or `peter/`. |
+| 119 | Improve background execution reliability | NOT-VERIFIED | Mechanisms exist: foreground service (`START_STICKY`), `BootReceiver`, `AlarmScheduler.setExactAndAllowWhileIdle` (Doze-aware), `NudgeScheduler`; explicitly no WorkManager. No on-device reliability measurement — checklist unchecked. |
+| 120 | Optimize battery consumption and Doze compatibility | NOT-VERIFIED | `peter/android/battery.py` (measure_battery_during, reliability_report, battery_saver_suggestions); `AlarmScheduler.kt` documents Doze behaviour. 4 tests. No measured battery-consumption numbers from any device. |
+| 121 | Encrypted laptop-phone synchronization | NOT-VERIFIED | `peter/pairing/channel.py` (TLS ≥1.2 + per-message HMAC-SHA256, replay-checked) + `android/sync.py` push/handle_envelope; 17 + 11 tests. Loopback-tested only; no real two-device sync ever run. |
+| 122 | Universal clipboard synchronization | NOT-VERIFIED | `peter/pairing/clipboard.py` ClipboardSync/ClipboardMessage (HMAC envelopes) + `tools/clipboard_sync.py`; 13 tests. Loopback/unit only; no phone↔laptop exchange ever demonstrated. |
+| 123 | Cross-device notification management | PARTIAL | `tools/device_notifications.py` (send to paired phone, list unread) + `pairing/notify.py`; encrypted channel with dedup/ordering. "Management" is send+list only — no dismiss, act-on, or reply; never run with a real phone. |
+| 124 | Secure local-network communication | NOT-VERIFIED | Same transport as 121: `pairing/channel.py` TLS + HMAC; `android/link.py`. Loopback-tested (HMAC verified); never tested over a real LAN between two devices. |
+| 125 | Camera-based visual input | NOT-VERIFIED | Kotlin `VisionActivity.kt` (camera/gallery → ML Kit OCR with Unavailable fallback → TTS/notes) + `remote_vision.py::request_frame()`; loopback responder is tests-only. Never run on a real phone/camera. |
+| 126 | Validate fall detection with real datasets/devices, or remove | PARTIAL | `peter/fall_detect.py` detect_fall() + SosCountdown exist with 6 tests on simulated samples only; header: "PROTOTYPE … NOT been verified on a real fall". Neither validation nor removal has happened. |
+| 127 | Device health monitoring | NOT-VERIFIED | `peter/pairing/health.py` DeviceHealthReport + `tools/device_health.py` + `android/battery.py`; tests in `tests/test_android_battery.py` (4) and `tests/test_dashboard_status.py` (6). Real phone values never reported (VM has no battery sensor); checklist unchecked. |
+| 128 | Test all Android features on multiple physical phones | BLOCKED | `docs/android/phone-test-final.md:4`: "The APK has never been installed or run on a real device." Zero phones, zero device runs. Needs the user's physical phone(s) + install + grants; Gradle also does not build in this VM. |
+
+## P6 — Code Quality and Engineering (129–147)
+
+| # | Item | Class | Evidence / notes |
+|---|---|---|---|
+| 129 | Complete modularization of peter_android.py (~9,900 lines) | PARTIAL | File still exists at **9,887 lines** (420 top-level defs/classes, 59 `except Exception`). Partial extraction done: `android/pa_core/` (1,509 lines) imported by main file, byte-identical sync checked by `tests/test_shared_core.py`. Bulk (commands, parsers, TTS/STT, APK scan) remains in the single file. |
+| 130 | Refactor large skills.py, main.py, assistant.py | PARTIAL | `peter/tools/` (77 tools) extracted in 4.0, but the three modules remain large: `skills.py` 2,496 lines, `main.py` 1,572, `assistant.py` 1,532. No further split done. |
+| 131 | Break large modules into clean, reusable components | PARTIAL | Component packages exist and are real: `peter/tools/`, `peter/voice/`, `peter/android/`, `peter/pairing/`, `peter/computer/`, `peter/proactive/`. Largest modules (129/130) remain monoliths, so the break-up is incomplete. |
+| 132 | Replace ~170 broad `except Exception` blocks with typed exceptions | MISSING | **257 `except Exception` blocks remain** (true count measured; brief's "~170" understates it). `pyproject.toml` ruff config admits legacy broad catches; `tests/test_wave6.py` contains 2. No replacement pass has happened. |
+| 133 | Consistent error contracts for all tools | PARTIAL | `peter/errors.py` defines PeterError/ConfigError/ToolError/ModelError/NetworkError; `tests/test_wave6.py` tests the hierarchy. Adoption ~zero: 0 raises and 0 catches of ToolError/PeterError in `peter/`; only ConfigError is used (`config.py:131`). |
+| 134 | Add comprehensive Python type hints | PARTIAL | Broad but incomplete: 81% of functions have return annotations (1,338/1,645 in `peter/` + `main.py`); 225/226 `peter/*.py` files use `from __future__ import annotations`. Argument annotations and strictness not measured; no type-check enforcement (see 135). |
+| 135 | Integrate mypy or Pyright into CI | MISSING | Neither mypy nor pyright in `requirements-dev.txt`, `pyproject.toml`, or `.github/workflows/ci.yml`; no `mypy.ini`/`pyrightconfig.json` anywhere. |
+| 136 | Add coverage reporting | PARTIAL | `ci.yml` runs `pytest tests/ -q --cov=peter --cov-report=term-missing` — but the CI file is prepared locally, NOT pushed (blocked B1). No `[tool.coverage]` config in `pyproject.toml`; no coverage report artifact in repo. |
+| 137 | Establish a minimum coverage threshold | MISSING | No `--cov-fail-under` / `fail_under` anywhere (the only `--fail-under` in CI is the eval gate, 0.90, not coverage). No threshold documented or enforced. |
+| 138 | Add Kotlin Gradle tests to CI | MISSING | CI has no Kotlin/Gradle step. `scripts/run_kotlin_tests.sh` compiles 3 pure-Kotlin test files directly with `kotlinc` — no Gradle, no emulator, no Android classes. Gradle does not build in this VM. |
+| 139 | Organize tests by tools, LLM, memory, voice, Android | PARTIAL | Area dirs exist: `tests/android/` (268 tests), `tests/llm/` (74), `tests/memory/` (53), `tests/tools/` (81), `tests/kotlin/` (3 files). But 1,158 test functions still live in flat `tests/test_*.py`; no `tests/voice/` directory (voice tests are flat). |
+| 140 | Add database migrations and transaction testing | VERIFIED | `peter/store.py::migrate_from_json()` (idempotent, legacy JSON preserved, schema v4) + explicit transactions + WAL; 13 tests in `tests/test_store_migration.py` + 6 in `tests/memory/test_store.py`. |
+| 141 | Implement SQLite WAL reliability checks | PARTIAL | WAL set (`PRAGMA journal_mode=WAL`, `foreign_keys=ON`) and asserted in a test (`tests/memory/test_store.py:18`). No further checks: no `integrity_check`, no crash-recovery/corruption test, no WAL checkpoint test. |
+| 142 | Add performance and memory profiling | PARTIAL | Tooling + a few tests exist: `tests/test_performance.py` (3), `tests/test_benchmark.py` (17), `scripts/bench_llm.py`, `scripts/profile_agent_loop.py`. No regular profiling run, no perf/memory thresholds or CI gate. |
+| 143 | Add dependency vulnerability scanning | MISSING | No `pip-audit`, `safety`, `bandit`, Dependabot, or Trivy anywhere (`.github/`, requirements, `pyproject.toml`, docs). `peter/devsec/file_scan.py` scans source files for secrets — not dependency CVE scanning. |
+| 144 | Add automated regression tests | VERIFIED | `scripts/run_regression.py` (full pytest suite + offline eval gate + optional benchmark gate, exit-code contract); Phase 8 notes record it passing. |
+| 145 | Maintain clean architecture documentation | PARTIAL | `docs/architecture.md` exists and is broadly current (4.0.0, Phases 0–8) — but stale figures: "50 tools" (actual 77) and "9,843 lines" for `peter_android.py` (actual 9,887). |
+| 146 | Add architecture decision records | PARTIAL | `docs/adr/` has 4 ADRs (0001-sqlite, 0002-local-model, 0003-gbnf, 0004-termux-stays; all Phase 1, 30 Nov 2026). No ADRs for Phases 2–8 decisions. |
+| 147 | Create a reproducible build process | PARTIAL | Specs exist: pinned `requirements.txt` (exact `==` pins), `pyproject.toml`, `Dockerfile` + `docker-compose.yml` + `docs/docker.md`. No reproducible build ever verified: "`docker build` has NOT been run" (no Docker in this VM); Gradle APK build does not work in this VM either. |
+
+## P7 — Plugin Ecosystem and Community (148–161)
+
+| # | Item | Class | Evidence / notes |
+|---|---|---|---|
+| 148 | Build a professional plugin marketplace | PARTIAL | Local marketplace only: `peter/plugins/marketplace.py` — `list_available()` / `install_from_marketplace()`, local directory or `.zip` only, "No plugin is ever downloaded from the network… A remote marketplace would need signed packages first". Tested (`tests/test_phase7_plugins.py`). Missing: hosted store, remote download, search/discovery/ratings. |
+| 149 | Add plugin signing and verification | MISSING | No signing code anywhere. `marketplace.py:12`: "there is no signing or verification beyond the manifest + scan"; `docs/plugins/developer-guide.md`: "plugins are **not signed or verified**". No HMAC/Ed25519/GPG/signature field in `manifest.py`. |
+| 150 | Implement plugin permissions and isolation | PARTIAL | Permissions real + verified: `manifest.py` (Permissions, FilesystemPermission), `sandbox.py` (PluginSandbox, scan_source(), PermissionDeniedError), 34 tests in `tests/test_plugins.py`. Isolation NOT done: `sandbox.py:26-29` — "cooperative, capability-based sandboxing inside Peter's own process… Full process-level isolation… is NOT claimed here." |
+| 151 | Create a developer tutorial for custom tools and plugins | VERIFIED | `docs/plugins/developer-guide.md` (306 lines, §1–§8) + `docs/plugins/manifest-spec.md` (180 lines) + sample `peter/plugins/examples/hello-world/` + `scaffold_plugin()` in `loader.py`. Verified by `tests/test_plugins.py` + `tests/test_phase7_plugins.py`. |
+| 152 | Publish English and Hindi documentation | PARTIAL | English docs extensive: README, `docs/getting-started.md` (345 lines), `docs/commands.md`, developer guide, `docs/website.md`. Hindi documentation as documents does not exist: no Hindi `.md` file found (only `tests/test_hinglish.py`); Hindi exists only as in-product strings, commands, and `--lang hi`. |
+| 153 | Create professional demo videos | BLOCKED | No video file exists. Only a script: `docs/demo-video-script.md` (156 lines), "DRAFT script… It has **not** been recorded." Recording/publishing is the user's job (tracker 1G.4). |
+| 154 | Build an official project website | BLOCKED | No live site. Only a draft: `docs/website.md` (400 lines), "DRAFT copy for a future website. It is not a live site… Still the user's job: publishing the site and recording the demo video (1G.4)." No GitHub Pages / hosting config. |
+| 155 | Improve README and installation guides | PARTIAL | README (188 lines — above the ~150-line target in tracker 2G.36), `docs/getting-started.md`, `installer/windows/README.md`, `android/README.md` all exist. Gap: one-click installer unbuilt/unverified — "the one-click Windows installer has not been built or tested on Windows yet; the first real build must run on a Windows machine." |
+| 156 | Add contribution guidelines | NOT-VERIFIED | `CONTRIBUTING.md` exists (232 lines). No automated test verifies it; live GitHub presence unconfirmed (Phase 7 files not yet pushed per tracker M9 — now pushed in 3249ce65; presence still to be confirmed by reading the remote). |
+| 157 | Add issue and pull-request templates | NOT-VERIFIED | Files exist locally: `.github/ISSUE_TEMPLATE/bug_report.md`, `.github/ISSUE_TEMPLATE/feature_request.md`, `.github/pull_request_template.md` (honesty checklist + rollback-path checkbox). No test verifies them; live GitHub presence unconfirmed (`.github/` cannot be pushed by the snapshot procedure). |
+| 158 | Create good-first-issue labels | BLOCKED | No label exists in the repo (labels are GitHub-side, not files). Tracker 2G.38: "good-first-issue label still needs creating on GitHub itself (browser route)." |
+| 159 | Maintain a public roadmap using GitHub Projects | BLOCKED | Roadmap content exists as a file (`PETER_4_ROADMAP.md`, ~70 KB), but no GitHub Projects board exists or is referenced anywhere. Creating/linking a board needs the user/browser route. |
+| 160 | Encourage external developers to contribute | BLOCKED | Invitation material exists (CONTRIBUTING.md, CODE_OF_CONDUCT.md, SECURITY.md), but zero evidence of any external contributor, outreach, or recruitment; no external plugin/developer in repo. Tracker 1G.5: "contributors still need real people (B6)." Cannot be completed by code alone. |
+| 161 | Implement plugin versioning and compatibility checks | VERIFIED | `manifest.py`: strict semver parse/compare, `version`, `api_version` (=1), `min_peter_version`/`max_peter_version`; `loader.py:108 check_version_compatibility()`; `updates.py` check/update. Verified by `tests/test_plugins.py` + `tests/test_phase7_plugins.py`. |
+
+## P8 — Advanced Expansion (162–172)
+
+| # | Item | Class | Evidence / notes |
+|---|---|---|---|
+| 162 | Compare Peter fairly with Google Assistant, Siri and ChatGPT Voice | BLOCKED | No comparison numbers exist anywhere. Only the method: `docs/benchmarks/comparison-protocol.md` ("no comparison numbers… No comparison number is published without a real measured run"). Needs: Android phone with Google Assistant, iPhone with Siri, ChatGPT app voice mode, a human operator, Peter on a real phone, user's go-ahead. Never invent numbers. |
+| 163 | Use real phones, equivalent tasks and identical testing conditions | BLOCKED | Same blocker as 162. Protocol §2 defines identical prompts, same scoring, same session/network/room, voice-to-voice — but no such run has happened; no real-phone Peter run exists. |
+| 164 | Publish reproducible benchmark results | PARTIAL | Peter-only reproducible benchmark exists and is measured: `evals/benchmarks/run_benchmark.py`, `prompts.json`, `docs/benchmarks/methodology.md`, reports (24/24, task success 1.0, 3 runs/prompt); `tests/test_benchmark.py`. The *comparison* benchmark results are not published — blocked as in 162–163. |
+| 165 | Integrate smart-home devices when real hardware is available | BLOCKED | No smart-home integration code. Only research mentions in `docs/v36-study.md`; tracker 1G.2: "no devices exist — groundwork only, no speculative integrations". |
+| 166 | Add wearable integrations | BLOCKED | No wearable code found. Phone battery/health is phone/laptop health, not a wearable integration. No wearable device exists. |
+| 167 | Add automotive integrations where supported | BLOCKED | No automotive code found (zero hits for CarPlay / Android Auto / automotive). No car/device or supported platform exists. |
+| 168 | Implement authorized Nmap network diagnostics | BLOCKED | Explicitly not built: `peter/tools/devsec.py:16` — "No network, no scanner, no Nmap — 3G.51/3G.52 stay blocked (B9)". Needs the user's explicit per-use go-ahead. |
+| 169 | Add defensive vulnerability assessment with explicit authorization | BLOCKED | Same per-use go-ahead blocker as 168. What exists is narrower static code review (`peter/devsec/secure.py`: scan_secrets, check_permissions, find_credential_files, secure_review) — local files only, no network/system assessment. |
+| 170 | Add security incident investigation and log analysis | VERIFIED | `peter/devsec/logs.py` (parse_log_file, count_error_classes, build_timeline, flag_suspicious, summarize_log); wired as `summarise log <path>`; `docs/commands.md:54`. Verified by `tests/test_phase8_devsec.py` (11 tests). Honest scope: log analysis only — "no SIEM, no live incident feed." |
+| 171 | Create advanced Docker/server deployment | PARTIAL | Single-service server deployment exists: `Dockerfile` (python:3.12-slim, non-root uid 10001, healthcheck port 8765), `docker-compose.yml`, `docs/docker.md`, `peter/devsec/docker.py`. Not verified/advanced: "`docker build` has NOT been run on it yet" (no Docker in this VM); no published image, no GPU image, no multi-service setup; `docs/docker.md` has a stale "Dashboard not yet reachable" limitation. |
+| 172 | Expand the plugin developer ecosystem | PARTIAL | Foundation exists (151, 148-local, 161, testing harness `peter/plugins/testing.py` + `plugin test` CLI). Expansion beyond 4.0 does not: no hosted marketplace, no signing (149), no external developers (160), only one example plugin, no published third-party plugins. |
+
+## P9 — Additional World-Class Capabilities (173–190)
+
+| # | Item | Class | Evidence / notes |
+|---|---|---|---|
+| 173 | Disaster recovery for DB corruption and unexpected shutdowns | PARTIAL | Recovery from shutdown/crash and from backup is verified (`peter/backup.py` SHA-256 manifest; `tests/test_phase8_backup.py` 5 tests; `peter/reliability.py::run_supervised()`; SQLite WAL). Missing: corruption handling — no `PRAGMA integrity_check`, no corruption detection on startup, no automatic restore/rebuild from backup on a corrupt DB. |
+| 174 | Automatic database integrity checks | MISSING | Zero occurrences of `integrity_check` in `peter/`, `main.py`, or `docs/` code. No startup check, scheduled check, or CLI command. Only `PRAGMA journal_mode=WAL` and `foreign_keys=ON`. |
+| 175 | Reliable backup scheduling | MISSING | Backup is manual CLI only (`main.py backup create\|list\|verify\|restore`). No schedule, interval, cron, or DurableScheduler backup job exists. |
+| 176 | Offline capability reports showing which features work without internet | PARTIAL | Capability matrix exists and is tested: `peter/degradation.py` (MATRIX, degradation_status(), detect()), `tests/test_phase8_degradation.py` (8 tests). Missing as a *report*: degradation is referenced nowhere in `main.py`, `peter/dashboard.py`, or any tool — no CLI/dashboard command surfaces it; `detect()` hardcodes `network: False` and `microphone: False`. |
+| 177 | Graceful degradation when AI providers/APIs become unavailable | VERIFIED | `peter/degradation.py` matrix + `peter/providers.py` (RetryPolicy, CircuitBreaker, ProviderRouter with secondary fallback, health_status()). Verified by `tests/test_phase8_degradation.py`. |
+| 178 | Network failure and reconnection recovery | PARTIAL | Failure handling exists (177: fallbacks, retry/backoff, circuit breaker). Reconnection recovery does not: no reconnect/resume loop, no re-probing of a dropped connection; `degradation.py::detect()` hardcodes `network: False`. |
+| 179 | Rate-limit management | VERIFIED | `peter/reliability.py::RateLimitTracker` (record_429 with Retry-After, 60 s default, wait_seconds(), is_limited(), status()) wired into ProviderRouter; verified by `tests/test_phase8_reliability.py` + `tests/test_phase8_devsec.py`. |
+| 180 | Resource-aware model selection (RAM, CPU, GPU, battery) | PARTIAL | Manual model selection exists (`peter/model_selector.py` list/select/status; Qwen2.5-1.5B ~1 GB vs 0.5B ~380 MB documented). Resource-*aware* selection does not: `select()` never reads RAM/CPU/GPU/battery; user picks by name; missing model is refused rather than auto-downgraded. |
+| 181 | Local storage and memory usage monitoring | PARTIAL | One-shot readings exist + tested (`peter/pairing/health.py::collect_health()`, `tools/device_health.py`, `tests/test_pairing_health.py`). No *monitoring*: no continuous tracking, history, thresholds, or alerts; dashboard diagnostics shows store counts only, not disk/RAM. |
+| 182 | Configurable privacy and data-retention policies | PARTIAL | Pieces exist: per-memory TTL column `expires_at` (`store.py:69,344`), `peter/privacy.py` (scrubbing, secret scan), `privacy_dashboard.py::privacy_summary()` (counts only). No *configurable policy*: `config.example.json` (16 settings) has no retention setting; no auto-expiry enforcement of `expires_at` found. |
+| 183 | Professional system health dashboard | PARTIAL | A real dashboard exists: `peter/dashboard.py` (render/collect/status/activity/diagnostics payloads; token-gated endpoints), verified by `tests/test_phase7_dashboard.py` (7 tests). Not a *system health* dashboard: no live CPU/RAM/disk/battery panel (that data lives only in the `device_health` tool / `pairing/health.py`). |
+| 184 | Long-duration stability testing | MISSING | No soak/endurance/long-run test, script, or report found. `scripts/run_regression.py` is the full pytest suite + 200-prompt eval gate (minutes, not long-duration). |
+| 185 | Task success-rate analytics | VERIFIED | `peter/analytics.py::success_rate()` (agent-loop runs only; clarification/confirmation/cancelled count as unresolved, never successes; empty → `rate: None` with honest note), served by `GET /analytics` and `main.py analytics`. Verified by `tests/test_phase8_quality.py`. |
+| 186 | Voice recognition and speech latency analytics | PARTIAL | Per-turn voice latency measurement exists + tested (`peter/voice/latency.py` VoiceStageTimer, budgets; wired in `voice/pipeline.py`). *Analytics* aggregation does not: `analytics.py::summarize()` aggregates only total/route/llm latency — voice/STT stages never aggregated or reported. |
+| 187 | Agent cost and token usage analytics | PARTIAL | Token-summing plumbing exists + tested (`analytics.py` sums prompt/completion tokens only from turns that recorded them). In production it reports nothing ("0 turns recorded token counts"). *Cost* analytics entirely absent (zero cost/pricing hits). |
+| 188 | Secure update rollback | MISSING | No rollback mechanism exists. `peter/update.py` is check-only by design (never downloads/installs/modifies). Only "rollback" mentions are process-level (PR-template checkbox; ADR 0001: delete `peter.db` to revert a migration). A real rollback must be built with any future auto-install. |
+| 189 | Complete user data deletion and recovery workflow | PARTIAL | Recovery half verified (173: backup/restore). Deletion half is stale/incomplete: `peter/skills.py::delete_everything` calls `peter/routine.py::wipe_data()`, whose `WIPE_FILES` lists only legacy JSON files (16 names) and does **not** include `peter.db`, the authoritative SQLite store in 4.0. No store-level wipe method exists in `peter/store.py`. **Safety hole: a user who wipes may believe their data is gone when the authoritative copy survives.** |
+| 190 | Accessibility and usability audit | MISSING | No accessibility/usability audit document, checklist, or report exists (zero hits for usability audit / WCAG / a11y audit). Different from the Android Accessibility Service app-control feature, which exists and is tested — that is a control mechanism, not an audit of Peter's own usability/accessibility. |
+
+## Audit notes and corrections (coordinator)
+
+- Baseline suite re-run by the coordinator (1 Dec 2026, venv Python 3.12): **1,762 passed, 1 failed, 9 skipped** (1,772 collected, 207 s). The 4.0 figure "1,763 passed + 9 skipped, 0 failed" was true on 30 Nov; the single failure is date-dependent (item 7). See `PETER_41_TEST_REPORT.md`.
+- Worker A could not run pytest in its environment; its items 7 and 16 were reclassified by the coordinator from NOT-VERIFIED to PARTIAL using the coordinator's own run.
+- Worker B's item 59 was reclassified by the coordinator from VERIFIED to PARTIAL: generation tooling is verified, but "publish" has not happened (no GitHub Release exists).
+- `docs/v40-tracker.md:366` still says the Phase 4–8 push "NOT LANDED" with head `ae63c652` — stale text. The sync record (26 entries) and a live read confirm head `51a6ea70`. Correct in 4.1 (P0 follow-up).
+- `my_info_private.json` (real DOB/phone/emails) sits on disk, gitignored, never in any push manifest. It stays: it is the user's local-only profile data by design. P0.13 covers only the 2 remaining Kotlin comments.
+- True counts measured in this audit (do not use the brief's approximations): **257** `except Exception` blocks (not ~170); `peter_android.py` **9,887** lines; benchmark prompts **30** (not 200+); 1,772 tests collected.
+
+## P0 close-out (coordinator, 1 Dec 2026)
+
+P0 complete except its two blocked items. 5 workers (1 date-test fix,
+1 cleanups, 1 fresh-clone + CI verification, 2 round-2 fresh-clone fixes),
+all verified independently by the coordinator (full-suite re-runs, ruff,
+grep, file checks).
+- Main repo full suite: **1,764 passed, 9 skipped, 0 failed** (1,773
+  collected, 156.92 s). One new test vs audit baseline (companion test for
+  the desktop headless fix).
+- Fresh-clone re-run (clean copy, fresh venv, fresh install): **1,754 passed,
+  19 skipped, 0 failed** (1,773 collected, 96.41 s). First fresh-clone run
+  had found 12 failures; all 12 fixed in round 2 (skip-guards for local-only
+  files and optional deps; fixture rename; `setuptools<81` for webrtcvad).
+- Items closed: 6, 7, 13, 15, 16 → VERIFIED. Items 3–4 stay PARTIAL (CI
+  verified locally, never pushed — browser route). Items 11–12 stay BLOCKED
+  (user decisions/actions).
+- Counts now: 45 verified, 11 not-verified, 81 partial, 24 missing,
+  29 blocked. Implementable remaining: 116.
+- Corrections found in P0: audit's "5 F401s" was 4; audit's "5 Kotlin tests
+  skip" is contradicted by measurement (57 Kotlin APK tests pass in the dev
+  venv — see `PETER_41_TEST_REPORT.md`).

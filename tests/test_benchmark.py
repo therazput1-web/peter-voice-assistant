@@ -220,8 +220,11 @@ def test_prompt_set_has_no_real_personal_data():
 
 
 def test_fictional_profile_is_fictional():
+    # The fixture ships as fictional-profile.json: a file named
+    # knowledge.json would match the `knowledge.json` gitignore rule
+    # (local-only profile data) and never reach a fresh clone.
     profile_path = os.path.join(ROOT, "evals", "benchmarks", "profile",
-                                "knowledge.json")
+                                "fictional-profile.json")
     with open(profile_path, encoding="utf-8") as handle:
         profile = json.load(handle)
     assert profile["name"] == "Alex"

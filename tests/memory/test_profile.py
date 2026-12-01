@@ -303,8 +303,18 @@ def test_example_files_contain_no_local_profile_values(monkeypatch):
 
 def test_shipped_profile_files_are_placeholders_only():
     """The knowledge.json / config.json in the working copy (what the
-    push ships) must be the placeholder template, not personal data."""
+    push ships) must be the placeholder template, not personal data.
+
+    Both files are local-only by design (gitignored): a fresh clone
+    has neither, so there is nothing to check — skip instead of
+    failing on an absent file. Never create fake profile files here.
+    """
     for filename in ("knowledge.json", "config.json"):
+        if not os.path.exists(os.path.join(PROJECT_ROOT, filename)):
+            pytest.skip(
+                f"{filename} is local-only (gitignored) and absent in "
+                "a fresh clone — nothing shipped to check"
+            )
         with open(os.path.join(PROJECT_ROOT, filename), encoding="utf-8") as f:
             shipped = f.read()
         with open(
