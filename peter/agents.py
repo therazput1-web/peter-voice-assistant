@@ -53,13 +53,15 @@ AGENT_SPECS: dict[str, dict] = {
     "coding": {
         "purpose": "Write, explain and debug code; HTML/CSS; files and dev tools.",
         "tools": ("coding", "coding_agent", "open_file", "search_notes",
-                  "take_note", "convert", "system_status", "dictionary"),
+                  "take_note", "convert", "system_status", "dictionary",
+                  "devsec"),
         "read_categories": ("projects", "documents"),
         "write_categories": ("projects", "documents"),
     },
     "security": {
         "purpose": "Defensive security checks: link safety, passwords, device status.",
-        "tools": ("system_status", "search_notes", "take_note", "help"),
+        "tools": ("system_status", "search_notes", "take_note", "help",
+                  "devsec"),
         "read_categories": ("general", "decisions"),
         "write_categories": ("decisions",),
     },
@@ -80,16 +82,22 @@ AGENT_SPECS: dict[str, dict] = {
     "productivity": {
         "purpose": "Plans, deadlines, study sessions, habits and diary.",
         "tools": ("deadline_add", "deadlines_list", "reminders",
-                  "schedule_reminder", "habits_list", "habit_add",
-                  "diary", "morning_briefing", "timer", "alarm",
-                  "take_note"),
+                  "schedule_reminder", "smart_reminder", "habits_list",
+                  "habit_add", "diary", "morning_briefing", "timer",
+                  "alarm", "take_note", "day_plan", "routines_learn",
+                  "suggestions", "knowledge_ask", "goal_track",
+                  "productivity_report"),
         "read_categories": ("tasks", "decisions", "projects"),
         "write_categories": ("tasks", "projects"),
     },
     "android": {
         "purpose": "Phone control: calls, SMS, battery, voice and volume.",
         "tools": ("call", "system_status", "change_voice", "brightness",
-                  "take_note"),
+                  "take_note", "phone_screen", "screen_control",
+                  "device_sync", "device_control", "clipboard_sync",
+                  "device_notifications", "device_health", "calendar",
+                  "phone_email", "phone_drive", "pairing", "remote_vision",
+                  "sms_autopilot"),
         "read_categories": ("general", "tasks"),
         "write_categories": ("tasks",),
     },
@@ -103,8 +111,9 @@ AGENT_SPECS: dict[str, dict] = {
     "planning": {
         "purpose": "Plan multi-step work and break goals into steps.",
         "tools": ("deadline_add", "deadlines_list", "reminders",
-                  "schedule_reminder", "morning_briefing", "take_note",
-                  "diary", "automation"),
+                  "schedule_reminder", "smart_reminder", "morning_briefing",
+                  "take_note", "diary", "automation", "day_plan",
+                  "goal_track", "suggestions"),
         "read_categories": ("tasks", "decisions", "projects"),
         "write_categories": ("tasks", "decisions"),
     },
@@ -258,3 +267,41 @@ def build_agent(name: str, store=None, ctx=None) -> Agent:
 def list_agents() -> list[str]:
     """Names of the ten specialised agents."""
     return sorted(AGENT_SPECS)
+
+
+def collaborate(query: str, agent_names: list[str], store=None, ctx=None) -> dict:
+    """Multi-agent collaboration (Phase 7, brief §Phase 7).
+
+    Runs *query* through each named agent in turn, over the SAME tool
+    registry — no separate codebase, no duplicated loop. Each agent
+    handles the query (confined to its own tool subset); the next
+    agent receives the previous agent's reply as context
+    ("Previous agent <name> said: ..."), so the chain builds on
+    earlier work instead of restarting it. The result records every
+    agent's reply and status, in order.
+
+    Unknown agent names and an empty list are refused outright; a
+    failing agent is recorded with its error and the chain continues
+    with the next agent (one agent's failure never hides the rest).
+    """
+    if not agent_names:
+        raise ValueError("collaborate needs at least one agent")
+    unknown = [name for name in agent_names if name not in AGENT_SPECS]
+    if unknown:
+        raise ValueError(f"unknown agents: {unknown}")
+    turns: list[dict] = []
+    context_note = ""
+    for name in agent_names:
+        agent = build_agent(name, store=store, ctx=ctx)
+        agent_query = f"{query}\n{context_note}" if context_note else query
+        try:
+            run = agent.handle(agent_query)
+            reply = " ".join(run.replies) if run.replies else ""
+            status = run.status
+        except Exception as exc:  # noqa: BLE001 — one agent's failure is recorded, chain continues
+            reply = f"failed: {exc}"
+            status = "failed"
+        turns.append({"agent": name, "status": status, "reply": reply})
+        if reply:
+            context_note = f"Previous agent {name} said: {reply}"
+    return {"query": query, "agents": agent_names, "turns": turns}

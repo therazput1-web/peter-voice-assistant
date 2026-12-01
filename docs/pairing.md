@@ -211,7 +211,39 @@ including the "no battery in this VM" path.
   6-digit code on screen during its 5-minute life can attempt
   pairing — which is exactly why both devices must confirm.
 
-## 6. What still needs a real second device
+## 6. What Phase 5 wired up, and what still needs a real second device
+
+Done in Phase 5 (1 Dec 2026) — see `docs/android/phase5.md`:
+
+- **Phone↔laptop control (both directions)** (item 5):
+  `peter/android/sync.py` (`DeviceSync`, `ControlResponder` /
+  `DeviceControl`) and `peter/android/bridge.py`
+  (`PairedChannelBridge` over the `SecureChannel` from this
+  stream). Allow-listed reads, confirmation-gated writes, only
+  over an authenticated paired channel; a revoked session
+  cannot open a channel. Verified over a live TLS loopback
+  pair in `tests/test_android_sync.py`.
+- **Phone camera as laptop remote vision** (item 5):
+  `peter/android/remote_vision.py` (`request_frame` /
+  `describe_frame`, one frame described then dropped) with a
+  `LoopbackVisionResponder`; loopback-tested only.
+- **Phone-side wiring progress:** the laptop side + loopback
+  are done. The phone-side responder (a Kotlin/Termux
+  component that receives `phone.describe` / `phone.act` /
+  `phone.screenshot` + sync/control messages and calls
+  `PeterAccessibilityService` / the camera) is specified by
+  the `LoopbackPhoneResponder` reference implementation in
+  `peter/android/bridge.py` but is **not built** — it needs a
+  real device.
+- **Device health:** `peter/android/sync.py` wires this
+  stream's `health.py` into the `device_health` tool (this
+  device + phone via a control request).
+- **Pairing store in the database:** `peter/android/pairing_db.py`
+  (`DbPairingStore`, sessions in `peter.db`) + `PairingSession`
+  gained `endpoint_host` / `endpoint_port` /
+  `cert_fingerprint` (user-supplied only, never probed).
+
+Still open:
 
 1. **The user's phone**, with the PETER Android app (or Termux
    build) installed, on the same local network as the laptop.
@@ -219,13 +251,15 @@ including the "no battery in this VM" path.
    laptop, read the 6-digit code, type it on the phone, and tap
    "Yes, pair" on **both** devices. Nothing here pairs silently.
 3. **Certificate provisioning** (§2) and the **session-key delivery**
-   step (§1) wired to the real phone.
+   step (§1) wired to the real phone. Loopback self-signed
+   certs (via `openssl`, `create_loopback_credentials`) are
+   the only provisioning that exists; production provisioning
+   is still open.
 4. **OS integration** on both ends: real clipboard read/write,
    real notification posting, real battery reporting on Android
    (Termux:API path is implemented; it needs a phone to run on).
-5. **Phone camera as laptop remote vision** and **phone↔laptop
-   control (both directions)** — roadmap items in the same range
-   (3D.21–3D.28) that are not part of this stream.
+   The laptop-side clipboard/notify paths are tested over the
+   TLS loopback only.
 
 ## 7. Files
 

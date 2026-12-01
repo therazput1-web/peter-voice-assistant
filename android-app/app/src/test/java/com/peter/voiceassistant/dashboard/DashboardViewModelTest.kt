@@ -7,20 +7,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Unit tests for the redesigned dashboard (PETER 4.0, Phase 7/8
- * prep — tracker 3H.64).
+ * Unit tests for the redesigned dashboard (PETER 4.0, Phase 5 —
+ * tracker 3H.64).
  *
- * NOTE — not yet runnable in this repo: the app module has no test
- * dependency, so these tests need
- * `testImplementation("junit:junit:4.13.2")` added to
- * android-app/app/build.gradle.kts (Phase 7/8) before `./gradlew
- * :app:testDebugUnitTest` can run them. Same situation as
- * `accessibility/AccessibilityPolicyTest.kt`. The ViewModel and the
- * format logic are pure Kotlin (no Android imports), so they are
- * verified in this VM by a standalone logic check of the same cases
- * (see docs/android/dashboard-redesign.md §7) — the tests below
- * mirror those checks so the Gradle run covers them once wired up.
- * Nothing here touches Android framework classes on purpose.
+ * The JUnit dependency (`testImplementation("junit:junit:4.13.2")`)
+ * landed in Phase 5 (tracker 1D.4), so these tests now run under
+ * `./gradlew :app:testDebugUnitTest`. The ViewModel and the format
+ * logic are pure Kotlin (no Android imports), so they were also
+ * verified in this VM by a standalone logic check of the same
+ * cases (see docs/android/dashboard-redesign.md §7). Nothing here
+ * touches Android framework classes on purpose.
  */
 class DashboardViewModelTest {
 

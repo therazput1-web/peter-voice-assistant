@@ -1320,6 +1320,17 @@ def test_offline_recognizer_fake_vosk_android(monkeypatch, tmp_path):
     fake.Model = FakeModel
     fake.KaldiRecognizer = FakeKaldi
     monkeypatch.setitem(sys.modules, "vosk", fake)
+    # Hermetic: find_vosk_model falls back to ~/.peter, where the real
+    # Vosk model now lives (Phase 4). Bypass the fallback so "nope"
+    # really means no model — the explicit dir is honoured as-is.
+    monkeypatch.setattr(
+        ja, "find_vosk_model",
+        lambda model_dir=None: (
+            model_dir
+            if model_dir and os.path.isdir(os.path.join(model_dir, "conf"))
+            else None
+        ),
+    )
     recognizer = ja.OfflineRecognizer(model_dir=str(model_dir))
     assert recognizer.available()
     wav_path = tmp_path / "test.wav"

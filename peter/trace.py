@@ -18,7 +18,27 @@ import os
 import time
 import uuid
 
+from .privacy import scrub_log_text
+
 DEFAULT_PATH = os.path.expanduser("~/.peter/traces.jsonl")
+
+
+def _scrub(value):
+    """Redact secrets from a trace value, recursively.
+
+    Phase 8 (3F.43): the trace log is an analytics source, not a
+    secret store. A spoken PIN / OTP / password that reaches a
+    recorded query or argument is replaced by ``[redacted]`` before
+    the line is written — the same scrub the log file already gets
+    (``peter.privacy.scrub_log_text``).
+    """
+    if isinstance(value, str):
+        return scrub_log_text(value)
+    if isinstance(value, dict):
+        return {key: _scrub(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_scrub(item) for item in value]
+    return value
 
 
 def trace_path() -> str | None:
@@ -40,12 +60,16 @@ class TraceLogger:
         return bool(self.path)
 
     def record(self, turn: dict) -> str | None:
-        """Record one turn; returns its trace id, or None if disabled."""
+        """Record one turn; returns its trace id, or None if disabled.
+
+        Secrets in the turn (spoken PINs, OTPs, passwords) are
+        redacted before writing (Phase 8, 3F.43).
+        """
         if not self.path:
             return None
         trace_id = uuid.uuid4().hex[:12]
         entry = {"trace_id": trace_id, "ts": time.strftime("%Y-%m-%dT%H:%M:%S")}
-        entry.update(turn)
+        entry.update(_scrub(turn))
         try:
             with open(self.path, "a", encoding="utf-8") as handle:
                 handle.write(json.dumps(entry, ensure_ascii=False) + "\n")

@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import datetime
 
-from . import expenses
+from . import expenses, sms_expenses
 from .features import load_json_file, save_json_file
 
 #: Local-only opt-in file (gitignored). {"enabled": false} by default.
@@ -96,6 +96,40 @@ def _when_from_date(date: str | None) -> datetime.datetime:
     except (TypeError, ValueError):
         return datetime.datetime.now()
     return parsed.replace(hour=12, minute=0)
+
+
+def process_incoming_sms(
+    sender: str,
+    body: str,
+    date: str | None = None,
+    expenses_path: str = "expenses.json",
+    autopilot_path: str = AUTOPILOT_FILE,
+    when: datetime.datetime | None = None,
+) -> dict:
+    """The call site (Phase 5, roadmap §5.7): parse one incoming SMS.
+
+    This is where the autopilot actually runs — the phone's SMS
+    review flow and ``main.py sms-autopilot`` both call it:
+
+    1. ``sms_expenses.parse_sms`` parses the SMS. OTPs and personal
+       senders return None here, before the autopilot is involved.
+    2. When opted in, a parsed *debit* is applied to the expense
+       store at once; a parsed credit is skipped, never written.
+    3. When opted out (the default), the parsed debit stays pending
+       for the user's review — v3.7.0 behaviour exactly.
+
+    Returns ``{"status", "pending", "entry"}`` where status is one
+    of ``"not-a-bank-sms"``, ``"pending"``, ``"applied"``,
+    ``"credit-skipped"`` or ``"failed"``. The SMS body is never
+    logged or stored — only the parsed dict is returned.
+    """
+    parsed = sms_expenses.parse_sms(sender, body, date)
+    if parsed is None:
+        return {"status": "not-a-bank-sms", "pending": None, "entry": None}
+    status, entry = autopilot_apply(expenses_path, autopilot_path, parsed, when)
+    if status == "disabled":
+        return {"status": "pending", "pending": parsed, "entry": None}
+    return {"status": status, "pending": parsed, "entry": entry}
 
 
 def autopilot_apply(

@@ -18,8 +18,12 @@ implementations; tests use tiny fakes.
 
 from __future__ import annotations
 
+import re
 import time
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from .reliability import RateLimitTracker
 
 
 class Provider(Protocol):
@@ -107,7 +111,8 @@ class ProviderRouter:
     def __init__(self, primary: Provider, secondary: Provider | None = None,
                  retry: RetryPolicy | None = None,
                  breaker: CircuitBreaker | None = None,
-                 sleep: callable = time.sleep):
+                 sleep: callable = time.sleep,
+                 rate_limits: "RateLimitTracker | None" = None):
         self.primary = primary
         self.secondary = secondary
         self.retry = retry or RetryPolicy()
@@ -115,15 +120,29 @@ class ProviderRouter:
         self._sleep = sleep
         #: Name of the provider that answered the last call (Phase 2).
         self.last_provider: str | None = None
+        #: Per-provider 429 state (Phase 8, 3I.71). When given, a
+        #: rate-limit error from a provider is recorded there and a
+        #: success clears it; the router never invents a limit.
+        self.rate_limits = rate_limits
 
     def _ask_once(self, provider: Provider, prompt: str) -> str:
         last_error: Exception | None = None
         for attempt in range(1, self.retry.max_retries + 2):
             try:
-                return provider.ask(prompt)
+                answer = provider.ask(prompt)
+                if self.rate_limits is not None:
+                    self.rate_limits.record_success(provider.name)
+                return answer
             except Exception as exc:  # noqa: BLE001 — any provider
                 # failure must trigger retry/fallback, not crash the turn.
                 last_error = exc
+                if self.rate_limits is not None and _is_rate_limit(exc):
+                    # Phase 8 (3I.71): a real 429 / rate-limit error
+                    # is recorded with the provider's Retry-After
+                    # when one is given.
+                    self.rate_limits.record_429(
+                        provider.name,
+                        retry_after=_retry_after_seconds(exc))
                 if attempt <= self.retry.max_retries:
                     self._sleep(self.retry.delay(attempt))
         raise last_error  # type: ignore[misc]
@@ -151,7 +170,7 @@ class ProviderRouter:
 
     def health_status(self) -> dict:
         """Health of both providers (for the dashboard / status command)."""
-        return {
+        status = {
             self.primary.name: {
                 "circuit": "open" if self.breaker.is_open else "closed",
                 "failures": self.breaker.failures,
@@ -161,3 +180,37 @@ class ProviderRouter:
                 "failures": 0,
             },
         }
+        if self.rate_limits is not None:
+            # Phase 8 (3I.71): per-provider rate-limit state, from
+            # real 429s only — a provider with no recorded 429 has
+            # no entry here.
+            for provider, row in self.rate_limits.status().items():
+                status.setdefault(provider, {}).update(
+                    {"rate_limited": True, "rate_limit": row})
+        return status
+
+
+def _is_rate_limit(exc: Exception) -> bool:
+    """True when the error is a rate-limit error (HTTP 429 or the
+    words 'rate limit' / 'too many requests')."""
+    text = str(exc).lower()
+    return "429" in text or "rate limit" in text or "too many requests" in text
+
+
+def _retry_after_seconds(exc: Exception) -> float | None:
+    """A Retry-After value carried by the error, if any.
+
+    Providers surface it differently; this reads the common forms:
+    an exception attribute (``retry_after`` / ``retry_after_seconds``)
+    or ``Retry-After: N`` / ``retry_after=N`` in the message. None
+    when nothing is given — the tracker then uses its 60 s default.
+    """
+    for attr in ("retry_after", "retry_after_seconds"):
+        value = getattr(exc, attr, None)
+        if isinstance(value, (int, float)) and value >= 0:
+            return float(value)
+    match = re.search(r"retry[-_ ]after[:=]\s*(\d+(?:\.\d+)?)",
+                      str(exc), re.IGNORECASE)
+    if match:
+        return float(match.group(1))
+    return None

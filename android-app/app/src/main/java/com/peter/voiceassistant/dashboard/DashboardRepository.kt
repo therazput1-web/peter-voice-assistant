@@ -12,27 +12,21 @@ import org.json.JSONObject
 
 /**
  * The real [DashboardViewModel.DashboardDataSource] (PETER 4.0,
- * Phase 7/8 prep — tracker 3H.64).
+ * Phase 7/8 prep — tracker 3H.64; live backend wired in Phase 5).
  *
  * Reads on-device state only, plus one connection check against
- * Peter's local dashboard server. Nothing here leaves the device:
+ * Peter's local dashboard server and one `GET /status` for the
+ * server-side counts (memories / history / expenses — counts
+ * only, no record contents). Nothing here leaves the device:
  * the server is 127.0.0.1, and no record contents are read — only
  * counts and the action log, which by construction contains no
  * typed text, field content, OTPs or screenshots.
  *
- * What is honest-but-incomplete in this prep version (see
- * docs/android/dashboard-redesign.md §5):
- * - Memory / history / expense counts from Peter himself are
- *   `null` ("not available yet"). The Python dashboard server
- *   (`peter/dashboard.py`) renders GET / as an HTML page and has no
- *   JSON status endpoint, so there is nothing for the APK to parse
- *   yet. Wiring that endpoint is a Phase 7/8 job — this class must
- *   not guess counts or scrape the HTML page.
- * - The privacy rows therefore cover the on-device stores
- *   (reminders, routine patterns, pending expenses, action log)
- *   and mark the server-side stores as unknown.
+ * When the status endpoint does not answer, the server counts
+ * stay `null` ("not available yet") — the repository never guesses
+ * them and never scrapes the HTML dashboard page.
  *
- * Threading: [loadSnapshot] does a network ping — call it off the
+ * Threading: [loadSnapshot] does network I/O — call it off the
  * main thread (the Activity does). [clearActionLog] is local only.
  */
 class DashboardRepository(
@@ -48,7 +42,11 @@ class DashboardRepository(
 
         // One cheap check, same as MainActivity's status checker:
         // GET / must answer 200. No token needed for GET /.
-        val connected = PeterClient(serverUrl).ping()
+        // Phase 5: GET /status then supplies the server-side counts
+        // (counts only); when it does not answer they stay unknown.
+        val client = PeterClient(serverUrl)
+        val connected = client.ping()
+        val serverStatus = if (connected) client.getStatus() else null
         val status = if (connected) {
             AssistantStatus.CONNECTED
         } else {
@@ -59,6 +57,40 @@ class DashboardRepository(
         val reminders = AlarmStore(appContext).all().size
         val routines = NudgeStore(appContext).load().size
         val pendingExpenses = PendingExpenseStore(appContext).all().size
+
+        val serverRows = if (serverStatus != null) {
+            listOf(
+                PrivacyStoreRow(
+                    name = "Memories (Peter)",
+                    records = serverStatus.memories,
+                    deletable = false,
+                    note = "Manage them on the Memory screen; " +
+                        "deletes live on the laptop / by voice.",
+                ),
+                PrivacyStoreRow(
+                    name = "Recent commands (Peter)",
+                    records = serverStatus.history,
+                    deletable = false,
+                    note = "Kept on Peter; see the dashboard page.",
+                ),
+                PrivacyStoreRow(
+                    name = "Expenses this month (Peter)",
+                    records = serverStatus.expenses,
+                    deletable = false,
+                    note = "Kept on Peter; see the dashboard page.",
+                ),
+            )
+        } else {
+            listOf(
+                PrivacyStoreRow(
+                    name = "Memories, history, expenses (Peter)",
+                    records = null,
+                    deletable = false,
+                    note = "Count not available yet — Peter's status " +
+                        "endpoint did not answer.",
+                ),
+            )
+        }
 
         val privacyRows = listOf(
             PrivacyStoreRow(
@@ -88,21 +120,15 @@ class DashboardRepository(
                 note = "Actions Peter took in other apps (allowed / " +
                     "refused). No typed text or field content.",
             ),
-            PrivacyStoreRow(
-                name = "Memories, history, expenses (Peter)",
-                records = null,
-                deletable = false,
-                note = "Count not available yet — needs the live " +
-                    "dashboard backend (Phase 7/8).",
-            ),
-        )
+        ) + serverRows
 
-        val note = if (connected) {
-            "Memory counts from Peter are not available yet — the " +
-                "live dashboard backend is still to be wired " +
-                "(Phase 7/8). On-device counts below are live."
-        } else {
-            "Peter is not connected, so server counts are unavailable. " +
+        val note = when {
+            serverStatus != null -> "Server counts are live (GET /status). " +
+                "On-device counts below are live."
+            connected -> "Peter is connected, but its status endpoint did " +
+                "not answer, so server counts are not available yet. " +
+                "On-device counts below are live."
+            else -> "Peter is not connected, so server counts are unavailable. " +
                 "On-device counts below are live."
         }
 
@@ -113,7 +139,7 @@ class DashboardRepository(
             wakeWordOn = WakeWordSettings.isEnabled(appContext),
             recentActivity = activity,
             memoryCounts = MemoryCounts(
-                memories = null,
+                memories = serverStatus?.memories,
                 routines = routines,
                 reminders = reminders,
                 pendingExpenses = pendingExpenses,

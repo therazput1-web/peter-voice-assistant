@@ -439,7 +439,12 @@ def test_hotword_train_save_and_load(tmp_path):
 # ------------------------------------------------------------- Piper
 
 
-def test_piper_unavailable_without_model(tmp_path):
+def test_piper_unavailable_without_model(monkeypatch, tmp_path):
+    # Hermetic: the fallback searches ~/.peter/piper, where the real
+    # Hindi voice now lives (Phase 4). Point it at the empty tmp dir
+    # and clear any env override so "no model" really means no model.
+    monkeypatch.setattr("peter.piper_tts.VOICE_DIR", str(tmp_path))
+    monkeypatch.delenv("PETER_PIPER_VOICE", raising=False)
     assert find_voice_model("hi", project_root=str(tmp_path)) is None
     speaker = PiperSpeaker(lang="hi", project_root=str(tmp_path))
     assert speaker.available() is False

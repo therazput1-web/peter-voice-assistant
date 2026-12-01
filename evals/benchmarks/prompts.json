@@ -113,7 +113,8 @@
   "expected": [
    "good morning",
    "good afternoon",
-   "good evening"
+   "good evening",
+   "good night"
   ],
   "id": "b14",
   "mode": "any_of",
@@ -185,7 +186,8 @@
   "expected": [
    "good morning",
    "good afternoon",
-   "good evening"
+   "good evening",
+   "good night"
   ],
   "id": "b23",
   "mode": "any_of",

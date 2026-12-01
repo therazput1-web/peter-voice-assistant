@@ -1,4 +1,4 @@
-# Peter architecture (Phase 2, 4.0 AI Brain)
+# Peter architecture (4.0.0, Phases 0–8)
 
 ## Big picture
 
@@ -69,6 +69,34 @@ until the app covers it. See `docs/adr/0004-termux-stays.md`.
 | `peter/versions.py` | Python version support matrix (F1.21) |
 | `peter/logging_config.py` | Rotating log + optional JSON lines (F1.24) |
 
+## Modules added in Phases 3–8 (1 Dec 2026)
+
+The Phase 1/2 table above is unchanged; these are the later additions.
+Full per-phase notes: `docs/phase3.md` … `docs/phase8.md`.
+
+| Module | Job |
+|---|---|
+| `peter/computer/` | Desktop control, screen understanding, Playwright browser, file intelligence, coding agent, task automation, self-verification (Phase 3) |
+| `peter/voice/` | Streaming STT, barge-in, endpointing, wake-word verification, voice profiles (Phase 4; `voice_authorises()` always False) |
+| `peter/android/` | Accessibility control, encrypted sync, pairing, clipboard sync, notifications, remote vision, device health, local calendar (Phase 5) |
+| `peter/proactive/` | Daily planner, smart reminders, routine learning, goals, productivity reports (Phase 6) |
+| `peter/plugins/` | Plugin manifests, sandbox scan, enable/disable state, local marketplace, update checks (Phase 7) |
+| `peter/custom_agents.py`, `peter/workflows.py`, `peter/model_selector.py` | Custom agents, workflow builder/runner (idempotent), model selector (Phase 7) |
+| `peter/analytics.py` | Latency + tool counts + grounding split + agent success rate from the trace log (Phase 7; success rate Phase 8) |
+| `peter/devsec/` | Developer & security library — repo analysis, secure review, log analysis, Docker review, env report, snippets (Phase 7 prep; wired into the agent loop as the `devsec` tool in Phase 8) |
+| `peter/beta.py` | Beta feedback + public failure tracker (schema v4 tables) (Phase 8) |
+| `peter/reliability.py` | Crash log, exponential-backoff supervisor, per-provider rate-limit state (Phase 8) |
+| `peter/backup.py` | Timestamped backups with SHA-256 manifest + verified restore (Phase 8) |
+| `peter/file_scan.py` | Static file analysis — secrets, suspicious shell strings, APK permissions; NOT an antivirus (Phase 8) |
+| `peter/quality.py` | Deterministic AI-response quality evaluation over recorded replies (Phase 8) |
+| `scripts/run_regression.py` | One-command regression: full suite + 200-prompt offline eval gate (Phase 8) |
+| `scripts/profile_agent_loop.py` | cProfile hot-path profiler for the agent loop (Phase 8) |
+| `scripts/make_release.py` | SHA256SUMS + release notes from the CHANGELOG (Phase 7; verified end-to-end Phase 8) |
+
+Current counts (1 Dec 2026): **77 tools**, store schema **v4**, full suite **1,763 passed
++ 9 skipped**. The tool registry is the single source of truth for what Peter can do;
+this table is a map, not the registry.
+
 ## Data flow and privacy
 
 - All state lives on the device: `~/.peter/profile/` (config, knowledge,
@@ -136,11 +164,11 @@ through the browser route (the snapshot push cannot write `.github/`).
   made a notes question take ~30 s). The model is a setup-time download
   into `~/.peter/models/embeddings/`; when it is not on disk, the
   llama-cpp Qwen fallback is used instead.
-- Function calling ships for 6 tools only (config F, 18/18 value-exact on
-  the real 1.5B model). The registry has 50 tools, but a bigger multi-tool
-  set ships only if it clears the ≥90% value-exact bar on the real model
-  (Phase 2 probe, `scripts/probe_tools_v40.py`; Phase 3 computer-tool
-  probe, `scripts/probe_computer_tools.py`).
+- Function calling: the agent loop plans over all 77 tools (Phase 2+); the
+  6-tool configuration measured in v3.8.0 is history, not the current
+  state. Tool selection is measured by the offline eval gate
+  (`scripts/run_regression.py`): 138/140 scored prompts, the same 2
+  pre-existing mismatches as the 30 Nov baseline.
 - The cloud brain is off by default: it needs the user's explicit opt-in
   AND his own key. `main.py brain status` shows the gate state.
 - The Kotlin APK is a thin client; the Termux script is still required

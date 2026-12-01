@@ -118,15 +118,65 @@ no clock, network, or files:
 Run: `python -m pytest tests/test_proactive_*.py -q`
 Lint: `python -m ruff check peter/proactive tests/test_proactive_*.py`
 
+## Wiring (Phase 6 coordinator — done 1 Dec 2026)
+
+The package is now wired into Peter by `peter/proactive/service.py`
+(`ProactiveService`):
+
+- **Planner (3E.29):** reads deadlines + habits from `peter.db`
+  (store v3); calendar events are included as fixed busy blocks
+  only when the `calendar` opt-in is on — otherwise the plan has
+  no calendar input at all. Habits with no preferred time are
+  placed as ordinary 30-minute blocks, never anchored at an
+  invented hour. Study planning (G9) is a planner mode:
+  `build_study_plan` turns every deadline into a study block.
+  (Fixed along the way: the planner hardcoded every task block's
+  kind to `"task"`, ignoring `TaskInput.kind` — study blocks now
+  keep their kind.)
+- **Reminders (3E.30):** persist in the `reminders` table and fire
+  through the durable scheduler (`to_job_payload` → `schedule`).
+  `fire_job` stays quiet when a reminder was done or snoozed past
+  the firing, and re-schedules the next occurrence for daily/weekly
+  reminders. The assistant's scheduler thread routes reminder jobs
+  through `fire_job` (`peter/assistant.py`).
+- **Routines (3E.31):** learned from the stored command history
+  (`history.json`, intent = first two words), persisted in the
+  `routine_patterns` table; nothing below `min_occurrences` is
+  reported as a pattern.
+- **Context (3E.32):** activity records are built from real store
+  rows (study sessions, deadlines, diary); every suggestion cites
+  its `source_record_id`.
+- **Suggestions (3E.33):** default proactivity mode is
+  `on_request` (stored in `peter.db` meta as `proactive.mode`) —
+  nothing is spoken or shown unprompted until the user sets `show`
+  or `speak` (`python main.py proactive mode <mode>`).
+- **Knowledge (3E.34):** answers come from the second brain and
+  always end with a `Sources:` line; no match is an honest
+  "couldn't find anything … I won't guess".
+- **Goals (3E.35):** the `goals` + `goal_milestones` tables from
+  `GOALS_TABLE_SCHEMA` live in `peter.db` (store schema v3 —
+  existing databases gain them on open, all rows preserved).
+- **Productivity reports (G10):** real counts from the store
+  (study minutes, deadlines, reminders, habits, goals).
+- **Tools (70 total):** `day_plan`, `smart_reminder`,
+  `routines_learn`, `suggestions`, `knowledge_ask`, `goal_track`,
+  `productivity_report` — in the `productivity` and `planning`
+  agent specs. Router tie-break (Phase 6): when two phrase
+  keywords tie, the match resolves only when one matched phrase
+  strictly contains the other ("what should i do next" beats
+  vision's "what should i do"; "remind me every day" beats
+  "remind me"). Unrelated phrase ties stay ambiguous, as before.
+- **CLI:** `python main.py plan [YYYY-MM-DD|study]`,
+  `goals list|add <title> <target>|progress <id> <amount>|milestone <id> <title>|report <id>`,
+  `reminders list|add <title> [at HH:MM]|snooze <id> <minutes>|done <id>`,
+  `proactive status|mode <on_request|show|speak>|suggestions`,
+  `report [7|30]`.
+
 ## What honestly still needs live data sources
 
-None of this is wired to a live source yet — that is deliberate,
-and the gaps are listed here rather than papered over:
-
-- **Calendar:** the planner takes tasks/deadlines as data. Real
-  calendar awareness needs an opt-in calendar integration (the
-  user connects their own calendar and grants access); no calendar
-  credentials are read or stored here.
+- **Calendar:** the planner takes opt-in local-calendar events as
+  busy blocks. Google Calendar stays honestly unavailable (needs
+  his credentials + opt-in, Phase 5).
 - **Email:** reminders and goals take their inputs as data. Any
   future "remind me about this email" flow needs the user's
   opt-in Gmail access; nothing here reads email.
@@ -134,28 +184,19 @@ and the gaps are listed here rather than papered over:
   based reminders ("when I get home") need an opt-in location
   source on the user's device, which does not exist in this phase.
 - **Current app / activity:** context awareness works from
-  activity records the caller supplies. Detecting the currently
-  open app or project needs a permission-gated OS hook (Phase 6
-  coordinator / platform stream) and explicit user consent.
-- **Persistence:** goals (and learned patterns beyond the
-  existing `routine_patterns` table) need the Phase 6 coordinator
-  to add the `goals` table to `peter.db` per `GOALS_TABLE_SCHEMA`.
-- **Firing reminders:** needs the caller to hand
-  `to_job_payload(...)` to `DurableScheduler.schedule(...)`; this
-  package does not start a scheduler thread or speak reminders.
+  activity records in the store. Detecting the currently open app
+  or project needs a permission-gated OS hook and explicit user
+  consent, which does not exist in this phase.
 - **Notifications / interruptions:** predictive suggestions are
-  data only. Any spoken or on-screen nudge needs the Phase 6
-  coordinator to add a presentation layer with user controls
-  (including a way to turn suggestions off entirely).
+  data only. Spoken nudges need the user to set proactivity mode
+  to `speak` (default is `on_request`); there is no push channel.
 
 ## What Phase 6 still needs from the user
 
-1. **Opt-ins (each separate, each revocable):** calendar access,
-   email access, location access, and current-app detection —
-   none is assumed; each needs the user to connect/grant it.
-2. **How proactive Peter should be:** whether suggestions may be
-   spoken unprompted, shown silently, or only on request — and a
-   quiet-hours preference if spoken nudges are wanted.
-3. **Goals persistence confirmation:** the coordinator's go-ahead
-   to add the `goals` table to `peter.db` (schema is ready in
-   `peter/proactive/goals.py`).
+1. **Opt-ins (each separate, each revocable):** calendar access
+   (planner busy blocks), email access, location access, and
+   current-app detection — none is assumed.
+2. **How proactive Peter should be:** `on_request` (default),
+   `show`, or `speak` — set with
+   `python main.py proactive mode <mode>`; quiet-hours preference
+   if spoken nudges are wanted (not built yet).

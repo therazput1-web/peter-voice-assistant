@@ -1,1 +1,18 @@
-{"assistant_name":"Peter","default_city":"Your City","language":"en-IN","user_name":"Your Name","voice_rate":175}
+{
+  "assistant_name": "Peter",
+  "battery_saver": false,
+  "default_city": "Your City",
+  "gemini_enabled": false,
+  "language": "en-IN",
+  "llm_enabled": true,
+  "offline": false,
+  "peter_files_dir": "",
+  "stt_engine": "auto",
+  "tts_engine": "auto",
+  "update_check_on_startup": false,
+  "user_name": "Your Name",
+  "vad_enabled": true,
+  "voice_continuation": false,
+  "voice_rate": 175,
+  "wake_verify": true
+}

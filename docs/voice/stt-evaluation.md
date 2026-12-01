@@ -158,3 +158,19 @@ phone before any ship decision.
 - Accuracy on real human voice, noisy audio, or Hinglish.
 - Any speed number on the user's phone — all RTF figures are
   VM-only, under heavy load, without AVX2.
+
+## Phase 4 addendum (1 Dec 2026)
+
+The chunked-feeding eval this doc left open is now done — see
+`docs/voice/phase4-eval.md` §2 and `docs/voice/phase4.md` §3.
+Short version: SraVaani's decoder advances ~112 frames per decode
+and needs a 121-frame lookahead, so the first decode needs ≥ 1.5 s
+of audio and partials arrive roughly every 1.2 s; decoding too
+early aborts the process (SIGABRT). Chunked WER 0.667 (vs 0.637
+whole-clip), first partial ≈ 1.5 s of audio + ~0.35 s decode in
+live use, script-mixed output (Devanagari 0.286 / Arabic 0.714).
+SraVaani stays a candidate, not the default. The default is now
+sherpa + IndicConformer int8: WER 0.00 on the same 5 phrases, RTF
+0.098. The Vosk comparison this doc asked for is also done
+(WER 0.05). The "not evaluated" items above that remain open:
+real human voice, real traffic/crowd noise, phone numbers.

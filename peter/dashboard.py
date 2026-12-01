@@ -209,7 +209,13 @@ p.muted{{color:#666}}</style></head>
 <h1>Peter — personal dashboard</h1>
 <p>Version {_esc(data.get('version'))} · Language {_esc(data.get('language'))} ·
 Battery {_esc(data.get('battery'))} · {datetime.datetime.now().strftime('%d %b %Y, %I:%M %p')}</p>
-<p class="muted">Read-only, served from this device only (127.0.0.1). Nothing is uploaded.</p>
+<p class="muted">Read-only, served from this device only (127.0.0.1 by default;
+<code>--dashboard-host 0.0.0.0</code> binds it to the LAN instead — see
+<code>docs/docker.md</code>). Nothing is uploaded.</p>
+<p><a href="/analytics">Analytics</a> · <a href="/activity">Activity</a> ·
+<a href="/diagnostics">Diagnostics</a> · <a href="/workflows">Workflows</a> ·
+<a href="/beta">Beta</a>
+(token needed for the JSON pages)</p>
 <h2>Reminders today</h2>
 <table><tr><th>Time</th><th>Task</th></tr>{reminder_rows or '<tr><td colspan="2">No reminders</td></tr>'}</table>
 <h2>Expenses this month (₹{_esc(data.get('month_total'))})</h2>
@@ -248,11 +254,200 @@ def collect_dashboard(getter) -> dict:
     }
 
 
+def status_payload(getter) -> dict:
+    """Counts only, for ``GET /status`` (Phase 5, 3H.64).
+
+    This is what the redesigned Android dashboard parses: no
+    record contents, only how many records each store holds, so
+    the endpoint stays public like ``GET /`` (the HTML page
+    already shows the same counts). A count that cannot be read
+    is None ("not available yet"), never a guessed number.
+    """
+    def _count(key: str) -> int | None:
+        try:
+            value = getter(key)
+        except Exception:  # noqa: BLE001 — a failed read is "unknown"
+            return None
+        if isinstance(value, list):
+            return len(value)
+        if isinstance(value, dict):
+            return len(value)
+        return None
+
+    try:
+        month_total = getter("month_total")
+    except Exception:  # noqa: BLE001 — a failed read is "unknown"
+        month_total = None
+
+    return {
+        "version": __version__,
+        "memories": _count("memories"),
+        "history": _count("history"),
+        "expenses": _count("expenses"),
+        "reminders": _count("reminders"),
+        "deadlines": _count("deadlines"),
+        "month_total": month_total,
+    }
+
+
+def memories_payload(getter) -> dict:
+    """Memory records for ``GET /memories`` (Phase 5, 3H.62).
+
+    Same records the HTML dashboard already renders — id,
+    category, text — as JSON for the Android memory screen.
+    Token-gated (unlike /status): contents, not counts.
+    """
+    memories = getter("memories") or []
+    return {
+        "memories": [
+            {"id": m.get("id"), "category": m.get("category"),
+             "text": m.get("text")}
+            for m in memories
+            if isinstance(m, dict)
+        ],
+    }
+
+
+def activity_payload(limit: int = 20) -> dict:
+    """Recent agent activity from the per-turn trace log (Phase 7, 3H.57).
+
+    The newest ``limit`` turns: query, routed tool, confidence,
+    grounding and latency. Token-gated — the queries are the user's
+    own words. An empty log is an empty list, never an error.
+    """
+    from .analytics import load_trace_entries
+
+    entries = load_trace_entries()[-limit:]
+    turns = []
+    for entry in reversed(entries):
+        route = entry.get("route") or {}
+        turns.append({
+            "trace_id": entry.get("trace_id"),
+            "ts": entry.get("ts"),
+            "query": entry.get("query"),
+            "tool": route.get("tool"),
+            "confidence": route.get("confidence"),
+            "grounding": entry.get("grounding"),
+            "latency_ms": (entry.get("latency_ms") or {}).get("total"),
+        })
+    return {"turns": turns, "count": len(turns)}
+
+
+def diagnostics_payload(getter) -> dict:
+    """Settings + diagnostics panel (Phase 7, G14 / 3H.56).
+
+    Version, platform, store counts (via ``GET /status``'s payload),
+    trace turns, plugin state and dashboard bind address. Nothing
+    here leaves the device; the endpoint is token-gated.
+    """
+    import platform
+    import sys
+
+    from .analytics import load_trace_entries
+
+    plugins = getter("plugins")
+    return {
+        "version": __version__,
+        "python": sys.version.split()[0],
+        "platform": platform.platform(),
+        "status": status_payload(getter),
+        "trace_turns": len(load_trace_entries()),
+        "plugins": plugins if isinstance(plugins, list) else None,
+    }
+
+
+def beta_payload() -> dict:
+    """Beta feedback summary + failure tracker (Phase 8, 1F.3 / 1F.4).
+
+    Token-gated like ``GET /analytics``. Feedback rows are real
+    submissions only — an empty store reports zero feedback, never
+    invented rows. Failures are the recorded failures seeded by
+    ``peter.beta.seed_failures``.
+    """
+    from .beta import failure_summary, feedback_summary, list_failures
+    from .store import PeterStore
+
+    store = PeterStore()
+    try:
+        return {
+            "feedback": feedback_summary(store),
+            "failures": failure_summary(store),
+            "open_failures": list_failures(store, status="open"),
+        }
+    finally:
+        store.close()
+
+
+#: The workflow editor page (Phase 7, 3H.60): a plain HTML form that
+#: lists saved workflows and runs one. The dashboard token is typed
+#: into the password field — it is sent as a header, never in the URL.
+WORKFLOWS_PAGE = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Peter — workflows</title>
+<style>body{font-family:sans-serif;max-width:720px;margin:2em auto;padding:0 1em}
+td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}
+table{border-collapse:collapse;width:100%}
+input,button{padding:6px;margin:4px 0}</style></head>
+<body>
+<h1>Peter — workflow builder</h1>
+<p>Workflows are JSON files in <code>~/.peter/workflows/</code>: a name and
+an ordered list of steps, each a tool call with fixed arguments. A workflow
+with write steps only runs when you tick <b>confirmed</b>. A repeated run id
+never re-executes — it returns the first run's result.</p>
+<p>Dashboard token: <input type="password" id="token" size="40"
+placeholder="paste the dashboard token"></p>
+<p><button onclick="listWorkflows()">List workflows</button></p>
+<table id="list"><tr><th>Name</th><th>Description</th><th>Steps</th><th></th></tr></table>
+<p id="result"></p>
+<script>
+async function listWorkflows() {
+  const r = await fetch('/workflows/list', {headers: {'X-Peter-Token': token.value}});
+  const data = await r.json();
+  const table = document.getElementById('list');
+  table.innerHTML = '<tr><th>Name</th><th>Description</th><th>Steps</th><th></th></tr>';
+  (data.workflows || []).forEach(w => {
+    const row = table.insertRow();
+    row.insertCell().textContent = w.name;
+    row.insertCell().textContent = w.description || '';
+    row.insertCell().textContent = w.steps;
+    const cell = row.insertCell();
+    const btn = document.createElement('button');
+    btn.textContent = 'Run';
+    btn.onclick = () => runWorkflow(w.name);
+    cell.appendChild(btn);
+  });
+  if (!(data.workflows || []).length) {
+    document.getElementById('result').textContent = 'No workflows saved yet.';
+  }
+}
+async function runWorkflow(name) {
+  const confirmed = confirm('Run workflow ' + name + '? Tick OK only if you accept its write steps.');
+  const r = await fetch('/workflows/run', {method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-Peter-Token': token.value},
+    body: JSON.stringify({name, confirmed})});
+  const data = await r.json();
+  document.getElementById('result').textContent = JSON.stringify(data);
+}
+</script>
+</body></html>"""
+
+
 def make_handler(getter, command_handler=None, token=None,
                    rate_limit_per_second: int = RATE_LIMIT_PER_SECOND,
                    allow_unauthenticated: bool = False,
-                   ephemeral_tokens: dict | None = None):
+                   ephemeral_tokens: dict | None = None,
+                   memory_actions: dict | None = None,
+                   workflow_runner=None):
     """An http.server handler class serving the dashboard page.
+
+    ``memory_actions`` (Phase 7, AD.7) is an optional
+    ``{"delete": id -> bool, "edit": (id, text) -> bool}`` pair that
+    powers ``POST /memories/delete`` and ``POST /memories/edit``;
+    without it those endpoints answer 503. ``workflow_runner``
+    (Phase 7, 3H.60) is an optional :class:`peter.workflows.WorkflowRunner`
+    for ``POST /workflows/run``; without it that endpoint answers 503.
+    ``GET /analytics`` (E7.12), ``GET /activity`` (3H.57) and
+    ``GET /diagnostics`` (G14) are token-gated and need no wiring.
 
     ``command_handler`` (v3.5.0) is an optional ``text -> reply``
     callable — on the laptop this is ``Assistant.telegram_reply``,
@@ -280,15 +475,206 @@ def make_handler(getter, command_handler=None, token=None,
         _rate_lock = threading.Lock()
 
         def do_GET(self):  # noqa: N802 - stdlib name
-            if self.path not in ("/", "/index.html"):
-                self.send_error(404, "Not found")
+            if self.path in ("/", "/index.html"):
+                page = render_dashboard(collect_dashboard(getter)).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(page)))
+                self.end_headers()
+                self.wfile.write(page)
                 return
-            page = render_dashboard(collect_dashboard(getter)).encode("utf-8")
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(page)))
-            self.end_headers()
-            self.wfile.write(page)
+            if self.path == "/status":
+                # Phase 5 (3H.64): counts only, public like GET /.
+                self._send_json(200, status_payload(getter))
+                return
+            if self.path == "/memories":
+                # Phase 5 (3H.62): record contents — token-gated.
+                # GET / already renders the same records as HTML, so
+                # this is no new exposure; the gate keeps the JSON
+                # endpoint at the same bar as POST /command.
+                provided = self.headers.get(TOKEN_HEADER)
+                authorised = _token_matches(provided, token) or _ephemeral_valid(
+                    ephemeral_tokens, provided
+                )
+                if token is None and not allow_unauthenticated:
+                    self._send_json(401, {"error": (
+                        "unauthorised — dashboard token is not configured")})
+                    return
+                if token is not None and not authorised:
+                    self._send_json(401, {"error": (
+                        "unauthorised — X-Peter-Token header missing or wrong")})
+                    return
+                self._send_json(200, memories_payload(getter))
+                return
+            if self.path == "/analytics":
+                # Phase 7 (E7.12): latency + token analytics, token-gated.
+                if not self._authorised():
+                    return
+                from .analytics import analytics
+
+                self._send_json(200, analytics())
+                return
+            if self.path == "/activity":
+                # Phase 7 (3H.57): recent turns from the trace log.
+                if not self._authorised():
+                    return
+                self._send_json(200, activity_payload())
+                return
+            if self.path == "/diagnostics":
+                # Phase 7 (G14): settings + diagnostics panel.
+                if not self._authorised():
+                    return
+                self._send_json(200, diagnostics_payload(getter))
+                return
+            if self.path == "/workflows":
+                # Phase 7 (3H.60): the workflow editor page (public
+                # like GET / — running anything still needs the token).
+                page = WORKFLOWS_PAGE.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(page)))
+                self.end_headers()
+                self.wfile.write(page)
+                return
+            if self.path == "/workflows/list":
+                if not self._authorised():
+                    return
+                from .workflows import list_workflows
+
+                self._send_json(200, {"workflows": list_workflows()})
+                return
+            if self.path == "/beta":
+                # Phase 8 (1F.3 / 1F.4): beta feedback summary + the
+                # public failure tracker, token-gated.
+                if not self._authorised():
+                    return
+                self._send_json(200, beta_payload())
+                return
+            self.send_error(404, "Not found")
+
+        def _authorised(self) -> bool:
+            """Token check for the token-gated GET routes.
+
+            Sends the 401 itself and returns False when the caller is
+            not authorised; True otherwise.
+            """
+            provided = self.headers.get(TOKEN_HEADER)
+            authorised = _token_matches(provided, token) or _ephemeral_valid(
+                ephemeral_tokens, provided
+            )
+            if token is None and not allow_unauthenticated:
+                self._send_json(401, {"error": (
+                    "unauthorised — dashboard token is not configured")})
+                return False
+            if token is not None and not authorised:
+                self._send_json(401, {"error": (
+                    "unauthorised — X-Peter-Token header missing or wrong")})
+                return False
+            return True
+
+        def _handle_management_post(self) -> None:
+            """Token-gated management POSTs (Phase 7, AD.7 / 3H.60).
+
+            ``POST /memories/delete`` ``{"id": N}`` and
+            ``POST /memories/edit`` ``{"id": N, "text": "..."}`` —
+            the memory management dashboard's edit/delete half, which
+            the Android screen deliberately does not do (voice/CLI
+            only, by design in Phase 5); here it is the same store
+            call, token-gated, over the local dashboard.
+            ``POST /workflows/run`` ``{"name": ..., "run_id": ...,
+            "confirmed": true}`` — write steps run only with
+            ``confirmed`` true, exactly like the agent loop.
+            """
+            if not self._authorised():
+                return
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = 0
+            if length > MAX_COMMAND_BODY:
+                self._send_json(413, {"error": "body is too large"})
+                return
+            try:
+                data = json.loads(self.rfile.read(length).decode("utf-8"))
+            except (ValueError, UnicodeDecodeError):
+                self._send_json(400, {"error": "body is not valid JSON"})
+                return
+            if not isinstance(data, dict):
+                self._send_json(400, {"error": "body must be a JSON object"})
+                return
+            if self.path in ("/memories/delete", "/memories/edit"):
+                if memory_actions is None:
+                    self._send_json(503, {"error":
+                        "memory management is not enabled on this server"})
+                    return
+                memory_id = data.get("id")
+                if not isinstance(memory_id, int):
+                    self._send_json(400, {"error": '"id" must be an integer'})
+                    return
+                if self.path == "/memories/delete":
+                    ok = memory_actions["delete"](memory_id)
+                    self._send_json(200, {"deleted": bool(ok), "id": memory_id})
+                    return
+                text = data.get("text")
+                if not isinstance(text, str) or not text.strip():
+                    self._send_json(400, {"error": '"text" must be a non-empty string'})
+                    return
+                ok = memory_actions["edit"](memory_id, text.strip())
+                self._send_json(200, {"updated": bool(ok), "id": memory_id})
+                return
+            if self.path == "/beta/feedback":
+                # Phase 8 (1F.3): one real feedback submission, stored
+                # in peter.db. Token-gated like the other management
+                # POSTs; empty text or a bad category is a 400.
+                from .beta import CATEGORIES, submit_feedback
+                from .store import PeterStore
+
+                category = data.get("category") or "other"
+                text = data.get("text")
+                if category not in CATEGORIES:
+                    self._send_json(400, {"error":
+                        f"\"category\" must be one of {', '.join(CATEGORIES)}"})
+                    return
+                if not isinstance(text, str) or not text.strip():
+                    self._send_json(400, {"error":
+                        '"text" must be a non-empty string'})
+                    return
+                contact = data.get("contact") or ""
+                if not isinstance(contact, str):
+                    self._send_json(400, {"error":
+                        '"contact" must be a string'})
+                    return
+                store = PeterStore()
+                try:
+                    row = submit_feedback(store, text.strip(),
+                                          category=category,
+                                          contact=contact.strip())
+                finally:
+                    store.close()
+                self._send_json(200, {"submitted": row["id"],
+                                      "status": row["status"]})
+                return
+            # POST /workflows/run
+            if workflow_runner is None:
+                self._send_json(503, {"error":
+                    "workflow runner is not enabled on this server"})
+                return
+            name = data.get("name")
+            if not isinstance(name, str) or not name:
+                self._send_json(400, {"error": '"name" must be a non-empty string'})
+                return
+            run_id = data.get("run_id")
+            if run_id is not None and not isinstance(run_id, str):
+                self._send_json(400, {"error": '"run_id" must be a string'})
+                return
+            try:
+                record = workflow_runner.run_named(
+                    name, run_id=run_id,
+                    confirmed=bool(data.get("confirmed", False)))
+            except (FileNotFoundError, ValueError) as exc:
+                self._send_json(400, {"error": str(exc)})
+                return
+            self._send_json(200, record)
 
         def _rate_limited(self) -> bool:
             # State lives on the CLASS (one per server): assigning to
@@ -307,6 +693,10 @@ def make_handler(getter, command_handler=None, token=None,
                 return False
 
         def do_POST(self):  # noqa: N802 - stdlib name
+            if self.path in ("/memories/delete", "/memories/edit",
+                             "/workflows/run", "/beta/feedback"):
+                self._handle_management_post()
+                return
             if self.path != "/command":
                 self.send_error(404, "Not found")
                 return
@@ -398,13 +788,22 @@ def start_dashboard(getter, port: int = 0, command_handler=None, token=None,
                     allow_unauthenticated: bool = False,
                     ephemeral_tokens: dict | None = None,
                     tls_certfile: str | None = None,
-                    tls_keyfile: str | None = None):
-    """Start the dashboard server on 127.0.0.1. Returns (server, url).
+                    tls_keyfile: str | None = None,
+                    host: str = "127.0.0.1",
+                    memory_actions: dict | None = None,
+                    workflow_runner=None):
+    """Start the dashboard server. Returns (server, url).
 
-    ``port=0`` picks a free port. The caller must keep the server
-    alive (e.g. ``server.serve_forever()`` in a thread) for as long as
-    the page should be up. ``command_handler`` enables POST /command
-    (see :func:`make_handler`); without it the endpoint answers 503.
+    ``host`` (Phase 7, Tier 4 gap fix) defaults to ``"127.0.0.1"``
+    (localhost only). Pass ``"0.0.0.0"`` only deliberately — e.g.
+    inside Docker, where the published port needs it — and only with
+    the dashboard token set: every state-changing endpoint is
+    token-gated, but ``GET /`` and ``GET /status`` are public status
+    pages, so a LAN bind exposes them to the local network. ``port=0``
+    picks a free port. The caller must keep the server alive (e.g.
+    ``server.serve_forever()`` in a thread) for as long as the page
+    should be up. ``command_handler`` enables POST /command (see
+    :func:`make_handler`); without it the endpoint answers 503.
     ``token`` (v3.6.0) enables the X-Peter-Token check on /command;
     without a token the endpoint is fail-closed unless
     ``allow_unauthenticated`` is set (tests only).
@@ -412,11 +811,16 @@ def start_dashboard(getter, port: int = 0, command_handler=None, token=None,
     use (the URL becomes https); without them it is plain HTTP on
     localhost only.
     """
+    if host not in ("127.0.0.1", "0.0.0.0", "localhost"):
+        raise ValueError(
+            f"dashboard host must be 127.0.0.1, localhost or 0.0.0.0, got {host!r}")
     server = _Server(
-        ("127.0.0.1", port),
+        (host, port),
         make_handler(getter, command_handler, token=token,
                      allow_unauthenticated=allow_unauthenticated,
-                     ephemeral_tokens=ephemeral_tokens),
+                     ephemeral_tokens=ephemeral_tokens,
+                     memory_actions=memory_actions,
+                     workflow_runner=workflow_runner),
     )
     scheme = "http"
     if tls_certfile or tls_keyfile:
@@ -424,20 +828,26 @@ def start_dashboard(getter, port: int = 0, command_handler=None, token=None,
         server.socket = context.wrap_socket(server.socket, server_side=True)
         scheme = "https"
     actual_port = server.server_address[1]
-    return server, f"{scheme}://127.0.0.1:{actual_port}/"
+    bind_display = "127.0.0.1" if host in ("127.0.0.1", "localhost") else host
+    return server, f"{scheme}://{bind_display}:{actual_port}/"
 
 
 def serve_in_background(getter, port: int = 0, command_handler=None, token=None,
                         allow_unauthenticated: bool = False,
                         ephemeral_tokens: dict | None = None,
                         tls_certfile: str | None = None,
-                        tls_keyfile: str | None = None):
+                        tls_keyfile: str | None = None,
+                        host: str = "127.0.0.1",
+                        memory_actions: dict | None = None,
+                        workflow_runner=None):
     """Start the dashboard in a daemon thread. Returns (server, url)."""
     server, url = start_dashboard(
         getter, port, command_handler, token=token,
         allow_unauthenticated=allow_unauthenticated,
         ephemeral_tokens=ephemeral_tokens,
         tls_certfile=tls_certfile, tls_keyfile=tls_keyfile,
+        host=host, memory_actions=memory_actions,
+        workflow_runner=workflow_runner,
     )
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()

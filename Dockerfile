@@ -18,12 +18,12 @@
 # the persisted ~/.peter profile directory (mounted volume) or are
 # passed as environment variables at run time — never in the image.
 #
-# NOTE (honest limitation): the dashboard currently binds 127.0.0.1
-# only (peter/dashboard.py, DASHBOARD_PORT = 8765). The healthcheck
-# below probes it from *inside* the container, which works, but the
-# port is NOT reachable from the host until the Phase 8 coordinator
-# adds a dashboard bind-host option. EXPOSE 8765 documents the port
-# that option will publish. See docs/docker.md.
+# NOTE (Phase 7 — fixed): the dashboard now takes a bind-host option
+# (``--dashboard-host`` / ``peter.dashboard.start_dashboard(host=...)``,
+# default 127.0.0.1). The CMD below passes ``--dashboard-host 0.0.0.0``
+# so the published port 8765 is reachable from the host. State-changing
+# endpoints stay token-gated; GET / and GET /status are public status
+# pages, so only publish the port on networks you trust.
 #
 # NOTE: this Dockerfile was written and reviewed in a VM without
 # Docker, so `docker build` has NOT been run on it yet. Verify the
@@ -53,8 +53,9 @@ USER peter
 # the container is removed.
 VOLUME ["/home/peter/.peter"]
 
-# Dashboard port (peter/dashboard.py: DASHBOARD_PORT). Currently
-# localhost-only inside the container; see the header note.
+# Dashboard port (peter/dashboard.py: DASHBOARD_PORT). Phase 7 added
+# the --dashboard-host option, and the CMD below binds 0.0.0.0 so
+# this port IS reachable from the host (see docs/docker.md).
 EXPOSE 8765
 
 # The dashboard answers GET / with the status page. 30s start period:
@@ -65,5 +66,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
 
 # Text mode: commands are typed on stdin (compose keeps stdin open so
 # the process blocks on input instead of exiting on EOF). --dashboard
-# starts the web dashboard in the background.
-CMD ["python", "main.py", "--dashboard", "--text"]
+# starts the web dashboard in the background; --dashboard-host 0.0.0.0
+# (Phase 7) binds it to the container's network so the published
+# port 8765 is reachable from the host.
+CMD ["python", "main.py", "--dashboard", "--dashboard-host", "0.0.0.0", "--text"]

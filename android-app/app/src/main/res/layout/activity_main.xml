@@ -188,6 +188,37 @@
             android:text="Photo OCR" />
     </LinearLayout>
 
+    <!-- Dashboard + memories (PETER 4.0, Phase 5 — 3H.62/3H.64) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="8dp">
+
+        <Button
+            android:id="@+id/dashboardButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Dashboard" />
+
+        <Button
+            android:id="@+id/memoryButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:text="Memories" />
+    </LinearLayout>
+
+    <!-- Accessibility opt-ins (PETER 4.0, Phase 5 — 1D.1) -->
+    <Button
+        android:id="@+id/accessibilityButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Accessibility settings" />
+
     <!-- Server address (default: this device's Peter on 127.0.0.1:8765) -->
     <LinearLayout
         android:layout_width="match_parent"

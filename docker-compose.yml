@@ -6,11 +6,11 @@
 # commands from stdin; without an open stdin the process sees EOF and
 # exits immediately.
 #
-# Port mapping note: the dashboard currently binds 127.0.0.1 only
-# (peter/dashboard.py), so the 8765 mapping below does NOT yet make the
-# dashboard reachable from the host — it documents the port the Phase 8
-# dashboard bind-host option will publish. The container healthcheck
-# already proves the dashboard is up inside the container.
+# Port mapping: the dashboard binds 0.0.0.0 inside the container
+# (Phase 7 --dashboard-host option, see the Dockerfile CMD), so the
+# 8765 mapping below DOES make the dashboard reachable from the host.
+# The dashboard token is still required for every state-changing
+# endpoint; only publish this port on networks you trust.
 
 services:
   peter:

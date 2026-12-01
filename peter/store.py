@@ -27,14 +27,22 @@ import json
 import os
 import re
 import sqlite3
+import threading
 import time
 
 from .knowledge import profile_dir
+from .proactive.goals import GOALS_TABLE_SCHEMA
 
-#: Phase 2 (A2.11): v2 adds ``deadlines.kind`` ("assignment" /
-#: "exam") so the store can tell an exam date from an assignment —
-#: the JSON format already distinguished them.
-SCHEMA_VERSION = 2
+#: Phase 6 (3E.35): v3 adds the ``goals`` + ``goal_milestones``
+#: tables (schema owned by ``peter.proactive.goals``) and the
+#: ``reminders`` table (3E.30). Both are created by the
+#: ``executescript(_SCHEMA)`` in ``__init__``, so opening an existing
+#: v2 database gains them with all existing rows preserved; the
+#: version bump only records that the migration has happened.
+#: v4 (Phase 8): ``beta_feedback`` + ``failures`` tables for the beta
+#: program (1F.3/1F.4) — same pattern, created by ``CREATE TABLE IF
+#: NOT EXISTS`` in ``_SCHEMA``; the bump only records the version.
+SCHEMA_VERSION = 4
 DB_FILENAME = "peter.db"
 
 #: Legacy JSON files the migration looks for (project root first,
@@ -113,6 +121,31 @@ CREATE TABLE IF NOT EXISTS jobs (
     payload TEXT NOT NULL DEFAULT '{}', status TEXT NOT NULL DEFAULT 'pending',
     last_run TEXT, last_error TEXT);
 """
+# Phase 6 (3E.35 / 3E.30): goals tables come from the Stream G schema
+# (single source of truth — do not retype them here), reminders get
+# their own table so snooze/recurrence/done survive restarts.
+_SCHEMA += GOALS_TABLE_SCHEMA + """
+CREATE TABLE IF NOT EXISTS reminders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL, due TEXT NOT NULL,
+    recurrence TEXT NOT NULL DEFAULT 'none',
+    snoozed_until TEXT, done INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS beta_feedback (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL DEFAULT 'other',
+    text TEXT NOT NULL, contact TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'new',
+    created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS failures (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL UNIQUE, area TEXT NOT NULL DEFAULT '',
+    first_seen TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'open',
+    detail TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL);
+"""
 
 
 def table_has_rows(store: "PeterStore", table: str) -> bool:
@@ -164,7 +197,15 @@ class PeterStore:
         directory = os.path.dirname(self.db_path)
         if directory:
             os.makedirs(directory, exist_ok=True)
-        self.conn = sqlite3.connect(self.db_path)
+        # Phase 7: one connection per thread. The store is used from
+        # the dashboard's handler threads and the scheduler thread as
+        # well as the main thread, and a single sqlite3 connection
+        # refuses cross-thread use (sqlite3.ProgrammingError). Each
+        # thread lazily gets its own connection to the same WAL
+        # database; `store.conn` keeps working exactly as before.
+        self._local = threading.local()
+        self._connections: set = set()
+        self._connections_lock = threading.Lock()
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.execute("PRAGMA foreign_keys=ON")
         self.conn.row_factory = sqlite3.Row
@@ -176,12 +217,39 @@ class PeterStore:
         self._migrate_schema()
         self.conn.commit()
 
+    @property
+    def conn(self):
+        """This thread's connection, created on first use."""
+        conn = getattr(self._local, "conn", None)
+        if conn is None:
+            conn = sqlite3.connect(self.db_path, timeout=30.0,
+                                    check_same_thread=False)
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA foreign_keys=ON")
+            with self._connections_lock:
+                self._connections.add(conn)
+            self._local.conn = conn
+        return conn
+
+    @conn.setter
+    def conn(self, value) -> None:
+        # Tests and legacy code never set .conn; refuse loudly instead
+        # of silently breaking the thread-local invariant.
+        raise AttributeError("PeterStore.conn is read-only (one connection per thread)")
+
     def _migrate_schema(self) -> None:
         """Bring an existing database up to :data:`SCHEMA_VERSION`.
 
         v1 -> v2: add ``deadlines.kind``. ``ALTER TABLE`` is a no-op
         when the column already exists, so opening a v2 database
         twice is safe, and a v1 database keeps all its rows.
+        v2 -> v3: the ``goals`` / ``goal_milestones`` / ``reminders``
+        tables are created by the ``executescript(_SCHEMA)`` that
+        already ran in ``__init__`` (``CREATE TABLE IF NOT EXISTS``),
+        so this only records the new version.
+        v3 -> v4: the ``beta_feedback`` / ``failures`` tables are
+        created the same way (Phase 8); this only records the version.
         """
         columns = [
             row[1]
@@ -199,7 +267,15 @@ class PeterStore:
         )
 
     def close(self) -> None:
-        self.conn.close()
+        with self._connections_lock:
+            connections = list(self._connections)
+            self._connections.clear()
+        for conn in connections:
+            try:
+                conn.close()
+            except sqlite3.Error:
+                pass
+        self._local.conn = None
 
     # -- meta ------------------------------------------------------
     def meta_get(self, key: str) -> str | None:
@@ -367,6 +443,110 @@ class PeterStore:
             "UPDATE jobs SET status = ?, last_run = ?, last_error = ? WHERE id = ?",
             (status, _now(), error, job_id))
         self.conn.commit()
+
+    # -- goals (Phase 6, 3E.35) --------------------------------------
+    def add_goal(self, title: str, target: float, unit: str = "",
+                 deadline: str | None = None,
+                 milestones: list[str] | None = None,
+                 created_at: str | None = None) -> int:
+        """Insert a goal + its milestones; returns the goal id."""
+        cur = self.conn.execute(
+            "INSERT INTO goals(title, target, unit, current, deadline, "
+            "created_at, data) VALUES (?, ?, ?, 0, ?, ?, '{}')",
+            (title, target, unit, deadline,
+             created_at or _now()[:10]))
+        goal_id = cur.lastrowid
+        for name in milestones or []:
+            self.conn.execute(
+                "INSERT INTO goal_milestones(goal_id, title, done) "
+                "VALUES (?, ?, 0)", (goal_id, name))
+        self.conn.commit()
+        return goal_id
+
+    def list_goals(self) -> list[dict]:
+        """All goals, each with a ``milestones`` list of dicts."""
+        rows = self.conn.execute(
+            "SELECT * FROM goals ORDER BY id").fetchall()
+        goals = []
+        for row in rows:
+            goal = dict(row)
+            goal["milestones"] = [
+                dict(m) for m in self.conn.execute(
+                    "SELECT id, title, done FROM goal_milestones "
+                    "WHERE goal_id = ? ORDER BY id", (goal["id"],)).fetchall()
+            ]
+            goals.append(goal)
+        return goals
+
+    def get_goal(self, goal_id: int) -> dict | None:
+        for goal in self.list_goals():
+            if goal["id"] == goal_id:
+                return goal
+        return None
+
+    def update_goal_current(self, goal_id: int, current: float) -> bool:
+        cur = self.conn.execute(
+            "UPDATE goals SET current = ? WHERE id = ?",
+            (current, goal_id))
+        self.conn.commit()
+        return cur.rowcount > 0
+
+    def set_milestone_done(self, goal_id: int, title: str) -> bool:
+        cur = self.conn.execute(
+            "UPDATE goal_milestones SET done = 1 WHERE goal_id = ? "
+            "AND lower(title) = lower(?)", (goal_id, title.strip()))
+        self.conn.commit()
+        return cur.rowcount > 0
+
+    def delete_goal(self, goal_id: int) -> bool:
+        self.conn.execute(
+            "DELETE FROM goal_milestones WHERE goal_id = ?", (goal_id,))
+        cur = self.conn.execute(
+            "DELETE FROM goals WHERE id = ?", (goal_id,))
+        self.conn.commit()
+        return cur.rowcount > 0
+
+    # -- smart reminders (Phase 6, 3E.30) ---------------------------
+    def add_reminder(self, title: str, due: str,
+                     recurrence: str = "none") -> int:
+        """Insert a reminder; ``due`` is \"YYYY-MM-DD HH:MM:SS\"."""
+        cur = self.conn.execute(
+            "INSERT INTO reminders(title, due, recurrence, created_at) "
+            "VALUES (?, ?, ?, ?)",
+            (title, due, recurrence, _now()))
+        self.conn.commit()
+        return cur.lastrowid
+
+    def list_reminders(self, active_only: bool = True) -> list[dict]:
+        query = "SELECT * FROM reminders"
+        if active_only:
+            query += " WHERE done = 0"
+        rows = self.conn.execute(query + " ORDER BY due, id").fetchall()
+        return [dict(r) for r in rows]
+
+    def get_reminder(self, reminder_id: int) -> dict | None:
+        row = self.conn.execute(
+            "SELECT * FROM reminders WHERE id = ?", (reminder_id,)).fetchone()
+        return dict(row) if row else None
+
+    def update_reminder(self, reminder_id: int, **fields) -> bool:
+        """Update reminder columns (title/due/recurrence/snoozed_until/done)."""
+        allowed = {"title", "due", "recurrence", "snoozed_until", "done"}
+        updates = {k: v for k, v in fields.items() if k in allowed}
+        if not updates:
+            return False
+        assignments = ", ".join(f"{k} = ?" for k in updates)
+        cur = self.conn.execute(
+            f"UPDATE reminders SET {assignments} WHERE id = ?",
+            (*updates.values(), reminder_id))
+        self.conn.commit()
+        return cur.rowcount > 0
+
+    def delete_reminder(self, reminder_id: int) -> bool:
+        cur = self.conn.execute(
+            "DELETE FROM reminders WHERE id = ?", (reminder_id,))
+        self.conn.commit()
+        return cur.rowcount > 0
 
 
 def _typed_import(store: PeterStore, filename: str, data) -> int:

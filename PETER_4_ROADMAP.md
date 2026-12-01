@@ -1,14 +1,22 @@
 # PETER 4.0 — Roadmap & Repository Inventory
 
-> **Version:** 3.8.1 (head `9a724115`) · **Date:** 30 Nov 2026 · **Milestone:** M2 (Section 20 steps 1–4)
+> **Version:** 4.0.0 — Phases 0–8 COMPLETE (1 Dec 2026) · **Milestone:** M10 (final)
 > **Scope of this document:** read-only examination of the actual repository plus one recorded
-> test-suite baseline. No source code was modified for this document. Every claim below cites the
-> file + line it was read from, or the test run in §1.3. Nothing here is a capability that was
-> not read or run. Sample users in examples are fictional ("Alex") — no personal data is used.
+> test-suite baseline (M2, 30 Nov 2026), extended by the per-phase build reports through Phase 8.
+> Every claim below cites the file + line it was read from, or the test run in §1.3 / the phase
+> notes. Nothing here is a capability that was not read or run. Sample users in examples are
+> fictional ("Alex") — no personal data is used.
 >
 > **Tracker:** `docs/v40-tracker.md` (the authoritative scope: 3 parts, ~153 items + 25 audit
 > additions G1–G25). This roadmap is the M2 inventory that Phase 1 builds on. Phase order is the
 > Section 18 order (Phase 1 Foundation → Phase 8 Production Readiness).
+>
+> **Final state (1 Dec 2026):** full suite **1,763 passed + 9 skipped, 0 failed**; 77 tools;
+> store schema v4; benchmark 24/24 (task success 1.0). What shipped, what is blocked-on-user
+> and what needs a real device is in §8 below. The remote head is still `ae63c652` (Phase 3) —
+> Phases 4–8 are implemented and tested locally but NOT yet pushed (push attempts for Phases
+> 4, 5, 6 and 7 all timed out on their approval cards; the Phase 8 attempt is in the M10
+> tracker line).
 
 ## 1. Method & baseline
 
@@ -563,19 +571,21 @@ same work appears in more than one part it is built **once** and marked done aga
 
 ### Phase 8 — Production Readiness (M10; final report: done / blocked-on-user / remaining per item)
 
-| # | Tracker row → build | Work |
-|---|---|---|
-| 8.1 | 1E.4 → S5.19 | Independent security audit **[!]** needs a third party — prepare the codebase, do not claim it done |
-| 8.2 | 1F.1 → R6.1 | Public benchmark (Hinglish accuracy, latency, battery, task success) |
-| 8.3 | 1F.2 → R6.2; XQ.6 → R6.2 | Reproducible public benchmarks vs Google Assistant / Siri / ChatGPT Voice — fair, reproducible conditions; no unsupported superiority claims |
-| 8.4 | 1F.3 → R6.3 + R6.4; G19 | 50–100 beta users' feedback **[B]** needs real users; scaffolding only, no fake users/feedback; fix frequently reported bugs via the beta loop |
-| 8.5 | 1F.4 → R6.5 | Public failure tracker (real failures only) |
-| 8.6 | 3I.66 → X18; 3I.68 → X19; G16 | Windows 10/11 compatibility testing; automated regression testing; coverage checklist (unit, integration, Windows, Android, voice, AI eval, agent execution, memory retrieval, security, regression, offline, performance) |
-| 8.7 | 3I.69 → X20; 3I.70 → X21; 3I.71 → X22 | Crash recovery + automatic restart; network failure handling; API rate-limit management |
-| 8.8 | 3I.72 → R6.6; 3I.73 → R6.6 | AI response quality evaluation; agent task success-rate tracking |
-| 8.9 | 3I.74 → X23 | Performance and latency optimisation |
-| 8.10 | 3F.36 → S5.12; 3F.39 → S5.14; 3F.40 → S5.15; 3F.42 → S5.16; 3F.43 → S5.17; 3F.45 → S5.11; G22; G12 | Zero-trust permission architecture; malware/suspicious-file analysis (static, honest scope — NOT a full antivirus); dangerous-command approval system (incl. voice-never-authorises-finance rule); automatic backup and recovery; sensitive data redaction; emergency stop button; malicious content detection |
-| 8.11 | G23 | Program rule, restated: quality, reliability, privacy and real-world performance take priority over feature count |
+> **DONE 1 Dec 2026** (notes `docs/phase8.md`; tracker M10). Status per row:
+
+| # | Tracker row → build | Work | Outcome |
+|---|---|---|---|
+| 8.1 | 1E.4 → S5.19 | Independent security audit **[!]** needs a third party — prepare the codebase, do not claim it done | **Not done — [!] third party.** Codebase prepared (security-architecture doc, file scan, redaction); no audit exists. |
+| 8.2 | 1F.1 → R6.1 | Public benchmark (Hinglish accuracy, latency, battery, task success) | **Done.** 24/24, task success 1.0; battery `available: false`. |
+| 8.3 | 1F.2 → R6.2; XQ.6 → R6.2 | Reproducible public benchmarks vs Google Assistant / Siri / ChatGPT Voice — fair, reproducible conditions; no unsupported superiority claims | **Blocked on measurement.** Protocol complete; no comparison run, no number. |
+| 8.4 | 1F.3 → R6.3 + R6.4; G19 | 50–100 beta users' feedback **[B]** needs real users; scaffolding only, no fake users/feedback; fix frequently reported bugs via the beta loop | **Scaffolding done; users [B].** Feedback store + CLI + dashboard endpoint + fix process (`docs/beta-process.md`); store honestly empty until real users exist. |
+| 8.5 | 1F.4 → R6.5 | Public failure tracker (real failures only) | **Done.** Seeded with the 7 real recorded failures only. |
+| 8.6 | 3I.66 → X18; 3I.68 → X19; G16 | Windows 10/11 compatibility testing; automated regression testing; coverage checklist (unit, integration, Windows, Android, voice, AI eval, agent execution, memory retrieval, security, regression, offline, performance) | **Done (checklists + runner; Windows verification [B] his machine).** `docs/windows-test-checklist.md`; `scripts/run_regression.py` passes (pytest + eval gate). |
+| 8.7 | 3I.69 → X20; 3I.70 → X21; 3I.71 → X22 | Crash recovery + automatic restart; network failure handling; API rate-limit management | **Done.** Supervisor + backoff + crash log; degradation matrix verified by tests; per-provider 429 state. |
+| 8.8 | 3I.72 → R6.6; 3I.73 → R6.6 | AI response quality evaluation; agent task success-rate tracking | **Done.** Quality eval (84 entries, traps 13/13, hallucination 0.0); success rate from agent-loop traces. |
+| 8.9 | 3I.74 → X23 | Performance and latency optimisation | **Done (measured, nothing to fix).** Hot path 2.6 ms mean; no regression found. |
+| 8.10 | 3F.36 → S5.12; 3F.39 → S5.14; 3F.40 → S5.15; 3F.42 → S5.16; 3F.43 → S5.17; 3F.45 → S5.11; G22; G12 | Zero-trust permission architecture; malware/suspicious-file analysis (static, honest scope — NOT a full antivirus); dangerous-command approval system (incl. voice-never-authorises-finance rule); automatic backup and recovery; sensitive data redaction; emergency stop button; malicious content detection | **Done, with stated limits.** Zero-trust documented (`docs/security-architecture.md`); static file scan; approval verified; backup/restore tested; trace redaction; emergency stop (Phase 1). 3F.37 encrypted memory stays **blocked** (needs a user-held key decision). |
+| 8.11 | G23 | Program rule, restated: quality, reliability, privacy and real-world performance take priority over feature count | **Rule honoured** — see the honest negatives in `docs/phase8.md` and the tracker. |
 
 **Cross-cutting (applies to every phase, tracker Section 19):** never delete a working feature
 without a documented replacement; no unnecessary full rewrites; no fake implementations or
@@ -659,7 +669,87 @@ In order, because each unblocks the next:
 **First shippable chunk (M4, version 4.0.0):** privacy (done, 3.8.1) + Phase 1 Foundation +
 Phase 2 AI Brain, pushed and verified — per the tracker header.
 
+## 8. Final state — PETER 4.0.0 (Phase 8, 1 Dec 2026)
+
+All 8 phases are implemented and tested locally. Full suite **1,763 passed + 9 skipped,
+0 failed** (1 warning: the pre-existing onnxruntime CUDA-provider warning). 77 tools.
+Store schema v4. Benchmark 24/24 (task success 1.0). Offline eval gate 138/140 scored
+(the same 2 pre-existing prompt mismatches as the 30 Nov baseline). Quality eval:
+84 entries, traps 13/13 refused, hallucination rate 0.0 measured.
+
+### What shipped (Phases 0–8)
+
+- **Foundation:** privacy-first multi-user design (generic defaults, first-run wizard,
+  per-user local profiles); `peter.db` consolidation (schema v4: memories, audit log,
+  idempotency keys, goals, reminders, beta feedback, failures); declarative tool
+  schemas + confidence router; GBNF grammar; provider adapters with backoff/circuit
+  breaker; structured logging; config validation; offline + performance tests.
+- **AI Brain:** agent loop (5 steps, timeouts, cancellation), 10 specialised agents,
+  universal brain (local-first / cloud-first, cloud only on opt-in + own key),
+  embedding long-term memory with honest offline fallback, Hinglish understanding,
+  reference resolution, coding agent, multi-agent collaboration.
+- **Computer Automation:** desktop control, screen understanding, browser automation
+  (Playwright, optional), file intelligence, task automation builder, self-verification.
+- **Voice:** streaming STT (sherpa), barge-in, tuned endpointing, wake-word verification;
+  Hindi, English, Bhojpuri (labelled Hindi-voice fallback — no native Bhojpuri voice
+  exists yet, B4).
+- **Android Ecosystem:** Accessibility app control (opt-in per action), encrypted
+  laptop–phone sync, clipboard sync, notifications, remote vision, device health,
+  authenticated pairing, local calendar, SMS autopilot (off by default).
+- **Proactive:** daily AI planner, smart reminders, routine learning, goal tracking,
+  productivity reports, study planning.
+- **Plugin Ecosystem:** plugins with manifests + sandbox scan, local marketplace,
+  custom agents, workflow builder/runner with idempotency, model selector, dashboards
+  (analytics / activity / diagnostics), memory edit/delete, workflow editor.
+- **Production Readiness:** public benchmark + quality eval + success-rate tracking,
+  beta feedback + failure tracker, crash-recovery supervisor, degradation-matrix
+  verification, per-provider rate-limit state, one-command regression runner,
+  backup/restore, trace redaction, static file scan, zero-trust documentation,
+  devsec tool wiring, startup update check, release tooling (SHA256SUMS + notes),
+  final checklists and docs.
+
+### Blocked on the user (needs his decision / device / action)
+
+- **B1** CI file + stale remote files deletion — browser route.
+- **B2** Cloud models — opt-in + his own API key.
+- **B3** Wake-word retrain — his voice recordings (shipped model fails the ship bars).
+- **B4** Bhojpuri native TTS — may not exist; labelled fallback shipped.
+- **B5** Phone items — his phone + grants (Accessibility, pairing, battery/Doze, SMS
+  autopilot on a real SMS, APK install/run).
+- **B6** Beta users (50–100) — recruitment is his; the beta store is honestly empty.
+- **B7** Independent security audit — needs a third party.
+- **B8** Play Store — his account + decision.
+- **B9** Nmap / vulnerability assessment — explicit per-use go-ahead (authorised only).
+- **B10** Signed APK / GitHub Release — signing-key decision + browser route.
+
+### Needs a real device (never claimed as verified)
+
+- Real Android device testing (`docs/android/phone-test-final.md`) — APK never
+  installed/run on a real phone; Gradle does not run in this VM; Playwright Chromium
+  download fails in this VM (4 tests skip).
+- Windows 10/11 compatibility (`docs/windows-test-checklist.md`) — nothing verified
+  on Windows; the Inno Setup installer can only be built on Windows.
+- `docker build` — not run (no Docker in this VM).
+- Comparison vs Google Assistant / Siri / ChatGPT Voice — blocked on measurement
+  (needs phones, accounts, operator, his go-ahead).
+
+### Explicitly not done (out of scope by instruction / third party)
+
+- 1E.4 independent security audit; 1G.2 smart home / wearable / car (no devices);
+  3F.37 encrypted memory/secrets (needs a user-held key decision); 3G.51 Nmap and
+  3G.52 vulnerability assessment (authorised-only, per-use); 1F.2 / XQ.6 comparison
+  (blocked on measurement, no numbers invented).
+
+### Push status
+
+Remote head is still `ae63c652` (Phase 3). Phases 4, 5, 6 and 7 push attempts all
+timed out on their approval cards; nothing from Phases 4–7 is on the remote yet.
+The Phase 8 snapshot manifest (all still-unpushed Phase 4–8 files) is computed
+fresh by blob-SHA comparison; see the M10 tracker line for the attempt outcome.
+
 ---
+
 *Prepared by M2 (Section 20 steps 1–4). Method: read the repository files listed in §1.1 and ran
 the test suites in §1.3. No source code was modified. If a claim here is wrong, the file:line
-citation next to it is where to check.*
+citation next to it is where to check. §8 added by Phase 8 (1 Dec 2026) as the final-state
+record.*

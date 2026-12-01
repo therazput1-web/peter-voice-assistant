@@ -49,6 +49,10 @@ dependencies {
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
+    // Phase 5 (1D.4): unit tests for the pure-Kotlin classes
+    // (AccessibilityPolicy, DashboardViewModel, JsonMini, StatusPayload,
+    // PeterClient status parsing). The app itself stays framework-only.
+    testImplementation("junit:junit:4.13.2")
 }
 
 // The launcher icons ship as base64 text (src/main/res-icons/*.b64)

@@ -189,28 +189,49 @@ per request on Android 11+; log every action and refusal.
 - Guarantee the payment heuristic catches every payment screen
   (§4) — treat any money movement as out of scope for this service.
 
-## 9. What Phase 5 still needs
+## 9. What Phase 5 did, and what still needs the phone
 
-1. **The user's phone + his explicit grants** — enable the service
-   in Settings → Accessibility, then opt in per action. Nothing
-   here can substitute for that.
-2. **Real-device testing (1D.4):** run the service on his phone
-   against WhatsApp / Maps / YouTube; verify snapshots, actions,
-   refusal paths, and the revoke-and-degrade flow. Until then every
-   claim above is code review + compile check, not verification.
-3. **Settings UI** for the per-action opt-in toggles + an action-log
-   viewer (so the user can see everything Peter did on his screen),
-   and wiring the service into the agent loop (Phase 2) as a tool
-   with the policy gate in front of it.
-4. **`testImplementation("junit:junit:4.13.2")`** in
-   `app/build.gradle.kts` + a Gradle run of
-   `AccessibilityPolicyTest` (and a CI gate for it).
-5. **The 3D.21–3D.28 sync channel** (encrypted laptop↔phone sync,
-   authenticated pairing, revocable sessions, clipboard, notifications,
-   camera-as-remote-vision, device health) — this stream only lays
-   the phone-side control end; the transport, pairing and encryption
-   are separate Phase 5 work and must land before any remote control
-   is offered.
-6. **A Gradle build on a machine with Gradle + SDK + network**
+Done in Phase 5 (1 Dec 2026) — see `docs/android/phase5.md`:
+
+- **Settings UI** (item 3): `AccessibilitySettingsActivity`
+  (+ `activity_accessibility_settings.xml`) — one checkbox per
+  action, all OFF by default, a button opening system
+  Accessibility settings, and an action-log viewer (newest
+  first, no typed text or field content). Registered in the
+  manifest; opened from a button on the main screen.
+- **Agent-loop wiring** (item 3): the `screen_control` tool
+  (write + sensitive) and `phone_screen` (read) in
+  `peter/tools/`, behind `peter/android/policy.py` — a
+  rule-for-rule Python port of this design's policy gate.
+  The `android` agent gains all 13 Phase 5 tools.
+- **JUnit dependency** (item 4):
+  `testImplementation("junit:junit:4.13.2")` added to
+  `app/build.gradle.kts`. `AccessibilityPolicyTest` (11 tests)
+  now runs in this VM via the kotlinc + JUnit path
+  (38 Kotlin tests executed, 0 failures — see §6 below).
+- **Sync channel** (item 5): Stream H's pairing + TLS channel
+  is wired into the agent loop (`peter/android/link.py`,
+  `sync.py`, `bridge.py`); the laptop side + TLS loopback are
+  tested. The phone-side responder is specified by the
+  `LoopbackPhoneResponder` reference implementation but not
+  built — it needs a real device.
+
+Still open (nothing here can substitute for it):
+
+1. **The user's phone + his explicit grants** — enable the
+   service in Settings → Accessibility, then opt in per
+   action.
+2. **Real-device testing (1D.4):** run the service on his
+   phone against WhatsApp / Maps / YouTube; verify snapshots,
+   actions, refusal paths, and the revoke-and-degrade flow.
+   Checklists: `docs/android/phone-test-phase5.md`. Until then
+   every claim above is code review + compile check, not
+   verification.
+3. **A Gradle build on a machine with Gradle + SDK + network**
    (or a warm cache) — the full APK build, including the new
-   `res/xml` config and `res/values/strings.xml`, has not been run.
+   `res/xml` config and `res/values/strings.xml`, has not been
+   run. Gradle does **not** run in this VM: `./gradlew` fails
+   (wrapper download dies with `SSLException` — JVM HTTPS is
+   intercepted by the runtime sandbox) and the installed
+   Gradle 8.5 fails on daemon IPC (loopback TCP is blocked
+   for JVM processes). See `docs/android/phase5.md` §4.

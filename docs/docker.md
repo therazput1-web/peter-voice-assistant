@@ -11,6 +11,12 @@ setup required.
 > the image is published or announced. Nothing here claims a build
 > that never happened.
 
+> **Phase 7 fix:** the dashboard now has a bind-host option
+> (`--dashboard-host`, default `127.0.0.1`). The container binds
+> `0.0.0.0` (see the Dockerfile CMD), so the published port 8765
+> **is** reachable from the host. State-changing endpoints stay
+> token-gated; only publish the port on networks you trust.
+
 ## Quick start
 
 ```bash

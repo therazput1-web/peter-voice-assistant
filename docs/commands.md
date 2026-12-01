@@ -34,7 +34,28 @@ Every voice command Peter understands (laptop). Phone-only commands are in [andr
 | "What can you do?" | Lists every skill with an example |
 | "Show my history" | Reads back your recent commands |
 | "Remind me every day at 7 am to study" | Daily reminder (fires while Peter runs) |
+| "Plan my day" / "Study plan" | Daily AI plan from deadlines + habits (+ calendar only if you opted in) (Phase 6) |
+| "Remind me to call Alex at 5 pm" / "Remind me to drink water in 30 minutes daily" | Smart reminder — survives restarts, repeats daily/weekly, snooze/done by voice (Phase 6) |
+| "Snooze reminder 1 by 15" / "Mark reminder 1 done" | Snooze / complete a smart reminder (Phase 6) |
+| "What are my routines" | Patterns learned from your repeated activity, with confidence (Phase 6) |
+| "What should I do next" | Next action, each citing the activity it came from (Phase 6) |
+| "Ask my notes about DBMS" | Answer from your own notes, always with the source file cited (Phase 6) |
+| "My goals" / "Add a goal read 12 books target 12 books" | Goal tracking with progress + milestones (Phase 6) |
+| "Productivity report" | Last 7 days: study time, deadlines, reminders, habits, goals (Phase 6) |
+| "Performance analytics" / "Token usage" | Latency (mean/p50/p95) + agent success rate (done / failed, clarification runs excluded) + most-used tools from the trace log; tokens only from turns that recorded them, never estimated (Phase 7; success rate added Phase 8) |
+| "List plugins" | Installed plugins with enabled/loaded state (Phase 7) |
+| "Enable plugin hello-world" / "Disable plugin hello-world" | Enable/disable a plugin (Phase 7) |
+| "Install plugin from <path>" / "Remove plugin hello-world" | Install (re-validated first) / remove a plugin (Phase 7) |
+| "List my agents" / "Run agent study-buddy what is the time" | List / run a user-defined agent (Phase 7) |
+| "List workflows" / "Run workflow morning-briefing" | List / run a saved workflow; add "confirm" for write steps (Phase 7) |
+| "List models" / "Select model local" | Available AI models + selection; cloud needs opt-in + your own key (Phase 7) |
 | "Open file report" | Finds and opens a file in Desktop / Documents / Downloads |
+| "Analyse repo ~/projects/my-app" / "Review repo ~/projects/my-app" | Developer & security agent: repo stats, languages, test coverage, unsafe-permission scan, secret scan (Phase 8; path is under `$HOME` only, never `~/.peter`) |
+| "Summarise log ~/peter-files/app.log" | Log analysis: line counts by class + suspicious flags (Phase 8) |
+| "Scan file ~/Downloads/app.apk" | Static file analysis — secret patterns, suspicious shell strings, APK permissions (Phase 8; static only, NOT an antivirus) |
+| "Dockerfile ~/projects/my-app/Dockerfile" / "Docker images" | Container review / local image list (Phase 8) |
+| "Dev environment" | Local toolchain report: languages, compilers, Docker, git (Phase 8) |
+| "Code snippet python hello" | Generates a small starter snippet (Phase 8) |
 | "Play Tum Hi Ho" | Plays it from ~/Music if it is there, else YouTube |
 | "Check my internet speed" | Download speed + ping (no key) |
 | "Brightness 70%" / "Brightness up" | Screen brightness (Windows only) |
@@ -104,12 +125,63 @@ You can also set environment variables:
 | Speech language | `language` | `PETER_LANGUAGE` |
 | Default city (weather) | `default_city` | `PETER_DEFAULT_CITY` |
 | Real voice detection (default on) | `vad_enabled` | `PETER_VAD` |
+| STT engine: `auto` (sherpa IndicConformer int8, Vosk fallback) / `sherpa` / `vosk` / `sravaani` | `stt_engine` | `PETER_STT_ENGINE` |
+| No-wake-word continuation (opt-in, default off) | `voice_continuation` | `PETER_VOICE_CONTINUATION` |
+| Second-stage wake-word verification (default on) | `wake_verify` | `PETER_WAKE_VERIFY` |
 | Offline mode (default off) | `offline` | `PETER_OFFLINE` |
 | Gemini fallback (default off) | `gemini_enabled` | `PETER_GEMINI` |
 | On-device LLM brain (default on when a model is downloaded) | `llm_enabled` | `PETER_LLM` |
 | Second-brain files folder (default `~/peter-files/`) | `peter_files_dir` | `PETER_FILES_DIR` |
+| Update check on startup (default off — it is a network call) | `update_check_on_startup` | `PETER_UPDATE_CHECK` |
+
+## CLI commands (Phase 8)
+
+`python main.py --check-update` — checks GitHub Releases for a newer
+version and exits 0 (up to date), 1 (update available, or the check
+failed — offline / API error), or 2 (the check itself could not run).
+Check-only, never installs.
+
+`python main.py beta submit <bug|feature|praise|other> "<text>"` —
+submit beta feedback (stored in `peter.db`, only when a real person
+submits it). `beta list` / `beta summary` read it back.
+
+`python main.py failures list` / `failures seed` / `failures summary` /
+`failures fix <id>` — the public failure tracker: real failures only,
+seeded with the 7 already-recorded ones. See `docs/beta-process.md`.
+
+`python main.py backup create` / `backup list` / `backup verify <dir>` /
+`backup restore <dir> confirm` — timestamped snapshot of `peter.db` +
+profile files with a SHA-256 manifest; restore verifies first and
+refuses on failure. Stop Peter before restoring.
+
+`python main.py run-supervised [-- <command>]` — restart Peter on crash
+with exponential backoff (up to 3 restarts); `run-supervised crashes`
+prints the crash log (`~/.peter/crashes.jsonl`).
+
+`python scripts/run_regression.py [--benchmark]` — one-command
+regression: full pytest suite + the 200-prompt offline eval gate,
+optionally the public benchmark gate (0.90 task-success bar).
 
 Other flags: `python main.py --version` prints the version, `python main.py --config my-config.json` uses a different config file, `python main.py --offline` / `--gemini` / `--lang hi` turn those modes on for one run.
+
+## Voice commands (Phase 4)
+
+`python main.py voice status` — prints the STT backends available,
+the wake-word honesty note (shipped model DO NOT SHIP until
+retrained on your voice), the Bhojpuri TTS truth, and the latency
+budgets.
+
+`python main.py voice talk <wav> [--play]` — runs one voice turn
+from a 16 kHz mono 16-bit WAV file (no silent resampling): STT →
+agent → spoken reply. Prints what was heard, the reply, the
+language, and per-stage latency. `--play` plays the reply audio.
+
+`python main.py voice retrain --positives <dir> --negatives <dir>
+[--model models/hey-peter.onnx] [--threshold 0.7]` — evaluates the
+wake-word model on clip folders and reports TPR / FAR /
+"peter pan" false-trigger against the ship bars (TPR ≥ 0.90,
+FAR ≤ 0.05, "peter pan" < 0.50). The retrain itself needs your
+voice recordings — see `docs/hotword-retrain-checklist.md`.
 
 ## Offline mode (Vosk, one-time setup)
 

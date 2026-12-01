@@ -56,7 +56,7 @@ def test_expenses_json_unchanged_without_store(tmp_path):
 # -- deadlines --------------------------------------------------------
 def test_deadlines_store_keeps_kind(tmp_path):
     store = _store(tmp_path)
-    assert store.meta_get("schema_version") == "2"
+    assert store.meta_get("schema_version") == "4"
     missing = str(tmp_path / "no-deadlines.json")
     deadlines.add_deadline(missing, "DBMS", datetime.date(2026, 12, 10),
                            store=store)
@@ -91,7 +91,7 @@ def test_deadlines_schema_v1_upgrades(tmp_path):
     conn.commit()
     conn.close()
     store = PeterStore(path)
-    assert store.meta_get("schema_version") == "2"
+    assert store.meta_get("schema_version") == "4"
     rows = store.conn.execute("SELECT title, kind FROM deadlines").fetchall()
     assert rows[0]["title"] == "DBMS"
     assert rows[0]["kind"] == "assignment"

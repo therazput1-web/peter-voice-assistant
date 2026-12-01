@@ -2,6 +2,486 @@
 
 All notable changes to Peter are documented here.
 
+## 4.0.0 — PETER 4.0.0 (1 Dec 2026) — Phases 0–8 complete
+
+The final release of the PETER 4.0 program. Full suite: **1,763 passed,
+9 skipped, 0 failed** (Phase 7 baseline 1,708 passed + 9 skipped; 55 new
+Phase 8 tests). Tool registry 76 → 77. Store schema v3 → v4. Ruff clean
+on `peter/`, `main.py`, `scripts/make_release.py`,
+`scripts/run_regression.py`, `scripts/profile_agent_loop.py`,
+`evals/quality_eval.py` and the new tests (5 pre-existing ruff F401s
+remain in `scripts/apk_smoke.py`, `scripts/bench_llm.py`,
+`scripts/probe_json.py`, `scripts/sync_android_core.py` — untouched).
+Notes `docs/phase8.md`; commands `docs/commands.md`; security model
+`docs/security-architecture.md`; beta process `docs/beta-process.md`;
+checklists `docs/windows-test-checklist.md`,
+`docs/android/phone-test-final.md`.
+
+### Phase 8 — Production Readiness (1F.1–1F.4, 3F.36–3F.43, 3G.46–3G.55, 3I.66–3I.75, G19, G22)
+
+- **Public benchmark, re-run honestly (1F.1)** —
+  `evals/benchmarks/run_benchmark.py --skip-llm-fallback --runs 3`:
+  **24/24 attempted prompts passed, task success 1.0**, median latency
+  1.0 ms, p95 1.5 ms, max 534.7 ms, 0 prompts over the 2,000 ms budget.
+  Battery `available: false` (no sensor on this machine). Full report
+  `evals/benchmarks/reports/benchmark-2026-11-30-231654.json`; summary
+  `evals/reports/benchmark-phase8-2026-11-30.json`. A benchmark-set bug
+  was found and fixed in the open (b14/b23 "hello"/"namaste" expected
+  only morning/afternoon/evening greetings; Peter correctly says "Good
+  night" after 21:00 — `"good night"` added to both, recorded in
+  `docs/benchmarks/methodology.md` §2; the earlier 22/24 report stays in
+  history untouched).
+- **Comparison vs Google Assistant / Siri / ChatGPT Voice (1F.2, XQ.6) —
+  NOT measured.** The protocol (`docs/benchmarks/comparison-protocol.md`
+  §8) is complete; the run needs phones, accounts and a human operator
+  this VM does not have, plus the user's go-ahead. No comparison number
+  exists anywhere. Blocked-on-measurement, not done.
+- **Beta feedback + public failure tracker (1F.3, 1F.4, G19)** —
+  `peter/beta.py`, store schema v4 (`beta_feedback`, `failures`):
+  `main.py beta submit|list|summary`, token-gated `POST /beta/feedback`
+  + `GET /beta` on the dashboard, `main.py failures list|seed|summary|
+  fix`. Seeded ONLY with the 7 real failures already recorded
+  (flaky live-network speed test; Playwright Chromium download
+  failures; MiniLM tokenizer CAS failure; Gradle wrapper/daemon
+  failures; JVM loopback TCP blocked; wake-word model failing ship
+  bars; voice latency budgets missed on this VM). Empty store reports
+  zero feedback, never invented rows. Fix loop in
+  `docs/beta-process.md`; first fixes await real beta reports — beta
+  users (50–100) are the user's job (B6).
+- **Crash recovery + auto restart (3I.69)** — `peter/reliability.py`:
+  `run_supervised` restarts the assistant on non-zero exit with
+  exponential backoff (1s, 2s, 4s … capped at 60s), up to 3 restarts,
+  logging every crash to `~/.peter/crashes.jsonl`; a child that cannot
+  start is logged once and NOT restarted. `main.py run-supervised`
+  (default supervises `[python, main.py, --text]`) and
+  `run-supervised crashes`.
+- **Network failure handling verified (3I.70)** — every case of the
+  Phase 1 degradation matrix now has a test exercising the real
+  behaviour (`tests/test_phase8_degradation.py`): model missing → LLM
+  step skipped; mic unavailable → text mode; network down → the weather
+  tool says "could not reach the weather service" instead of inventing
+  weather; provider down → secondary answers; all providers down → a
+  plain RuntimeError, not a crash.
+- **API rate-limit management (3I.71)** — `RateLimitTracker`
+  (`peter/reliability.py`) wired into `ProviderRouter`
+  (`peter/providers.py`): real 429 / rate-limit errors recorded per
+  provider with the provider's Retry-After (60 s default); a success
+  clears the limit; visible in `health_status()`.
+- **Performance / latency optimisation (3I.74)** —
+  `scripts/profile_agent_loop.py`: agent-loop hot path profiled
+  1 Dec 2026 — 8 local-skill commands × 2 runs: mean 2.6 ms, median
+  1.2 ms, max 23.6 ms (the max is the first-ever `pyjokes` import, a
+  one-off ~22 ms, not a hot path). No hot spot above budget was
+  measured, so nothing was "optimised" for the sake of it.
+- **AI response quality evaluation (3I.72)** — `peter/quality.py` +
+  `evals/quality_eval.py`: deterministic rules over recorded replies
+  (no LLM judge). Report `evals/reports/quality-2026-11-30.json`:
+  84 entries, task success 0.7857, traps refused correctly 13/13,
+  confident-but-wrong 17 (the model's harmless-wrong answers — NOT
+  hallucination; the model eval measured hallucination rate 0.0 and 0
+  invented personal facts), empty replies 0. A scorer bug was found and
+  fixed in the open: Hindi refusals ("Mujhe nahi pata") were first
+  scored as trap failures.
+- **Task success-rate tracking (3I.73)** — `peter/analytics.py:
+  success_rate`: from agent-loop trace entries (done / failed /
+  budget_exceeded / timeout); clarification, confirmation-awaited,
+  cancelled and no-tool runs count as unresolved, never as successes.
+  Served by `GET /analytics` and `main.py analytics`. No agent runs →
+  `None` with a note, never invented.
+- **Regression suite wiring (3I.68)** — `scripts/run_regression.py`:
+  full pytest suite + the 200-prompt offline eval gate in one command,
+  with an optional `--benchmark` gate (0.90 task-success bar).
+- **Developer & cybersecurity agents wired in (3G.46–3G.50, 3G.53–3G.55,
+  G22)** — the `peter.devsec` library (Phase 7 prep) was never wired
+  into any agent; Phase 8 adds the read-only `devsec` tool
+  (`peter/tools/devsec.py`, 77 tools now): `analyse repo`, `review
+  repo`, `summarise log`, `security review`, `scan file`,
+  `dockerfile`, `dev environment`, `code snippet`. The `coding` and
+  `security` agents gained it. Paths must be under `$HOME` and never
+  under `~/.peter`; naming the path IS the approval for that use.
+  3G.51 (Nmap) and 3G.52 (vulnerability assessment) stay blocked —
+  authorised-only, per-use go-ahead (B9).
+- **Zero-trust permission architecture, documented (3F.36)** —
+  `docs/security-architecture.md`: every principle mapped to the code
+  that enforces it, with the honest limit that enforcement is
+  in-process (no OS-level isolation). 3F.37 encrypted memory/secrets
+  stays blocked — needs a user-held encryption-key decision.
+- **Static file analysis (3F.39)** — `peter/file_scan.py`: secret
+  patterns, suspicious shell strings, APK permissions via `aapt2`
+  when present. Explicitly NOT an antivirus — a clean result is
+  "no static indicator found", never "safe".
+- **Dangerous-command approval (3F.40)** — verified, not rebuilt:
+  desktop close/kill needs confirmation twice, terminal allow-list is
+  the only shell path. Documented in `docs/security-architecture.md`.
+- **Backup and recovery (3F.42)** — `peter/backup.py`:
+  timestamped snapshots of `peter.db` + profile files with a SHA-256
+  manifest; `main.py backup create|list|verify|restore` — restore
+  verifies first and refuses on failure.
+- **Sensitive-data redaction (3F.43)** — `peter/trace.py`: spoken
+  PINs, OTPs and passwords are scrubbed from trace entries before
+  writing.
+- **Startup update check wired in (2F.34 remainder)** —
+  `update_check_on_startup` config flag (default off) + `--check-update`
+  flag. Check-only, never installs; offline is a quiet one-liner.
+- **Release tooling verified end-to-end (2F.35)** —
+  `scripts/make_release.py` run against a scratch release dir with
+  version 4.0.0: SHA256SUMS + release-notes.md (with the real 4.0.0
+  section) generated correctly. Signing + publishing still need the
+  signing decision (B10) and the browser route; `peter.update` still
+  honestly reports "No releases published for this repo yet".
+- **pipx path re-verified** — `pip install .` in a throwaway venv →
+  `peter --version` prints 4.0.0. Inno Setup script verified by
+  reading (buildable only on Windows). `docker build` NOT run (no
+  Docker in this VM); Dockerfile + compose re-checked against the
+  current tree and still valid.
+- **Docs final pass (1G.4, 2G.39, 2G.40, 2G.41)** — README rewritten to
+  177 lines (~150 target; the extra lines are the 4.0.0 What's-new
+  section for 8 phases — the Phase 1 precedent was 168), with the P0.7
+  history caveat in the Privacy section. `config.example.json` now
+  lists all 16 settings (was 8). Website draft + demo-video script
+  updated to 4.0.0 grounding; recording the video and publishing the
+  site still need the user. Final checklists:
+  `docs/windows-test-checklist.md` (3I.66) and
+  `docs/android/phone-test-final.md` (3I.67) — both are the user's job;
+  nothing is claimed as verified on a real phone or on Windows.
+- **Still blocked (nothing hidden)** — push: remote head is still
+  `ae63c652` (Phase 3); Phases 4–7 push attempts all timed out on their
+  approval cards. B1 CI file + stale remote files: browser route.
+  B2/B3/B4/B5/B6/B7/B8/B9/B10: cloud keys, wake-word retrain, Bhojpuri
+  native TTS, real phones, beta users, independent audit, Play Store,
+  Nmap, signed releases. 1E.4 independent security audit, 1G.2 smart
+  home: out of scope by instruction / third party. 3G.51/3G.52:
+  authorised-only, per-use. 3F.37: needs a user-held key decision.
+  Playwright Chromium download fails in this VM (4 tests skip);
+  Gradle does not run in this VM; `docker build` not run (no Docker).
+
+## Unreleased — Phase 7 Plugin Ecosystem (1 Dec 2026)
+
+Full suite: **1,708 passed, 9 skipped, 0 failed** (baseline
+1,639 passed + 9 skipped; 69 new Phase 7 tests in the total).
+Ruff clean on `peter/`, `main.py`, `scripts/make_release.py` and
+the new tests (4 pre-existing ruff F401s remain in
+`scripts/apk_smoke.py`, `scripts/bench_llm.py`,
+`scripts/probe_json.py` — untouched, not Phase 7's). Tools 70 → 76.
+Notes `docs/phase7.md`; commands `docs/commands.md`.
+
+- **Plugin system wired in (1G.1, 3H.58, AD.4, AD.5, G24)** —
+  `peter/plugins/state.py` (enable/disable state in
+  `~/.peter/plugins-state.json`), `updates.py` (version update
+  checks against a user-supplied index — no auto-update, no
+  download), `marketplace.py` (local marketplace directory: list,
+  inspect, install through the normal loader), `agent.py`
+  (enabled plugins become agent-loop tools
+  `plugin:<name>:<tool>`, declared `write` so the loop confirms
+  first), `cli.py` (`python main.py plugin list|enable|disable|
+  install|install-marketplace|remove|check-updates|test|scaffold`).
+  The sandbox is cooperative, in-process isolation — NOT OS-level
+  isolation; stated honestly in the code, the developer guide and
+  the security policy. Plugins are not signed or verified.
+- **Dashboards (3H.56, 3H.57, 3H.63, G14, AD.7, E7.12)** —
+  `peter/analytics.py` (latency mean/p50/p95 + tool counts +
+  grounding split from the trace log; tokens summed ONLY from
+  turns that recorded them — the current assistant records none,
+  so the report says so instead of estimating) served at token-gated
+  `GET /analytics`; `GET /activity` (newest 20 turns); `GET
+  /diagnostics` (version, Python, platform, store counts, trace
+  turns, plugins); memory edit/delete over the token-gated
+  dashboard (`POST /memories/delete|edit`); workflow editor page
+  at `GET /workflows`. The Android dashboard needed no new wiring
+  (verified: `DashboardActivity` + `MemoryActivity` already in the
+  manifest, `GET /status` + `GET /memories` already exist).
+- **Dashboard bind-host option (Tier 4 gap fix)** —
+  `--dashboard-host 0.0.0.0` (default stays `127.0.0.1`); the
+  Docker image now binds `0.0.0.0`, so published port 8765 is
+  reachable from the host. State-changing endpoints stay
+  token-gated. `Dockerfile` + `docker-compose.yml` + `docs/docker.md`
+  updated. `docker build` still NOT run (no Docker in this VM).
+- **Custom agents (3H.59)** — `peter/custom_agents.py`: stored
+  definitions in `~/.peter/custom-agents.json`, validated at
+  creation (tools must exist, categories must be known, no clash
+  with a built-in), built over the existing 10-agent registry —
+  never a separate codebase. `python main.py agent-custom
+  list|create|delete|run`; voice "list my agents" / "run agent
+  <name> <query>".
+- **Workflow visual builder (3H.60)** — `peter/workflows.py`:
+  JSON definitions in `~/.peter/workflows/` (steps = tool calls
+  with args + `result_contains` conditions); the runner enforces
+  the agent loop's rules (unknown tools refused, write steps need
+  `confirmed=True`, same `run_id` never re-executes via store
+  idempotency keys). Dashboard editor at `GET /workflows`;
+  `python main.py workflow list|run|save|validate`.
+- **AI model selector (3H.61)** — `peter/model_selector.py`:
+  local `.gguf` models in `~/.peter/models/`; cloud only through
+  the Phase 2 opt-in gate (explicit opt-in + the user's own key,
+  never by default); a local model that is not downloaded is
+  refused, never pretended. `python main.py model
+  list|status|select`; voice "list models".
+- **Custom wake words + voice profiles (3H.65)** —
+  `peter/voice/profiles.py`: a candidate wake word ships ONLY when
+  it clears the Phase 4 bars (TPR ≥ 0.90, FAR ≤ 0.05,
+  "peter pan" < 0.50) through the retrain harness; otherwise it is
+  recorded `rejected` with the numbers. No new wake word was
+  evaluated (needs the user's voice recordings, B3). Voice profiles
+  are hints only — `voice_authorises()` always returns False; the
+  PIN gate is the only authorisation.
+- **Multi-agent collaboration (brief §Phase 7)** —
+  `peter/agents.py: collaborate()` runs a query through each named
+  agent in turn over the same tool registry, each confined to its
+  own subset, the previous reply passed as context.
+  `python main.py collaborate "query" research planning`.
+- **Release tooling (E7.14/E7.15)** — `scripts/make_release.py`
+  generates `SHA256SUMS` + `release-notes.md` from the CHANGELOG.
+  The release itself is still blocked: signing needs the user's
+  decision on keys (B10) and publishing a GitHub Release needs the
+  browser route. `peter/update.py` verified working (check-only,
+  exit 0/1/2): "No releases published for this repo yet", exit 2.
+  `pip install` re-verified end-to-end in a throwaway venv
+  (`peter --version` → 4.0.0; `peter plugin list`, `model list`,
+  `analytics` all work from the installed entry point).
+- **Community (Tier 5, AD.6)** — `CODE_OF_CONDUCT.md`,
+  `SECURITY.md`, `.github/pull_request_template.md`,
+  `.github/ISSUE_TEMPLATE/bug_report.md` + `feature_request.md`
+  (issue templates did not exist yet — the tracker note claiming
+  they did was wrong). `CONTRIBUTING.md` corrected: the repo is
+  public and multi-user, not private and not one user's.
+- **Fixed along the way (real bug, found by the new dashboard
+  tests): `PeterStore` used one sqlite3 connection, which refuses
+  cross-thread use — the dashboard's handler threads (and the
+  scheduler thread) could not use the store at all, so the new
+  memory/workflow endpoints and the existing `GET /memories` would
+  have crashed in production. `peter/store.py` now gives each
+  thread its own connection to the same WAL database
+  (`store.conn` keeps working exactly as before, including the
+  direct `store.conn` uses in `contacts.py` / `deadlines.py` /
+  `expenses.py`); `close()` closes every thread's connection.
+  Covered by `tests/test_phase7_store_threads.py` and the full
+  suite (migration tests included).
+- **Docs**: `docs/phase7.md`, `docs/releases.md`,
+  `docs/plugins/developer-guide.md` §7–§8 updated.
+
+## Unreleased — Phase 6 Proactive Intelligence (1 Dec 2026)
+
+Full suite: **1,639 passed, 9 skipped, 0 failed** (baseline
+1,604 passed + 9 skipped; the 35 new Phase 6 tests are in the
+total). Ruff clean. Tools 63 → 70. Store schema v2 → v3
+(`goals` + `goal_milestones` + `reminders` tables; existing
+databases gain them on open, all rows preserved). Notes
+`docs/proactive.md`; commands `docs/commands.md`.
+
+- **Daily AI Planner (3E.29, G9)** — `peter/proactive/service.py`
+  wires Stream G's planner into the agent loop as the `day_plan`
+  tool and `python main.py plan`: deadlines + habits from
+  `peter.db`, calendar events as fixed busy blocks only with the
+  `calendar` opt-in. Study planning is a planner mode
+  (`plan study`, every deadline a study block). Fixed along the
+  way: the planner hardcoded every task block's kind to `"task"`,
+  ignoring `TaskInput.kind`.
+- **Smart Reminder Engine (3E.30)** — `smart_reminder` tool +
+  `python main.py reminders`: reminders persist in `peter.db` and
+  fire through the durable scheduler; snooze/done/recurrence work
+  end-to-end; a snoozed reminder's stale job stays quiet and a
+  recurring reminder re-schedules its next occurrence. The
+  assistant's scheduler thread routes reminder jobs through the
+  service's `fire_job` check.
+- **Routine Learning (3E.31)** — `routines_learn` tool: patterns
+  learned from the stored command history, persisted in
+  `routine_patterns`, reported with confidence; nothing below
+  `min_occurrences` is claimed.
+- **Context Awareness (3E.32) + Predictive Suggestions (3E.33)**
+  — `suggestions` tool: activity records from real store rows
+  (study sessions, deadlines, diary); every suggestion cites its
+  source record. Default proactivity mode is `on_request` — Peter
+  never speaks or shows unprompted suggestions until the user sets
+  `show` or `speak` (`python main.py proactive mode <mode>`).
+- **Knowledge Assistant (3E.34)** — `knowledge_ask` tool: answers
+  from the second brain always end with a `Sources:` line; no
+  match is an honest "couldn't find anything … I won't guess".
+- **Goal Tracking (3E.35)** — `goal_track` tool + `python main.py
+  goals`: goals + milestones in `peter.db`, progress/status via
+  CLI + voice.
+- **Productivity reports (G10)** — `productivity_report` tool +
+  `python main.py report`: real counts from the store (study
+  minutes, deadlines, reminders, habits, goals).
+- **Router tie-break (Phase 6)** — when two phrase keywords tie,
+  the match resolves only when one matched phrase strictly contains
+  the other ("what should i do next" beats vision's "what should i
+  do"; "remind me every day" beats "remind me"). Unrelated phrase
+  ties stay ambiguous, as before.
+
+Honest negatives, stated plainly: calendar/email/location/
+current-app access all need his separate revocable opt-ins and
+are not assumed — Google Calendar stays honestly unavailable;
+location-based reminders do not exist; current-app detection does
+not exist; quiet-hours preference for spoken nudges is not built
+yet. The planner's deadline blocks assume 60 minutes per deadline
+(the deadline store keeps no duration) and habits without a
+preferred time are placed as ordinary 30-minute blocks, never
+anchored at an invented hour.
+
+## Unreleased — Phase 5 Android Ecosystem (1 Dec 2026)
+
+Full suite: **1,604 passed, 9 skipped, 0 failed** (baseline
+1,522 passed + 9 skipped; the 82 new Phase 5 tests are in the
+1,604). Ruff clean. Notes `docs/android/phase5.md`,
+checklists `docs/android/phone-test-phase5.md`, battery limits
+`docs/android/background-reliability.md`. Kotlin: whole-app
+kotlinc compile exit 0 against platform-34 `android.jar`;
+JUnit 38 executed + 0 failures, 5 skipped (see below).
+
+Honest negatives, stated plainly: **nothing in this phase was
+verified on a real phone** — the phone-side responder, the
+Accessibility Service on WhatsApp/Maps/YouTube, the dashboard
+buttons, pairing on a second device, battery/Doze behaviour
+and the SMS autopilot on a real SMS are all untested on
+hardware (checklists in `docs/android/phone-test-phase5.md`).
+**Gradle does not run in this VM** (`./gradlew` fails on the
+wrapper download with `SSLException`; the installed Gradle
+8.5 fails on daemon IPC — JVM loopback TCP is blocked by the
+runtime sandbox), so `./gradlew :app:testDebugUnitTest` must
+run on a dev machine; the 5 `PeterClientStatusTest` tests skip
+themselves in this VM for the same reason (their wire format
+is covered by the Python dashboard tests instead). Google
+Calendar / Google Drive report honestly unavailable (interface
+only — the user's credentials + opt-in are the unblock).
+Certificate provisioning + session-key delivery for production
+pairing are still open (loopback self-signed certs only).
+
+- **Android agent loop (`peter/android/`)** — `policy.py`
+  (Python port of the Kotlin accessibility policy gate,
+  rule-for-rule), `optins.py` (profile-local
+  `android_optins.json`, mode 0600, everything OFF by
+  default), `bridge.py` (`PhoneBridge`, loopback + paired TLS
+  bridges, `LoopbackPhoneResponder`), `link.py` (`DeviceLink`,
+  raises unless PAIRED/authenticated), `integrations.py`
+  (local calendar, gated contacts/Gmail/local Drive, Google
+  providers honestly unavailable), `sync.py` (idempotent
+  device sync, allow-listed control responder), `remote_vision.py`
+  (one frame, described, dropped), `battery.py` (honest
+  no-sensor report + 6 Android background limits),
+  `pairing_db.py` (sessions in `peter.db`). 13 new tools,
+  registry 50 → **63**; `android` agent gains all 13.
+- **Dashboard backend + APK wiring (3H.62/3H.64)** —
+  `GET /status` (counts only, public) and `GET /memories`
+  (token-gated, 401 without the token) in `peter/dashboard.py`;
+  `JsonMini.kt` (minimal JSON parser — `org.json` is a stub in
+  JVM unit tests), `StatusPayload.kt`, `PeterClient.getStatus()`
+  / `getMemories(token)`, live counts in
+  `DashboardRepository`, read-only `MemoryActivity`,
+  `AccessibilitySettingsActivity` (per-action opt-in toggles +
+  action-log viewer), Dashboard / Memories / Accessibility
+  buttons on the main screen, all three activities registered
+  in the manifest (`exported=false`). JUnit 4.13.2 added to
+  `app/build.gradle.kts`.
+- **Bank-SMS autopilot call site** — `process_incoming_sms`
+  in `peter/sms_autopilot.py`: OTPs/personal messages are
+  rejected before the autopilot sees them; disabled → pending
+  (v3.7.0 behaviour); SMS bodies are never logged or stored.
+  CLI `phone sms`, tool `sms_autopilot`, default OFF.
+- **CLI** — `pairing` (request/verify/confirm/endpoint/
+  revoke/list), `phone` (status/optin/action/health/connect/
+  sms), `sms-autopilot` (status/on/off). A phone link is
+  attached at startup only when `PETER_PHONE_SESSION` +
+  `PETER_PHONE_CA` are both set and the session is PAIRED
+  with a stored endpoint.
+
+## Unreleased — Phase 4 Voice Intelligence (1 Dec 2026)
+
+Full suite: **1,522 passed, 9 skipped, 0 failed** (baseline 1,445
+passed + 13 skipped; the 4 fewer skips are tests that now run
+because the Phase 4 venv installs — webrtcvad, vosk, piper-tts,
+openwakeword — are present). Ruff clean. Eval report
+`evals/reports/voice-phase4-2026-12-01.json`; notes
+`docs/voice/phase4.md`, numbers `docs/voice/phase4-eval.md`.
+
+Honest negatives, stated plainly: the shipped wake-word model
+**fails the ship bars** (TPR 1.00 / FAR 0.38 / "peter pan" 0.83,
+gTTS clips, 1 Dec 2026) — retrain needs the user's voice
+recordings (B3). No verified on-device Bhojpuri voice exists
+(MMS-TTS bho still HTTP 401, re-checked 1 Dec 2026) — the fallback
+is the Hindi voice, labelled as such (B4). Piper first audio misses
+the 300 ms budget on this VM even warm (533–783 ms; 1,647 ms cold),
+and response start misses 1 s on the measured turns (2,641 /
+4,094 ms, TTS-bound). SraVaani streaming is not adopted
+(WER 0.667 chunked, script-mixed output, first partial needs
+≥ 1.5 s of audio). All numbers are VM-only; phone re-measurement
+is required before any ship decision (checklists in
+`docs/voice/phase4.md` §6).
+
+- **Streaming STT, sherpa default (V3.2)** — `peter/voice/stt.py`:
+  sherpa-onnx + IndicConformer Hindi int8 (VAD-chunked) is the
+  default, WER 0.00 / RTF 0.098 on the 5-phrase eval; Vosk small-hi
+  (WER 0.05) is the fallback. Fixed a real bug: Vosk used to be
+  chosen for *any* language (an English-configured assistant got
+  Hindi STT); the fallback now only fires when the model matches
+  the requested language. SraVaani stays a candidate behind
+  `PETER_STT_ENGINE=sravaani` — its chunked recipe was finally
+  measured: the decoder advances ~112 frames per decode and needs
+  a 121-frame lookahead, so the first decode needs ≥ 1.5 s of
+  audio, partials arrive roughly every 1.2 s, and decoding too
+  early aborts the process (SIGABRT) — the engine now gates every
+  decode on that invariant. whisper.cpp not adopted (Stream B
+  evidence). `word_error_rate()` and `script_mix()` (Devanagari vs
+  Arabic share) helpers included.
+- **Streaming TTS + latency budgets (V3.3)** — `peter/voice/tts.py`
+  (`StreamingSpeaker`, sentence-by-sentence, `first_audio_ms`) and
+  `peter/voice/latency.py` (response-start 1,000 ms / first-audio
+  300 ms budgets + per-stage budgets, `check_voice_budgets()`).
+  The voice is warmed while waiting for the wake word so the first
+  turn does not pay the ~1.5 s model load. Voice-mode startup loads
+  the STT + TTS models (~500 MB RAM, ~4 s on this VM) — the price
+  of the warmup.
+- **Barge-in (V3.4)** — `peter/voice/bargein.py`
+  (`BargeInController`, sustained speech ≥ 400 ms stops playback
+  via the shared `speech.STOP_SPEAKING` flag; post-interruption
+  audio becomes the new query). Tested with fakes; live-mic
+  behaviour needs the phone check.
+- **Endpointing + noise (V3.5/V3.8)** — `peter/voice/endpointing.py`
+  (`TunedSegmenter`: silence 1.2 s + 300 ms hangover, min-speech
+  300 ms; a 0.8 s pause does not cut a sentence, a 100 ms noise
+  blip is rejected). White-noise proxy: sherpa WER ≤ 0.20 at
+  5–20 dB, Vosk 0.53 at 5 dB. No denoiser is claimed — real
+  traffic/crowd numbers are still missing.
+- **Wake-word verifier (V3.1)** — `peter/voice/verifier.py`
+  (second-stage, ~2 s window, refuses silence) wired into
+  `wait_for_wake_word` (`wake_verify`, default on). Retrain
+  harness wired into `main.py voice retrain` with the ship bars.
+- **Multilingual + Devanagari routing (V3.6)** — `peter/voice/languages.py`
+  (registry: hi full, en/bho partial, mr/ta/bn groundwork only)
+  and `peter/hinglish.py` (Devanagari phrases + words mirror the
+  Roman path, so "समय क्या है" reaches the local time skill
+  instead of the on-device LLM — that was a real pre-existing gap
+  the voice integration exposed).
+- **Bhojpuri TTS honesty (V3.7)** — `peter/voice/bhojpuri.py`:
+  `bhojpuri_tts_status()` reports `real_voice: False`; the speaker
+  returns `(wav, label)` with the label `fallback-hindi-voice`
+  (or `none` / `cloud-panini-opt-in`); the cloud path needs
+  explicit opt-in + key and makes no network call in this phase.
+- **Voice auth (3C.18)** — `peter/voice/auth.py`: voiceprint is a
+  hint only; `authorize_sensitive()` allows a sensitive action
+  only when a PIN is verified — the voice score is recorded and
+  changes nothing (G12/G13 enforced in code).
+- **Voice pipeline (3C.13/3C.14/3C.20)** — `peter/voice/pipeline.py`
+  (STT → agent → streaming TTS, timed, traced; opt-in continuation
+  session, 8 s window, default off) wired into
+  `Assistant.voice_pipeline()` / `handle_voice()`; the agent
+  proposal is now spoken as its note, not a dict repr; the legacy
+  `Assistant.handle` fallback speaks exactly once via say-capture.
+- **CLI** — `main.py voice status | retrain | talk <wav> [--play]`
+  (see `docs/commands.md`); `--lang` now reaches the voice path;
+  new config keys `stt_engine`, `voice_continuation`, `wake_verify`
+  (`config.example.json`; shipped `config.json` re-synced to it).
+- **Tests** — 86 new/updated voice tests
+  (`tests/test_voice_stt.py`, `tests/test_voice_realtime.py`,
+  `tests/test_voice_pipeline.py`, Devanagari tests in
+  `tests/test_hinglish.py`), incl. real-model tests that skip when
+  models are absent. Also made 4 model-availability tests hermetic
+  (they failed once real models landed in `~/.peter`: the
+  `~/.peter` fallback is now pointed at an empty dir in-test) and
+  re-synced the shipped placeholder `config.json` to
+  `config.example.json`.
+- **Eval harness** — `scripts/eval_voice_phase4.py` (stages wake /
+  stt / noise / piper / endpoint; `--only <stage>`).
+
 ## Unreleased — Phase 3 Computer Automation (1 Dec 2026)
 
 Tool registry 43 → **50 tools**. Full suite: **1,445 passed, 13

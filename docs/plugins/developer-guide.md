@@ -1,9 +1,12 @@
 # Plugin developer guide
 
-> PETER 4.0, Phase 7 prep (1G.1 / AD.4 / AD.5). Status: scaffolding —
-> the manifest, loader, sandbox and testing harness are implemented and
-> tested. There is **no marketplace yet** and plugins are **not signed
-> or verified** (see [What Phase 7 still needs](#what-phase-7-still-needs)).
+> PETER 4.0, Phase 7 (1G.1 / AD.4 / AD.5 / 3H.58 / G24). Status: the
+> manifest, loader, sandbox, testing harness, enable/disable state,
+> version update checks, local marketplace, agent-loop wiring and
+> plugin CLI are implemented and tested. There is **no hosted
+> marketplace** (the marketplace is a local directory of plugin
+> packages) and plugins are **not signed or verified** — see
+> [What Phase 7 still needs](#what-phase-7-still-needs).
 
 A Peter plugin is a directory inside Peter's `plugins/` directory with
 two required parts:
@@ -252,20 +255,52 @@ python -m pytest tests/test_plugins.py -q
 
 ## 7. What Phase 7 still needs
 
-- **Marketplace** (3H.58): discovery, listing, search, ratings —
-  nothing here distributes plugins; install is from a local
-  directory or zip only.
+- **Hosted marketplace** (3H.58): the Phase 7 marketplace is a local
+  directory of plugin packages (`peter.plugins.marketplace`) — list,
+  inspect, install. Discovery, search, ratings and remote downloads
+  do not exist, and must not exist until plugins are signed (below).
 - **Signing / verification**: plugins are not signed and their
   authors are not verified. Anyone can write a manifest claiming
-  any name or author.
-- **Community process** (AD.6): submission review, code of
-  conduct for plugin authors, security policy for reporting a
-  malicious plugin.
+  any name or author. Only install plugins from sources you trust.
+- **Community process** (AD.6): submission review is manual (the
+  maintainer reviews the code); the code of conduct
+  (`CODE_OF_CONDUCT.md`) and security policy (`SECURITY.md`) now
+  cover reporting a malicious plugin.
 - **Process-level isolation**: running plugins in a separate
   process with no direct access to Peter's memory (see the
-  honest limit in §3).
+  honest limit in §3). The sandbox is cooperative, in-process
+  isolation — state that honestly everywhere.
 - **Permission prompts**: asking the user to approve a plugin's
   permissions at install time, instead of the manifest being the
   only record.
-- **Hot reload / updates**: updating an installed plugin in
-  place and reloading it without restarting Peter.
+- **Hot reload / updates**: updating an installed plugin in place
+  and reloading it without restarting Peter. Update *checks*
+  (`plugin check-updates --index FILE`) exist; applying an update
+  is an explicit `plugin install --overwrite`, which re-validates
+  the new version before copying anything.
+
+## 8. Using plugins from the agent loop
+
+Enabled plugins become agent-loop tools named
+`plugin:<plugin-name>:<tool>` (`peter.plugins.agent.plugin_tools`).
+They are declared `write`, so the agent loop asks the user to
+confirm before running one. Manage them by voice ("list plugins",
+"enable plugin hello-world", "disable plugin hello-world",
+"install plugin from <path>", "remove plugin hello-world") or
+with the CLI:
+
+```bash
+python main.py plugin list
+python main.py plugin enable hello-world
+python main.py plugin disable hello-world
+python main.py plugin install ./my-plugin
+python main.py plugin install-marketplace hello-world --marketplace ./marketplace
+python main.py plugin remove hello-world
+python main.py plugin check-updates --index versions.json
+python main.py plugin test ./my-plugin
+python main.py plugin scaffold ./my-plugin --name my-plugin
+```
+
+Enable/disable state lives in `~/.peter/plugins-state.json` (never
+in the repo). A disabled plugin is never loaded and its tools are
+never callable.

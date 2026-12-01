@@ -1,5 +1,8 @@
 package com.peter.voiceassistant
 
+import com.peter.voiceassistant.dashboard.MemoryEntry
+import com.peter.voiceassistant.dashboard.ServerStatus
+import com.peter.voiceassistant.dashboard.StatusPayload
 import org.json.JSONObject
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
@@ -39,6 +42,54 @@ class PeterClient(private val baseUrl: String, private val token: String? = null
             ok
         } catch (_: Exception) {
             false
+        }
+    }
+
+    /**
+     * Live counts from Peter (GET /status, Phase 5, 3H.64).
+     * Counts only, public like GET / — no record contents. Returns
+     * null when the server cannot be reached, answers badly, or
+     * sends malformed JSON; the dashboard then shows the counts as
+     * "not available yet" instead of guessing.
+     */
+    fun getStatus(timeoutMs: Int = 3000): ServerStatus? {
+        val body = getJson("/status", null, timeoutMs) ?: return null
+        return StatusPayload.parseStatus(body)
+    }
+
+    /**
+     * Memory records from Peter (GET /memories, Phase 5, 3H.62).
+     * Token-gated: the client's token (if any) is sent as
+     * `X-Peter-Token`, and the server answers 401 without it.
+     * Returns null when unreachable, unauthorised, or malformed.
+     */
+    fun getMemories(timeoutMs: Int = 5000): List<MemoryEntry>? {
+        val body = getJson("/memories", token, timeoutMs) ?: return null
+        return StatusPayload.parseMemories(body)
+    }
+
+    /** One GET that returns the body on 200, else null. */
+    private fun getJson(path: String, authToken: String?, timeoutMs: Int): String? {
+        return try {
+            val conn = (URL(baseUrl.trimEnd('/') + path).openConnection()
+                as HttpURLConnection).apply {
+                requestMethod = "GET"
+                if (!authToken.isNullOrBlank()) {
+                    setRequestProperty("X-Peter-Token", authToken)
+                }
+                connectTimeout = timeoutMs
+                readTimeout = timeoutMs
+            }
+            val code = conn.responseCode
+            val body = if (code in 200..299) {
+                conn.inputStream.bufferedReader(Charsets.UTF_8).readText()
+            } else {
+                conn.errorStream?.bufferedReader(Charsets.UTF_8)?.readText() ?: ""
+            }
+            conn.disconnect()
+            if (code != 200) null else body
+        } catch (_: Exception) {
+            null
         }
     }
 

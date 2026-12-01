@@ -105,6 +105,143 @@ NUMBER_WORDS = {
     "sau": "100", "hazaar": "1000",
 }
 
+#: Devanagari words -> the English word Peter routes on (Phase 4, V3.6).
+#: The on-device STT transcribes Hindi in Devanagari script
+#: ("समय क्या है"), but the router, the skills and the translators
+#: only know Roman Hindi ("samay kya hai"). Without this map every
+#: Devanagari command fell through to the LLM — including
+#: "समय क्या है", which the LLM answered with nonsense instead of
+#: the time. The map mirrors MIXED_WORDS + NUMBER_WORDS word for
+#: word (same English targets), plus the Devanagari forms of the
+#: HINDI_WORDS / BHOJPURI_WORDS tables. A word with no mapping is
+#: left as-is (names, places) — never guessed.
+DEVANAGARI_WORDS = {
+    # Verbs.
+    "बताओ": "tell", "बता": "tell", "बताइए": "tell",
+    "सुनाओ": "tell", "सुना": "tell",
+    "करो": "do", "कर": "do", "करना": "do", "करके": "do",
+    "लगाओ": "set", "लगाना": "set", "लगा": "set",
+    "दिखाओ": "show", "दिखा": "show",
+    "खोल": "open", "खोलो": "open", "खोलना": "open",
+    "बंद": "stop", "रखना": "remember", "रखो": "remember",
+    "याद": "remember", "लिख": "note", "लिखो": "note",
+    "बुलाओ": "call", "बुला": "call",
+    "भेजो": "send", "भेज": "send",
+    "मिटाओ": "delete", "हटाओ": "delete",
+    "बदलो": "change", "बदल": "change",
+    # Question words.
+    "क्या": "what", "कैसा": "how", "कैसी": "how", "कैसे": "how",
+    "कब": "when", "कहाँ": "where", "कहवाँ": "where",
+    "कौन": "who", "किस": "whose", "कितना": "how much",
+    "कितने": "how many", "कितनी": "how many",
+    "क्यों": "why",
+    # Possessives / pronouns.
+    "मेरा": "my", "मेरी": "my", "मेरे": "my",
+    "हमारा": "our", "हमारी": "our", "तुम्हारा": "your",
+    "तुम्हारी": "your", "तेरा": "your", "तेरी": "your",
+    "उसका": "his", "उसकी": "her", "उसके": "his",
+    "मुझे": "me", "मुझको": "me", "मुझसे": "from me",
+    "तुझे": "you", "तुमको": "you",
+    "इसको": "this", "उसको": "that", "यह": "this", "वह": "that",
+    "वही": "same",
+    # Nouns.
+    "समय": "time", "वक़्त": "time", "वक्त": "time", "बजे": "o'clock",
+    "तारीख": "date", "तारीख़": "date",
+    "मौसम": "weather", "खर्चा": "expense", "खर्चे": "expense",
+    "खर्च": "expense", "पैसे": "money", "रुपये": "rupees",
+    "आज": "today", "कल": "tomorrow",
+    "सुबह": "morning", "शाम": "evening", "रात": "night",
+    "नाम": "name", "गाना": "song", "गीत": "song",
+    "किताब": "book", "फोटो": "photo", "तस्वीर": "photo",
+    "सवाल": "question", "जवाब": "answer",
+    "काम": "work", "पढ़ाई": "study", "परीक्षा": "exam",
+    "ट्रेन": "train", "गाड़ी": "train",
+    "घर": "home", "शहर": "city", "गाँव": "village",
+    "दोस्त": "friend", "परिवार": "family",
+    "तबीयत": "health", "सेहत": "health",
+    "भोजन": "food", "खाना": "food",
+    "पानी": "water", "बिजली": "electricity",
+    # HINDI_WORDS table, Devanagari forms.
+    "नमस्ते": "hello", "शुक्रिया": "thanks", "धन्यवाद": "thanks",
+    "खबर": "news", "समाचार": "news", "मज़ाक": "joke", "मजाक": "joke",
+    "चुटकुला": "joke", "हिसाब": "calculate", "गणित": "calculate",
+    "नोट": "note", "रोशनी": "flashlight", "बैटरी": "battery",
+    "स्थिति": "status", "खोजो": "search", "ढूंढो": "search",
+    "मतलब": "meaning", "अर्थ": "meaning", "प्रेरणा": "quote",
+    "सुविचार": "quote",
+    # Bhojpuri, Devanagari forms (same targets as BHOJPURI_WORDS).
+    # "का" is deliberately dropped, not "what": in Hindi it is the
+    # possessive particle ("आज का मौसम" = today's weather), and the
+    # Roman Hindi path leaves "ka" unmapped the same way.
+    "का": "", "बा": "is", "कइसन": "how", "कइसे": "how",
+    "हमार": "my", "तोहर": "your", "रउरा": "you", "बानी": "are",
+    "खातिर": "for", "जाई": "go", "आईल": "came", "गइल": "went",
+    # Transliterated English nouns the STT produces in Devanagari.
+    "टाइमर": "timer", "अलार्म": "alarm", "कॉल": "call",
+    "मिनट": "minute", "सेकंड": "second", "घंटा": "hour",
+    "होमवर्क": "homework", "म्यूजिक": "music", "न्यूज़": "news",
+    # Numbers.
+    "एक": "1", "दो": "2", "तीन": "3", "चार": "4", "पाँच": "5",
+    "छह": "6", "सात": "7", "आठ": "8", "नौ": "9", "दस": "10",
+    "ग्यारह": "11", "बारह": "12", "पंद्रह": "15",
+    "बीस": "20", "तीस": "30", "चालीस": "40", "पचास": "50",
+    "साठ": "60", "सत्तर": "70", "अस्सी": "80", "नब्बे": "90",
+    "सौ": "100", "हज़ार": "1000", "हजार": "1000",
+    # Fillers that carry no intent.
+    "है": "", "हैं": "", "कृपया": "", "ज़रा": "",
+    "थोड़ा": "", "भाई": "", "यार": "", "ना": "", "तो": "", "भी": "",
+}
+
+#: Devanagari phrases that name an intent outright — the Devanagari
+#: equivalents of the _PHRASES entries (longest first, before the
+#: word swap). "हंसाओ"/"हँसाओ" are both listed: the spelling varies.
+_DEVANAGARI_PHRASES = {
+    "समय क्या है": "time",
+    "समय बताओ": "time",
+    "मौसम कैसा है": "weather",
+    "मौसम बताओ": "weather",
+    "मुझे हंसाओ": "tell me a joke",
+    "मुझे हँसाओ": "tell me a joke",
+    "हंसाओ": "tell me a joke",
+    "हँसाओ": "tell me a joke",
+    "अलार्म लगाओ": "set alarm",
+    "टाइमर लगाओ": "set timer",
+    "टाइमर लगाना": "set timer",
+    "याद दिलाना": "remember",
+    "मेरा खर्चा कितना हुआ": "how much have i spent",
+    "खर्चा कितना हुआ": "how much have i spent",
+    "आज का खर्चा": "spent today",
+    "मेरा नाम क्या है": "what is my name",
+    "मेरा नाम बताओ": "what is my name",
+    "तुम कौन हो": "who are you",
+    "अपना नाम बताओ": "what is your name",
+    "कॉल करो": "call",
+    "उसको कॉल करो": "call",
+    "याद रखना": "remember",
+    "याद रख": "remember",
+}
+
+#: Devanagari words that mark Bhojpuri rather than Hindi.
+_DEVANAGARI_BHO_MARKERS = frozenset({
+    "रउरा", "बा", "बानी", "कइसे", "कइसन", "हमार", "तोहर",
+    "कहवाँ", "खातिर",
+})
+
+_DEVANAGARI_RE = re.compile(r"[\u0900-\u097f]+")
+
+
+def translate_devanagari(text: str) -> str:
+    """Replace whole Devanagari words with the English Peter routes on."""
+    return _DEVANAGARI_RE.sub(
+        lambda m: DEVANAGARI_WORDS.get(m.group(0), m.group(0)), text or ""
+    )
+
+
+def _has_devanagari(text: str) -> bool:
+    """True when ``text`` contains any Devanagari character."""
+    return any("\u0900" <= ch <= "\u097f" for ch in text or "")
+
+
 _WORD_RE = re.compile(r"[a-z']+")
 
 #: Mixed verb phrases that name an intent outright, before word-swap.
@@ -170,6 +307,15 @@ def normalize(query: str) -> str:
     low = (query or "").strip().lower()
     if not low:
         return ""
+    # Devanagari first (Phase 4, V3.6): the on-device STT transcribes
+    # Hindi in Devanagari, and nothing downstream reads it. Phrases
+    # before words, longest first — same order as the Roman passes.
+    for phrase, english in sorted(
+        _DEVANAGARI_PHRASES.items(), key=lambda kv: -len(kv[0])
+    ):
+        if phrase in low:
+            low = low.replace(phrase, english)
+    low = translate_devanagari(low)
     # Longest phrase first: "mera kharcha kitna hua" must win over
     # its substring "kharcha kitna hua", or "mera" survives as "my".
     for phrase, english in sorted(_PHRASES.items(), key=lambda kv: -len(kv[0])):
@@ -199,16 +345,28 @@ def normalize(query: str) -> str:
 
 
 def detect(query: str) -> str:
-    """Language of a query: "en" | "hi" (Roman Hindi) | "bho" | "mixed".
+    """Language of a query: "en" | "hi" (Roman or Devanagari Hindi) | "bho" | "mixed".
 
-    "mixed" means both English topic words and Roman-Hindi words are
+    "mixed" means both English topic words and Hindi words are
     present — the case this module exists for. "bho" is reported only
-    when a Bhojpuri marker word is present ("ba", "kaisan", "hamar").
+    when a Bhojpuri marker word is present ("ba", "kaisan", "hamar" —
+    or their Devanagari forms). Devanagari script counts as Hindi.
     """
     low = (query or "").strip().lower()
     if not low:
         return "en"
     words = set(_WORD_RE.findall(low))
+    # Devanagari is Hindi (or Bhojpuri when its markers are present),
+    # even though _WORD_RE (Latin-only) cannot see the words.
+    devanagari_words = set(_DEVANAGARI_RE.findall(low))
+    if devanagari_words & _DEVANAGARI_BHO_MARKERS:
+        return "bho"
+    if devanagari_words:
+        english_topic = words & {
+            "time", "weather", "joke", "alarm", "timer", "call", "news",
+            "expense", "date", "music", "photo", "train", "quiz",
+        }
+        return "mixed" if english_topic else "hi"
     # Number words ("paanch", "saat") are Hindi too.
     hindi = words & (set(MIXED_WORDS) | set(NUMBER_WORDS))
     bho_markers = {"ba", "kaisan", "hamar", "tohar", "bajal", "khabar"}

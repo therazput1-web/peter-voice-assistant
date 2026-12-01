@@ -40,6 +40,21 @@ DEFAULTS = {
     "llm_enabled": True,
     # Folder for the second brain's own files ("" = ~/peter-files/).
     "peter_files_dir": "",
+    # Voice Intelligence (Phase 4): STT engine preference — "auto"
+    # (sherpa IndicConformer when its model is present, else Vosk),
+    # "sherpa", "vosk" or "sravaani" (streaming candidate, not default).
+    "stt_engine": "auto",
+    # No-wake-word continuation after a reply (3C.14): OPT-IN ONLY.
+    # False by default — the microphone is never left open unless
+    # the user explicitly enables this.
+    "voice_continuation": False,
+    # Second-stage wake-word verification (V3.1): after the model
+    # fires, require real speech in the next ~2 s before waking.
+    "wake_verify": True,
+    # Update check on startup (Phase 8, 2F.34): off by default — an
+    # update check is a network call, so it only runs when the user
+    # turns it on (or passes --check-update). Check-only, never installs.
+    "update_check_on_startup": False,
 }
 
 _ENV_MAP = {
@@ -55,9 +70,15 @@ _ENV_MAP = {
     "PETER_BATTERY_SAVER": "battery_saver",
     "PETER_LLM": "llm_enabled",
     "PETER_FILES_DIR": "peter_files_dir",
+    "PETER_STT_ENGINE": "stt_engine",
+    "PETER_VOICE_CONTINUATION": "voice_continuation",
+    "PETER_WAKE_VERIFY": "wake_verify",
+    "PETER_UPDATE_CHECK": "update_check_on_startup",
 }
 
-_BOOL_KEYS = {"vad_enabled", "offline", "gemini_enabled", "battery_saver", "llm_enabled"}
+_BOOL_KEYS = {"vad_enabled", "offline", "gemini_enabled", "battery_saver",
+              "llm_enabled", "voice_continuation", "wake_verify",
+              "update_check_on_startup"}
 
 
 @dataclass
@@ -83,6 +104,12 @@ class Config:
     llm_enabled: bool = True
     # Second-brain folder ("": ~/peter-files/ on this device).
     peter_files_dir: str = ""
+    # Voice Intelligence (Phase 4): see DEFAULTS.
+    stt_engine: str = "auto"
+    voice_continuation: bool = False
+    wake_verify: bool = True
+    # Update check on startup (Phase 8, 2F.34): off by default.
+    update_check_on_startup: bool = False
 
     @property
     def display_name(self) -> str:
@@ -111,6 +138,8 @@ class Config:
             raise ConfigError(f"unsupported language: {self.language!r}")
         if self.tts_engine not in ("auto", "piper"):
             raise ConfigError(f"unsupported tts_engine: {self.tts_engine!r}")
+        if self.stt_engine not in ("auto", "sherpa", "vosk", "sravaani"):
+            raise ConfigError(f"unsupported stt_engine: {self.stt_engine!r}")
         if self.user_name and len(self.user_name) > 100:
             problems.append("user_name is unusually long")
         return problems

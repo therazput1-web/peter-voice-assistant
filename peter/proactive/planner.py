@@ -88,7 +88,7 @@ class TimeBlock:
     title: str
     start: _dt.datetime
     end: _dt.datetime
-    kind: str  # "task" | "habit" | "break"
+    kind: str  # "task" | "study" | "habit" | "busy" | "break"
     reason: str = ""
 
     @property
@@ -173,14 +173,19 @@ def build_day_plan(
     day_start: str = _DEFAULT_START,
     day_end: str = _DEFAULT_END,
     break_minutes: int = 10,
+    busy: list[tuple[_dt.datetime, _dt.datetime, str]] | None = None,
 ) -> DayPlan:
     """Build a day plan for ``plan_date``.
 
     ``tasks`` and ``habits`` are data supplied by the caller. The day
     runs from ``day_start`` to ``day_end`` ("HH:MM"). A short break
     (``break_minutes``, 0 to disable) is inserted between consecutive
-    work blocks. Returns a :class:`DayPlan`; nothing is executed and
-    nothing is written anywhere.
+    work blocks. ``busy`` is a list of fixed (start, end, title)
+    blocks the caller already knows about — e.g. calendar events
+    supplied only when the user opted calendar in (Phase 6): they
+    reserve their slot and are never moved. Returns a
+    :class:`DayPlan`; nothing is executed and nothing is written
+    anywhere.
     """
     start_time = _parse_hhmm(day_start)
     end_time = _parse_hhmm(day_end)
@@ -193,6 +198,29 @@ def build_day_plan(
 
     plan = DayPlan(date=plan_date)
     blocks: list[TimeBlock] = []
+
+    # Busy blocks first: fixed commitments reserve their slot.
+    for busy_start, busy_end, busy_title in busy or []:
+        if busy_end <= busy_start:
+            raise ValueError("busy block end must be after its start")
+        if busy_start < day_start_dt or busy_end > day_end_dt:
+            plan.unscheduled.append({
+                "title": busy_title,
+                "kind": "busy",
+                "reason": "outside the day window",
+            })
+            continue
+        if _overlaps(busy_start, busy_end, blocks):
+            plan.unscheduled.append({
+                "title": busy_title,
+                "kind": "busy",
+                "reason": "overlaps another fixed commitment",
+            })
+            continue
+        blocks.append(TimeBlock(
+            title=busy_title, start=busy_start, end=busy_end,
+            kind="busy", reason="fixed commitment",
+        ))
 
     # Habits first: anchor each at its preferred time when free.
     for habit in habits or []:
@@ -245,7 +273,8 @@ def build_day_plan(
         else:
             why = f"priority {task.priority}"
         blocks.append(TimeBlock(
-            title=task.title, start=start, end=end, kind="task", reason=why,
+            title=task.title, start=start, end=end, kind=task.kind,
+            reason=why,
         ))
         if break_minutes > 0:
             break_start = end

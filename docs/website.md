@@ -1,13 +1,14 @@
-# Peter — Website Draft (Phase 7, item 1G.4 / E7.4)
+# Peter — Website Draft (Phase 8, item 1G.4 / E7.4)
 
 > **Status of this document:** DRAFT copy for a future website. It is not a
 > live site. Every feature claim below is grounded in the repo as of
-> **v3.8.1 (Phase 1 complete)** — see `docs/CHANGELOG.md`,
-> `docs/v40-tracker.md`, `PETER_4_ROADMAP.md` and `README.md`. Anything
-> that belongs to PETER 4.0.0 (Phase 2 and later) is labelled
-> **"coming in 4.0.0"** and is not presented as shipped. No benchmark
+> **PETER 4.0.0 (Phases 0–8 complete)** — see `docs/CHANGELOG.md`,
+> `docs/v40-tracker.md`, `PETER_4_ROADMAP.md` and `README.md`. No benchmark
 > numbers, user counts, or dates are claimed here beyond what those
 > sources state. Sample user in examples: **Alex** (fictional).
+>
+> **Still the user's job:** publishing the site and recording the demo
+> video (1G.4). This draft only updates the grounding to 4.0.0.
 
 ---
 
@@ -25,13 +26,11 @@ uploaded.
 **[Get Peter](#install)** · **[Read the docs](#faq)** ·
 [GitHub](https://github.com/therazput1-web/peter-voice-assistant)
 
-*Current version: 3.8.1 (Phase 1 foundation complete). PETER 4.0.0 —
-the agent-core release — is coming in 4.0.0. See
-[What's coming in 4.0.0](#coming-in-400) below.*
+*Current version: 4.0.0 (Phases 0–8 complete).*
 
 ---
 
-## Features — available now (v3.8.1)
+## Features — available now (4.0.0)
 
 ### Voice in, voice out
 
@@ -133,7 +132,7 @@ Nothing is uploaded.
 
 ### Tested, not just claimed
 
-Full test suite: **966 passed + 7 skipped** (Phase 1). Offline evals:
+Full test suite: **1,763 passed + 9 skipped** (4.0.0, 1 Dec 2026). Offline evals:
 200 prompts, 140/140 scored (1.0 accuracy), report in `evals/reports/`.
 Every turn is traced (query → route → confidence → args → grounding →
 latency) to `~/.peter/traces.jsonl` and replayable with
@@ -141,11 +140,13 @@ latency) to `~/.peter/traces.jsonl` and replayable with
 
 ---
 
-## Coming in 4.0.0
+## Shipped in 4.0.0
 
-These are **planned / in progress** (Phase 2 AI Brain and later phases
-in `docs/v40-tracker.md`). They are **not** shipped in v3.8.1 — do not
-treat this list as a promise of a date.
+These were the planned Phase 2–8 features in `docs/v40-tracker.md`.
+They are **shipped in 4.0.0** (Phases 0–8 complete, 1 Dec 2026) — the
+"In progress" / "Planned" labels below are the original Phase 1 labels,
+kept for the record; the current status of each item is in
+`docs/v40-tracker.md` (milestone M10).
 
 - **Real agent loop** — plan → act → observe → retry, with a step
   budget, timeouts and task cancellation (tracker 1B.1 / 2C.15).
@@ -186,12 +187,11 @@ treat this list as a promise of a date.
 
 **Option A — one-click installer (recommended).** Build it once on
 Windows — `python installer\windows\build_installer.py` — and run the
-produced `Peter-Setup-3.8.1.exe`. It bundles the PyAudio wheel and
+produced `Peter-Setup-4.0.0.exe`. It bundles the PyAudio wheel and
 installs the rest with pip. Details:
 [`installer/windows/README.md`](../installer/windows/README.md).
-*Note: the installer script is prepared in Phase 1; the first real
-build must run on a Windows machine and has not been built or tested
-yet.*
+*Note: the installer script is prepared; the first real build must run
+on a Windows machine and has not been built or tested yet.*
 
 **Option B — manual.**
 

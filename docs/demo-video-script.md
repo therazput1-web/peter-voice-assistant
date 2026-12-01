@@ -1,13 +1,14 @@
-# Peter — Demo Video Script (Phase 7, item 1G.4 / E7.4)
+# Peter — Demo Video Script (Phase 8, item 1G.4 / E7.4)
 
 > **Status:** DRAFT script for a 60–90 second demo video. It has **not**
-> been recorded. Every shot below shows one capability that is
+> been recorded. The shot list below still shows capabilities that were
 > **implemented and tested in v3.8.1 (Phase 1)** — grounded in
 > `docs/CHANGELOG.md`, `README.md`, `docs/commands.md` and
-> `android/README.md`. Nothing in this script shows an agent loop,
-> plugin marketplace, streaming voice, native Bhojpuri voice, or any
-> other 4.0.0 feature: those are planned, not shipped, and must not be
-> filmed as if they exist. Sample user in the script: **Alex**
+> `android/README.md`. **Phase 8 update:** PETER 4.0.0 is now complete, so
+> new shots MAY be added for the agent loop, plugin marketplace, streaming
+> voice, backup/restore and the dashboard — but only from the real, tested
+> features in `docs/commands.md`; nothing is filmed as if it exists before
+> it is built and tested. Sample user in the script: **Alex**
 > (fictional). Target total runtime: **~75 seconds**.
 
 ## Format

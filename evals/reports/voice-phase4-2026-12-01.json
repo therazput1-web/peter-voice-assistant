@@ -1,0 +1,377 @@
+{
+  "date": "2026-12-01",
+  "env": "VM, Python 3.12.3, sherpa-onnx 2.0.3, test set: 5 clean gTTS Hindi phrases (10.2 s total)",
+  "caveat": "VM numbers under load, no AVX2. Re-measure on the phone and on real voice before any ship decision.",
+  "stages": {
+    "wake": {
+      "status": "measured",
+      "model": "models/hey-peter.onnx (shipped, TTS-trained)",
+      "clips": "gTTS (not the user's voice)",
+      "threshold": 0.7,
+      "ship_thresholds": {
+        "tpr_min": 0.9,
+        "far_max": 0.05,
+        "peter_pan_far_max": 0.5
+      },
+      "positives": 10,
+      "negatives": 16,
+      "confusables": 6,
+      "tpr": 1.0,
+      "far": 0.375,
+      "peter_pan_far": 0.8333,
+      "ship": false,
+      "failures": [
+        "FAR 0.38 > 0.05 (too many non-wake clips trigger)",
+        "'peter pan' false-trigger rate 0.83 >= 0.50"
+      ],
+      "warnings": [
+        "only 10 positive clips (recommended >= 20)",
+        "only 16 negative clips (recommended >= 20)"
+      ],
+      "missed_positives": [],
+      "worst_negatives": [
+        {
+          "path": "peter-pan-06.wav",
+          "score": 0.9956
+        },
+        {
+          "path": "peter-pan-02.wav",
+          "score": 0.9929
+        },
+        {
+          "path": "peter-pan-03.wav",
+          "score": 0.9841
+        },
+        {
+          "path": "peter-pan-01.wav",
+          "score": 0.9702
+        },
+        {
+          "path": "neg-01-set-timer.wav",
+          "score": 0.9211
+        },
+        {
+          "path": "peter-pan-04.wav",
+          "score": 0.8993
+        },
+        {
+          "path": "neg-04-morning.wav",
+          "score": 0.5702
+        },
+        {
+          "path": "neg-07-door.wav",
+          "score": 0.4763
+        },
+        {
+          "path": "neg-02-time.wav",
+          "score": 0.4068
+        },
+        {
+          "path": "neg-06-weather.wav",
+          "score": 0.383
+        }
+      ],
+      "scores": {
+        "positives": [
+          {
+            "path": "hey-peter-01.wav",
+            "score": 0.9516
+          },
+          {
+            "path": "hey-peter-02.wav",
+            "score": 0.9995
+          },
+          {
+            "path": "hey-peter-03.wav",
+            "score": 0.9828
+          },
+          {
+            "path": "hey-peter-04.wav",
+            "score": 0.9967
+          },
+          {
+            "path": "hey-peter-05.wav",
+            "score": 0.9982
+          },
+          {
+            "path": "hey-peter-06.wav",
+            "score": 0.9602
+          },
+          {
+            "path": "hey-peter-07.wav",
+            "score": 0.7571
+          },
+          {
+            "path": "hey-peter-08.wav",
+            "score": 0.9695
+          },
+          {
+            "path": "hey-peter-09.wav",
+            "score": 1.0
+          },
+          {
+            "path": "hey-peter-10.wav",
+            "score": 0.9963
+          }
+        ],
+        "negatives": [
+          {
+            "path": "neg-01-set-timer.wav",
+            "score": 0.9211
+          },
+          {
+            "path": "neg-02-time.wav",
+            "score": 0.4068
+          },
+          {
+            "path": "neg-03-hello.wav",
+            "score": 0.1317
+          },
+          {
+            "path": "neg-04-morning.wav",
+            "score": 0.5702
+          },
+          {
+            "path": "neg-05-music.wav",
+            "score": 0.2495
+          },
+          {
+            "path": "neg-06-weather.wav",
+            "score": 0.383
+          },
+          {
+            "path": "neg-07-door.wav",
+            "score": 0.4763
+          },
+          {
+            "path": "neg-08-thanks.wav",
+            "score": 0.322
+          },
+          {
+            "path": "neg-09-how.wav",
+            "score": 0.1193
+          },
+          {
+            "path": "neg-10-lights.wav",
+            "score": 0.2998
+          },
+          {
+            "path": "peter-pan-01.wav",
+            "score": 0.9702
+          },
+          {
+            "path": "peter-pan-02.wav",
+            "score": 0.9929
+          },
+          {
+            "path": "peter-pan-03.wav",
+            "score": 0.9841
+          },
+          {
+            "path": "peter-pan-04.wav",
+            "score": 0.8993
+          },
+          {
+            "path": "peter-pan-05.wav",
+            "score": 0.29
+          },
+          {
+            "path": "peter-pan-06.wav",
+            "score": 0.9956
+          }
+        ]
+      }
+    },
+    "stt": {
+      "sherpa_indicconformer": {
+        "status": "measured",
+        "load_s": 1.94,
+        "peak_rss_mb": 466,
+        "mean_wer": 0.0,
+        "mean_rtf": 0.098,
+        "mean_decode_ms": 201.9,
+        "vad_chunked_mean_wer": 0.0,
+        "per_phrase": [
+          {
+            "id": "p01",
+            "ref": "समय क्या है",
+            "wer": 0.0
+          },
+          {
+            "id": "p02",
+            "ref": "आज का मौसम कैसा है",
+            "wer": 0.0
+          },
+          {
+            "id": "p03",
+            "ref": "मुझे एक टाइमर लगाना है",
+            "wer": 0.0
+          },
+          {
+            "id": "p04",
+            "ref": "कल मेरी परीक्षा है",
+            "wer": 0.0
+          },
+          {
+            "id": "p05",
+            "ref": "मेरा होमवर्क याद दिलाना",
+            "wer": 0.0
+          }
+        ]
+      },
+      "vosk_small_hi": {
+        "status": "measured",
+        "mean_wer": 0.05,
+        "per_phrase": [
+          {
+            "id": "p01",
+            "ref": "समय क्या है",
+            "wer": 0.0
+          },
+          {
+            "id": "p02",
+            "ref": "आज का मौसम कैसा है",
+            "wer": 0.0
+          },
+          {
+            "id": "p03",
+            "ref": "मुझे एक टाइमर लगाना है",
+            "wer": 0.0
+          },
+          {
+            "id": "p04",
+            "ref": "कल मेरी परीक्षा है",
+            "wer": 0.0
+          },
+          {
+            "id": "p05",
+            "ref": "मेरा होमवर्क याद दिलाना",
+            "wer": 0.25
+          }
+        ]
+      },
+      "sravaani_streaming_chunked": {
+        "status": "measured",
+        "load_s": 4.08,
+        "peak_rss_mb": 1417,
+        "mean_wer": 0.667,
+        "mean_rtf": 0.212,
+        "first_partial_ms": [
+          341.3,
+          480.2,
+          308.6,
+          372.4,
+          331.7
+        ],
+        "script_mix": {
+          "devanagari": 0.286,
+          "arabic": 0.714,
+          "mixed": true
+        },
+        "per_phrase": [
+          {
+            "id": "p01",
+            "ref": "समय क्या है",
+            "wer": 0.333
+          },
+          {
+            "id": "p02",
+            "ref": "आज का मौसम कैसा है",
+            "wer": 0.8
+          },
+          {
+            "id": "p03",
+            "ref": "मुझे एक टाइमर लगाना है",
+            "wer": 0.2
+          },
+          {
+            "id": "p04",
+            "ref": "कल मेरी परीक्षा है",
+            "wer": 1.0
+          },
+          {
+            "id": "p05",
+            "ref": "मेरा होमवर्क याद दिलाना",
+            "wer": 1.0
+          }
+        ]
+      }
+    },
+    "noise": {
+      "sherpa_indicconformer": {
+        "snr_20db_wer": 0.2,
+        "snr_10db_wer": 0.0,
+        "snr_5db_wer": 0.04,
+        "clean_wer": 0.0
+      },
+      "vosk_small_hi": {
+        "snr_20db_wer": 0.05,
+        "snr_10db_wer": 0.25,
+        "snr_5db_wer": 0.527,
+        "clean_wer": 0.05
+      },
+      "status": "measured",
+      "noise": "white noise, deterministic seed"
+    },
+    "piper": {
+      "status": "measured",
+      "reason": null,
+      "runs": [
+        {
+          "sentence": "अभी शाम सात बजे हैं।",
+          "first_audio_ms": 1646.9,
+          "total_ms": 1646.9,
+          "engine": "piper",
+          "cold": true
+        },
+        {
+          "sentence": "आज का मौसम अच्छा है, हल्की धूप निकली है।",
+          "first_audio_ms": 533.0,
+          "total_ms": 533.0,
+          "engine": "piper",
+          "cold": false
+        },
+        {
+          "sentence": "आपका टाइमर पाँच मिनट के लिए लगा दिया गया है।",
+          "first_audio_ms": 783.1,
+          "total_ms": 783.1,
+          "engine": "piper",
+          "cold": false
+        }
+      ],
+      "note": "Cold run includes the one-time voice-model load (~63 MB ONNX); warm runs are the per-turn cost."
+    },
+    "endpoint": {
+      "status": "measured",
+      "mid_sentence_pause_0.8s": {
+        "tuned": {
+          "stop_reason": "silence",
+          "frames_consumed": 315,
+          "speech_detected": true,
+          "cut_on_silence": true
+        },
+        "default_1.5s": {
+          "stop_reason": "silence",
+          "frames_consumed": 316
+        }
+      },
+      "noise_blip_100ms": {
+        "stop_reason": "no-speech",
+        "frames_consumed": 252,
+        "speech_detected": false,
+        "cut_on_silence": false
+      },
+      "tuned_config": {
+        "aggressiveness": 2,
+        "silence_after_speech_s": 1.2,
+        "hangover_ms": 300,
+        "min_speech_ms": 300,
+        "max_seconds": 30.0,
+        "wait_for_speech_s": 5.0,
+        "ambient_multiple": 4.0,
+        "energy_floor": 500.0,
+        "ambient_ms": 200
+      }
+    }
+  }
+}

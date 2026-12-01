@@ -1,4 +1,4 @@
-"""Declarative tool registry, Phase 3 (A2.2 + 3B.6–3B.12): 50 tools.
+"""Declarative tool registry, Phase 5 (1D.1–1D.5, 3D.21–3D.28) + Phase 7: 76 tools.
 
 Every tool declares a schema (name, description, keywords, examples,
 permissions) and a handler. The router scores them; the agent loop
@@ -11,8 +11,8 @@ from peter.tools import all_tools
 from peter.tools.registry import PERMISSIONS
 
 
-def test_registry_has_50_tools():
-    assert len(all_tools()) == 50
+def test_registry_has_76_tools():
+    assert len(all_tools()) == 77
 
 
 def test_every_tool_has_schema_and_handler():

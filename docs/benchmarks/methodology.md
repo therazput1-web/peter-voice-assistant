@@ -44,6 +44,17 @@ observation, and must be labelled as one.
     "did you mean" suggestion instead of the answer.
   A prompt leaves the set only when the underlying behaviour is fixed
   and the change is recorded — never because a run scored badly.
+- **Set changes (recorded).** 1 Dec 2026 (Phase 8): `b14` ("hello")
+  and `b23` ("namaste") gained `"good night"` in their `expected`
+  lists. The prompts are `any_of` greetings; Peter's daypart greeting
+  (`peter/strings.py: daypart`) is "Good night" for hours outside
+  05:00–21:00, and the set only listed morning/afternoon/evening —
+  so a correct night-time greeting failed. The first Phase 8 run
+  (`benchmark-2026-11-30-231637.json`, 22/24) failed on exactly those
+  two prompts with the reply "Good night, Alex. How can I help you?";
+  the re-run after the fix scored 24/24. This is a fix to the set's
+  expectation, not to Peter, and it is recorded here rather than
+  hidden — the earlier report stays in the history untouched.
 - **No real personal data.** The run uses the fictional sample user
   "Alex" (`benchmark_config.json`, `profile/knowledge.json`). Every
   value in those files is invented. No real name, college, hometown,

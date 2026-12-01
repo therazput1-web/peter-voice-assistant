@@ -24,6 +24,7 @@ from .loader import (
     remove_plugin,
     scaffold_plugin,
 )
+from .state import enabled_plugins, forget, is_enabled, set_enabled
 from .manifest import (
     SUPPORTED_API_VERSION,
     FilesystemPermission,
@@ -65,7 +66,10 @@ __all__ = [
     "PermissionDeniedError",
     "ToolDeclaration",
     "compare_versions",
+    "enabled_plugins",
+    "forget",
     "install_plugin",
+    "is_enabled",
     "load_manifest",
     "load_plugin",
     "manifest_template",
@@ -73,5 +77,6 @@ __all__ = [
     "remove_plugin",
     "scan_source",
     "scaffold_plugin",
+    "set_enabled",
     "validate_manifest",
 ]

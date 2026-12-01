@@ -147,32 +147,50 @@ path.
 - **The clear-log dialog:** that the dialog appears, Cancel truly
   deletes nothing, and Delete empties the list on screen.
 
-## 6. What Phase 7/8 still needs
+## 6. What Phase 5 did, and what still needs a phone
 
-1. **Manifest + entry point.** Register `DashboardActivity` in
-   `AndroidManifest.xml` (`exported=false`, label "Dashboard")
-   and add a button in `MainActivity` (or a menu item) that opens
-   it. Deliberately left out here: this stream is additive-only
-   and must not touch the manifest or any existing file.
-2. **Live dashboard backend.** Add a JSON status endpoint to
-   Peter's dashboard server (`peter/dashboard.py`, e.g.
-   `GET /status` returning memory/history/expense counts and the
-   privacy summary from `peter/privacy_dashboard.py`), then have
-   `DashboardRepository` parse it. Until then the memory section
-   stays partly "not available yet" by design.
-3. **Gradle build on a machine with the SDK.** Run
-   `./gradlew :app:testDebugUnitTest` (after adding
-   `testImplementation("junit:junit:4.13.2")` — same missing line
-   as for `AccessibilityPolicyTest`) and a full
-   `./gradlew :app:assembleDebug`, then install on a real phone.
-4. **Real-device verification** of everything in §5, including a
-   populated action log and the token saved/missing states.
-5. **Later, not now:** per-store delete actions for memories /
-   reminders (each with its own confirmation), a search/filter box
-   for the activity list (`DashboardFormat.filterActivity` already
-   exists for it), and a memory-management screen (tracker 3H.62)
-   — none of these should be added until the live backend in (2)
-   exists, or they would delete/display data the app cannot see.
+Done in Phase 5 (1 Dec 2026) — see `docs/android/phase5.md`:
+
+1. **Manifest + entry point.** `DashboardActivity` registered
+   in `AndroidManifest.xml` (`exported=false`, label
+   "Dashboard") and a **Dashboard** button added to
+   `MainActivity` (alongside **Memories** and **Accessibility
+   settings** buttons).
+2. **Live dashboard backend.** `GET /status` added to
+   `peter/dashboard.py` (counts only — memories/history/
+   expenses/reminders/deadlines/month_total; unreadable =
+   null, never guessed) and `GET /memories` (token-gated).
+   `DashboardRepository` now parses `/status` via
+   `PeterClient.getStatus()` (parsed with the new pure-Kotlin
+   `JsonMini`, since `org.json` is a stub in JVM unit tests)
+   and shows separate live Memories / Recent commands /
+   Expenses rows when the status answers.
+3. **Memory-management screen** (tracker 3H.62):
+   `MemoryActivity` (+ `activity_memory.xml`) — a read-only
+   list via `GET /memories`; no edit/delete in the app (those
+   stay voice/CLI by design).
+4. **JUnit dependency.**
+   `testImplementation("junit:junit:4.13.2")` added to
+   `app/build.gradle.kts`. `DashboardViewModelTest` (14 tests)
+   now runs in this VM via the kotlinc + JUnit path, plus the
+   new `JsonMiniTest` (6) and `StatusPayloadTest` (7).
+
+Still open:
+
+- **Gradle build on a machine with the SDK.** Run
+  `./gradlew :app:testDebugUnitTest` and a full
+  `./gradlew :app:assembleDebug`, then install on a real
+  phone. Gradle does **not** run in this VM (wrapper download
+  dies with `SSLException`; the installed Gradle 8.5 fails on
+  daemon IPC — JVM loopback TCP is blocked by the runtime
+  sandbox). See `docs/android/phase5.md` §4.
+- **Real-device verification** of everything in §5, including
+  a populated action log and the token saved/missing states.
+  Checklists: `docs/android/phone-test-phase5.md`.
+- **Later, not now:** per-store delete actions for memories /
+  reminders (each with its own confirmation) and a
+  search/filter box for the activity list
+  (`DashboardFormat.filterActivity` already exists for it).
 
 ## 7. Verification done in this VM
 

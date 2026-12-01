@@ -114,3 +114,41 @@ def test_do_is_not_a_number_in_english():
     assert normalize("what do you remember") == "what do you remember"
     assert normalize("what can you do") == "what can you do"
     assert normalize("do minute ka timer lagao") == "2 minute ka set timer"
+
+
+def test_normalize_devanagari_commands():
+    # Phase 4 (V3.6): on-device STT transcribes Hindi in Devanagari.
+    # These must route exactly like their Roman forms.
+    assert normalize("समय क्या है") == "time"
+    assert normalize("आज का मौसम कैसा है") == "today weather"
+    assert normalize("मुझे एक टाइमर लगाना है") == "me 1 set timer"
+    assert normalize("मेरा होमवर्क याद दिलाना") == "my homework remember"
+    assert normalize("कल मेरी परीक्षा है") == "tomorrow my exam"
+
+
+def test_normalize_devanagari_words():
+    assert normalize("समय बताओ") == "time"
+    assert normalize("मौसम बताओ") == "weather"
+    assert normalize("मुझे हंसाओ") == "tell me a joke"
+    assert normalize("पाँच मिनट का टाइमर लगाओ") == "5 minute set timer"
+
+
+def test_detect_devanagari():
+    assert detect("समय क्या है") == "hi"
+    assert detect("रउरा कइसे बानी") == "bho"
+    assert detect("आज का मौसम कैसा है") == "hi"
+
+
+def test_devanagari_time_question_is_answered(tmp_path):
+    # The Phase 4 integration gap: a Devanagari "what time is it"
+    # used to fall through to the LLM, which answered nonsense.
+    # The legacy handler must answer it like the English form.
+    assistant = Assistant(Config.load(None), str(tmp_path), text_mode=True)
+    said: list[str] = []
+    assistant.say = said.append  # type: ignore[method-assign]
+    assistant.handle("समय क्या है")
+    assert said, "no reply at all"
+    # Answered as a time (Hindi "बजे" or the English clock reading),
+    # not punted to the LLM.
+    assert "बजे" in said[0] or "PM" in said[0] or "AM" in said[0]
+    assert "ऑन-डिवाइस AI" not in said[0]

@@ -24,6 +24,9 @@ import android.widget.ListView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import com.peter.voiceassistant.accessibility.AccessibilitySettingsActivity
+import com.peter.voiceassistant.dashboard.DashboardActivity
+import com.peter.voiceassistant.dashboard.MemoryActivity
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -191,6 +194,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         findViewById<Button>(R.id.visionButton).setOnClickListener {
             startActivity(Intent(this, VisionActivity::class.java))
+        }
+        findViewById<Button>(R.id.dashboardButton).setOnClickListener {
+            startActivity(Intent(this, DashboardActivity::class.java))
+        }
+        findViewById<Button>(R.id.memoryButton).setOnClickListener {
+            startActivity(Intent(this, MemoryActivity::class.java))
+        }
+        findViewById<Button>(R.id.accessibilityButton).setOnClickListener {
+            startActivity(Intent(this, AccessibilitySettingsActivity::class.java))
         }
         findViewById<Button>(R.id.setReminderButton).setOnClickListener {
             onSetReminderTapped()

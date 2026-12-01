@@ -56,6 +56,49 @@ from .utils import extract_topic, safe_calculate
 
 log = logging.getLogger(__name__)
 
+
+def _play_wav_bytes(data: bytes) -> bool:
+    """Play WAV bytes through the system player (voice pipeline output).
+
+    Same playback chain as :meth:`peter.speech.Speaker._speak_piper`:
+    winsound on Windows, ``aplay`` then ``playsound`` elsewhere.
+    False when no player works — the caller reports the failure
+    instead of pretending audio played.
+    """
+    import shutil
+    import subprocess
+    import tempfile
+
+    path = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
+            tmp.write(data)
+            path = tmp.name
+        if os.name == "nt":
+            import winsound
+
+            winsound.PlaySound(path, winsound.SND_FILENAME)
+            return True
+        aplay = shutil.which("aplay")
+        if aplay:
+            result = subprocess.run([aplay, path], capture_output=True, timeout=10)
+            return result.returncode == 0
+        try:
+            import playsound
+
+            playsound.playsound(path)
+            return True
+        except Exception:
+            return False
+    except Exception:
+        return False
+    finally:
+        if path:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+
 _ARITHMETIC = re.compile(r"^[\d\s\+\-\*\/\(\)\.\%]+$")
 
 #: Trailing question tails the arithmetic gate tolerates. The Hinglish
@@ -153,7 +196,11 @@ class Assistant:
         self._pending_nonce: str | None = None
         # Set by CLI flags: --wake-word, --conversation.
         self.wake_word = False
-        self.conversation_mode = False
+        # --conversation, or config voice_continuation (opt-in only).
+        self.conversation_mode = bool(getattr(config, "voice_continuation", False))
+        # Phase 4 (V3.1): second-stage wake verification (default on).
+        self.wake_verify = bool(getattr(config, "wake_verify", True))
+        self._voice_pipeline = None
         self.history_path = os.path.join(project_root, HISTORY_FILE)
         self.memory_path = os.path.join(project_root, MEMORY_FILE)
         self.schedules_path = os.path.join(project_root, SCHEDULES_FILE)
@@ -442,7 +489,11 @@ class Assistant:
                 if pcm is None:
                     break
                 if detector.is_wake_word(pcm):
-                    return
+                    if self._verify_wake_trigger():
+                        return
+                    # Second stage refused the wake (no speech
+                    # followed): keep listening, do not wake.
+                    continue
             return
         print("Waiting for 'Hey Peter'... (say 'stop' to exit)")
         while not self.stop_requested:
@@ -457,6 +508,117 @@ class Assistant:
                 break
             if contains_wake_word(text):
                 return
+
+    def _verify_wake_trigger(self) -> bool:
+        """Second-stage wake verification (Phase 4, V3.1).
+
+        After the model fires, listen ~2 s more: a real "Hey Peter"
+        is followed by a command. Silence afterwards means a false
+        trigger — refuse it and keep listening. Returns True when
+        the wake is confirmed (or when verification is disabled).
+        """
+        if not self.wake_verify:
+            return True
+        if self.listener is None:
+            return True
+        from .voice.verifier import SecondStageVerifier
+
+        pcm = self.listener.record_pcm(seconds=2)
+        if not pcm:
+            # No audio to judge: do not wake on an unverified trigger.
+            return False
+        confirmed, reason = SecondStageVerifier().verify_pcm(pcm)
+        if not confirmed:
+            log.info("Wake-word trigger refused by second stage: %s", reason)
+        return confirmed
+
+    # -- voice pipeline (Phase 4, V3.9) ----------------------------------
+    def _answer_via_agent(self, query: str) -> str:
+        """Answer ``query`` through the Phase 2 agent loop (voice path).
+
+        Returns the spoken reply: step replies joined, or the
+        clarification question when the loop cannot place the query.
+        Write/sensitive tools are only proposed, never executed —
+        the loop returns awaiting_confirmation and the proposal is
+        spoken for the user to confirm in an interactive run.
+        """
+        from .agent import AgentLoop
+
+        try:
+            loop = AgentLoop(ctx=self, store=self.store)
+            run = loop.run(query)
+        except Exception:
+            log.exception("Agent loop failed on voice query.")
+            return ""
+        replies = [step.reply for step in run.steps if step.reply]
+        if run.clarification:
+            # The agent loop could not place the query (e.g. a Hindi
+            # time question the router does not cover yet). Fall back
+            # to the legacy handler — translation, skills, LLM — and
+            # capture what it says, so the pipeline's streaming TTS
+            # speaks it exactly once instead of twice.
+            said: list[str] = []
+            original_say = self.say
+            self.say = said.append  # type: ignore[method-assign]
+            try:
+                self.handle(query)
+            except skills.StopAssistant:
+                raise
+            except Exception:
+                log.exception("Legacy handler failed on voice query.")
+            finally:
+                self.say = original_say  # type: ignore[method-assign]
+            if said:
+                return " ".join(said)
+            return run.clarification
+        if replies:
+            return " ".join(replies)
+        if run.proposal:
+            # The proposal is a dict (tool/query/note) — speak the
+            # human-readable note, never the dict repr.
+            note = run.proposal.get("note") or run.proposal.get("tool", "")
+            return f"{note} Say yes to confirm."
+        return ""
+
+    def voice_pipeline(self):
+        """The Phase 4 voice pipeline (STT -> agent -> streaming TTS).
+
+        Lazily built; STT engine from config (``stt_engine``), TTS
+        streamed sentence by sentence with first-audio timing, turns
+        recorded in the trace log. Audio chunks are played through
+        :func:`_play_wav_bytes` when a speaker is available.
+        """
+        if self._voice_pipeline is None:
+            from .voice.pipeline import ContinuationSession, VoicePipeline
+            from .voice.stt import make_stt_engine
+            from .voice.tts import StreamingSpeaker
+
+            prefer = {"auto": "sherpa"}.get(
+                getattr(self.config, "stt_engine", "auto"),
+                getattr(self.config, "stt_engine", "auto"),
+            )
+            speaker = StreamingSpeaker(
+                lang=self.lang,
+                on_audio=lambda chunk: (
+                    _play_wav_bytes(chunk.wav) if chunk.has_audio else None
+                ),
+            )
+            pipeline = VoicePipeline(
+                answer=self._answer_via_agent,
+                stt=make_stt_engine(lang=self.lang, prefer=prefer),
+                speaker=speaker,
+                tracer=self._tracer,
+                continuation=ContinuationSession(
+                    enabled=self.conversation_mode),
+                lang=self.lang,
+            )
+            self._voice_pipeline = pipeline
+        return self._voice_pipeline
+
+    def handle_voice(self, pcm: bytes) -> str:
+        """One voice turn from raw audio; returns the spoken reply."""
+        turn = self.voice_pipeline().handle_voice_pcm(pcm)
+        return turn.reply
 
     # -- speaker verification (v3.3.0) ------------------------------------
     def voiceprint(self):
@@ -551,20 +713,38 @@ class Assistant:
             return self.store.list_memories(limit=20)
         if key == "history":
             return read_history(self.history_path)[-10:]
+        if key == "plugins":
+            # Phase 7 (3H.58 / G14): installed plugin names + state,
+            # for the diagnostics panel. Names only, no contents.
+            try:
+                from .plugins.agent import plugin_status
+                from .plugins.loader import PluginLoader
+
+                return [row["name"] for row in plugin_status(PluginLoader())]
+            except Exception:  # noqa: BLE001 — diagnostics never breaks the dashboard
+                return None
         return None
 
     def start_web_dashboard(self, tls_certfile: str | None = None,
-                            tls_keyfile: str | None = None) -> str:
-        """Start the read-only localhost dashboard; return its URL.
+                            tls_keyfile: str | None = None,
+                            host: str = "127.0.0.1") -> str:
+        """Start the dashboard; return its URL.
 
         ``tls_certfile``/``tls_keyfile`` wrap it in TLS for LAN use
         (S5.6); without them it is plain HTTP on 127.0.0.1 only.
+        ``host`` (Phase 7): ``"127.0.0.1"`` by default; ``"0.0.0.0"``
+        binds the LAN (Docker / phone on the same network) — every
+        state-changing endpoint stays token-gated either way.
 
         v3.6.0 (A8): POST /command now needs the per-install token
         (``~/.peter/dashboard_token``, mode 0600). The token is
         created on first run and printed ONCE to the console so the user
         can paste it into the Peter app — it is never written to the
         log. ``self._dashboard_token`` holds it for the session.
+
+        Phase 7 wires the memory management actions (AD.7: edit/delete
+        via the token-gated dashboard) and the workflow runner (3H.60)
+        into the same server.
         """
         if self._dashboard_server is not None:
             return self._dashboard_url
@@ -577,11 +757,25 @@ class Assistant:
                 "Dashboard token (paste it once into the Peter app's "
                 f"server settings): {token}"
             )
+        memory_actions = None
+        workflow_runner = None
+        if self.store is not None:
+            store = self.store
+            memory_actions = {
+                "delete": lambda memory_id: store.delete_memory(memory_id),
+                "edit": lambda memory_id, text: store.update_memory(memory_id, text),
+            }
+            from .workflows import WorkflowRunner
+
+            workflow_runner = WorkflowRunner(store=self.store)
         try:
             server, url = serve_in_background(
                 self._dashboard_getter,
                 port=DASHBOARD_PORT,
                 tls_certfile=tls_certfile, tls_keyfile=tls_keyfile,
+                host=host,
+                memory_actions=memory_actions,
+                workflow_runner=workflow_runner,
                 # v3.5.0: POST /command routes through telegram_reply —
                 # the normal handler with say() captured and follow-up
                 # questions short-circuited (no microphone over HTTP).
@@ -595,6 +789,9 @@ class Assistant:
                 self._dashboard_getter,
                 port=0,
                 tls_certfile=tls_certfile, tls_keyfile=tls_keyfile,
+                host=host,
+                memory_actions=memory_actions,
+                workflow_runner=workflow_runner,
                 command_handler=self.telegram_reply,
                 token=token,
             )
@@ -632,7 +829,17 @@ class Assistant:
                 from .scheduler import DurableScheduler
 
                 def _fire_job(payload: dict) -> None:
-                    text = (payload or {}).get("text", "")
+                    # Phase 6 (3E.30): reminder jobs go through the
+                    # proactive service, which stays quiet when the
+                    # reminder was done or snoozed past this firing;
+                    # other job kinds speak their text as before.
+                    text = ""
+                    if (payload or {}).get("kind") == "reminder":
+                        from .proactive.service import ProactiveService
+
+                        text = ProactiveService(store).fire_job(payload) or ""
+                    else:
+                        text = (payload or {}).get("text", "")
                     if text:
                         self._last_fired = {"kind": "reminder", "text": text}
                         self.say(self.t("reminder_fired", task=text))
@@ -1275,6 +1482,14 @@ class Assistant:
                 self.say(self.t("offline_no_model"))
                 self.offline = False
         self._start_schedule_thread()
+        if not self.text_mode:
+            # Phase 4 (V3.3): warm the TTS voice while waiting for the
+            # wake word, so the first reply's first-audio budget does
+            # not pay the ~1.5 s model load. Best-effort, never fatal.
+            try:
+                self.voice_pipeline().speaker.warmup()
+            except Exception:
+                log.exception("TTS warmup failed.")
         if self.wake_word and not self.text_mode:
             self.wait_for_wake_word()
             if self.stop_requested:

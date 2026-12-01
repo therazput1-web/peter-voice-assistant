@@ -1,0 +1,1149 @@
+{
+  "benchmark": "peter-public-benchmark",
+  "version": 1,
+  "date": "2026-11-30",
+  "generated_at": "2026-11-30T23:16:37.174053+00:00",
+  "subject": "peter-only",
+  "runs_per_prompt": 3,
+  "skip_llm_fallback": true,
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "cpu_count": 4,
+    "llm_enabled": true,
+    "llm_model": {
+      "present": true,
+      "name": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "size_mb": 1065.6
+    },
+    "network_available": true,
+    "budgets_ms": {
+      "local_skill_ms": 2000,
+      "llm_first_sentence_ms": 3000,
+      "route_ms": 500,
+      "tts_start_ms": 1000
+    },
+    "note": "Text-mode run in this VM. Microphone, speech recognition, hotword, TTS and real-phone battery drain are NOT measured here — see methodology §7."
+  },
+  "summary": {
+    "total_prompts": 24,
+    "passed_prompts": 22,
+    "task_success_rate": 0.9167,
+    "median_latency_ms": 0.9,
+    "p95_latency_ms": 1.2,
+    "max_latency_ms": 470.0,
+    "over_budget_prompts": 0,
+    "by_category": {
+      "time_date": {
+        "total": 3,
+        "passed": 3
+      },
+      "arithmetic": {
+        "total": 4,
+        "passed": 4
+      },
+      "convert": {
+        "total": 2,
+        "passed": 2
+      },
+      "math": {
+        "total": 2,
+        "passed": 2
+      },
+      "help_intro": {
+        "total": 2,
+        "passed": 2
+      },
+      "greeting_fun": {
+        "total": 4,
+        "passed": 3
+      },
+      "hinglish": {
+        "total": 7,
+        "passed": 6
+      }
+    },
+    "by_path": {
+      "local": {
+        "total": 24,
+        "passed": 22
+      }
+    },
+    "skipped_prompts": 6
+  },
+  "results": [
+    {
+      "id": "b01",
+      "category": "time_date",
+      "prompt": "what is the time",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "3/3",
+      "median_latency_ms": 1.2,
+      "median_route_ms": 0.4,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 470.0,
+          "route_ms": 448.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=11:16 PM diff_min=0",
+          "path": "local",
+          "reply": "It is 11:16 PM."
+        },
+        {
+          "latency_ms": 1.2,
+          "route_ms": 0.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=11:16 PM diff_min=0",
+          "path": "local",
+          "reply": "It is 11:16 PM."
+        },
+        {
+          "latency_ms": 0.8,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=11:16 PM diff_min=0",
+          "path": "local",
+          "reply": "It is 11:16 PM."
+        }
+      ]
+    },
+    {
+      "id": "b02",
+      "category": "time_date",
+      "prompt": "what is the date today",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "3/3",
+      "median_latency_ms": 0.8,
+      "median_route_ms": 0.3,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 0.8,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Monday, 30 November 2026."
+        },
+        {
+          "latency_ms": 0.8,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Monday, 30 November 2026."
+        },
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Monday, 30 November 2026."
+        }
+      ]
+    },
+    {
+      "id": "b03",
+      "category": "time_date",
+      "prompt": "what day is it today",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "3/3",
+      "median_latency_ms": 0.8,
+      "median_route_ms": 0.3,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.1,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Monday, 30 November 2026."
+        },
+        {
+          "latency_ms": 0.8,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Monday, 30 November 2026."
+        },
+        {
+          "latency_ms": 0.8,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Monday, 30 November 2026."
+        }
+      ]
+    },
+    {
+      "id": "b04",
+      "category": "arithmetic",
+      "prompt": "calculate 45 * 12",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "3/3",
+      "median_latency_ms": 0.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 0.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 540."
+        },
+        {
+          "latency_ms": 0.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 540."
+        },
+        {
+          "latency_ms": 0.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 540."
+        }
+      ]
+    },
+    {
+      "id": "b05",
+      "category": "arithmetic",
+      "prompt": "calculate 100 - 37",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "3/3",
+      "median_latency_ms": 0.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 0.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 63."
+        },
+        {
+          "latency_ms": 0.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 63."
+        },
+        {
+          "latency_ms": 0.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 63."
+        }
+      ]
+    },
+    {
+      "id": "b06",
+      "category": "arithmetic",
+      "prompt": "calculate 7 * 8 + 2",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "3/3",
+      "median_latency_ms": 0.5,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 0.5,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 58."
+        },
+        {
+          "latency_ms": 0.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 58."
+        },
+        {
+          "latency_ms": 0.5,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 58."
+        }
+      ]
+    },
+    {
+      "id": "b07",
+      "category": "arithmetic",
+      "prompt": "what is 12 times 8",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "3/3",
+      "median_latency_ms": 0.7,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 0.7,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 96."
+        },
+        {
+          "latency_ms": 0.7,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 96."
+        },
+        {
+          "latency_ms": 0.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 96."
+        }
+      ]
+    },
+    {
+      "id": "b08",
+      "category": "convert",
+      "prompt": "convert 5 kilometers to miles",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "3/3",
+      "median_latency_ms": 0.9,
+      "median_route_ms": 0.3,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 0.8,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "5 kilometers is 3.11 miles."
+        },
+        {
+          "latency_ms": 0.9,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "5 kilometers is 3.11 miles."
+        },
+        {
+          "latency_ms": 1.1,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "5 kilometers is 3.11 miles."
+        }
+      ]
+    },
+    {
+      "id": "b09",
+      "category": "convert",
+      "prompt": "convert 100 celsius to fahrenheit",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "3/3",
+      "median_latency_ms": 0.9,
+      "median_route_ms": 0.3,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 0.9,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "100 celsius is 212.00 fahrenheit."
+        },
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "100 celsius is 212.00 fahrenheit."
+        },
+        {
+          "latency_ms": 0.9,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "100 celsius is 212.00 fahrenheit."
+        }
+      ]
+    },
+    {
+      "id": "b10",
+      "category": "math",
+      "prompt": "is 17 a prime number",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "3/3",
+      "median_latency_ms": 1.0,
+      "median_route_ms": 0.3,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "17 is a prime number."
+        },
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "17 is a prime number."
+        },
+        {
+          "latency_ms": 0.9,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "17 is a prime number."
+        }
+      ]
+    },
+    {
+      "id": "b11",
+      "category": "math",
+      "prompt": "square root of 144",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "3/3",
+      "median_latency_ms": 1.0,
+      "median_route_ms": 0.3,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.2,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Square root of 144 is 12."
+        },
+        {
+          "latency_ms": 1.1,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Square root of 144 is 12."
+        },
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Square root of 144 is 12."
+        }
+      ]
+    },
+    {
+      "id": "b12",
+      "category": "help_intro",
+      "prompt": "what can you do",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "3/3",
+      "median_latency_ms": 1.1,
+      "median_route_ms": 0.3,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.1,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "I can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check whether a word reads the same backwards; word count — Count the words (and characters) in a phrase; ascii — ASCII code of a character, or the character for a code; your name — Introduce Peter; thank you — Say you are welcome; mera naam — Answer questions about the user from their profile; set a timer"
+        },
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "I can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check whether a word reads the same backwards; word count — Count the words (and characters) in a phrase; ascii — ASCII code of a character, or the character for a code; your name — Introduce Peter; thank you — Say you are welcome; mera naam — Answer questions about the user from their profile; set a timer"
+        },
+        {
+          "latency_ms": 1.1,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "I can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check whether a word reads the same backwards; word count — Count the words (and characters) in a phrase; ascii — ASCII code of a character, or the character for a code; your name — Introduce Peter; thank you — Say you are welcome; mera naam — Answer questions about the user from their profile; set a timer"
+        }
+      ]
+    },
+    {
+      "id": "b13",
+      "category": "help_intro",
+      "prompt": "who are you",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "3/3",
+      "median_latency_ms": 0.9,
+      "median_route_ms": 0.3,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town."
+        },
+        {
+          "latency_ms": 0.9,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town."
+        },
+        {
+          "latency_ms": 0.8,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town."
+        }
+      ]
+    },
+    {
+      "id": "b14",
+      "category": "greeting_fun",
+      "prompt": "hello",
+      "mode": "any_of",
+      "passed": false,
+      "pass_fraction": "0/3",
+      "median_latency_ms": 0.8,
+      "median_route_ms": 0.2,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 0.8,
+          "route_ms": 0.2,
+          "llm_ms": 0.0,
+          "passed": false,
+          "detail": "no expected value present",
+          "path": "local",
+          "reply": "Good night, Alex. How can I help you?"
+        },
+        {
+          "latency_ms": 0.8,
+          "route_ms": 0.2,
+          "llm_ms": 0.0,
+          "passed": false,
+          "detail": "no expected value present",
+          "path": "local",
+          "reply": "Good night, Alex. How can I help you?"
+        },
+        {
+          "latency_ms": 0.8,
+          "route_ms": 0.2,
+          "llm_ms": 0.0,
+          "passed": false,
+          "detail": "no expected value present",
+          "path": "local",
+          "reply": "Good night, Alex. How can I help you?"
+        }
+      ]
+    },
+    {
+      "id": "b15",
+      "category": "greeting_fun",
+      "prompt": "tell me a joke",
+      "mode": "replied",
+      "passed": true,
+      "pass_fraction": "3/3",
+      "median_latency_ms": 1.2,
+      "median_route_ms": 0.3,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 59.5,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "replied",
+          "path": "local",
+          "reply": "Microsoft hold a bi-monthly internal \"productive week\" where they use Google instead of Bing."
+        },
+        {
+          "latency_ms": 1.2,
+          "route_ms": 0.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "replied",
+          "path": "local",
+          "reply": "If doctors were like software engineers, they would say things like Have you tried killing yourself and being reborn?"
+        },
+        {
+          "latency_ms": 0.9,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "replied",
+          "path": "local",
+          "reply": "If doctors were like software engineers, they would say things like Have you tried killing yourself and being reborn?"
+        }
+      ]
+    },
+    {
+      "id": "b16",
+      "category": "greeting_fun",
+      "prompt": "flip a coin",
+      "mode": "any_of",
+      "passed": true,
+      "pass_fraction": "3/3",
+      "median_latency_ms": 1.0,
+      "median_route_ms": 0.3,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "matched=heads",
+          "path": "local",
+          "reply": "Heads!"
+        },
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "matched=heads",
+          "path": "local",
+          "reply": "Heads!"
+        },
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "matched=heads",
+          "path": "local",
+          "reply": "Heads!"
+        }
+      ]
+    },
+    {
+      "id": "b17",
+      "category": "greeting_fun",
+      "prompt": "tell me a random fact",
+      "mode": "replied",
+      "passed": true,
+      "pass_fraction": "3/3",
+      "median_latency_ms": 1.0,
+      "median_route_ms": 0.3,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "replied",
+          "path": "local",
+          "reply": "Here is a fact: Hot water can freeze faster than cold water — it is called the Mpemba effect."
+        },
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "replied",
+          "path": "local",
+          "reply": "Here is a fact: Honey never spoils — archaeologists have tasted honey from ancient Egyptian tombs and found it still good."
+        },
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "replied",
+          "path": "local",
+          "reply": "Here is a fact: Bananas are berries, but strawberries are not — at least not in the botanical sense."
+        }
+      ]
+    },
+    {
+      "id": "b18",
+      "category": "hinglish",
+      "prompt": "samay kya hai",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "3/3",
+      "median_latency_ms": 0.9,
+      "median_route_ms": 0.2,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 0.9,
+          "route_ms": 0.2,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=11:16 PM diff_min=0",
+          "path": "local",
+          "reply": "It is 11:16 PM."
+        },
+        {
+          "latency_ms": 0.9,
+          "route_ms": 0.2,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=11:16 PM diff_min=0",
+          "path": "local",
+          "reply": "It is 11:16 PM."
+        },
+        {
+          "latency_ms": 0.9,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=11:16 PM diff_min=0",
+          "path": "local",
+          "reply": "It is 11:16 PM."
+        }
+      ]
+    },
+    {
+      "id": "b19",
+      "category": "hinglish",
+      "prompt": "time batao",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "3/3",
+      "median_latency_ms": 0.9,
+      "median_route_ms": 0.3,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 0.9,
+          "route_ms": 0.2,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=11:16 PM diff_min=0",
+          "path": "local",
+          "reply": "It is 11:16 PM."
+        },
+        {
+          "latency_ms": 0.9,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=11:16 PM diff_min=0",
+          "path": "local",
+          "reply": "It is 11:16 PM."
+        },
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=11:16 PM diff_min=0",
+          "path": "local",
+          "reply": "It is 11:16 PM."
+        }
+      ]
+    },
+    {
+      "id": "b20",
+      "category": "hinglish",
+      "prompt": "aaj ki date kya hai",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "3/3",
+      "median_latency_ms": 1.0,
+      "median_route_ms": 0.3,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Monday, 30 November 2026."
+        },
+        {
+          "latency_ms": 0.9,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Monday, 30 November 2026."
+        },
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Monday, 30 November 2026."
+        }
+      ]
+    },
+    {
+      "id": "b21",
+      "category": "hinglish",
+      "prompt": "aaj kaun sa din hai",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "3/3",
+      "median_latency_ms": 1.1,
+      "median_route_ms": 0.3,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.2,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Monday, 30 November 2026."
+        },
+        {
+          "latency_ms": 1.1,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Monday, 30 November 2026."
+        },
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Monday, 30 November 2026."
+        }
+      ]
+    },
+    {
+      "id": "b22",
+      "category": "hinglish",
+      "prompt": "tum kaun ho",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "3/3",
+      "median_latency_ms": 1.0,
+      "median_route_ms": 0.3,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town."
+        },
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town."
+        },
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town."
+        }
+      ]
+    },
+    {
+      "id": "b23",
+      "category": "hinglish",
+      "prompt": "namaste",
+      "mode": "any_of",
+      "passed": false,
+      "pass_fraction": "0/3",
+      "median_latency_ms": 0.9,
+      "median_route_ms": 0.2,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 0.9,
+          "route_ms": 0.2,
+          "llm_ms": 0.0,
+          "passed": false,
+          "detail": "no expected value present",
+          "path": "local",
+          "reply": "Good night, Alex. How can I help you?"
+        },
+        {
+          "latency_ms": 0.9,
+          "route_ms": 0.2,
+          "llm_ms": 0.0,
+          "passed": false,
+          "detail": "no expected value present",
+          "path": "local",
+          "reply": "Good night, Alex. How can I help you?"
+        },
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": false,
+          "detail": "no expected value present",
+          "path": "local",
+          "reply": "Good night, Alex. How can I help you?"
+        }
+      ]
+    },
+    {
+      "id": "b24",
+      "category": "hinglish",
+      "prompt": "aaj ki tareekh batao",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "3/3",
+      "median_latency_ms": 1.1,
+      "median_route_ms": 0.3,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.6,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Monday, 30 November 2026."
+        },
+        {
+          "latency_ms": 1.1,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Monday, 30 November 2026."
+        },
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Monday, 30 November 2026."
+        }
+      ]
+    }
+  ],
+  "skipped": [
+    {
+      "id": "b25",
+      "prompt": "mujhe hasao",
+      "category": "hinglish",
+      "reason": "llm-fallback: reaches the on-device LLM"
+    },
+    {
+      "id": "b26",
+      "prompt": "paanch plus teen kitna hai",
+      "category": "hinglish",
+      "reason": "llm-fallback: reaches the on-device LLM"
+    },
+    {
+      "id": "b27",
+      "prompt": "what is 25 percent of 200",
+      "category": "llm_path",
+      "reason": "llm-fallback: reaches the on-device LLM"
+    },
+    {
+      "id": "b28",
+      "prompt": "what is the capital of france",
+      "category": "llm_path",
+      "reason": "llm-fallback: reaches the on-device LLM"
+    },
+    {
+      "id": "b29",
+      "prompt": "what is the capital of japan",
+      "category": "llm_path",
+      "reason": "llm-fallback: reaches the on-device LLM"
+    },
+    {
+      "id": "b30",
+      "prompt": "zzqx unknown gibberish",
+      "category": "unknown",
+      "reason": "llm-fallback: reaches the on-device LLM"
+    }
+  ],
+  "failures": [
+    {
+      "id": "b14",
+      "prompt": "hello",
+      "category": "greeting_fun",
+      "detail": "no expected value present",
+      "reply": "Good night, Alex. How can I help you?"
+    },
+    {
+      "id": "b23",
+      "prompt": "namaste",
+      "category": "hinglish",
+      "detail": "no expected value present",
+      "reply": "Good night, Alex. How can I help you?"
+    }
+  ],
+  "notes": [
+    "Peter only — no other assistant was measured in this run.",
+    "Known Hinglish gaps are kept in the set, not dropped: b24 (aaj ki tareekh batao), b25 (mujhe hasao), b26 (paanch plus teen kitna hai). See methodology §3.",
+    "LLM-path prompts answer through the on-device model or the web; the answering path is recorded per prompt.",
+    "6 prompts skipped (llm-fallback): b25, b26, b27, b28, b29, b30 — not measured in this run, not passes or failures. Run without --skip-llm-fallback on a quiet machine to measure them."
+  ],
+  "battery": {
+    "available": false,
+    "elapsed_s": 1.1,
+    "note": "no battery sensor on this machine"
+  }
+}

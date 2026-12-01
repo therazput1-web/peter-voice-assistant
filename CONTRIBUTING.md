@@ -1,15 +1,9 @@
 # Contributing to Peter
 
-Peter is a personal voice assistant for one user (the user Kumar, BCA
-student, Example University) — a Windows laptop app, a
-Termux phone script, and a native Android app that share one brain.
-This file is for anyone who wants to contribute a fix or a feature,
-now or when the planned open-source copy of Peter goes public.
-
-**Status note:** the repo is currently private. This guide is written
-so the future open-source copy (a sanitised copy — example
-`knowledge.json`, no private files) can take contributions from day
-one. The rules below already apply to this repo.
+Peter is a general-purpose, multi-user personal voice assistant — a
+Windows laptop app, a Termux phone script, and a native Android app
+that share one brain. The repo is public. This file is for anyone
+who wants to contribute a fix or a feature.
 
 ## Ground rules
 

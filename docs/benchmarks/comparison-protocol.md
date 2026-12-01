@@ -119,3 +119,20 @@ the session notes.
 - It does not mean claiming superiority from one run. A difference
   counts only if it survives the 3-run majority rule and is visible
   in the raw replies.
+
+## 8. Status (Phase 8, 1 Dec 2026) — blocked on measurement
+
+The protocol above is complete and Peter's own numbers exist
+(Peter-only benchmark 24/24 = 1.0 on the local-skill set with
+`--skip-llm-fallback`, 1 Dec 2026 — see
+`evals/reports/benchmark-phase8-2026-11-30.json`; quality report
+`evals/reports/quality-2026-11-30.json`). **No comparison run has
+been done, and no comparison number exists.** The comparison is
+blocked on measurement, not on the protocol: it needs the devices,
+accounts, and human operator listed in §5, none of which this VM
+has, plus the user's explicit go-ahead. This item (tracker 1F.2 /
+XQ.6) is therefore **not done** — it is recorded as
+blocked-on-measurement, and it stays that way until a real run
+produces a real table. Any claim of superiority over Google
+Assistant, Siri, or ChatGPT Voice before that run would violate
+§1 and must not be published.

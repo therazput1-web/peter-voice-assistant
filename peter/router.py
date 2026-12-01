@@ -141,6 +141,28 @@ def route(query: str, tools: list[Tool] | None = None) -> RouteResult:
         if _has_phrase(best_tool.name) and not _has_phrase(
                 scored[1][0].name):
             ambiguous = False
+        elif _has_phrase(best_tool.name) and _has_phrase(scored[1][0].name):
+            # Phase 6 (3E.33): two phrase matches — resolve ONLY when
+            # one matched phrase strictly contains the other, so the
+            # longer one is unambiguously the more specific form of
+            # the same phrase ("what should i do next" contains
+            # "what should i do"; "remind me every day" contains
+            # "remind me"). Unrelated phrases ("your name" vs
+            # "what is") stay ambiguous, as before.
+            def _longest_phrase(name: str) -> str:
+                phrases = [kw for kw in matched.get(name, [])
+                           if " " in kw]
+                return max(phrases, key=len, default="")
+
+            first = _longest_phrase(best_tool.name)
+            second = _longest_phrase(scored[1][0].name)
+            if first and second and first != second:
+                if second in first:
+                    ambiguous = False
+                elif first in second:
+                    scored = [scored[1], scored[0]] + list(scored[2:])
+                    best_tool, best_score = scored[0]
+                    ambiguous = False
     if best_score < CONFIDENCE_THRESHOLD:
         return RouteResult(None, best_score, ambiguous, tuple(scored))
     return RouteResult(

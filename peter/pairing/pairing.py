@@ -139,6 +139,12 @@ class PairingSession:
     paired_at: str = ""
     session_expires_at: str = ""
     revoked_at: str = ""
+    # Phase 5 (3D.28): the phone's LAN endpoint, recorded only when
+    # the user supplies it (`main.py pairing endpoint`). The laptop
+    # uses it to open the encrypted channel; it is never guessed.
+    endpoint_host: str = ""
+    endpoint_port: int = 0
+    cert_fingerprint: str = ""
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -433,6 +439,26 @@ class PairingStore:
         if session is None or session.state != PAIRED or not session.session_key:
             return None
         return session.session_key
+
+    def set_endpoint(
+        self, session_id: str, host: str, port: int,
+        cert_fingerprint: str = "",
+    ) -> PairingSession:
+        """Record the phone's LAN endpoint (Phase 5, 3D.28).
+
+        Only the user supplies this (`main.py pairing endpoint`);
+        it is never guessed or probed. The endpoint is used to open
+        the encrypted channel to an already-paired phone.
+        """
+        session = self._require(session_id)
+        if not host or not (0 < port < 65536):
+            raise ValueError("endpoint needs a host and a port 1-65535")
+        session.endpoint_host = host
+        session.endpoint_port = port
+        if cert_fingerprint:
+            session.cert_fingerprint = cert_fingerprint
+        self._save()
+        return session
 
     # -- helpers ---------------------------------------------------------------
 

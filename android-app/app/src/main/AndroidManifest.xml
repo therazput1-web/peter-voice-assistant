@@ -45,6 +45,27 @@
             </intent-filter>
         </activity>
 
+        <!-- Dashboard (PETER 4.0, Phase 5 — tracker 3H.64). Live
+             counts from GET /status, privacy stores, action log. -->
+        <activity
+            android:name=".dashboard.DashboardActivity"
+            android:exported="false"
+            android:label="Dashboard" />
+
+        <!-- Memory list (PETER 4.0, Phase 5 — tracker 3H.62).
+             Read-only; edit / delete stay on the laptop / by voice. -->
+        <activity
+            android:name=".dashboard.MemoryActivity"
+            android:exported="false"
+            android:label="Memories" />
+
+        <!-- Per-action Accessibility opt-ins (PETER 4.0, Phase 5 —
+             tracker 1D.1). -->
+        <activity
+            android:name=".accessibility.AccessibilitySettingsActivity"
+            android:exported="false"
+            android:label="Accessibility control" />
+
         <!-- Bank-SMS expense review (pending approval only). -->
         <activity
             android:name=".SmsReviewActivity"
@@ -63,10 +84,10 @@
             android:exported="false"
             android:foregroundServiceType="microphone" />
 
-        <!-- Accessibility Service for app control (PETER 4.0, Phase 5 prep,
-             tracker 1D.1). Groundwork only: the service does nothing until
-             the user enables it in Settings -> Accessibility -> Peter AND
-             opts in to each action type in the app. It never acts on
+        <!-- Accessibility Service for app control (PETER 4.0, Phase 5,
+             tracker 1D.1). The service does nothing until the user
+             enables it in Settings -> Accessibility -> Peter AND opts
+             in to each action type in the app. It never acts on
              password fields or payment screens. See
              docs/android/accessibility-design.md. -->
         <service

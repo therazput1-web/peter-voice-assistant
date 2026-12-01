@@ -1,5 +1,13 @@
 # Existing vs New — v3.8.0 vs PETER 4.0.0 (Phase 1 + Phase 2)
 
+> **Status — Phase 8 note (1 Dec 2026):** this table is HISTORICAL. It
+> was built as of v3.8.1 (Phase 1 complete) and is kept as-is for the
+> record. PETER 4.0.0 (Phases 0–8) is now complete — see the final state
+> in `docs/v40-tracker.md` (milestone M10), `PETER_4_ROADMAP.md` and
+> `docs/CHANGELOG.md` (4.0.0 entry). Do not use this table as the current
+> feature list; every row here was either shipped in a later phase or is
+> listed as blocked in the tracker.
+>
 > **Status:** comparison table for Phase 7 (tracker 1G.4 / E7.4 and the
 > Part 3 "Existing vs new" section). Built from `docs/v40-tracker.md`,
 > `PETER_4_ROADMAP.md` and `docs/CHANGELOG.md` as of **v3.8.1 (Phase 1
