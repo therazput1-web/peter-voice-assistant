@@ -13,7 +13,15 @@ the query — naming the directory IS the approval for that use (see
 ``docs/devsec.md``). The tool still refuses paths outside the user's
 home directory and anything under ``~/.peter`` (the profile holds
 keys), and it never follows a path onto another person's machine.
-No network, no scanner, no Nmap — 3G.51/3G.52 stay blocked (B9).
+Local-only, except one guarded capability: the defensive network
+scan (``scan network <target>``, PETER 4.1 Decision 3). It only
+targets the user's own network (loopback / RFC1918 / link-local),
+only runs after the user's per-use nonce confirmation
+(``peter/confirm.py`` — ``yes <nonce>`` on the next turn), and only
+does TCP connect port/service discovery — no exploits, no payloads,
+no scripts. The scan itself never runs from the handler: the
+handler only proposes it, and the confirmed execution lives in
+``Assistant._execute_tool_call`` (action ``"network_scan"``).
 """
 
 from __future__ import annotations
@@ -25,6 +33,7 @@ from ..devsec import coding as _dcoding
 from ..devsec import docker as _ddocker
 from ..devsec import env as _denv
 from ..devsec import logs as _dlogs
+from ..devsec import nmap_scan as _nmap
 from ..devsec import repo as _drepo
 from ..devsec import secure as _dsecure
 from ..file_scan import scan_file
@@ -206,10 +215,53 @@ def _devsec_handler(ctx, query):
                 + (code[:300] if code else "template is empty."))
         return
 
+    # Defensive network scan (PETER 4.1, Decision 3). The handler
+    # NEVER scans: it validates the target, then proposes the scan
+    # through the project's nonce confirmation flow
+    # (``peter/confirm.py``). Only the user's ``yes <nonce>`` on the
+    # next turn executes it, via ``Assistant._execute_tool_call``
+    # (action "network_scan"), which re-validates and calls
+    # ``nmap_scan.scan_network(confirmed=True)``. A missing
+    # confirmation manager fails closed — no proposal, no scan.
+    match = re.search(
+        r"(?:scan network|scan my network|nmap|check open ports"
+        r"(?:\s+on)?)\s+(\S+)", low)
+    if match:
+        raw_target = match.group(1)
+        checked = _nmap.validate_target(raw_target)
+        if not checked.get("ok"):
+            ctx.say(f"That scan is refused: {checked.get('error')}")
+            return
+        manager = getattr(ctx, "_confirmations", None)
+        if manager is None:
+            ctx.say("That scan needs your confirmation, and this "
+                    "session cannot ask for it — the scan did not run.")
+            return
+        ip = checked["ip"]
+        nonce = manager.propose(
+            "network_scan", {"target": ip}, source_query=query)
+        confirm_note = None
+        translate = getattr(ctx, "t", None)
+        if callable(translate):
+            try:
+                confirm_note = translate("tool_confirm_nonce", nonce=nonce)
+            except TypeError:
+                confirm_note = None
+        if not confirm_note:
+            confirm_note = (f"Say 'yes {nonce}' to confirm, "
+                            "or 'no' to cancel.")
+        ctx.say(
+            f"Defensive scan of {ip} on your own network — a TCP "
+            f"connect check of {len(_nmap.COMMON_PORTS)} common ports "
+            "for open ports and services. No exploits, no payloads, "
+            "nothing leaves your own network. " + confirm_note)
+        return
+
     ctx.say("Say 'analyse repo' with a folder, 'summarise log' with a file, "
             "'security review' with a folder, 'scan file' with a file, "
-            "'dockerfile' with a path, 'dev environment', or 'code snippet' "
-            "with a language.")
+            "'dockerfile' with a path, 'dev environment', 'code snippet' "
+            "with a language, or 'scan network' with an address on your "
+            "own network (for example 192.168.1.1).")
 
 
 TOOL = register(
@@ -217,16 +269,21 @@ TOOL = register(
         name="devsec",
         description="Developer & cybersecurity analysis: repo analysis, "
                     "log summaries, static security review, file scan, "
-                    "Dockerfile parsing, toolchain detection, code snippets",
+                    "Dockerfile parsing, toolchain detection, code snippets, "
+                    "and a defensive own-network scan (per-use confirmation, "
+                    "loopback / private / link-local targets only)",
         keywords=("analyse repo", "analyze repo", "review repo",
                   "summarise log", "summarize log", "security review",
                   "scan repo", "secure review", "scan file",
                   "dockerfile", "docker images", "dev environment",
-                  "dev tools", "toolchain", "code snippet"),
+                  "dev tools", "toolchain", "code snippet",
+                  "scan network", "scan my network", "nmap",
+                  "check open ports"),
         examples=("analyse repo ~/projects/my-app",
                   "summarise log ~/peter-files/app.log",
                   "security review ~/projects/my-app",
-                  "dev environment"),
+                  "dev environment",
+                  "scan network 192.168.1.1"),
         permissions=("read",),
         handler=_devsec_handler,
     )

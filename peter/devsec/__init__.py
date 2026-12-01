@@ -3,8 +3,12 @@ items 46-55).
 
 Defensive-only scaffolding. Everything here is local and read-only
 unless a function explicitly says it writes a file the user asked for
-(snippet / report generation into a path the caller supplies). Nothing
-in this package touches the network, runs a scanner, probes a host, or
+(snippet / report generation into a path the caller supplies). The
+one exception is :mod:`peter.devsec.nmap_scan`: a defensive,
+own-network-only port/service check (PETER 4.1, Decision 3) that
+only runs after the user's per-use nonce confirmation and only
+against loopback / RFC1918 / link-local targets. Nothing else in
+this package touches the network, runs a scanner, probes a host, or
 attacks credentials. Every tool is authorised-use-only: the caller (the
 Coding agent or the Cybersecurity agent, after the user's explicit
 approval for that use) must confirm the scope before calling it.
@@ -28,6 +32,11 @@ Modules:
   Docker is absent).
 - :mod:`peter.devsec.env` — local toolchain detection (versions only);
   never installs anything.
+- :mod:`peter.devsec.nmap_scan` — defensive own-network port/service
+  discovery (PETER 4.1, Decision 3): TCP connect checks on common
+  ports, nmap when installed else a pure-Python socket fallback.
+  Per-use nonce confirmation required; loopback / RFC1918 /
+  link-local targets only; no exploits, no payloads, no scripts.
 
 Multi-user note: no personal data is hardcoded anywhere here. The
 fictional sample user used in examples and tests is "Alex".
@@ -35,4 +44,5 @@ fictional sample user used in examples and tests is "Alex".
 
 from __future__ import annotations
 
-__all__ = ["coding", "debug", "docker", "env", "logs", "repo", "secure"]
+__all__ = ["coding", "debug", "docker", "env", "logs", "nmap_scan",
+           "repo", "secure"]

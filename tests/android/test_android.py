@@ -716,6 +716,14 @@ def test_translate_mocked_android(monkeypatch):
 
 
 def test_web_fallback_android(monkeypatch, tmp_path, capsys):
+    # NOTE: the question must reach the DuckDuckGo fallback (_ask_web)
+    # instead of a skill handler. "what is ..." is claimed by the
+    # Wikipedia handler ("what is" keyword) whenever the `wikipedia`
+    # package is installed — as it is in CI (requirements.txt) — and
+    # that handler answers over `requests`, which this urlopen mock
+    # never sees, so the mocked answer is never spoken. "why is the
+    # sky blue" matches no handler, so the mocked instant answer is
+    # the one spoken, in every environment.
     class FakeResponse:
         def __enter__(self):
             return self
@@ -725,15 +733,15 @@ def test_web_fallback_android(monkeypatch, tmp_path, capsys):
 
         def read(self):
             return json.dumps(
-                {"AbstractText": "Paris is the capital of France."}
+                {"AbstractText": "The sky is blue because air molecules scatter blue sunlight."}
             ).encode("utf-8")
 
     monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: FakeResponse())
     monkeypatch.setattr(ja, "HISTORY_PATH", str(tmp_path / "history.json"))
     assistant = ja.AndroidAssistant(text_mode=True, lang="en")
-    assistant.handle("what is the capital of France")
+    assistant.handle("why is the sky blue")
     out = capsys.readouterr().out
-    assert "From the web: Paris is the capital of France." in out
+    assert "From the web: The sky is blue because air molecules scatter blue sunlight." in out
     # History is recorded, but a password check never is.
     assistant.handle("check my password strength hunter2")
     history = ja.load_json_file(str(tmp_path / "history.json"))
@@ -1115,6 +1123,11 @@ def _pcm_frame(samples):
 
 def test_vad_silence_vs_tone() -> None:
     pytest.importorskip("webrtcvad")
+    # Fresh detector: the module-level Vad carries filter state between
+    # frames (a tone keeps the next ~4 silence frames classified as
+    # speech), so a tone fed by an earlier test in the same process
+    # would make this test's silence read as speech.
+    ja.reset_vad()
     silence = _pcm_frame([0] * 320)
     tone = _pcm_frame(
         [12000 * math.sin(2 * math.pi * 440 * i / 16000) for i in range(320)]

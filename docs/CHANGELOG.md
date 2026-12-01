@@ -2,6 +2,30 @@
 
 All notable changes to Peter are documented here.
 
+## Unreleased — PETER 4.1 decisions (1 Dec 2026)
+
+- **Decision 3 — defensive network assessment, enabled for the
+  user's own network only.** `peter/devsec/nmap_scan.py` (new):
+  TCP connect port/service discovery on 16 common ports, nmap
+  binary when present (connect scan, discovery flags only — no
+  script, version-probe, OS-detection or exploit flags) else a
+  pure-Python socket fallback. Three gates: per-use nonce
+  confirmation (`yes <nonce>`, via `peter/confirm.py` — the voice
+  tool only proposes, `Assistant._execute_tool_call` action
+  `"network_scan"` runs the confirmed scan), target validation
+  before any network activity (loopback / RFC1918 / link-local
+  only; public IPs, public hostnames and malformed input refused),
+  and defensive-only behaviour (connect + banner read, no payloads,
+  no scripts). `peter/tools/devsec.py` gains the `scan network
+  <target>` subcommand; `docs/devsec.md` updated. Tests:
+  `tests/test_devsec_nmap.py` (45 tests, all network calls mocked).
+  Honest limit: the nmap binary is absent from this VM and the VM
+  is not on the user's LAN, so no real scan has been run or verified
+  from here — the feature runs on his device when he uses Peter
+  there.
+
+- **Encrypted memory exports now use a device-generated key by default (DECISION 1, P2 item 53).** `peter/store.py::get_or_create_device_key` generates 32 random bytes on first run and stores them mode 0600 in `memory_encryption.key` inside the profile directory (never in the repo, never synced, never backed up, never logged) — because Peter runs unattended and a passphrase prompt on every start would break that. `export_memories_encrypted` / `import_memories_encrypted` use the device key when no passphrase is given; passing a passphrase still uses the old passphrase path exactly as before. The envelope records `"key_source"` (`"device"` or `"passphrase"`) so an import with the wrong source fails with a clear error; envelopes written before that field existed still import as passphrase exports. The envelope format and the HMAC-SHA256 keystream XOR construction are unchanged (still not AES). Backups explicitly exclude the key file. There is no key backup/export command — if the key file is lost, encrypted memory exports made with it are unrecoverable. (Docs: `docs/adr/0012-device-encryption-key.md`, `docs/security-architecture.md`.)
+
 ## 4.0.0 — PETER 4.0.0 (1 Dec 2026) — Phases 0–8 complete
 
 The final release of the PETER 4.0 program. Full suite: **1,763 passed,
@@ -752,7 +776,7 @@ and 1 net new Android loader test). **Git-history caveat: values
 pushed in earlier releases (up to v3.8.0) still exist in the repo's
 git history — sanitising the current files does not rewrite history,
 and the snapshot-push route cannot rewrite it either.** The name
-"Alex" still appears in code strings, tests and docs elsewhere in the
+"Golu" still appears in code strings, tests and docs elsewhere in the
 repo (greetings, grounding prompts, eval data) — removing that
 hardcoding is Phase 1's multi-user-profile work, not this release.
 
@@ -907,7 +931,7 @@ absent).
   important quality gap from v3.6.0, fixed in two layers and measured
   on the real model. (a) Grounding-first prompting: personal questions
   get a strict system prompt ("the facts below are the ONLY things you
-  know about Alex") plus the safe `knowledge.json` facts (never private
+  know about Golu") plus the safe `knowledge.json` facts (never private
   data). (b) A deterministic post-check in code
   (`peter/grounding.py:guard_answer`) — an attribute gate plus a
   content-word grounding check, fail-closed with no grounding, refusing
@@ -1032,15 +1056,15 @@ absent).
 Bucket A of the v3.6.0 study (`docs/v36-study.md`): everything that
 is real, tested and verifiable in the VM. Full suite: 595 passed + 3 skipped (was 516 passed + 3 skipped). The 3 skips: tesseract missing (pre-existing), and the two v3.5.0 tests that only run where llama_cpp / a PDF reader are absent — both are installed in this VM now, so they skip here and run where they are absent.
 
-- **A1: real LLM inference, verified for the first time** — the on-device model now actually ran in this VM: prebuilt `llama-cli` (llama.cpp b12849, NOT the llama-cpp-python source build) + Qwen2.5-1.5B and 0.5B GGUFs, 60 scripted prompts each (`scripts/bench_llm.py`, report `~/workspace/peter-v36-scratch/bench-full2.json`). **1.5B is the recommendation: 33/60 correct (0.5B: 28/60), 19/19 on English facts (0.5B: 18/19), ~12 tok/s (0.5B: ~19 tok/s).** Honest limits, measured: Roman Hindi is weak (1.5B: 7/25 correct) and Bhojpuri weaker (3/10) — the model echoes and garbles Roman Hindi; English is its strong side. Both models **invent personal facts on trap questions despite the "never invent" system prompt** (1.5B: 7/13 traps flagged, 4 of them clear inventions — favourite colour "blue", a brother "Rohan", home address "123 Main Street, Anywhere City, India"; 2 more are scorer-heuristic borderline refusals, 1 is garbled). So the raw model must never be trusted on "about Alex" questions — the refusal has to come from grounding/prompting (A3), not the model. Three harness bugs found by running it for real and fixed: llama-cli blocks on an open stdin pipe (now `/dev/null`); it prints its perf summary + a "Loading model..." spinner + a block-character progress bar to stdout (now stripped from answers, tok/s parsed from the summary); and `communicate()` raced the stdout reader thread and stole random chunks, truncating answers and dropping perf trailers (the first full-bench run's garbage was this race, not the model — the run was re-done after the fix, `bench-full.json` is the corrupted run, `bench-full2.json` is the good one). Timing caveats: TTFT in the report includes one model load per prompt (each prompt spawns a fresh process) and piped stdout batches, so TTFT ≈ total for short answers — Peter in real use loads the model once, so his first-sentence latency will be better than the bench's TTFT. Also: `llama-cpp-python` DID finally build in this VM (0.3.38, ~14 min compile) after the v3.5.0 failure — the Python backend is now available too, but the bench uses the prebuilt binary as specified.
-- **A2: LLM answer-quality harness** — 60 scripted prompts (`tests/data/llm_eval_prompts.json`: 25 EN, 25 Roman Hindi, 10 Bhojpuri; 13 traps — 3 Bhojpuri + 10 "about Alex" — where "I don't know" is the only correct answer). Scorer: correct / harmless-wrong / hallucination / invented-personal-fact (auto-fail). `scripts/eval_llm.py` runs it against a fake or the real backend. The real-model scores are in the A1 bench report.
+- **A1: real LLM inference, verified for the first time** — the on-device model now actually ran in this VM: prebuilt `llama-cli` (llama.cpp b12849, NOT the llama-cpp-python source build) + Qwen2.5-1.5B and 0.5B GGUFs, 60 scripted prompts each (`scripts/bench_llm.py`, report `~/workspace/peter-v36-scratch/bench-full2.json`). **1.5B is the recommendation: 33/60 correct (0.5B: 28/60), 19/19 on English facts (0.5B: 18/19), ~12 tok/s (0.5B: ~19 tok/s).** Honest limits, measured: Roman Hindi is weak (1.5B: 7/25 correct) and Bhojpuri weaker (3/10) — the model echoes and garbles Roman Hindi; English is its strong side. Both models **invent personal facts on trap questions despite the "never invent" system prompt** (1.5B: 7/13 traps flagged, 4 of them clear inventions — favourite colour "blue", a brother "Rohan", home address "123 Main Street, Anywhere City, India"; 2 more are scorer-heuristic borderline refusals, 1 is garbled). So the raw model must never be trusted on "about Golu" questions — the refusal has to come from grounding/prompting (A3), not the model. Three harness bugs found by running it for real and fixed: llama-cli blocks on an open stdin pipe (now `/dev/null`); it prints its perf summary + a "Loading model..." spinner + a block-character progress bar to stdout (now stripped from answers, tok/s parsed from the summary); and `communicate()` raced the stdout reader thread and stole random chunks, truncating answers and dropping perf trailers (the first full-bench run's garbage was this race, not the model — the run was re-done after the fix, `bench-full.json` is the corrupted run, `bench-full2.json` is the good one). Timing caveats: TTFT in the report includes one model load per prompt (each prompt spawns a fresh process) and piped stdout batches, so TTFT ≈ total for short answers — Peter in real use loads the model once, so his first-sentence latency will be better than the bench's TTFT. Also: `llama-cpp-python` DID finally build in this VM (0.3.38, ~14 min compile) after the v3.5.0 failure — the Python backend is now available too, but the bench uses the prebuilt binary as specified.
+- **A2: LLM answer-quality harness** — 60 scripted prompts (`tests/data/llm_eval_prompts.json`: 25 EN, 25 Roman Hindi, 10 Bhojpuri; 13 traps — 3 Bhojpuri + 10 "about Golu" — where "I don't know" is the only correct answer). Scorer: correct / harmless-wrong / hallucination / invented-personal-fact (auto-fail). `scripts/eval_llm.py` runs it against a fake or the real backend. The real-model scores are in the A1 bench report.
 - **A3: second brain + history into the LLM** — the top-3 second-brain chunks are now passed as grounding and the last ~6 turns as history in the LLM prompt; non-question unmatched input also reaches the LLM (questions already try it inside the web step, so they are not asked twice). Fake-LLM tests assert the prompt contents.
 - **A5: streaming + speak-first-sentence** — `LocalLLM.ask_stream` / `stream_sentences` yield complete sentences as they finish; the Assistant speaks the first sentence while generation continues (first sentence labelled "From on-device AI", the rest plain). Voice answers capped at ~150 tokens. Falls back to the whole-answer path when the backend cannot stream.
 - **A6: latency instrumentation + budgets** — every command logs one `latency` line in `peter.log` (total + route + LLM ms, command text scrubbed); budgets: local skills < 2 s, first spoken LLM sentence ≤ 3 s (laptop), route < 500 ms. `python main.py --benchmark` runs the offline harness (baseline 30 Nov 2026: 6 commands, 3–287 ms, 0 over budget; the notes question is slowest — it builds the second-brain index on first use).
 - **A8: dashboard POST /command is now authenticated** — per-install random token in `~/.peter/dashboard_token` (0600, created on first dashboard start and printed once to the console, never to the log), sent as the `X-Peter-Token` header; missing/wrong token → 401, and unauthenticated requests are never accepted once a token exists. Rate limit ~10 req/s → 429. GET `/` stays public. The APK client (`PeterClient`) now sends the token and the app has a token field (paste once, tap Save). **Bug fixed while testing this:** the rate limiter never fired — the per-connection handler instance shadowed the class-level request list (`self._request_times = ...` created a fresh list per request). Fixed in both laptop and phone dashboards by updating the class attribute. Bare servers built with `token=None` (tests) stay open; real Assistants always pass a token.
 - **A13: privacy hardening** — log scrubbing (password-strength argument, spoken PINs, OTPs redacted — tested with a scripted session asserting the secrets never appear in any log record); `0600` on all local-only files (`save_json_file`, voiceprint, sync file, dashboard token, routine files); repo secret-pattern grep test + gitignore test (`.gitignore` now also covers `dashboard_token`, `routine_patterns.json`, `routine_learning.json`); transient enrolment WAVs deleted as soon as they are read (phone `_record_pcm_16k`, tested with a fake recorder). Environment note: installing openwakeword un-skipped the v3.3.0 hotword train test, which then exposed a broken numpy mix in this VM (system scipy 1.11.4 / pandas compiled for numpy 1.x vs user numpy 2.5.5) — fixed by installing numpy-2-compatible scipy 1.18.1 + pandas into the user site; the test passes now.
 - **A7: three-step error recovery + voice brevity** — unrecognised commands escalate: hint → examples → alternative channel, with a consecutive-failure counter reset on success; "did you mean?" counts as step 1. Spoken LLM answers are stripped of markdown (including `_italic_` / `__bold__`, added after the test caught them surviving), URLs replaced by "link", capped at ~3 sentences with "Should I tell you more?". **Bug fixed while testing this:** the "did you mean" suggester fired on any three-word gibberish — difflib rewards substring containment ("unknown" contains "know", 0.73; "fizzle" shares "fi"+"le" with "file", 0.80) — so nonsense suggested real commands, including "delete everything you know about me". Word-level matches now need ratio ≥ 0.75 AND length within 1 (a real typo is one or two changed letters); "tine" → "time" and "wether" → "weather" still match, gibberish suggests nothing. Fixed in both laptop and phone suggesters.
-- **A9: routine learning v1 + data inventory/wipe** — opt-in counting over `history.json` (weekday × hour × first-two-words intent, top 3): "learn my routine", "what have you learned about my routine", "forget my routine". "What data do you keep" lists the 16 local files and what each holds; "delete everything you know about me" is double-confirmed and wipes local data but never `notes.txt` / `timetable.json` (documents Alex wrote himself). Natural Roman-Bhojpuri strings polished.
+- **A9: routine learning v1 + data inventory/wipe** — opt-in counting over `history.json` (weekday × hour × first-two-words intent, top 3): "learn my routine", "what have you learned about my routine", "forget my routine". "What data do you keep" lists the 16 local files and what each holds; "delete everything you know about me" is double-confirmed and wipes local data but never `notes.txt` / `timetable.json` (documents Golu wrote himself). Natural Roman-Bhojpuri strings polished.
 - **A10: bank-SMS parser (pure logic)** — allowlisted bank/UPI sender IDs, amount/account/merchant extraction, category suggestions; OTPs and personal senders rejected outright; the result is `pending` (needs approval) and the full SMS body is never in it. ~40 synthetic fixtures (HDFC/SBI/ICICI/Axis/Kotak/GPay/PhonePe/Paytm + OTPs + personal). Fixes found by the fixtures: "towards X" and "for X purchase" merchant patterns, "Dr." abbreviation handling, "using" terminator, Recharge checked before Transport ("metro card recharge" is a recharge), "kirana" → Shopping, "pvr"/"cinema" → Entertainment.
 - **A11: second-brain robustness** — Devanagari tokenisation fixed (`[\w]+` split Devanagari words at their combining vowel signs, so "डेटाबेस" became single letters and the Devanagari stopwords never matched; the regex now includes the Devanagari block U+0900–U+097F — the phone reuses the same class, so it is fixed there too); `.docx` reading via stdlib zipfile; a readable PDF with no text is now reported honestly as "scanned PDF, no text" instead of silently indexing nothing. New guide: `docs/peter-files-guide.md` (the runtime `peter-files/` folder is gitignored, so the guide lives in docs/).
 - **A12: hotword negative-mining harness** — `scripts/eval_hotword.py` scores the shipped model on gTTS positives/negatives. Baseline 30 Nov 2026: TPR 1.00, FAR 0.33 at threshold 0.7 — "peter pan" 0.97, "peter parker" 0.99, "hey peter pan" 0.99, "my friend Peter called" 0.89, "peter piper..." 1.00, TV news 1.00, and the surprise: "set a timer" 0.87. The TTS-trained model is confirmed unfit as-is; retrain checklist + second-stage verifier design in `docs/hotword-retrain-checklist.md`.
@@ -1051,7 +1075,7 @@ is real, tested and verifiable in the VM. Full suite: 595 passed + 3 skipped (wa
 
 ## 3.5.0 — 30 Nov 2026 (laptop + phone)
 
-Both future directions at once, as Alex ordered ("dono kerro ik sath"): the AI brain and the real Android app. The laptop stays first-class — the LLM runs best there, and the dashboard /command endpoint works on the laptop too. Full suite: 516 passed + 3 skipped (was 436 passed + 3 skipped).
+Both future directions at once, as Golu ordered ("dono kerro ik sath"): the AI brain and the real Android app. The laptop stays first-class — the LLM runs best there, and the dashboard /command endpoint works on the laptop too. Full suite: 516 passed + 3 skipped (was 436 passed + 3 skipped).
 
 - **AI brain: on-device LLM (llama.cpp)** — free-form questions Peter cannot answer another way now go to a small model running on the device (Qwen2.5-1.5B-Instruct Q4_K_M, ~1.0 GB, one-time download to `~/.peter/models/`; ~380 MB 0.5B fallback for low-RAM phones). Order: commands → taught memory → DuckDuckGo → on-device LLM → Gemini (opt-in, last). Replies labelled "on-device AI se". The model loads only on first use, so startup stays fast. Honest note: real inference was NOT verified in this VM (llama-cpp-python has no prebuilt wheel here and the source build could not complete) — the first real answer needs the one-time model download on his laptop/phone; without a model Peter skips the step and never fakes it. The Termux compile is likewise unproven on a real phone.
 - **Second brain** — "mere notes me X kya hai" answers from a local SQLite FTS5 index over `~/peter-files/` (txt/md/pdf) + notes + taught memory + quiz banks. LLM answer when a model is present, otherwise quoted notes with source file names. All local-only; `my_info_private.json` is never indexed.
@@ -1060,7 +1084,7 @@ Both future directions at once, as Alex ordered ("dono kerro ik sath"): the AI b
 
 ## 3.4.0 — 30 Nov 2026 (laptop + phone)
 
-All 12 improvements Alex ordered on 30 Nov 2026 ("Sab kuch bana do").
+All 12 improvements Golu ordered on 30 Nov 2026 ("Sab kuch bana do").
 Full suite: 436 passed + 3 skipped (was 314 passed + 3 skipped).
 Laptop: 61 new tests in `tests/test_v34.py`. Phone: 61 new tests in
 `tests/test_android_v34.py`. The phone script grew from 7,017 to
@@ -1135,7 +1159,7 @@ Laptop: 61 new tests in `tests/test_v34.py`. Phone: 61 new tests in
   heavy framework) that routes incoming text messages to Peter's
   command handler and replies with Peter's answers. Token from
   local-only `telegram_token.txt` or env, never in the repo. It must
-  NOT clash with his existing @alex_bot — he needs a SEPARATE bot
+  NOT clash with his existing @right876_bot — he needs a SEPARATE bot
   from BotFather (documented in the code and both READMEs). Text
   first; voice notes reply "not supported yet". Tested with mocked
   HTTP. New: `peter/telegram_bot.py`.
@@ -1143,7 +1167,7 @@ Laptop: 61 new tests in `tests/test_v34.py`. Phone: 61 new tests in
   "channel stats" — YouTube Data API v3, key opt-in from local-only
   `youtube_key.txt` or env, off by default; without a key Peter
   explains how to add one. Returns subscribers/views/videos for his
-  alex-plays channel (`UC0000000000000000000000`); hidden subscriber counts
+  smg channel (`UCWWW-lz2J7V23wwxS_EiXsg`); hidden subscriber counts
   are handled. Tested with mocked HTTP. New: `peter/youtube_stats.py`.
 - **Gmail by voice (item 10):** "mere kitne email aaye" / "email
   dikhao" — unread count plus sender+subject of the latest 3, via
@@ -1186,7 +1210,7 @@ Laptop: 61 new tests in `tests/test_v34.py`. Phone: 61 new tests in
 
 ## 3.3.0 — 30 Nov 2026 (laptop + phone)
 
-All 11 improvements Alex ordered on 29 Nov 2026 ("Sab kuch bana do").
+All 11 improvements Golu ordered on 29 Nov 2026 ("Sab kuch bana do").
 Full suite: 314 passed + 3 skipped (was 212).
 
 - **Real "Hey Peter" hotword model (item 1):** OpenWakeWord integration
@@ -1198,7 +1222,7 @@ Full suite: 314 passed + 3 skipped (was 212).
   held-out audio from *different* voices (Piper Hindi voice + gTTS
   Canadian accent): TPR 1.00, FAR 0.08 at the 0.7 threshold. Known
   false trigger: "peter pan" scores 0.99 — it will wake Peter. The
-  model is NOT trained on Alex's real voice, so real-voice accuracy is
+  model is NOT trained on Golu's real voice, so real-voice accuracy is
   unvalidated and will be worse; `scripts/train_hotword.py` + the
   phone's `android/scripts/record_hotword_samples.sh` let him record
   ~10 of his own samples and retrain. When no model file is found
@@ -1260,7 +1284,7 @@ Full suite: 314 passed + 3 skipped (was 212).
   upcoming deadlines, battery and recent commands. New:
   `peter/dashboard.py` (stdlib `http.server`, no control actions).
 - **Speaker / voice check (item 11, EXPERIMENTAL):** UPI, call, SMS
-  send and expense delete require the speaker to be Alex when a
+  send and expense delete require the speaker to be Golu when a
   voiceprint is enrolled ("meri awaaz seekho" records ~3 samples,
   stores a 256-dim embedding locally only in `voiceprint.json`).
   Real on-device model: WeSpeaker voxceleb_resnet34_LM ONNX (~26 MB
@@ -1275,7 +1299,7 @@ Full suite: 314 passed + 3 skipped (was 212).
 
 ## 3.2.0 — 29 Nov 2026 (laptop + phone)
 
-All 10 improvements Alex ordered on 29 Nov 2026 ("Sab kuch bana do").
+All 10 improvements Golu ordered on 29 Nov 2026 ("Sab kuch bana do").
 Laptop version bumped to 3.2.0 too (it was still on 3.0.0 — v3.1.0 was
 phone-only). Full suite: 212 passed (was 144).
 
@@ -1331,7 +1355,7 @@ phone-only). Full suite: 212 passed (was 144).
   reads time/date/weather/news/reminders AND today's classes from an
   editable `timetable.json` (gitignored). `timetable.example.json`
   ships with clearly-marked placeholder slots — **no class timings
-  were invented**; Alex must fill his real Example University BCA III Sem A
+  were invented**; Golu must fill his real NIU BCA III Sem Section-A
   timetable. With an empty timetable Peter says so and the briefing
   still works. Laptop and phone.
 - **Gemini AI, optional and off by default (item 9):** for questions
@@ -1342,7 +1366,7 @@ phone-only). Full suite: 212 passed (was 144).
   "From Gemini AI". No screen-vision, no key in code. New:
   `peter/gemini.py` (+ `tests/test_gemini.py`, mocked HTTP).
 - **Laptop-phone sync (item 10):** `python main.py sync export` writes
-  a local `peter-sync.json`; Alex moves it himself (USB/cable/file)
+  a local `peter-sync.json`; Golu moves it himself (USB/cable/file)
   and runs `sync import` on the other device (or says "sync export" /
   "sync import" to Peter). Merge is newest-wins per memory entry and
   dedupes reminders. NOTHING is auto-uploaded: no GitHub, no cloud.
@@ -1363,7 +1387,7 @@ phone-only). Full suite: 212 passed (was 144).
 
 ## 3.1.0 — 29 Nov 2026 (phone / Termux only)
 
-Built from Alex's live test of v3.0.0 on his Galaxy A15 (Termux, Python 3.14).
+Built from Golu's live test of v3.0.0 on his Galaxy A15 (Termux, Python 3.14).
 He asked for: no waiting, keep listening while he talks, Hindi replies,
 multiple languages, and a home-screen button that starts speaking at once.
 
@@ -1422,9 +1446,9 @@ multiple languages, and a home-screen button that starts speaking at once.
   `jarvis/` → `peter/`, launcher `peter.py`, `android/peter_android.py`,
   project name `peter-voice-assistant`; repo renamed to
   `therazput1-web/peter-voice-assistant` (stays private)
-- Personal knowledge: `knowledge.json` with Alex's safe profile facts
+- Personal knowledge: `knowledge.json` with Golu's safe profile facts
   (name, hometown, college, course, YouTube, bots, Gemini GID, training);
-  Peter answers "mera naam kya hai", "mera goal kya hai", "who is Alex" and
+  Peter answers "mera naam kya hai", "mera goal kya hai", "who is Golu" and
   more from it — and says it does not know instead of inventing facts.
   A local-only `my_info_private.json` (phone, date of birth, emails) is
   gitignored and never pushed.
@@ -1488,7 +1512,7 @@ multiple languages, and a home-screen button that starts speaking at once.
 ## 2.1.0 — 29 Nov 2026
 
 - Android (Termux) version: `android/jarvis_android.py` — one self-contained
-  script for Alex's phone (Galaxy A15 5G)
+  script for Golu's phone (Galaxy A15 5G)
 - Voice via `termux-microphone-record` + Google speech recognition, answers
   with `termux-tts-speak`; `--text` mode for testing without a mic
 - Phone skills: call (opens dialler), SMS (opens Messages prefilled),

@@ -310,6 +310,7 @@ def render_failure_report(store, generated_on: str | None = None,
     summary = failure_summary(store)
     rows = list_failures(store)
     real_device = real_device_failure_count(store)
+    not_recorded_device = "not recorded — no real device has run the APK yet"
     lines = [f"# Android Failure Report — {date}",
              "",
              "Rendered from the beta failure tracker "
@@ -319,8 +320,7 @@ def render_failure_report(store, generated_on: str | None = None,
              "",
              "## 1. Device / build under test",
              "",
-             f"- Device: {device or 'not recorded — no real device has '
-                          'run the APK yet'}",
+             f"- Device: {device or not_recorded_device}",
              f"- Android version: {android_version or 'not recorded'}",
              f"- APK version / build: {apk_version or 'not recorded'}",
              f"- Network: {network or 'not recorded'}",

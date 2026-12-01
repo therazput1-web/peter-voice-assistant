@@ -17,7 +17,6 @@ import re
 import struct
 import sys
 
-import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "android"))
 
@@ -27,7 +26,6 @@ from peter.assistant import Assistant
 from peter.config import Config
 from peter.features import save_json_file
 from peter.privacy import (
-    PRIVATE_FILE_MODE,
     scan_text_for_secrets,
     scrub_log_text,
 )
@@ -79,6 +77,12 @@ SKIP_FILES = {
     "CHANGELOG.md",  # contains release notes, not secrets
     # This file itself contains scanner examples by design.
     "test_privacy.py",
+    # Scanner test vectors by design: the fixture "secrets" are
+    # obviously fake values (AWS's published documentation example
+    # access key) that the devsec scanner must detect in its own
+    # tests. Exempting the file keeps the repo-wide scan from
+    # flagging its own test vectors.
+    "test_devsec_secure.py",
 }
 
 

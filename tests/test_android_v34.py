@@ -17,7 +17,6 @@ import imaplib
 import json
 import os
 import sys
-import threading
 import time
 import urllib.request
 
@@ -149,7 +148,7 @@ def test_parse_pnr_status():
         "response_code": 200, "pnr": FAKE_PNR,
         "train": {"name": "Lichchivi Exp", "number": "14006"},
         "from_station": {"name": "Anand Vihar"},
-        "to_station": {"name": "Example Town"},
+        "to_station": {"name": "Muzaffarpur"},
         "doj": "18-12-2026", "chart_prepared": False,
         "passengers": [{"booking_status": "CNF", "current_status": "CNF"}],
     }
@@ -176,7 +175,7 @@ def test_fetch_pnr_status_fake_http(monkeypatch):
     payload = {"response_code": 200, "pnr": FAKE_PNR,
                "train": {"name": "Lichchivi Exp", "number": "14006"},
                "from_station": {"name": "Anand Vihar"},
-               "to_station": {"name": "Example Town"},
+               "to_station": {"name": "Muzaffarpur"},
                "doj": "18-12-2026", "chart_prepared": False,
                "passengers": [{"booking_status": "CNF",
                                "current_status": "CNF"}]}
@@ -219,7 +218,7 @@ def test_train_handler_fetches_with_fake_http(monkeypatch):
     payload = {"response_code": 200, "pnr": FAKE_PNR,
                "train": {"name": "Lichchivi Exp", "number": "14006"},
                "from_station": {"name": "Anand Vihar"},
-               "to_station": {"name": "Example Town"},
+               "to_station": {"name": "Muzaffarpur"},
                "doj": "18-12-2026", "chart_prepared": True,
                "passengers": [{"booking_status": "CNF",
                                "current_status": "CNF"}]}
@@ -724,11 +723,11 @@ def test_telegram_reply_collects_and_shortcircuits_ask(tmp_path, monkeypatch):
 
 
 def test_parse_channel_stats_hidden_subs():
-    data = {"items": [{"snippet": {"title": "alex-plays"},
+    data = {"items": [{"snippet": {"title": "smg"},
                        "statistics": {"viewCount": "5000",
                                       "videoCount": "42"}}]}
     stats = ja.parse_channel_stats(data)
-    assert stats["title"] == "alex-plays"
+    assert stats["title"] == "smg"
     assert stats["subscribers"] is None
     assert stats["views"] == 5000
     assert ja.parse_channel_stats({"items": []}) is None
@@ -736,7 +735,7 @@ def test_parse_channel_stats_hidden_subs():
 
 
 def test_youtube_handler_with_fake_http(monkeypatch):
-    payload = {"items": [{"snippet": {"title": "alex-plays"},
+    payload = {"items": [{"snippet": {"title": "smg"},
                           "statistics": {"subscriberCount": "1234",
                                          "viewCount": "5000",
                                          "videoCount": "42"}}]}
@@ -747,7 +746,7 @@ def test_youtube_handler_with_fake_http(monkeypatch):
     ctx = FakeCtx()
     ja.youtube_stats(ctx, "mere kitne subscriber hain")
     assert any("1,234" in line for line in ctx.said)
-    assert any("alex-plays" in line for line in ctx.said)
+    assert any("smg" in line for line in ctx.said)
 
 
 def test_youtube_handler_no_key(tmp_path, monkeypatch):
@@ -800,7 +799,7 @@ def test_gmail_parse_headers():
 
 
 def test_gmail_client_fake_imap():
-    client = ja.GmailClient("alex@example.com", "fake-app-password",
+    client = ja.GmailClient("golu@example.com", "fake-app-password",
                             imap_factory=_FakeIMAP)
     assert client.unread_count() == 3
     latest = client.latest_unread(2)
@@ -810,7 +809,7 @@ def test_gmail_client_fake_imap():
 
 
 def test_gmail_handler_fake_imap(monkeypatch):
-    monkeypatch.setenv("PETER_GMAIL_EMAIL", "alex@example.com")
+    monkeypatch.setenv("PETER_GMAIL_EMAIL", "golu@example.com")
     monkeypatch.setenv("PETER_GMAIL_APP_PASSWORD", "fake-app-password")
     monkeypatch.setattr(imaplib, "IMAP4_SSL", _FakeIMAP)
     ctx = FakeCtx()
@@ -943,8 +942,8 @@ def test_conversation_resolve_exact_only():
     ctx2 = ja.ConversationContext()
     assert ctx2.resolve("usko yaad rakhna") == ("remember", None)
     assert ctx2.resolve("aur batao") == ("repeat", None)
-    ctx.note_city("Example City")
-    assert ctx.resolve("wahan ka mausam") == ("weather", "Example City")
+    ctx.note_city("Noida")
+    assert ctx.resolve("wahan ka mausam") == ("weather", "Noida")
     assert ctx.resolve("uske baad kya?") == ("repeat", "what is the time")
 
 
@@ -976,9 +975,9 @@ def test_handle_remember_that_not_swallowed(tmp_path, monkeypatch):
 def test_note_records_city_for_followup():
     ctx = FakeCtx()
     ctx.context = ja.ConversationContext()
-    ja._note(ctx, topic="Example City", city="Example City")
-    assert ctx.context.last_city == "Example City"
-    assert ctx.context.last_topic == "Example City"
+    ja._note(ctx, topic="Noida", city="Noida")
+    assert ctx.context.last_city == "Noida"
+    assert ctx.context.last_topic == "Noida"
     ja._note(FakeCtx(), topic="x")  # no context: must not crash
 
 

@@ -16,6 +16,12 @@ Rules:
   stop Peter first; the function itself refuses when the database
   file is open is not detectable portably, so the CLI prints the
   warning and requires ``--confirm``.
+- The device encryption key (DECISION 1, ``memory_encryption.key``)
+  is NEVER backed up: the profile copy is an allow-list
+  (``PROFILE_FILES``) that deliberately does not contain it, and
+  ``create_backup`` asserts it was not copied. A backup must never
+  be a second copy of the key — if the key file is lost, encrypted
+  exports made with it are unrecoverable by design.
 """
 
 from __future__ import annotations
@@ -26,7 +32,12 @@ import os
 import shutil
 import time
 
+from .store import DEVICE_KEY_FILENAME
+
 #: Profile files that are part of a backup (only when present).
+#: DECISION 1: the device encryption key file is deliberately NOT
+#: in this allow-list — it is never backed up, never synced, and
+#: never leaves the device (see the module docstring).
 PROFILE_FILES = ("config.json", "knowledge.json")
 
 #: Database sidecar files copied alongside peter.db when present.
@@ -77,6 +88,12 @@ def create_backup(db_path: str, dest_root: str,
             src = os.path.join(profile_dir, name)
             if os.path.exists(src):
                 _copy(src, name)
+    # DECISION 1: the device encryption key must never land in a
+    # backup. The allow-list above already excludes it; this is
+    # the explicit guard so a future edit to PROFILE_FILES cannot
+    # silently start copying it.
+    assert DEVICE_KEY_FILENAME not in files, (
+        "device encryption key must never be backed up")
     manifest = {
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "files": files,

@@ -8,13 +8,11 @@ on his phone/laptop.
 """
 
 import json
-import os
 import struct
 import sys
 import types
 import wave
 
-import pytest
 
 from peter.offline import OfflineRecognizer, find_model
 

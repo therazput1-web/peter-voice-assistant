@@ -13,7 +13,6 @@ as such in the test names — these tests never claim phone behaviour.
 
 import base64
 import os
-import re
 import subprocess
 import xml.etree.ElementTree as ET
 

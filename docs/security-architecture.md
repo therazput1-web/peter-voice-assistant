@@ -162,16 +162,58 @@ There is no single "dangerous command" list — the approval is layered:
   history (`history.json`, local-only) — redacting history would destroy
   the record the user asked Peter to keep. History never leaves the device.
 
+## Device encryption key (DECISION 1, PETER 4.1 P2 item 53)
+
+The encryption-key decision for memory exports is made (1 Dec
+2026): the key is **generated on first run and stored on the
+device** — it is NOT a passphrase the user types.
+
+- `peter/store.py::get_or_create_device_key` generates 32 random
+  bytes (``secrets`` module) on first run and stores them in
+  ``memory_encryption.key`` inside the profile directory
+  (``~/.peter/profile/``, or ``$PETER_PROFILE_DIR``), created
+  mode 0600 via ``os.open`` so there is no umask race. An
+  existing key file is loaded; a malformed one (not 32 bytes) is
+  refused, and wider permissions on it are tightened to 0600.
+- Rationale: Peter runs unattended (Termux boot, always
+  listening); a passphrase prompt on every start would break
+  that.
+- `export_memories_encrypted` / `import_memories_encrypted` use
+  the device key by default. A passphrase remains an opt-in: pass
+  one and it is used exactly as before, never stored, never
+  logged. The envelope records which source was used
+  (``"key_source"``: ``"device"`` or ``"passphrase"``), so an
+  import with the wrong source fails with a clear error.
+  Envelopes written before that field existed import as
+  passphrase exports. The envelope format and the HMAC-SHA256
+  keystream XOR construction are unchanged — this is still NOT
+  AES and must not be described as such.
+- The key file is never written to logs, never included in an
+  export, never sent over device sync (sync sends database rows,
+  not files), and never backed up: `peter/backup.py` copies an
+  allow-list that deliberately excludes it, with an explicit
+  assert as a guard.
+- There is NO key backup/export command. The user may copy
+  ``memory_encryption.key`` themselves if they want a backup,
+  and must keep that copy as safe as the key itself.
+- **If the key file is lost, every encrypted memory export made
+  with it is unrecoverable.** There is no recovery path.
+- This decision covers memory EXPORTS only. Item 37 (encrypted
+  memory at rest — the live database) is still a separate,
+  blocked decision about a user-held key for the live store.
+
 ## What is NOT done (honest limits)
 
-- **3F.37 Encrypted memory/secrets — BLOCKED.** Memories and secrets are
-  stored in SQLite / mode-0600 files, not encrypted at rest. Encrypting
-  them needs a user-held key (a password the user types, or a device
-  keystore) and a key-loss story; that decision belongs to the user.
-  Until then, the protection is file permissions + never leaving the
-  device. **G11 secure API key storage** is the same story: keys live in
-  environment variables or mode-0600 local files — secure storage, not
-  encrypted storage.
+- **3F.37 Encrypted memory/secrets — PARTLY DECIDED.** The
+  export side is decided (DECISION 1 above: device-generated
+  key). What is still NOT done: the live store is still SQLite /
+  mode-0600 files, not encrypted at rest. Encrypting it needs a
+  user-held key for the live database and a key-loss story; that
+  part of the decision is still the user's. Until then, the
+  protection for live data is file permissions + never leaving
+  the device. **G11 secure API key storage** is the same story:
+  keys live in environment variables or mode-0600 local files —
+  secure storage, not encrypted storage.
 - **Enforcement is in-process, not OS-level.** The sandbox, the plugin
   scan and the permission checks all run inside Peter's own process. A
   compromised Peter process could bypass them. OS-level isolation

@@ -13,7 +13,6 @@ import json
 import os
 import re
 
-import pytest
 
 from peter.assistant import Assistant
 from peter.config import Config

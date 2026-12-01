@@ -1830,6 +1830,34 @@ class Assistant:
                 self.say(self.t("reminder_save_failed"))
         elif action == "get_expenses_today":
             skills.expenses_handler(self, "aaj ka kharcha")
+        elif action == "network_scan":
+            # PETER 4.1, Decision 3: a defensive own-network scan,
+            # only ever reached after the user's "yes <nonce>" on
+            # the proposal turn (see _handle_inner). scan_network
+            # re-validates the target and refuses without
+            # confirmed=True, so this branch passes it explicitly.
+            from .devsec.nmap_scan import scan_network
+
+            result = scan_network(args.get("target", ""), confirmed=True)
+            if not result.get("ok"):
+                self.say("Network scan did not run: "
+                         f"{result.get('error')}")
+            else:
+                found = result.get("open", [])
+                target = result.get("target", "")
+                method = result.get("method", "")
+                if not found:
+                    self.say(
+                        f"Scan of {target} ({method}): no open ports "
+                        f"found on the {len(result.get('scanned_ports', []))} "
+                        "common ports checked.")
+                else:
+                    listing = ", ".join(
+                        f"{item['port']} {item['service']}"
+                        for item in found)
+                    self.say(
+                        f"Scan of {target} ({method}): "
+                        f"{len(found)} open port(s): {listing}.")
         else:  # pragma: no cover - validate_tool_call blocks this
             log.warning("Refused to execute unknown tool action: %r", action)
             self.say(self.t("went_wrong"))

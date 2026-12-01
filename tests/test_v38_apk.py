@@ -26,10 +26,8 @@ Design under test (v3.8.0):
 """
 
 import os
-import re
 import xml.etree.ElementTree as ET
 
-import pytest
 
 REPO_ROOT = os.path.join(os.path.dirname(__file__), "..")
 APP_DIR = os.path.join(REPO_ROOT, "android-app")

@@ -9,7 +9,6 @@ import os
 import stat
 import struct
 import subprocess
-import sys
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHORTCUTS_DIR = os.path.join(REPO_ROOT, "android", "shortcuts")

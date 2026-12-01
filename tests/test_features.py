@@ -4,7 +4,6 @@ Run:  python -m pytest tests/test_features.py -q
 No microphone, speaker or internet is needed.
 """
 
-import os
 
 import pytest
 
@@ -350,9 +349,9 @@ def test_parse_window_command():
 
 
 def test_build_directions_url():
-    url = build_directions_url("Example University")
+    url = build_directions_url("Noida International University")
     assert url.startswith("https://www.google.com/maps/dir/?api=1&destination=")
-    assert "Example+University" in url
+    assert "Noida+International+University" in url
 
 
 def test_parse_translate_and_mymemory():
@@ -505,6 +504,15 @@ def test_assistant_web_fallback_with_mock(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(
         "urllib.request.urlopen", lambda *a, **k: FakeResponse()
     )
+    # "what is ..." is claimed by the wiki skill first, and when the
+    # optional `wikipedia` package is installed (CI installs it via
+    # requirements-dev.txt -> requirements.txt) the real Wikipedia
+    # summary is spoken before the DuckDuckGo fallback is ever
+    # reached — and `wikipedia` fetches via `requests`, so the
+    # urlopen mock above cannot intercept it. Force the "Wikipedia
+    # found nothing" branch so this test deterministically exercises
+    # the web fallback with or without the package installed.
+    monkeypatch.setattr("peter.skills._wiki_summary", lambda *a, **k: None)
     assistant = Assistant(Config.load(None), project_root=str(tmp_path), text_mode=True)
     assistant.handle("what is the capital of France")
     out = capsys.readouterr().out
@@ -512,7 +520,11 @@ def test_assistant_web_fallback_with_mock(monkeypatch, tmp_path, capsys):
 
 
 def test_assistant_unknown_non_question(tmp_path, capsys):
-    assistant = Assistant(Config.load(None), project_root=str(tmp_path), text_mode=True)
+    # LLM off: with the on-device model present, unknown input gets
+    # a model answer instead of the "did not understand" recovery.
+    config = Config.load(None)
+    config.llm_enabled = False
+    assistant = Assistant(config, project_root=str(tmp_path), text_mode=True)
     assistant.handle("blablabla nothing")
     assert "did not understand" in capsys.readouterr().out
 
@@ -536,7 +548,7 @@ def test_new_routing():
         "check my internet speed": "speed_test",
         "brightness 70": "brightness",
         "switch to chrome": "window_command",
-        "directions to example town": "directions",
+        "directions to muzaffarpur": "directions",
         "translate hello to hindi": "translate",
         "cricket score": "cricket",
         "find in my notes milk": "search_my_notes",

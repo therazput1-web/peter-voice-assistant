@@ -133,8 +133,9 @@ go-ahead (B9).
 - **Sensitive data redaction** (`peter/trace.py`): spoken PINs, OTPs and
   passwords are scrubbed from trace entries before writing (the same
   scrub the log file already gets).
-- **Still open:** 3F.37 encrypted memory/secrets (needs a user-held
-  encryption-key decision — recorded as blocked); G11 secure API key
+- **Still open:** 3F.37 encrypted memory/secrets at rest (the live
+  store — the EXPORT side is decided: DECISION 1, device-generated
+  key, see `docs/security-architecture.md`); G11 secure API key
   storage is the env-var + mode-0600 file path (documented, not
   encrypted). 1E.4 independent security audit needs a third party (B7).
 
@@ -229,6 +230,8 @@ go-ahead (B9).
 - **1E.4** independent security audit, **1G.2** smart home: out of scope
   by instruction / third party.
 - **3G.51/3G.52** Nmap + vulnerability assessment: authorised-only, per-use.
-- **3F.37** encrypted memory/secrets: needs a user-held key decision.
+- **3F.37** encrypted memory/secrets at rest: still needs a user-held
+  key decision for the LIVE store. The export side is decided
+  (DECISION 1: device-generated key, 1 Dec 2026).
 - **Playwright Chromium download** fails in this VM (4 tests skip);
   **Gradle** does not run in this VM; **docker build** not run (no Docker).

@@ -270,12 +270,26 @@ def test_non_question_unmatched_input_reaches_llm(tmp_path) -> None:
     assert said and "That is not something I know" in said[0]
 
 
-def test_followup_repeats_last_llm_question(tmp_path) -> None:
+def test_followup_repeats_last_llm_question(brain_dir) -> None:
     """Multi-turn: 'aur batao' repeats the previous question, so the
-    LLM is asked again with the same grounding/history."""
-    assistant, said = _assistant(tmp_path)
+    LLM is asked again with the same grounding/history.
+
+    The notes skill only asks the LLM when the second-brain index
+    has a matching chunk, so the test seeds its own index with a
+    dbms note instead of depending on the ~/.peter/secondbrain.db
+    that happens to exist on a developer machine (CI has none, so
+    the skill answered "brain_empty" and the fake LLM was never
+    asked)."""
+    brain, files_dir, project_root = brain_dir
+    (files_dir / "dbms.txt").write_text(
+        "DBMS is a database management system. It stores data in tables.",
+        encoding="utf-8",
+    )
+    brain.build()
+    assistant, said = _assistant(project_root)
     fake = _FakeLLM(answer="DBMS stores data in tables.")
     assistant._llm = fake
+    assistant._second_brain = brain
     assistant.handle("mere notes me dbms kya hai")
     assert len(fake.asked) == 1
     assistant.handle("aur batao")
@@ -459,7 +473,7 @@ def test_suggester_does_not_fire_on_gibberish(suggest_fn) -> None:
         "delete everything you know about me",
         "open file",
         "what is the time",
-        "weather in example city",
+        "weather in noida",
     ]
     assert suggest_fn("zzqx unknown gibberish", commands) is None
     assert suggest_fn("blorp fizzle wobble", commands) is None
@@ -603,16 +617,16 @@ def test_dashboard_without_token_stays_open() -> None:
 
 
 def _synthetic_history():
-    """Mon 2026-11-30, 07:xx 'weather in example city' x5; Tue 07:xx x2;
+    """Mon 2026-11-30, 07:xx 'weather in noida' x5; Tue 07:xx x2;
     plus noise. (2026-11-30 is a Monday.)"""
     history = []
     for day in (30, 31):
         for i in range(5 if day == 30 else 2):
             history.append(
-                {"time": f"2026-11-{day} 07:0{i}", "command": "weather in example city"}
+                {"time": f"2026-11-{day} 07:0{i}", "command": "weather in noida"}
             )
     history.append({"time": "2026-11-30 21:15", "command": "play some music"})
-    history.append({"time": "not a time", "command": "weather in example city"})
+    history.append({"time": "not a time", "command": "weather in noida"})
     history.append({"time": "2026-11-30 07:30", "command": ""})
     return history
 
@@ -673,7 +687,7 @@ def test_data_inventory_and_wipe(tmp_path, monkeypatch) -> None:
 
     (tmp_path / "memory.json").write_text('{"my colour": "blue"}', encoding="utf-8")
     (tmp_path / "history.json").write_text(
-        _json.dumps([{"time": "2026-11-30 07:05", "command": "weather in example city"}]),
+        _json.dumps([{"time": "2026-11-30 07:05", "command": "weather in noida"}]),
         encoding="utf-8",
     )
     (tmp_path / "notes.txt").write_text("My own notes — must survive a wipe.", encoding="utf-8")

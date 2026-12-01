@@ -10,7 +10,6 @@ import json
 import os
 import sys
 
-import pytest
 
 REPO_ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, os.path.join(REPO_ROOT, "scripts"))
@@ -74,7 +73,7 @@ def test_facts_text_uses_only_safe_knowledge():
     assert "Example University" in FACTS
     assert "Example Town" in FACTS
     assert "Alex Sharma" in FACTS
-    assert "00000" in FACTS  # Student Ambassador GID is public profile info
+    assert "00000" in FACTS  # Gemini Ambassador GID is public profile info
     # Private data must never be in the grounding, even if present.
     sneaky = dict(KNOWLEDGE)
     sneaky["phone"] = "9876543210"
@@ -144,7 +143,7 @@ def test_guard_allows_grounded_answers():
          "Alex Sharma is a BSc student at Example University, "
          "from Example Town."),
         ("What is my GID?",
-         "Alex is a Student Ambassador, GID 00000."),
+         "Alex is a Gemini Student Ambassador, GID 00000."),
         ("Mera YouTube channel kaun sa hai?",
          "His YouTube channel is alex-plays (@alex-plays)."),
         ("Mera goal kya hai?",
@@ -262,17 +261,17 @@ def test_llm_ask_guards_personal_answers():
 def test_build_prompt_uses_grounded_system_for_personal_questions():
     prompt = build_prompt_for_bench(
         "What is my favourite colour?", grounding=FACTS)
-    assert "ONLY things you know about Alex" in prompt
+    assert "ONLY things you know about the user" in prompt
     assert "Example University" in prompt
     general = build_prompt_for_bench("What is the capital of France?")
-    assert "ONLY things you know about Alex" not in general
+    assert "ONLY things you know about the user" not in general
     # The facts block is personal-only: for a general question it
     # backfires (the model refuses things it knows), so it must not
     # be prepended even when grounding is passed.
     general_grounded = build_prompt_for_bench(
         "What is the capital of France?", grounding=FACTS)
     assert "Example University" not in general_grounded
-    assert "ONLY things you know about Alex" not in general_grounded
+    assert "ONLY things you know about the user" not in general_grounded
 
 
 def test_build_prompt_instance_method_grounding_label():
@@ -281,7 +280,7 @@ def test_build_prompt_instance_method_grounding_label():
     assert "ONLY facts you may use" in prompt
     general = llm.build_prompt(
         "What is the capital of France?", grounding="Some note text.")
-    assert "Notes from Alex's own files" in general
+    assert "Notes from the user's own files" in general
 
 
 # ------------------------------------------------------------- Assistant wiring
@@ -447,7 +446,7 @@ def test_function_calling_validation():
     assert tool_for_intent("How much did I spend today?") == "get_expenses_today"
     assert tool_for_intent("Remind me to call mom at 8 PM.") == "add_reminder"
     assert tool_for_intent("Remember that my exam is on 15 December.") == "remember"
-    assert tool_for_intent("What is the weather in Example City?") == "weather"
+    assert tool_for_intent("What is the weather in Noida?") == "weather"
     assert tool_for_intent("Search my notes for DBMS.") == "search_notes"
     assert tool_for_intent("What is the capital of France?") is None
     assert is_tool_intent("Set a timer for 5 minutes.")
@@ -484,12 +483,12 @@ def test_llm_ask_tool_call():
     )
     assert llm.ask_tool_call("Set a timer for 5 minutes.") == (
         "set_timer", {"minutes": 5})
-    # v3.8.0: a timer request is asked with the shipped 6-tool
-    # multi-tool prompt (the model chooses among the six), not the
-    # v3.7.0 single-tool prompt.
+    # P3: a timer request is asked with the shipped 14-tool grouped
+    # multi-tool prompt (the model chooses among the fourteen), not
+    # the v3.7.0 single-tool prompt.
     assert "You have these tools" in llm._llm.prompts[0]
-    assert "- set_timer:" in llm._llm.prompts[0]
-    assert "- add_expense:" in llm._llm.prompts[0]
+    assert "- set_timer (" in llm._llm.prompts[0]
+    assert "- add_expense (" in llm._llm.prompts[0]
 
     # Invalid JSON -> None (caller falls back to chat).
     bad = LocalLLM(
@@ -567,7 +566,11 @@ def test_assistant_tool_call_proposes_then_confirms(tmp_path):
     from peter import skills as skills_mod
 
     timers_before = len(skills_mod.ACTIVE_TIMERS)
-    assistant.handle("yes")
+    # S5.5: only "yes <nonce>" confirms — a bare "yes" must not run it.
+    nonce = assistant._pending_nonce
+    assert nonce and len(nonce) == 4
+    assert nonce in " ".join(said)
+    assistant.handle(f"yes {nonce}")
     assert any("Timer set" in line for line in said)
     assert len(skills_mod.ACTIVE_TIMERS) == timers_before + 1
     assert assistant._pending_tool_call is None
@@ -593,7 +596,7 @@ def test_assistant_tool_call_executes_on_yes(tmp_path):
                                               "category": "food"}))
     assistant._llm = fake
     assert assistant._ask_llm("Record an expense of 100 rupees for chai.")
-    assistant.handle("yes")
+    assistant.handle(f"yes {assistant._pending_nonce}")
     entries = json.loads(
         open(os.path.join(str(tmp_path), "expenses.json"),
              encoding="utf-8").read())

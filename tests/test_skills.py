@@ -8,6 +8,7 @@ import pytest
 from peter import skills
 from peter.assistant import Assistant
 from peter.config import Config
+from peter.knowledge import PROFILE_ENV_VAR
 from peter.utils import extract_topic, safe_calculate
 
 
@@ -27,8 +28,8 @@ def test_safe_calculate_rejects_code():
 def test_extract_topic():
     assert extract_topic("play arijit singh songs", "play") == "arijit singh songs"
     assert (
-        extract_topic("weather in example town", "weather in", "weather", "of")
-        == "example town"
+        extract_topic("weather in muzaffarpur", "weather in", "weather", "of")
+        == "muzaffarpur"
     )
     assert extract_topic("search for python tutorial", "search", "for") == "python tutorial"
 
@@ -57,10 +58,17 @@ def test_all_commands_have_descriptions():
         assert entry["description"], entry["keywords"]
 
 
-def test_config_defaults(tmp_path):
+def test_config_defaults(tmp_path, monkeypatch):
+    # Hermetic: point the local profile at an empty temp dir so no
+    # real ~/.peter/profile (or its absence) can change the result.
+    # A missing config file must yield the shipped generic defaults.
+    monkeypatch.setenv(PROFILE_ENV_VAR, str(tmp_path / "profile"))
     cfg = Config.load(str(tmp_path / "missing.json"))
-    assert cfg.user_name == "Alex"
+    assert cfg.user_name == ""
     assert cfg.language == "en-IN"
+    assert cfg.default_city == ""
+    assert cfg.assistant_name == "Peter"
+    assert cfg.display_name == "friend"
 
 
 def test_assistant_handles_time_in_text_mode(capsys):

@@ -13,3 +13,11 @@ numpy
 pypdf
 psutil==7.2.2
 requests==2.34.2
+# soundfile: the STT eval harness evals/voice/measure_stt_bhojpuri.py
+# (imported at module level by tests/test_p4_stt_measure.py and
+# tests/voice/test_p4_stt_measure.py) imports it at top level to read
+# 16 kHz WAVs, and the STT tests read the eval WAVs with it. The STT
+# product code under peter/ never imports it, so it lives here, not
+# in requirements.txt. Without it CI fails with
+# ModuleNotFoundError: No module named 'soundfile'.
+soundfile==0.14.0

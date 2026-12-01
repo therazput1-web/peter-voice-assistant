@@ -56,7 +56,13 @@ def test_set_alarm_handler_needs_a_time() -> None:
 def test_good_morning_routine(monkeypatch, tmp_path, capsys) -> None:
     monkeypatch.setattr(skills, "_fetch_news_titles", lambda limit=3: ["Headline one", "Headline two"])
     monkeypatch.setattr(skills, "_fetch_weather_text", lambda city: "Sunny +28°C")
-    assistant = Assistant(Config.load(None), project_root=str(tmp_path), text_mode=True)
+    # A city must be configured: _briefing_parts only calls
+    # _fetch_weather_text when config.default_city is set
+    # (peter/skills.py: _fetch_weather_text(city) if city else None),
+    # and the default is "" — with no city the mocked fetch never runs.
+    config = Config.load(None)
+    config.default_city = "Delhi"
+    assistant = Assistant(config, project_root=str(tmp_path), text_mode=True)
     assistant.handle("good morning")
     out = capsys.readouterr().out
     assert "Good morning" in out

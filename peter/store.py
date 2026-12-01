@@ -29,7 +29,9 @@ import hmac
 import json
 import os
 import re
+import secrets
 import sqlite3
+import stat
 import threading
 import time
 import warnings
@@ -64,16 +66,94 @@ _PBKDF2_ITERATIONS = 200_000
 _EXPORT_SALT_BYTES = 16
 
 
+def _derive_export_keys_from_bytes(
+        key_material: bytes, salt: bytes) -> tuple[bytes, bytes]:
+    """Two independent 32-byte keys from raw key material (PBKDF2).
+
+    The 64-byte derived key is split: first half encrypts, second
+    half authenticates. The key material itself is never stored by
+    this function — the caller owns it (a passphrase the user typed,
+    or the device key loaded by :func:`get_or_create_device_key`).
+    """
+    derived = hashlib.pbkdf2_hmac(
+        "sha256", key_material, salt,
+        _PBKDF2_ITERATIONS, dklen=64)
+    return derived[:32], derived[32:]
+
+
 def _derive_export_keys(passphrase: str, salt: bytes) -> tuple[bytes, bytes]:
     """Two independent 32-byte keys from one passphrase (PBKDF2).
 
     The 64-byte derived key is split: first half encrypts, second
     half authenticates. The passphrase itself is never stored.
     """
-    derived = hashlib.pbkdf2_hmac(
-        "sha256", passphrase.encode("utf-8"), salt,
-        _PBKDF2_ITERATIONS, dklen=64)
-    return derived[:32], derived[32:]
+    return _derive_export_keys_from_bytes(
+        passphrase.encode("utf-8"), salt)
+
+
+#: Device encryption key (DECISION 1, PETER 4.1 P2 item 53 follow-up).
+#: File inside the profile directory holding the 32-byte key that
+#: encrypts memory exports by default. Never in the repo, never
+#: synced, never backed up (see ``peter/backup.py``), never logged.
+DEVICE_KEY_FILENAME = "memory_encryption.key"
+#: The device key is exactly this many random bytes.
+_DEVICE_KEY_BYTES = 32
+
+
+def get_or_create_device_key(directory: str | None = None) -> bytes:
+    """Load the device encryption key, generating it on first run.
+
+    DECISION 1: Peter runs unattended (Termux boot, always
+    listening), so a passphrase prompt on every start would break
+    it. The key is therefore GENERATED on first run — 32 random
+    bytes from the ``secrets`` module — and stored in
+    ``memory_encryption.key`` inside the profile directory
+    (``~/.peter/profile/`` by default, or ``$PETER_PROFILE_DIR``),
+    created with mode 0600 via ``os.open`` so there is no umask
+    race. An existing key file is loaded; if it is not exactly 32
+    bytes a ValueError is raised (delete the file to generate a
+    fresh key — exports made with the old key then become
+    unrecoverable). If an existing key file has wider permissions
+    they are tightened to 0600. Key bytes are never logged.
+
+    Consequence, stated plainly: if the key file is lost, every
+    encrypted memory export made with it is unrecoverable. There
+    is no key backup/export command — the user may copy the file
+    themselves if they want a backup, and must keep that copy as
+    safe as the key itself.
+    """
+    target_dir = directory or profile_dir()
+    os.makedirs(target_dir, exist_ok=True)
+    path = os.path.join(target_dir, DEVICE_KEY_FILENAME)
+    try:
+        with open(path, "rb") as handle:
+            key = handle.read()
+    except FileNotFoundError:
+        key = None
+    if key is not None:
+        if len(key) != _DEVICE_KEY_BYTES:
+            raise ValueError(
+                "device key file is not 32 bytes — delete it to "
+                "generate a fresh key (exports made with the old "
+                "key become unrecoverable)")
+        try:
+            if stat.S_IMODE(os.stat(path).st_mode) != 0o600:
+                os.chmod(path, 0o600)
+        except OSError:
+            pass
+        return key
+    key = secrets.token_bytes(_DEVICE_KEY_BYTES)
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        # Another process created it between the read and the
+        # create — load what is there instead of overwriting it.
+        return get_or_create_device_key(directory)
+    try:
+        os.write(fd, key)
+    finally:
+        os.close(fd)
+    return key
 
 
 def _xor_keystream(key: bytes, salt: bytes, data: bytes) -> bytes:
@@ -783,37 +863,67 @@ class PeterStore:
     # an HMAC-SHA256 keystream XOR "cipher" + HMAC-SHA256 integrity
     # tag. This is NOT AES — there is no AES in the standard library
     # — and it must not be presented as such. What it does provide:
-    # the payload is unreadable without the passphrase, and any
-    # tampering (or a wrong passphrase) fails the integrity check
-    # BEFORE anything is imported. The passphrase is supplied by
-    # the user at export/import time, is never stored, never
-    # written to disk, and never logged. Item 37 (encrypted memory
-    # at rest) is a separate, BLOCKED decision about a user-held
-    # key for the live database — this export encryption does NOT
-    # pre-empt it: the live store stays exactly as it was.
-    def export_memories_encrypted(self, path: str, passphrase: str) -> int:
-        """Export live memories ENCRYPTED with ``passphrase``.
+    # the payload is unreadable without the key, and any tampering
+    # (or a wrong key) fails the integrity check BEFORE anything is
+    # imported.
+    #
+    # Key selection (DECISION 1): by default the DEVICE key is used
+    # — generated on first run by :func:`get_or_create_device_key`
+    # and stored mode 0600 in the profile directory — because Peter
+    # runs unattended and a passphrase prompt on every start would
+    # break that. A passphrase remains an OPT-IN: pass one and it
+    # is used exactly as before, never stored, never written to
+    # disk, never logged. The envelope records which source was
+    # used (``"key_source"``: ``"device"`` or ``"passphrase"``) so
+    # an import with the wrong source fails with a clear error
+    # instead of a misleading "wrong passphrase". Envelopes written
+    # before this field existed have no ``key_source`` and import
+    # as passphrase exports, as they were.
+    # Item 37 (encrypted memory at rest) is a separate, BLOCKED
+    # decision about a user-held key for the live database — this
+    # export encryption does NOT pre-empt it: the live store stays
+    # exactly as it was.
+    def export_memories_encrypted(self, path: str,
+                                  passphrase: str | None = None,
+                                  directory: str | None = None) -> int:
+        """Export live memories ENCRYPTED.
 
         Returns the exported count. The file is a JSON envelope
         (``peter-memories-encrypted-v1``) holding the salt, the
         ciphertext and its HMAC tag, all base64 — the plaintext
-        never touches the file. Raises ValueError on an empty
-        passphrase. The output file is written mode 0600.
+        never touches the file. The output file is written mode
+        0600.
+
+        Key, by default the DEVICE key (DECISION 1): with no
+        ``passphrase`` the key is loaded (or generated on first
+        run) by :func:`get_or_create_device_key` from the profile
+        directory (``directory`` overrides it, mainly for tests).
+        Pass a ``passphrase`` to opt in to the passphrase path
+        instead — it is used exactly as before and never stored.
+        An explicitly empty passphrase is refused.
         """
-        if not passphrase:
+        if passphrase is not None and not passphrase:
             raise ValueError(
                 "an export passphrase is required — encrypted export "
                 "refuses to run without one")
         rows = self.list_memories(limit=10000)
         plaintext = json.dumps(rows, ensure_ascii=False).encode("utf-8")
         salt = os.urandom(_EXPORT_SALT_BYTES)
-        enc_key, mac_key = _derive_export_keys(passphrase, salt)
+        if passphrase is None:
+            device_key = get_or_create_device_key(directory)
+            enc_key, mac_key = _derive_export_keys_from_bytes(
+                device_key, salt)
+            key_source = "device"
+        else:
+            enc_key, mac_key = _derive_export_keys(passphrase, salt)
+            key_source = "passphrase"
         ciphertext = _xor_keystream(enc_key, salt, plaintext)
         tag = hmac.new(mac_key, salt + ciphertext, hashlib.sha256).digest()
         envelope = {
             "format": _ENCRYPTED_EXPORT_FORMAT,
             "kdf": "pbkdf2-hmac-sha256",
             "iterations": _PBKDF2_ITERATIONS,
+            "key_source": key_source,
             "salt": base64.b64encode(salt).decode("ascii"),
             "ciphertext": base64.b64encode(ciphertext).decode("ascii"),
             "mac": base64.b64encode(tag).decode("ascii"),
@@ -838,25 +948,35 @@ class PeterStore:
         warnings.warn(
             "Plaintext memory export: the file contains your memories "
             "readable by anyone who can read it. Prefer "
-            "export_memories_encrypted with a passphrase when the "
+            "export_memories_encrypted when the "
             "export leaves this machine.",
             UserWarning, stacklevel=2)
         return self.export_memories(path)
 
-    def import_memories_encrypted(self, path: str, passphrase: str) -> int:
+    def import_memories_encrypted(self, path: str,
+                                  passphrase: str | None = None,
+                                  directory: str | None = None) -> int:
         """Import memories from an encrypted export (item 53).
 
         The integrity tag is verified BEFORE any decryption or
-        import, so a wrong passphrase — or a tampered file — fails
-        cleanly with ValueError and imports NOTHING. Raises
-        ValueError on an empty passphrase, a non-encrypted file,
-        an unknown envelope format, a failed integrity check, or
-        a payload that is not a memory list.
+        import, so a wrong key — or a tampered file — fails cleanly
+        with ValueError and imports NOTHING.
+
+        Key, by default the DEVICE key (DECISION 1): with no
+        ``passphrase`` the key is loaded by
+        :func:`get_or_create_device_key` from the profile directory
+        (``directory`` overrides it, mainly for tests). Pass a
+        ``passphrase`` to import an export that was made with one.
+        The envelope's ``key_source`` decides which is expected:
+        a device-key export imported with a passphrase (or a
+        passphrase export imported without one) fails with a clear
+        error instead of a misleading "wrong passphrase". Exports
+        written before ``key_source`` existed are treated as
+        passphrase exports and still require one. Raises
+        ValueError on a non-encrypted file, an unknown envelope
+        format or key source, a failed integrity check, or a
+        payload that is not a memory list.
         """
-        if not passphrase:
-            raise ValueError(
-                "an import passphrase is required — encrypted import "
-                "refuses to run without one")
         with open(path, encoding="utf-8") as handle:
             envelope = json.load(handle)
         if not isinstance(envelope, dict) or \
@@ -872,7 +992,24 @@ class PeterStore:
             raise ValueError(
                 "corrupt encrypted export: missing or malformed "
                 "envelope fields") from exc
-        enc_key, mac_key = _derive_export_keys(passphrase, salt)
+        key_source = envelope.get("key_source", "passphrase")
+        if key_source == "device":
+            if passphrase is not None:
+                raise ValueError(
+                    "this export was made with the device key — "
+                    "import it without a passphrase")
+            device_key = get_or_create_device_key(directory)
+            enc_key, mac_key = _derive_export_keys_from_bytes(
+                device_key, salt)
+        elif key_source == "passphrase":
+            if not passphrase:
+                raise ValueError(
+                    "an import passphrase is required — encrypted "
+                    "import refuses to run without one")
+            enc_key, mac_key = _derive_export_keys(passphrase, salt)
+        else:
+            raise ValueError(
+                "corrupt encrypted export: unknown key source")
         expected = hmac.new(mac_key, salt + ciphertext,
                             hashlib.sha256).digest()
         if not hmac.compare_digest(tag, expected):
@@ -923,7 +1060,8 @@ class PeterStore:
                 rows.get("format") == _ENCRYPTED_EXPORT_FORMAT:
             raise ValueError(
                 "this is an encrypted Peter memory export — import it "
-                "with import_memories_encrypted and the passphrase")
+                "with import_memories_encrypted (device key by "
+                "default, or the passphrase it was exported with)")
         if not isinstance(rows, list):
             raise ValueError("memory export must be a JSON list")
         return self._import_memory_rows(rows)

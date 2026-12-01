@@ -101,6 +101,21 @@ def _said(ctx):
     return " ".join(ctx.said)
 
 
+def _stub_wiki_lookup(monkeypatch, summary):
+    """Make the Wikipedia lookup in ``peter.skills.wiki`` deterministic.
+
+    Pretends the ``wikipedia`` package is importable and makes
+    ``_wiki_summary`` return ``summary`` (``None`` = lookup failed).
+    Without this the test depends on the environment: CI installs
+    ``wikipedia`` (via requirements.txt) and has network, so a live
+    lookup returns a real summary instead of the not-found reply.
+    """
+    import types
+
+    monkeypatch.setitem(sys.modules, "wikipedia", types.ModuleType("wikipedia"))
+    monkeypatch.setattr("peter.skills._wiki_summary", lambda *a, **k: summary)
+
+
 # ------------------------------------------------------------- password
 
 def test_generate_password_defaults() -> None:
@@ -412,7 +427,7 @@ def test_is_palindrome() -> None:
     assert not extras.is_palindrome("  ")
 
 
-def test_palindrome_handler_and_wiki_delegation() -> None:
+def test_palindrome_handler_and_wiki_delegation(monkeypatch) -> None:
     ctx = FakeCtx()
     extras.palindrome_cmd(ctx, "palindrome madam")
     assert _said(ctx) == "madam is a palindrome."
@@ -422,12 +437,20 @@ def test_palindrome_handler_and_wiki_delegation() -> None:
     ctx = FakeCtx()
     extras.palindrome_cmd(ctx, "palindrome")
     assert "palindrome madam" in _said(ctx)
-    # A definition question goes to Wikipedia (not installed here),
-    # which says plainly it found nothing — never a fake answer.
+    # A definition question goes to Wikipedia. The lookup is stubbed
+    # (see _stub_wiki_lookup) so the test is deterministic: with the
+    # lookup failing, the handler says plainly it found nothing —
+    # never a fake answer.
+    _stub_wiki_lookup(monkeypatch, None)
     ctx = FakeCtx()
     extras.palindrome_cmd(ctx, "what is a palindrome")
     assert "a palindrome" in _said(ctx)
     assert "could not find anything" in _said(ctx)
+    # And when the lookup succeeds, the summary is what is said.
+    _stub_wiki_lookup(monkeypatch, "A palindrome reads the same backwards.")
+    ctx = FakeCtx()
+    extras.palindrome_cmd(ctx, "what is a palindrome")
+    assert _said(ctx) == "A palindrome reads the same backwards."
 
 
 def test_count_words() -> None:
@@ -631,7 +654,7 @@ def test_ascii_helpers() -> None:
     assert extras.char_from_code(127) is None
 
 
-def test_ascii_handler() -> None:
+def test_ascii_handler(monkeypatch) -> None:
     ctx = FakeCtx()
     extras.ascii_cmd(ctx, "ascii of a")
     assert _said(ctx) == "The ASCII code of a is 97."
@@ -644,9 +667,16 @@ def test_ascii_handler() -> None:
     ctx = FakeCtx()
     extras.ascii_cmd(ctx, "ascii")
     assert "ASCII of A" in _said(ctx)
+    # "what is ascii" is a definition question for Wikipedia — same
+    # stubbed lookup as the palindrome test (see _stub_wiki_lookup).
+    _stub_wiki_lookup(monkeypatch, None)
     ctx = FakeCtx()
     extras.ascii_cmd(ctx, "what is ascii")
     assert "could not find anything" in _said(ctx)
+    _stub_wiki_lookup(monkeypatch, "ASCII is a character encoding.")
+    ctx = FakeCtx()
+    extras.ascii_cmd(ctx, "what is ascii")
+    assert _said(ctx) == "ASCII is a character encoding."
 
 
 def test_is_leap_year() -> None:

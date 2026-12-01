@@ -504,6 +504,15 @@ def test_assistant_web_fallback_with_mock(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(
         "urllib.request.urlopen", lambda *a, **k: FakeResponse()
     )
+    # "what is ..." is claimed by the wiki skill first, and when the
+    # optional `wikipedia` package is installed (CI installs it via
+    # requirements-dev.txt -> requirements.txt) the real Wikipedia
+    # summary is spoken before the DuckDuckGo fallback is ever
+    # reached — and `wikipedia` fetches via `requests`, so the
+    # urlopen mock above cannot intercept it. Force the "Wikipedia
+    # found nothing" branch so this test deterministically exercises
+    # the web fallback with or without the package installed.
+    monkeypatch.setattr("peter.skills._wiki_summary", lambda *a, **k: None)
     assistant = Assistant(Config.load(None), project_root=str(tmp_path), text_mode=True)
     assistant.handle("what is the capital of France")
     out = capsys.readouterr().out

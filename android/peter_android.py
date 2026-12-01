@@ -381,6 +381,22 @@ def _ensure_vad():
         _VAD_BACKEND = "missing"
 
 
+def reset_vad() -> None:
+    """Drop the cached VAD detector so the next call builds a fresh one.
+
+    The WebRTC detector carries filter state between frames: after a
+    loud frame, the next few silence frames still classify as speech
+    (about 100 ms of hangover). That is what continuous listening
+    wants — a live stream is one unbroken sequence — but it makes
+    ``vad_is_speech`` order-dependent across unrelated uses, so a
+    fresh listening session (and the VAD tests) reset first. The live
+    monitor keeps using the shared instance between resets.
+    """
+    global _VAD_INSTANCE, _VAD_BACKEND
+    _VAD_INSTANCE = None
+    _VAD_BACKEND = "energy"
+
+
 def vad_is_speech(frame_16k: bytes) -> bool:
     """True when a 20 ms frame of 16 kHz mono 16-bit PCM contains speech.
 
@@ -1524,8 +1540,8 @@ YOUTUBE_KEY_FILE = os.path.join(BASE_DIR, "youtube_key.txt")
 GMAIL_CREDS_FILE = os.path.join(BASE_DIR, "gmail_creds.json")
 # Question banks ship in the repo root (quiz/*.json), one level up.
 QUIZ_DIR = os.path.normpath(os.path.join(BASE_DIR, "..", "quiz"))
-# the user's public alex-plays channel — a public identifier, not a secret.
-YOUTUBE_CHANNEL_ID = "UC0000000000000000000000"
+# the user's public smg channel — a public identifier, not a secret.
+YOUTUBE_CHANNEL_ID = "UCWWW-lz2J7V23wwxS_EiXsg"
 
 
 def _shorten_reply(text: str) -> str:
@@ -2423,7 +2439,7 @@ class TelegramBridge:
 
 # ------------------------------------------------------------- YouTube stats
 # Same as peter/youtube_stats.py. The channel ID is the user's public
-# alex-plays channel — a public identifier, not a secret.
+# smg channel — a public identifier, not a secret.
 
 def load_youtube_key(base_dir: str | None = None) -> str | None:
     """YouTube Data API key from the environment or the local key file.
@@ -5886,7 +5902,7 @@ def wiki(ctx, query):
 @command(["weather"], "Current weather for a city (no API key needed)")
 def weather(ctx, query):
     lang = _lang_of(ctx)
-    city = extract_topic(query, "weather in", "weather", "of") or "Example City"
+    city = extract_topic(query, "weather in", "weather", "of") or "Noida"
     try:
         import requests
 
@@ -6596,7 +6612,7 @@ def _briefing_parts(ctx) -> dict:
     else:
         time_str = now.strftime("%I:%M %p")
         date_str = now.strftime("%A, %d %B %Y")
-    city = "Example City"
+    city = "Noida"
     weather = _fetch_weather_text(city)
     weather_part = (
         ctx._msg("briefing_weather", city=city, condition=weather)
@@ -7623,7 +7639,7 @@ def youtube_stats(ctx, query):
     videos = stats.get("videos")
     def fmt(value):
         return f"{value:,}" if isinstance(value, int) else "unknown"
-    title = stats.get("title") or "alex-plays"
+    title = stats.get("title") or "smg"
     if subs is None:
         ctx.say(
             ctx._msg(

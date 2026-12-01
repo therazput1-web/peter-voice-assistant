@@ -105,6 +105,13 @@ def _llama_embedder(monkeypatch, tmp_path, cls):
     """RealEmbedder on the llama-cpp path (MiniLM forced off, so no
     model download happens in the test)."""
     monkeypatch.setitem(sys.modules, "sentence_transformers", None)
+    # The backend class is a fake, so no real GGUF is ever opened —
+    # but load() still needs find_model() to return a path before it
+    # constructs the class. Stub it: CI has no model file on disk,
+    # and these tests are about pooling the fake's token vectors,
+    # not about model discovery.
+    monkeypatch.setattr(
+        "peter.llm.find_model", lambda: str(tmp_path / "fake.gguf"))
     embedder = RealEmbedder(cache_dir=str(tmp_path), llama_cls=cls)
     assert embedder.load() is True
     assert embedder.backend == "llama-cpp"

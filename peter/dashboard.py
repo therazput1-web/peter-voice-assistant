@@ -214,9 +214,10 @@ def render_dashboard(data: dict) -> str:
             f"<tr><td>Disk free</td><td>{_esc(round(stor / 1024 ** 3, 2)) if stor else 'unavailable'} GB</td></tr>"
             f"<tr><td>Store integrity</td><td>{_esc('ok' if integ.get('ok') else ('not checked' if not integ else 'FAILED'))}</td></tr>"
         )
+    no_health_row = '<tr><td colspan="2">No live health data</td></tr>'
     health_section = (
         f"<h2>System health</h2><table><tr><th>Metric</th><th>Value</th></tr>"
-        f"{health_rows or '<tr><td colspan=\"2\">No live health data</td></tr>'}</table>"
+        f"{health_rows or no_health_row}</table>"
         f"<p class=\"muted\">Live panel: <a href=\"/health\">/health</a> (token needed). "
         f"History samples: {_esc(len(health.get('history') or []))}; "
         f"alerts: {_esc(len(health.get('alerts') or []))}.</p>"

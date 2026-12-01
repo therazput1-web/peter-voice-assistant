@@ -17,6 +17,7 @@ import json
 import os
 import re
 import struct
+import subprocess
 import sys
 import threading
 import time
@@ -106,7 +107,7 @@ def test_android_strings_parity_bho():
 
 
 def test_msg_bho_and_fallback():
-    assert "Hum Peter hain" in ja.msg("greeting", "bho", part="Suprabhat", name="Alex")
+    assert "Hum Peter hain" in ja.msg("greeting", "bho", part="Suprabhat", name="Golu")
     assert "rupiya" in ja.msg("expense_saved", "bho", amount=100, note="chai")
     # Unknown language falls back to Hindi, the phone default.
     assert "समझ नहीं" in ja.msg("unknown", "xx")
@@ -712,11 +713,35 @@ def test_parser_v33_flags():
 # ------------------------------------------------------------- new files
 
 
+def _assert_shell_script_valid(path):
+    """What actually matters for a shipped shell script in this repo.
+
+    The executable bit is deliberately NOT asserted: files pushed via
+    the GitHub API (snapshot-push) are created mode 100644, so +x does
+    not survive to a CI checkout even though the script is correct.
+    The on-device setup step chmods the script when it installs it
+    under ~/.termux/boot/. What the repo checkout must guarantee is
+    that the file exists, starts with a bash shebang and parses
+    cleanly with ``bash -n``.
+    """
+    assert os.path.isfile(path)
+    text = open(path, encoding="utf-8").read()
+    first_line = text.splitlines()[0] if text else ""
+    assert first_line.startswith("#!") and "bash" in first_line, (
+        f"{path} has no bash shebang: {first_line!r}"
+    )
+    result = subprocess.run(
+        ["bash", "-n", path], capture_output=True, text=True
+    )
+    assert result.returncode == 0, (
+        f"{path} fails bash -n: {result.stderr.strip()}"
+    )
+    return text
+
+
 def test_boot_script():
     path = os.path.join(REPO_ROOT, "android", "boot", "peter-boot.sh")
-    assert os.path.isfile(path)
-    assert os.access(path, os.X_OK)
-    text = open(path, encoding="utf-8").read()
+    text = _assert_shell_script_valid(path)
     assert "~/.termux/boot/" in text
     assert "--wake-word" not in text.split("Add --wake-word")[0]  # off by default
     assert "termux-notification" in text  # he knows Peter is listening
@@ -727,9 +752,7 @@ def test_record_hotword_samples_script():
     path = os.path.join(
         REPO_ROOT, "android", "scripts", "record_hotword_samples.sh"
     )
-    assert os.path.isfile(path)
-    assert os.access(path, os.X_OK)
-    text = open(path, encoding="utf-8").read()
+    text = _assert_shell_script_valid(path)
     assert "termux-microphone-record" in text
     assert "peter-hotword-samples" in text
     assert "train_hotword.py" in text

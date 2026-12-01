@@ -3,13 +3,28 @@
 PETER 4.0, Phase 7 (Part 3 section G, items 46–55). Scaffolding and
 analysis helpers for the Coding agent and the Cybersecurity agent.
 
-> **Defensive only.** Nothing in this package scans a network, probes
-> a host, runs Nmap, exploits anything, or attacks credentials in any
-> form. Nothing here touches the network at all. Every tool works on
-> local files / local data the user supplied, and every use needs the
-> user's explicit approval for that specific use. If a future feature
-> would need network access or an active probe, it does **not** belong
-> here without a new design review and a new authorization flow.
+> **Defensive only, with one guarded exception.** Everything in
+> this package works on local files / local data the user supplied
+> — except the defensive network scan in `peter.devsec.nmap_scan`
+> (PETER 4.1, Decision 3), which checks the user's *own* network
+> for open ports and services. That scan only runs after the user's
+> explicit per-use confirmation (`yes <nonce>`, see
+> `peter/confirm.py`), only targets loopback, RFC1918 private and
+> link-local addresses, and only does TCP connect port/service
+> discovery — no exploits, no payloads, no credential attacks, no
+> packet crafting, no vulnerability scripts. Nothing here exploits
+> anything or attacks credentials in any form, and no scan ever
+> targets anyone else's network. Every other use still needs the
+> user's explicit approval for that specific use. If a future
+> feature would need wider network access or an active probe, it
+> does **not** belong here without a new design review and a new
+> authorization flow.
+>
+> **Honest limit:** the scan runs on the user's own device, on his
+> own LAN. This VM is not on his LAN, so no real scan can run or be
+> verified from here — the feature is implemented and tested with
+> mocked network calls, but no scan has been run from this VM and
+> none is claimed.
 
 The fictional sample user in examples and tests is "Alex". No personal
 data is hardcoded anywhere in this package.
@@ -25,6 +40,7 @@ data is hardcoded anywhere in this package.
 | `peter.devsec.secure` | Static checks: hardcoded-secret regex scan, overly broad permissions, plaintext credential files | Yes — read-only reporting; secret values are **never** included in output and credential files' contents are never read |
 | `peter.devsec.docker` | Parses local Dockerfiles / compose files; lists local images/containers only if the `docker` CLI exists | Yes — parsing is real; listing is guarded (reports "unavailable" when Docker is absent); **never** starts/stops/builds/removes anything |
 | `peter.devsec.env` | Detects installed toolchains (python, node, java, git, docker, npm, pip) and reports versions | Yes — detection only; **never installs anything** |
+| `peter.devsec.nmap_scan` | Defensive own-network assessment (Decision 3): TCP connect port/service discovery on 16 common ports; nmap binary when present (connect scan, discovery flags only), else a pure-Python socket fallback | Yes — per-use nonce confirmation required (`scan_network(confirmed=True)`); loopback / RFC1918 / link-local targets only; public IPs, public hostnames and malformed input refused before any network activity; **no exploits, no payloads, no scripts** |
 
 ## What is interface-only / honestly limited
 
@@ -69,14 +85,27 @@ user-approved path in:
   the user must approve inspecting their local Docker state.
 - **Toolchain detection** (`env.detect_toolchains`): read-only, but
   still only run when the user asks for an environment check.
+- **Network scan** (`nmap_scan.scan_network`): the user must approve
+  the scan for that specific target, every time, by answering the
+  spoken proposal with `yes <nonce>`. The voice tool only proposes
+  the scan; the confirmed execution runs through
+  `Assistant._execute_tool_call` (action `"network_scan"`). A scan
+  proposed for one target never covers another target, and a scan
+  never runs without a fresh confirmation — the library refuses
+  (`confirmed=False`) before any validation or network activity.
 
 ## Explicitly out of scope (never add without a new brief)
 
-Network scanning, port scanning, Nmap, vulnerability exploitation,
-credential brute-forcing or testing, password cracking, phishing or
-social engineering helpers, sending findings to any remote service,
-modifying files during a "scan", and executing generated or
-user-supplied code.
+Scanning any network that is not the user's own, port scanning
+beyond the small common-port set, Nmap script/version/OS-detection
+flags, vulnerability exploitation, credential brute-forcing or
+testing, password cracking, phishing or social engineering helpers,
+sending findings to any remote service, modifying files during a
+"scan", and executing generated or user-supplied code. The one
+guarded exception is the own-network defensive scan in
+`peter.devsec.nmap_scan` (Decision 3): per-use confirmation,
+loopback / RFC1918 / link-local targets only, TCP connect discovery
+only.
 
 ## Tests
 
@@ -86,8 +115,14 @@ pytest tmp dirs. Run with the project test venv:
 ```bash
 ~/workspace/peter-test-venv/bin/python -m pytest tests/test_devsec_coding.py \
   tests/test_devsec_debug.py tests/test_devsec_repo.py tests/test_devsec_logs.py \
-  tests/test_devsec_secure.py tests/test_devsec_docker.py tests/test_devsec_env.py -v
+  tests/test_devsec_secure.py tests/test_devsec_docker.py tests/test_devsec_env.py \
+  tests/test_devsec_nmap.py -v
 ```
+
+The nmap tests mock every network touch (`socket.create_connection`,
+`socket.getaddrinfo`, `subprocess.run`, `shutil.which`) — no real
+scan runs in tests, and no scan has been run from this VM (it is not
+on the user's LAN).
 
 Lint only the new files:
 

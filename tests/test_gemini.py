@@ -5,9 +5,7 @@ The HTTP call is faked — no key and no network are needed.
 """
 
 import json
-import os
 
-import pytest
 
 from peter import gemini
 

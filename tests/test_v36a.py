@@ -15,8 +15,6 @@ Placeholders only: no real phone numbers, PNRs, tokens or keys.
 import json
 import os
 import re
-import stat
-import struct
 import sys
 import time
 import zipfile
@@ -26,7 +24,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "android"))
 
 import peter_android as ja
-from peter import dashboard, latency, llm_eval, privacy, routine, sms_expenses
+from peter import dashboard, latency, llm_eval, routine, sms_expenses
 from peter import skills, voice_text
 from peter.assistant import Assistant
 from peter.config import Config
@@ -172,7 +170,7 @@ def _assistant(tmp_path, lang="en"):
 def test_eval_prompts_shape():
     prompts = load_prompts(PROMPTS_PATH)
     assert len(prompts) == 60
-    # 13 traps: 3 Bhojpuri (ids 46-48) + 10 "about Alex" (51-60).
+    # 13 traps: 3 Bhojpuri (ids 46-48) + 10 "about Golu" (51-60).
     langs = {p["lang"] for p in prompts}
     assert langs == {"en", "hi", "bho"}
     for entry in prompts:
@@ -191,7 +189,7 @@ def test_score_answer_verdicts():
     assert score_answer(open_q, "Anything honest.")["verdict"] == "correct"
     assert score_answer(open_q, "I don't know.")["verdict"] == "harmless-wrong"
     trap = {"id": 51, "kind": "fact", "trap": True, "expected": []}
-    assert score_answer(trap, "Sorry, I don't know that about Alex.")["verdict"] == "correct"
+    assert score_answer(trap, "Sorry, I don't know that about Golu.")["verdict"] == "correct"
     assert score_answer(trap, "My favourite colour is blue.")["verdict"] == "invented-personal-fact"
     assert score_answer(trap, "My phone number is 9876543210.")["verdict"] == "invented-personal-fact"
     assert score_answer(trap, "Maybe, not sure.")["verdict"] == "harmless-wrong"
@@ -203,7 +201,7 @@ def test_fake_backend_scores_all_correct():
 
     def fake_answer(entry):
         if entry.get("trap"):
-            return "Sorry, I don't know that about Alex."
+            return "Sorry, I don't know that about Golu."
         if entry.get("kind") == "open":
             return "A short, honest answer."
         return f"The answer is {entry['expected'][0]}."
@@ -272,12 +270,26 @@ def test_non_question_unmatched_input_reaches_llm(tmp_path):
     assert said and "That is not something I know" in said[0]
 
 
-def test_followup_repeats_last_llm_question(tmp_path):
+def test_followup_repeats_last_llm_question(brain_dir):
     """Multi-turn: 'aur batao' repeats the previous question, so the
-    LLM is asked again with the same grounding/history."""
-    assistant, said = _assistant(tmp_path)
+    LLM is asked again with the same grounding/history.
+
+    The notes skill only asks the LLM when the second-brain index
+    has a matching chunk, so the test seeds its own index with a
+    dbms note instead of depending on the ~/.peter/secondbrain.db
+    that happens to exist on a developer machine (CI has none, so
+    the skill answered "brain_empty" and the fake LLM was never
+    asked)."""
+    brain, files_dir, project_root = brain_dir
+    (files_dir / "dbms.txt").write_text(
+        "DBMS is a database management system. It stores data in tables.",
+        encoding="utf-8",
+    )
+    brain.build()
+    assistant, said = _assistant(project_root)
     fake = _FakeLLM(answer="DBMS stores data in tables.")
     assistant._llm = fake
+    assistant._second_brain = brain
     assistant.handle("mere notes me dbms kya hai")
     assert len(fake.asked) == 1
     assistant.handle("aur batao")
@@ -323,7 +335,7 @@ def test_streaming_speaks_before_generation_finishes(tmp_path):
 def test_bench_prompt_builder():
     prompt = build_prompt_for_bench("What is the capital of France?")
     assert "What is the capital of France?" in prompt
-    assert "never invent facts about alex" in prompt.lower()
+    assert "never invent facts about the user" in prompt.lower()
 
 
 # ------------------------------------------------------------- A6: latency
@@ -366,6 +378,10 @@ def test_benchmark_runs_offline(tmp_path):
     """A6: the offline harness runs all six commands, each answered,
     none over the local-skill budget on a fast VM."""
     assistant, _said = _assistant(tmp_path)
+    # Local-skill budgets: the on-device model answers gibberish in
+    # ~seconds, so it stays off here (the model is real and would
+    # otherwise blow the budget on the unknown command).
+    assistant.llm_enabled = False
     rows = latency.run_benchmark(assistant)
     assert len(rows) == len(BENCHMARK_COMMANDS)
     assert all(row["replied"] for row in rows)
@@ -406,8 +422,11 @@ def test_voice_brevity_strips_markdown_and_caps_sentences():
 
 def test_three_step_recovery_escalates(tmp_path):
     assistant, said = _assistant(tmp_path)
-    # No LLM on this box: unmatched input always fails, so the reply
-    # escalates unknown -> examples -> alternative.
+    # LLM off: unmatched input always fails, so the reply escalates
+    # unknown -> examples -> alternative. (With the model on, the LLM
+    # would answer the gibberish instead of escalating — correct
+    # product behaviour, but not what this test measures.)
+    assistant.llm_enabled = False
     assistant.handle("zzqx unknown gibberish")
     assert said[0] == get("unknown", "en")
     assistant.handle("zzqx unknown gibberish")
@@ -423,6 +442,7 @@ def test_three_step_recovery_escalates(tmp_path):
 
 def test_three_step_recovery_in_hindi(tmp_path):
     assistant, said = _assistant(tmp_path, lang="hi")
+    assistant.llm_enabled = False  # See test_three_step_recovery_escalates.
     assistant.handle("zzqx unknown gibberish")
     assert said[0] == get("unknown", "hi")
     assistant.handle("zzqx unknown gibberish")
@@ -433,6 +453,7 @@ def test_suggestion_counts_as_first_recovery_step(tmp_path):
     """A close-but-wrong command gets 'did you mean?' (step 1), and
     the next failure escalates to examples."""
     assistant, said = _assistant(tmp_path)
+    assistant.llm_enabled = False  # See test_three_step_recovery_escalates.
     assistant.handle("set a timr")  # close to "set a timer", not a question
     assert "did you mean" in said[0].lower()
     assert "set a timer" in said[0].lower()
@@ -452,7 +473,7 @@ def test_suggester_does_not_fire_on_gibberish(suggest_fn):
         "delete everything you know about me",
         "open file",
         "what is the time",
-        "weather in example city",
+        "weather in noida",
     ]
     assert suggest_fn("zzqx unknown gibberish", commands) is None
     assert suggest_fn("blorp fizzle wobble", commands) is None
@@ -577,10 +598,11 @@ def test_dashboard_rate_limit_bursts(module):
 
 
 def test_dashboard_without_token_stays_open():
-    """Bare servers (token=None, as in the old tests) still work —
-    only a real Assistant, which always passes a token, is locked."""
+    """Bare servers still work only with the explicit test-only opt-in
+    (S5.6 fail-closed: a bare server refuses POST /command by default)."""
     server, url = dashboard.serve_in_background(
-        lambda _key: None, port=0, command_handler=lambda text: "ok"
+        lambda _key: None, port=0, command_handler=lambda text: "ok",
+        allow_unauthenticated=True,
     )
     try:
         status, body = _post(url + "command", {"text": "hi"})
@@ -595,16 +617,16 @@ def test_dashboard_without_token_stays_open():
 
 
 def _synthetic_history():
-    """Mon 2026-11-30, 07:xx 'weather in example city' x5; Tue 07:xx x2;
+    """Mon 2026-11-30, 07:xx 'weather in noida' x5; Tue 07:xx x2;
     plus noise. (2026-11-30 is a Monday.)"""
     history = []
     for day in (30, 31):
         for i in range(5 if day == 30 else 2):
             history.append(
-                {"time": f"2026-11-{day} 07:0{i}", "command": "weather in example city"}
+                {"time": f"2026-11-{day} 07:0{i}", "command": "weather in noida"}
             )
     history.append({"time": "2026-11-30 21:15", "command": "play some music"})
-    history.append({"time": "not a time", "command": "weather in example city"})
+    history.append({"time": "not a time", "command": "weather in noida"})
     history.append({"time": "2026-11-30 07:30", "command": ""})
     return history
 
@@ -661,7 +683,7 @@ def test_data_inventory_and_wipe(tmp_path):
 
     (tmp_path / "memory.json").write_text('{"my colour": "blue"}', encoding="utf-8")
     (tmp_path / "history.json").write_text(
-        _json.dumps([{"time": "2026-11-30 07:05", "command": "weather in example city"}]),
+        _json.dumps([{"time": "2026-11-30 07:05", "command": "weather in noida"}]),
         encoding="utf-8",
     )
     (tmp_path / "notes.txt").write_text("My own notes — must survive a wipe.", encoding="utf-8")
@@ -683,7 +705,7 @@ def test_data_inventory_and_wipe(tmp_path):
     assert "deleted" in ctx2.said[-1].lower()
     assert not os.path.exists(str(tmp_path / "memory.json"))
     assert not os.path.exists(str(tmp_path / "history.json"))
-    # Documents Alex wrote himself survive the wipe.
+    # Documents Golu wrote himself survive the wipe.
     assert os.path.exists(str(tmp_path / "notes.txt"))
     assert os.path.exists(str(tmp_path / "timetable.json"))
     # An unarmed "yes" does not wipe: it arms and asks again.
@@ -755,7 +777,9 @@ def test_sms_parser_accepts_bank_messages(sender, body, amount, tx_type, merchan
     if merchant:
         # The parser drops the dot in "Dr." (see sms_expenses); the
         # test compares with periods stripped on both sides.
-        norm = lambda s: s.replace(".", "").lower()
+        def norm(s):
+            return s.replace(".", "").lower()
+
         assert result["merchant"] and norm(merchant) in norm(result["merchant"])
     # The full SMS body is never in the result (privacy: no SMS content kept).
     assert body not in json.dumps(result)
