@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import sqlite3
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -509,6 +510,10 @@ def run_phase8(command: str, args) -> int:
                   "a real person will read it; nothing here is faked.")
             return 0
         if action in (None, "list"):
+            if args.sync_file is not None and args.sync_file not in CATEGORIES:
+                print(f"Unknown category {args.sync_file!r} "
+                      f"(allowed: {', '.join(CATEGORIES)})")
+                return 2
             store = PeterStore()
             try:
                 rows = list_feedback(store, category=args.sync_file)
@@ -632,6 +637,20 @@ def run_phase8(command: str, args) -> int:
             except ValueError as exc:
                 print(str(exc))
                 return 1
+            # PETER 5.0 Section 10, item 10.25: a rotation request
+            # is audited (the nonce itself is never recorded).
+            from peter.audit import record_key_rotation_requested
+
+            try:
+                store = PeterStore()
+                try:
+                    record_key_rotation_requested(
+                        store, issued["expires_in_seconds"])
+                finally:
+                    store.close()
+            except (OSError, sqlite3.Error):
+                print("Warning: key rotation was requested but the "
+                      "audit record could not be written.")
             print("Rotation requested. To confirm, run within "
                   f"{issued['expires_in_seconds'] // 60} minutes:")
             print(f"  python main.py key rotate {issued['nonce']}")
@@ -647,6 +666,20 @@ def run_phase8(command: str, args) -> int:
             try:
                 result = rotate_device_key(nonce=args.sync_file)
             except ValueError as exc:
+                # PETER 5.0 Section 10, item 10.25: a failed
+                # rotation (wrong / expired nonce) is audited — a
+                # guessing attack against the nonce shows up here.
+                # The nonce itself is never recorded.
+                from peter.audit import record_key_rotation_failed
+
+                try:
+                    store = PeterStore()
+                    try:
+                        record_key_rotation_failed(store, str(exc))
+                    finally:
+                        store.close()
+                except (OSError, sqlite3.Error):
+                    pass
                 print(str(exc))
                 return 1
             print(f"Key rotated: generation {result['old_generation']} -> "
@@ -663,8 +696,11 @@ def run_phase8(command: str, args) -> int:
                                f"{result['old_key_file']}")
                 finally:
                     store.close()
-            except Exception:
-                pass  # the rotation already happened; audit is a record, not a gate
+            except (OSError, sqlite3.Error):
+                # the rotation already happened; audit is a record, not
+                # a gate — but a missing audit record must be visible.
+                print("Warning: key rotation succeeded but the audit "
+                      "record could not be written.")
             return 0
         print("Usage: python main.py key status | key rotate-request | "
               "key rotate <nonce>")
@@ -966,10 +1002,10 @@ def run_db(action: str) -> int:
             store = PeterStore()
             try:
                 store.checkpoint("TRUNCATE")
-            except Exception:
+            except sqlite3.Error:
                 pass
             report = store.integrity_check()
-        except Exception as exc:  # noqa: BLE001 - a corrupt DB fails open in many ways
+        except (OSError, sqlite3.Error) as exc:  # a corrupt DB fails open here
             print(f"Database check FAILED: {db_path} could not be opened ({exc}).")
             print("Restart Peter: the startup check recovers a corrupt "
                   "database from the latest verified backup.")
@@ -978,7 +1014,7 @@ def run_db(action: str) -> int:
             if store is not None:
                 try:
                     store.close()
-                except Exception:
+                except (AttributeError, RuntimeError):
                     pass
         if report["ok"]:
             print(f"Database OK: {db_path} (integrity_check: ok).")
@@ -1050,7 +1086,7 @@ def run_voice(action: str, args) -> int:
             from peter.offline import find_model as find_vosk
 
             vosk_dir = find_vosk()
-        except Exception:
+        except (OSError, ValueError):
             vosk_dir = None
         print(f"  STT Vosk (incumbent): "
               f"{'model present at ' + vosk_dir if vosk_dir else 'no model'}")
@@ -1309,8 +1345,8 @@ def run_phone(action: str, arg1: str | None, arg2: str | None) -> int:
         from peter.android.link import DeviceLink
 
         store = default_store()
-        session = store.get(arg1)
-        if session is None or not session.endpoint_host:
+        pairing_session = store.get(arg1)
+        if pairing_session is None or not pairing_session.endpoint_host:
             print("No stored endpoint for that session — run:")
             print(f"  python main.py pairing endpoint {arg1} <host:port>")
             return 1
@@ -1321,12 +1357,12 @@ def run_phone(action: str, arg1: str | None, arg2: str | None) -> int:
             return 1
         try:
             link = DeviceLink.from_paired_session(
-                store, arg1, session.endpoint_host, session.endpoint_port,
-                ca_path)
-        except Exception as exc:  # noqa: BLE001 — report, do not trace
+                store, arg1, pairing_session.endpoint_host,
+                pairing_session.endpoint_port, ca_path)
+        except (OSError, ValueError, RuntimeError) as exc:
             print(f"Could not connect to the phone: {exc}")
             return 1
-        print(f"Connected to {session.device_name} over the encrypted "
+        print(f"Connected to {pairing_session.device_name} over the encrypted "
               "channel (session authenticated).")
         link.close()
         return 0
@@ -1403,7 +1439,7 @@ def _attach_phone_link(assistant) -> None:
         link = DeviceLink.from_paired_session(
             store, session_id, session.endpoint_host,
             session.endpoint_port, ca_path)
-    except Exception as exc:  # noqa: BLE001 — never break startup
+    except (OSError, ValueError, RuntimeError) as exc:
         print(f"Phone link not attached: {exc}")
         return
     attach_device_link(assistant, link)
@@ -1524,8 +1560,8 @@ def main(argv=None) -> int:
             except ValueError:
                 print("Usage: python main.py goals add <title> <target>")
                 return 2
-            goal = service.add_goal(args.sync_file, target)
-            print(f"Goal added: '{goal.title}' — target {goal.target:g}.")
+            new_goal = service.add_goal(args.sync_file, target)
+            print(f"Goal added: '{new_goal.title}' — target {new_goal.target:g}.")
             return 0
         if action == "progress" and args.sync_file and args.sync_extra:
             goal = service.add_goal_progress(
@@ -1571,8 +1607,8 @@ def main(argv=None) -> int:
                       "[at HH:MM]")
                 return 2
             title, due, recurrence = parsed
-            reminder = service.add_reminder(title, due, recurrence)
-            print(f"Reminder set: '{reminder.title}' at "
+            new_reminder = service.add_reminder(title, due, recurrence)
+            print(f"Reminder set: '{new_reminder.title}' at "
                   f"{due.strftime('%a %d %b, %H:%M')}.")
             return 0
         if action == "snooze" and args.sync_file and args.sync_extra:
@@ -1774,16 +1810,16 @@ def main(argv=None) -> int:
         try:
             from peter.update import check_for_update
 
-            result = check_for_update()
-            if result.status == "update_available":
-                print(f"Update available: Peter {result.latest_version} "
-                      f"(you have {result.current_version}) — "
-                      f"{result.release_url or 'see GitHub Releases'}.")
+            update_result = check_for_update()
+            if update_result.status == "update_available":
+                print(f"Update available: Peter {update_result.latest_version} "
+                      f"(you have {update_result.current_version}) — "
+                      f"{update_result.release_url or 'see GitHub Releases'}.")
             elif args.check_update:
-                print(f"Update check: {result.status} — {result.message}")
+                print(f"Update check: {update_result.status} — {update_result.message}")
             if args.check_update:
-                return 0 if result.status == "up_to_date" else 1
-        except Exception:
+                return 0 if update_result.status == "up_to_date" else 1
+        except (OSError, RuntimeError, ValueError):
             # An update check must never break startup.
             if args.check_update:
                 print("Update check: could not check.")
@@ -1831,8 +1867,8 @@ def main(argv=None) -> int:
             elif _job.get("outcome") == "failed":
                 print(f"Scheduled job {_job.get('name')} failed: "
                       f"{_job.get('error')}")
-    except Exception:
-        pass
+    except (AttributeError, KeyError, TypeError):
+        print("Warning: startup check report failed.")
     assistant = Assistant(config, PROJECT_ROOT, text_mode=args.text)
     assistant.wake_word = args.wake_word
     _attach_phone_link(assistant)

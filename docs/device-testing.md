@@ -79,9 +79,10 @@ device and written down here with the date:
 
 ## 4. What the VM numbers are — and are not
 
-The numbers in `PETER_50_TEST_REPORT.md` (3,214 passed, 2
-pre-existing environment failures, 11 skipped; benchmark 164/205,
-0.80) are **VM numbers**: text-mode, shared CPU, no microphone, no
+The numbers in `PETER_50_TEST_REPORT.md` (Phase 6 verification,
+2 Dec 2026: 3,723 passed, 2 pre-existing environment failures,
+12 skipped; benchmark original 205 now 205/205, 1.00; expanded
+tuning 694/853, 81.4%) are **VM numbers**: text-mode, shared CPU, no microphone, no
 phone, no battery. They measure routing, local skills, the on-device
 LLM path and the test suite. They say nothing about voice accuracy,
 phone latency, battery, crash-free rate or real-device behaviour, and

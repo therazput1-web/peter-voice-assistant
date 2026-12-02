@@ -23,8 +23,16 @@ voice / text ──> Assistant.handle() ──> Hinglish normalize (peter/hingli
 Three runtimes share one design:
 
 - **Windows laptop** — `main.py` + `peter/` package.
-- **Android (Termux)** — `android/peter_android.py` (8,077 lines) with the
-  extracted `android/pa_core/` modules. It imports nothing from `peter/`;
+- **Android (Termux)** — `android/peter_android.py` (5,148 lines, measured
+  2 Dec 2026 by `wc -l`, after the 7.1 split completed the same day; it was
+  8,090 lines before the split) as a thin re-export shim over 12 extracted
+  modules — `pa_registry`, `pa_config`, `pa_data`, `pa_utils`, `pa_parsers`,
+  `pa_stt`, `pa_voice`, `pa_memory`, `pa_security`, `pa_notify`,
+  `pa_services`, `pa_commands` — plus the earlier extracted
+  `android/pa_core/` modules. `AndroidAssistant` (1,289 lines, 51 methods)
+  stays in the shim by measured decision (it references test-patched names
+  and shim-only names; see `PETER_50_IMPLEMENTATION_ROADMAP.md` row 7.1).
+  It imports nothing from `peter/`;
   the shared pieces are synced byte-identical by `scripts/sync_android_core.py`
   (`peter/core.py` + `peter/pin.py` → `android/pa_core/`), checked by
   `tests/test_shared_core.py`.
@@ -99,8 +107,9 @@ Full per-phase notes: `docs/phase3.md` … `docs/phase8.md`.
 | `scripts/profile_agent_loop.py` | cProfile hot-path profiler for the agent loop (Phase 8) |
 | `scripts/make_release.py` | SHA256SUMS + release notes from the CHANGELOG (Phase 7; verified end-to-end Phase 8) |
 
-Current counts (1 Dec 2026): **77 tools**, store schema **v4**, full suite **2,370 passed
-+ 9 skipped** (P7 close-out). The tool registry is the single source of truth for what Peter can do;
+Current counts (2 Dec 2026): **77 tools**, store schema **v4**, full suite **3,725 passed
++ 2 failed (pre-existing Vosk environment failures, pass in CI) + 12 skipped**
+(PETER 5.0 Phase 7 verification; see `PETER_50_TEST_REPORT.md`). The tool registry is the single source of truth for what Peter can do;
 this table is a map, not the registry.
 
 ## Data flow and privacy

@@ -60,6 +60,7 @@ import hashlib
 import hmac
 import imaplib
 import html
+import http.client
 import http.server
 import json
 import logging
@@ -80,16 +81,10 @@ import xml.etree.ElementTree as ET
 from logging.handlers import RotatingFileHandler
 from urllib.parse import quote_plus, urlencode
 
-__version__ = "3.8.1"
-__author__ = "the user Kumar"
+from pa_config import (__version__, __author__)  # noqa: E402,F401  (7.1 re-export)
+from pa_data import (PIPER_VOICE_NAMES, RECOGNITION_LANGUAGES, _TIME_UNITS, _TIMER_RE, _UNIT_RE, _CURRENCY_ALIASES, _CURRENCY_RE, QUOTES, BHOJPURI_QUOTES, HINDI_QUOTES, HINDI_JOKES, HINDI_WORDS, _HINDI_WORD_RE, BHOJPURI_WORDS, _BHOJPURI_PHRASES, DEVANAGARI_WORDS, _DEVANAGARI_WORD_RE, _REMEMBER_RE, _SCHEDULE_RE, _QUESTION_WORDS, _PING_RE, LANG_CODES, _TRANSLATE_RE, _ALARM_RE, PNR_RE, TRAIN_NO_RE, _SOS_NUMBER_RE, _MORE_PHRASES, _REMEMBER_PHRASES, _WEATHER_PRONOUN_RE, ACTIVE_TIMERS, ACTIVE_ALARMS, SITES, APP_INTENTS)  # noqa: E402,F401  (7.1 re-export)
+from pa_config import (BASE_DIR, NOTES_PATH, REMINDERS_PATH, DRAFTS_PATH, REC_PATH, REC_PATH_16K, LOG_PATH, PROFILE_DIR, REPO_ROOT, PIN_CONFIG_PATH, PAYEES_PATH, EXPENSES_PATH, DEADLINES_PATH, CONTACTS_PATH, STUDY_PATH, VOICEPRINT_PATH, PETER_HOME, HOTWORD_MODEL_NAMES, PIPER_VOICE_DIR, VOICEPRINT_MODEL_NAMES, USER_NAME, ASSISTANT_NAME, LANGUAGE, RECORD_SECONDS, MAX_RECORD_SECONDS, SPEECH_WAIT_SECONDS, SILENCE_AFTER_SPEECH_SECONDS, SPEECH_RMS_THRESHOLD, TTS_TIMEOUT, MEMORY_PATH, HISTORY_PATH, SCHEDULES_PATH, TIMETABLE_PATH, GEMINI_KEY_FILE, SYNC_DEFAULT_FILE, SYNC_APP, SYNC_VERSION, HABITS_PATH, ALARMS_PATH, SOS_PATH, MY_TRAIN_PATH, TRAIN_KEY_FILE, TELEGRAM_TOKEN_FILE, YOUTUBE_KEY_FILE, GMAIL_CREDS_FILE, QUIZ_DIR, YOUTUBE_CHANNEL_ID, TRAIN_PNR_URL, TRAIN_LIVE_URL, IMAGE_EXTS, TELEGRAM_API_BASE, GMAIL_IMAP_HOST, GMAIL_IMAP_PORT, MAX_TURNS, VOSK_MODEL_DIR_NAMES, SUGGEST_MIN_RATIO, SUGGEST_MIN_WORD_RATIO, SUGGEST_MAX_WORD_LEN_DIFF, CONTACT_MIN_RATIO, HOTWORD_MODEL_FRAMES, HOTWORD_MODEL_FEATURES, HOTWORD_DEFAULT_THRESHOLD, VOICEPRINT_EMBEDDING_DIM, VOICEPRINT_VERIFY_THRESHOLD, VOICEPRINT_ENROLL_SAMPLES, DASHBOARD_PORT, MAX_COMMAND_LENGTH, MAX_COMMAND_BODY, DEFAULT_TOKEN_PATH, TOKEN_HEADER, RATE_LIMIT_PER_SECOND, RATE_LIMIT_WINDOW_S)  # noqa: E402,F401  (7.1 re-export)
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-NOTES_PATH = os.path.join(BASE_DIR, "notes.txt")
-REMINDERS_PATH = os.path.join(BASE_DIR, "reminders.txt")
-DRAFTS_PATH = os.path.join(BASE_DIR, "post-draft.txt")
-REC_PATH = os.path.join(BASE_DIR, ".peter_rec.wav")
-REC_PATH_16K = os.path.join(BASE_DIR, ".peter_rec_16k.wav")
-LOG_PATH = os.path.join(BASE_DIR, "peter_android.log")
 
 # Personal knowledge: per-user local profile first, then the repo root
 # (backwards compatibility — a local knowledge.json there is gitignored,
@@ -97,73 +92,30 @@ LOG_PATH = os.path.join(BASE_DIR, "peter_android.log")
 # (placeholders only). Personal data lives in the user's own profile
 # under ~/.peter/profile/, never in the repo. PETER_PROFILE_DIR
 # overrides the profile location (used by tests).
-PROFILE_DIR = os.environ.get(
-    "PETER_PROFILE_DIR",
-    os.path.join(os.path.expanduser("~"), ".peter", "profile"),
-)
-REPO_ROOT = os.path.normpath(os.path.join(BASE_DIR, ".."))
 # KNOWLEDGE_PATH / KNOWLEDGE_EXAMPLE_PATH / PRIVATE_PATH come from
 # the pa_core.knowledge import below (same repo-root paths).
 # Optional local PIN config (phone only, gitignored, never in the repo).
-PIN_CONFIG_PATH = os.path.join(BASE_DIR, "peter_config.json")
 # Saved UPI payees (phone only, gitignored, never in the repo).
-PAYEES_PATH = os.path.join(BASE_DIR, "payees.json")
 # v3.3.0 local-only files (phone only, gitignored, never in the repo).
 # Same formats as the laptop side so sync can move them (see peter/sync.py).
-EXPENSES_PATH = os.path.join(BASE_DIR, "expenses.json")
-DEADLINES_PATH = os.path.join(BASE_DIR, "deadlines.json")
-CONTACTS_PATH = os.path.join(BASE_DIR, "contacts.json")
-STUDY_PATH = os.path.join(BASE_DIR, "study.json")
-VOICEPRINT_PATH = os.path.join(BASE_DIR, "voiceprint.json")
 # Downloaded ML models live in ~/.peter/ on the device, never in the repo.
 # The one exception is the shipped "Hey Peter" hotword model, which ships
 # as base64 TEXT (models/hey-peter.onnx.b64) and is decoded once on the
 # phone — the binary models/hey-peter.onnx is never in the repo.
-PETER_HOME = os.path.join(os.path.expanduser("~"), ".peter")
-HOTWORD_MODEL_NAMES = ("hey-peter.onnx", "hey_peter.onnx")
-PIPER_VOICE_DIR = os.path.join(PETER_HOME, "piper")
-PIPER_VOICE_NAMES = {
-    "hi": ("hi_IN-pratham-medium.onnx",),
-    "en": ("en_US-lessac-medium.onnx", "en_GB-alan-medium.onnx"),
-}
-VOICEPRINT_MODEL_NAMES = ("voxceleb_resnet34_LM.onnx", "wespeaker_resnet34_LM.onnx")
 
-USER_NAME = "the user"
-ASSISTANT_NAME = "Peter"
-LANGUAGE = "en-IN"
 # Speech recognition tries Hindi first, then English (see
 # recognition_languages). TTS speaks the reply language.
-RECOGNITION_LANGUAGES = {
-    "hi": ("hi-IN", "en-IN"),
-    "en": ("en-IN", "hi-IN"),
-}
 # Fixed-length recording (fallback when live monitoring cannot run).
-RECORD_SECONDS = 15
 # Continuous listening: stop this long after speech ends, wait this long
 # for speech to start, and never record longer than this per command.
-MAX_RECORD_SECONDS = 30
-SPEECH_WAIT_SECONDS = 5.0
-SILENCE_AFTER_SPEECH_SECONDS = 1.5
 # RMS level (16-bit PCM scale, max 32768) above which a chunk counts as
 # speech. Quiet-room noise is far below this; normal speech is far above.
-SPEECH_RMS_THRESHOLD = 500
 # termux-tts-speak runs in a background thread, so it can never block the
 # main loop; a single call may take at most this long.
-TTS_TIMEOUT = 10
 
 log = logging.getLogger(__name__)
 
 
-def setup_logging() -> None:
-    handler = RotatingFileHandler(
-        LOG_PATH, maxBytes=1_000_000, backupCount=3, encoding="utf-8"
-    )
-    console = logging.StreamHandler()
-    logging.basicConfig(
-        level=logging.INFO,
-        handlers=[handler, console],
-        format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
-    )
 
 
 # --------------------------------------------------------------------------
@@ -175,19 +127,6 @@ def setup_logging() -> None:
 # UPI, PIN, security) stay in their source language for now.
 from pa_core.strings_data import STRINGS
 
-def msg(key: str, lang: str = "hi", **kwargs) -> str:
-    """A core reply in the given language (Hindi by default).
-
-    Falls back bho -> hi -> en so a missing Bhojpuri line still speaks
-    Hindi instead of failing (same as the laptop side). An unknown
-    language falls back to Hindi, the phone default.
-    """
-    chains = {"bho": ("bho", "hi", "en"), "hi": ("hi", "en"), "en": ("en",)}
-    for candidate in chains.get(lang, ("hi", "en")):
-        template = (STRINGS.get(candidate) or {}).get(key)
-        if template is not None:
-            return template.format(**kwargs)
-    return key
 
 
 # Pure helpers used by the extra commands live in pa_extra
@@ -213,15 +152,6 @@ from pa_extra import (
 )
 
 
-def recognition_languages(lang: str) -> tuple[str, ...]:
-    """Speech-recognition languages to try, in order. Hindi first.
-
-    Bhojpuri has no Google recognition language; the Hindi one hears
-    Roman Bhojpuri well enough (same as the laptop side).
-    """
-    if lang == "bho":
-        return ("hi-IN", "en-IN")
-    return RECOGNITION_LANGUAGES.get(lang, RECOGNITION_LANGUAGES["hi"])
 
 
 def flac_available() -> bool:
@@ -240,66 +170,19 @@ def load_lang_preference() -> str:
             data = json.load(f)
         if isinstance(data, dict) and data.get("lang") in ("hi", "en", "bho"):
             return data["lang"]
-    except Exception:
+    except (OSError, ValueError):
         pass
     return "hi"
 
 
 # --- continuous listening: audio energy (dependency-free) -------------------
 
-def rms_int16(data: bytes) -> float:
-    """RMS level of little-endian 16-bit PCM bytes. 0.0 for empty data."""
-    if not data or len(data) < 2:
-        return 0.0
-    count = len(data) // 2
-    samples = struct.unpack(f"<{count}h", data[: count * 2])
-    return math.sqrt(sum(s * s for s in samples) / count)
 
 
-def rms_of_pcm(data: bytes, sample_width: int = 2) -> float:
-    """RMS level of raw PCM bytes (8- or 16-bit samples)."""
-    if sample_width == 1:
-        if not data:
-            return 0.0
-        return math.sqrt(sum((b - 128) ** 2 for b in data) / len(data))
-    return rms_int16(data)
 
 
-def wav_pcm_params(data: bytes) -> tuple[int, int] | None:
-    """(bytes per sample, channels) from a WAV header, or None.
-
-    Only the canonical 44-byte header is read; anything else returns None
-    and the caller falls back to 16-bit mono.
-    """
-    if len(data) < 44 or data[:4] != b"RIFF" or data[8:12] != b"WAVE":
-        return None
-    audio_format = struct.unpack_from("<H", data, 20)[0]
-    channels = struct.unpack_from("<H", data, 22)[0]
-    bits = struct.unpack_from("<H", data, 34)[0]
-    if audio_format != 1 or channels < 1 or bits not in (8, 16):
-        return None
-    return (bits // 8, channels)
 
 
-def decide_listening_stop(
-    elapsed: float,
-    speech_started: bool,
-    silence_for: float,
-    max_seconds: float,
-    wait_for_speech: float = SPEECH_WAIT_SECONDS,
-    silence_after: float = SILENCE_AFTER_SPEECH_SECONDS,
-) -> bool:
-    """True when a continuous recording should stop.
-
-    Stops at the time cap, after ``wait_for_speech`` seconds with no speech
-    at all, or after ``silence_after`` seconds of silence once speech was
-    heard.
-    """
-    if elapsed >= max_seconds:
-        return True
-    if not speech_started:
-        return elapsed >= wait_for_speech
-    return silence_for >= silence_after
 
 
 # --- real voice-activity detection (v3.2.0) ---------------------------------
@@ -310,105 +193,18 @@ def decide_listening_stop(
 # (8000/16000/32000/48000 only), so new audio is resampled to 16 kHz in
 # pure Python first (linear interpolation — good enough for detection).
 
-def wav_header_info(data: bytes) -> tuple[int, int, int] | None:
-    """(sample_rate, bytes_per_sample, channels) from a WAV header, or None."""
-    if len(data) < 44 or data[:4] != b"RIFF" or data[8:12] != b"WAVE":
-        return None
-    audio_format = struct.unpack_from("<H", data, 20)[0]
-    channels = struct.unpack_from("<H", data, 22)[0]
-    sample_rate = struct.unpack_from("<I", data, 24)[0]
-    bits = struct.unpack_from("<H", data, 34)[0]
-    if audio_format != 1 or channels < 1 or bits not in (8, 16):
-        return None
-    return (sample_rate, bits // 8, channels)
 
 
-def resample_pcm_16k(pcm: bytes, src_rate: int, channels: int = 1, sample_width: int = 2) -> bytes:
-    """Resample raw PCM to 16 kHz mono 16-bit (linear interpolation).
-
-    Input may be 8- or 16-bit, mono or multi-channel (channels are
-    averaged). Returns b"" for empty input or an unsupported rate.
-    """
-    if not pcm or src_rate <= 0:
-        return b""
-    if sample_width == 1:
-        samples = [(b - 128) * 256 for b in pcm]
-    else:
-        count = len(pcm) // 2
-        raw = struct.unpack(f"<{count}h", pcm[: count * 2])
-        samples = list(raw)
-    if channels > 1 and samples:
-        samples = [
-            sum(samples[i : i + channels]) // channels
-            for i in range(0, len(samples) - channels + 1, channels)
-        ]
-    if src_rate == 16000:
-        return struct.pack(f"<{len(samples)}h", *samples)
-    out_count = int(len(samples) * 16000 / src_rate)
-    if out_count <= 0:
-        return b""
-    out = []
-    for i in range(out_count):
-        pos = i * (len(samples) - 1) / max(out_count - 1, 1)
-        lo = int(pos)
-        hi = min(lo + 1, len(samples) - 1)
-        frac = pos - lo
-        out.append(int(samples[lo] * (1 - frac) + samples[hi] * frac))
-    return struct.pack(f"<{len(out)}h", *out)
 
 
-_VAD_INSTANCE = None
-_VAD_BACKEND = "energy"
 
 
-def vad_backend() -> str:
-    """'webrtcvad' when the real detector loaded, else 'energy' (RMS fallback)."""
-    _ensure_vad()
-    return _VAD_BACKEND
 
 
-def _ensure_vad():
-    """Load webrtcvad once (or record that it is missing)."""
-    global _VAD_INSTANCE, _VAD_BACKEND
-    if _VAD_INSTANCE is not None or _VAD_BACKEND == "missing":
-        return
-    try:
-        import webrtcvad
-
-        _VAD_INSTANCE = webrtcvad.Vad(2)
-        _VAD_BACKEND = "webrtcvad"
-    except Exception:
-        _VAD_BACKEND = "missing"
 
 
-def reset_vad() -> None:
-    """Drop the cached VAD detector so the next call builds a fresh one.
-
-    The WebRTC detector carries filter state between frames: after a
-    loud frame, the next few silence frames still classify as speech
-    (about 100 ms of hangover). That is what continuous listening
-    wants — a live stream is one unbroken sequence — but it makes
-    ``vad_is_speech`` order-dependent across unrelated uses, so a
-    fresh listening session (and the VAD tests) reset first. The live
-    monitor keeps using the shared instance between resets.
-    """
-    global _VAD_INSTANCE, _VAD_BACKEND
-    _VAD_INSTANCE = None
-    _VAD_BACKEND = "energy"
 
 
-def vad_is_speech(frame_16k: bytes) -> bool:
-    """True when a 20 ms frame of 16 kHz mono 16-bit PCM contains speech.
-
-    Falls back to the RMS loudness check when webrtcvad is not installed.
-    """
-    _ensure_vad()
-    if _VAD_INSTANCE is not None:
-        try:
-            return bool(_VAD_INSTANCE.is_speech(frame_16k, 16000))
-        except Exception:
-            pass
-    return rms_int16(frame_16k) >= SPEECH_RMS_THRESHOLD
 
 
 from pa_core.core import (
@@ -471,19 +267,8 @@ from pa_core.pin import PinSession, hash_pin, needs_rehash
 from pa_core.pin import verify_pin as _verify_pin_new
 
 
-def pin_sha256(pin: str) -> str:
-    """Legacy unsalted SHA-256 (kept for migration checks only).
-
-    New PINs are stored with :func:`hash_pin` (salted scrypt /
-    Argon2id). Do not use this for new hashes.
-    """
-
-    return hashlib.sha256(pin.encode("utf-8")).hexdigest()
 
 
-def verify_pin(pin: str, expected_hash: str) -> bool:
-    """Verify against a new salted hash or a legacy SHA-256 hash."""
-    return _verify_pin_new(pin, expected_hash)
 
 
 def load_pin_hash() -> str:
@@ -548,209 +333,39 @@ def get_phone_security_status() -> list:
 # peter/features.py on the laptop; kept dependency-free so they are testable.
 # --------------------------------------------------------------------------
 
-_TIME_UNITS = {
-    "hour": 3600, "hours": 3600, "hr": 3600, "hrs": 3600,
-    "minute": 60, "minutes": 60, "min": 60, "mins": 60,
-    "second": 1, "seconds": 1, "sec": 1, "secs": 1,
-}
-
-_TIMER_RE = re.compile(r"(\d+)\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?)")
 
 
-def parse_timer(text: str) -> int | None:
-    """Parse "5 minutes", "1 hour 30 minutes", "90 seconds" -> seconds."""
-    total = 0
-    for amount, unit in _TIMER_RE.findall(text.lower()):
-        total += int(amount) * _TIME_UNITS[unit]
-    return total or None
-
-    return " ".join(parts)
 
 
-_UNIT_RE = re.compile(r"([\d.]+)\s*([a-z]+)\s*(?:to|in)\s*([a-z]+)")
 
 
-def parse_unit_command(text: str) -> tuple[float, str, str] | None:
-    """Parse "convert 5 km to miles" -> (5.0, "km", "miles")."""
-    match = _UNIT_RE.search(text.lower())
-    if not match:
-        return None
-    try:
-        value = float(match.group(1))
-    except ValueError:
-        return None
-    return value, match.group(2), match.group(3)
 
 
-_CURRENCY_ALIASES = {
-    "dollar": "usd", "dollars": "usd", "rupee": "inr", "rupees": "inr",
-    "euro": "eur", "euros": "eur", "pound": "gbp", "pounds": "gbp",
-    "yen": "jpy", "yuan": "cny", "dirham": "aed", "riyal": "sar",
-}
-
-_CURRENCY_RE = re.compile(
-    r"([\d.]+)?\s*(dollars?|rupees?|euros?|pounds?|yen|yuan|dirham|riyal|[a-z]{3})"
-    r"\s*(?:to|in)\s*(dollars?|rupees?|euros?|pounds?|yen|yuan|dirham|riyal|[a-z]{3})"
-)
 
 
-def parse_currency_command(text: str) -> tuple[float, str, str] | None:
-    """Parse "convert 100 usd to inr" / "100 dollars in rupees". Amount defaults to 1."""
-    match = _CURRENCY_RE.search(text.lower())
-    if not match:
-        return None
-    amount = float(match.group(1)) if match.group(1) else 1.0
-    src = _CURRENCY_ALIASES.get(match.group(2), match.group(2)).upper()
-    dst = _CURRENCY_ALIASES.get(match.group(3), match.group(3)).upper()
-    return amount, src, dst
 
 
-def format_currency(amount: float, src: str, dst: str, rates: dict, lang: str = "en") -> str | None:
-    """Format a conversion from an open.er-api.com rates dict. None if unknown."""
-    rate = rates.get(dst.upper())
-    if rate is None:
-        return None
-    converted = amount * rate
-    if lang == "hi":
-        return f"{amount:g} {src.upper()}, {converted:,.2f} {dst.upper()} के बराबर है।"
-    return f"{amount:g} {src.upper()} is {converted:,.2f} {dst.upper()}."
 
 
-def parse_dictionary_response(data) -> str | None:
-    """Pick the first definition (+ example) from a dictionaryapi.dev reply."""
-    try:
-        entry = data[0]
-        meaning = entry["meanings"][0]
-        definition = meaning["definitions"][0]
-        text = definition["definition"]
-        example = definition.get("example")
-        if example:
-            text += f" Example: {example}."
-        return text
-    except (IndexError, KeyError, TypeError):
-        return None
 
 
-def parse_news_rss(xml_text: str, limit: int = 5) -> list[str]:
-    """Return up to ``limit`` headlines from an RSS feed."""
-    try:
-        root = ET.fromstring(xml_text)
-    except ET.ParseError:
-        return []
-    titles = []
-    for item in root.iter("item"):
-        title = item.findtext("title")
-        if title:
-            titles.append(title.strip())
-        if len(titles) >= limit:
-            break
-    return titles
 
 
-QUOTES = [
-    "The best way to predict the future is to create it. — Abraham Lincoln",
-    "Success is not final, failure is not fatal: it is the courage to continue that counts. — Winston Churchill",
-    "Do not wait to strike till the iron is hot, but make it hot by striking. — William Butler Yeats",
-    "The only way to do great work is to love what you do. — Steve Jobs",
-    "It always seems impossible until it is done. — Nelson Mandela",
-    "Believe you can and you are halfway there. — Theodore Roosevelt",
-    "Hard work beats talent when talent does not work hard. — Tim Notke",
-    "Your time is limited, so do not waste it living someone else's life. — Steve Jobs",
-    "The future depends on what you do today. — Mahatma Gandhi",
-    "Small deeds done are better than great deeds planned. — Peter Marshall",
-    "A little progress each day adds up to big results.",
-    "Learn as if you will live forever, live as if you will die tomorrow. — Mahatma Gandhi",
-]
 
 
-BHOJPURI_QUOTES = [
-    "Bhavishya ke sabse achha bhavishyavani use banana ba.",
-    "Mehnat karne wala ke kabhi haar na hola.",
-    "Chhota chhota kadam roz bhi bada nateeja de la.",
-    "Seekha jaise hamesha jeena ba, jiya jaise kal marna ba.",
-    "Sapna dekha aur use poora kara ke dikhawa.",
-]
 
 
-def random_quote(lang: str = "en") -> str:
-    """A motivational quote in the reply language."""
-    if lang == "hi":
-        return random.choice(HINDI_QUOTES)
-    if lang == "bho":
-        return random.choice(BHOJPURI_QUOTES)
-    return random.choice(QUOTES)
 
 
-HINDI_QUOTES = [
-    "भविष्य की सबसे अच्छी भविष्यवाणी उसे बनाना है। — अब्राहम लिंकन",
-    "सफलता अंतिम नहीं, असफलता घातक नहीं: जारी रखने का साहस ही मायने रखता है। — विंस्टन चर्चिल",
-    "महान काम करने का एकमात्र तरीका है, अपने काम से प्यार करना। — स्टीव जॉब्स",
-    "जब तक पूरा न हो जाए, तब तक असंभव ही लगता है। — नेल्सन मंडेला",
-    "कड़ी मेहनत प्रतिभा को हरा देती है, जब प्रतिभा कड़ी मेहनत नहीं करती। — टिम नोटके",
-    "आपका समय सीमित है, इसलिए किसी और की ज़िंदगी जीकर इसे बर्बाद मत कीजिए। — स्टीव जॉब्स",
-    "भविष्य इस पर निर्भर करता है कि आप आज क्या करते हैं। — महात्मा गांधी",
-    "रोज़ थोड़ी-थोड़ी तरक्की बड़े नतीजे देती है।",
-    "ऐसे सीखो जैसे हमेशा जीना हो, ऐसे जियो जैसे कल मरना हो। — महात्मा गांधी",
-    "मेहनत करने वालों की कभी हार नहीं होती।",
-]
 
 
-HINDI_JOKES = [
-    "टीचर: तुम्हारा होमवर्क कहाँ है? छात्र: सर, मेरा कुत्ता खा गया। टीचर: तुम्हारे पास कुत्ता कब से है? छात्र: कल से, सर — होमवर्क खाते ही पाल लिया!",
-    "एक आदमी डॉक्टर से: डॉक्टर साहब, मुझे भूलने की बीमारी है। डॉक्टर: कब से? आदमी: किससे?",
-    "पप्पू: पापा, मैं बड़ा होकर क्या बनूँगा? पापा: बेटा, जो भी बनो, पहले होमवर्क पूरा कर लो!",
-    "टीचर: बताओ, सबसे तेज़ क्या होता है? छात्र: सर, मेरी मम्मी की चप्पल!",
-    "दोस्त: तू इतना खुश क्यों है? मैं: क्योंकि आज मेरा फोन 100 प्रतिशत चार्ज है!",
-]
 
 
-HINDI_WORDS = {
-    "samay": "time",
-    "mausam": "weather",
-    "kholo": "open",
-    "khol": "open",
-    "band": "stop",
-    "namaste": "hello",
-    "shukriya": "thanks",
-    "dhanyavad": "thanks",
-    "khabar": "news",
-    "samachar": "news",
-    "mazaak": "joke",
-    "chutkula": "joke",
-    "hisaab": "calculate",
-    "ganit": "calculate",
-    "not": "note",
-    "yaad": "note",
-    "tasveer": "screenshot",
-    "aaj": "today",
-    "kal": "tomorrow",
-    "batao": "tell",
-    "sunao": "tell",
-    "kaisa": "",
-    "hai": "",
-    "gaana": "play",
-    "geet": "play",
-    "roshni": "flashlight",
-    "battery": "battery",
-    "sthiti": "status",
-    "khojo": "search",
-    "dhoondho": "search",
-    "likho": "note",
-    "matlab": "meaning",
-    "arth": "meaning",
-    "prerna": "quote",
-    "suvichar": "quote",
-}
-
-_HINDI_WORD_RE = re.compile(r"[a-z]+")
 
 
-def translate_hindi(query: str) -> str:
-    """Replace whole Roman-Hindi words with the English Peter understands."""
-    def _swap(match):
-        return HINDI_WORDS.get(match.group(0), match.group(0))
 
-    return _HINDI_WORD_RE.sub(_swap, query)
+
+
 
 
 # --------------------------------------------------------------------------
@@ -761,182 +376,22 @@ def translate_hindi(query: str) -> str:
 # a native Bhojpuri voice.
 # --------------------------------------------------------------------------
 
-BHOJPURI_WORDS = {
-    "ka": "what",
-    "ba": "is",
-    "kahan": "where",
-    "kaun": "who",
-    "kaisan": "how",
-    "kab": "when",
-    "kitna": "how",
-    "hamar": "my",
-    "tohar": "your",
-    "naam": "name",
-    "samay": "time",
-    "bajal": "time",
-    "mausam": "weather",
-    "khabar": "news",
-    "samachar": "news",
-    "kharcha": "expense",
-    "batawa": "tell",
-    "suna": "tell",
-    "khol": "open",
-    "khola": "open",
-    "band": "stop",
-    "padhai": "study",
-    "likha": "note",
-    "matlab": "meaning",
-    "gaana": "play",
-    "mazaak": "joke",
-    "ke": "",
-    "chahi": "",
-    "rahal": "is",
-    "kaila": "did",
-}
-
-_BHOJPURI_PHRASES = {
-    "ka haal ba": "hello",
-    "kaa ba": "what is",
-    "ka ba": "what is",
-    "suprabhat": "good morning",
-}
 
 
-def translate_bhojpuri(query: str) -> str:
-    """Replace Roman-Bhojpuri words (and the "ka haal ba" greeting) with
-    the English words Peter understands."""
-    low = query.lower()
-    for phrase, english in _BHOJPURI_PHRASES.items():
-        low = low.replace(phrase, english)
-
-    def _swap(match):
-        return BHOJPURI_WORDS.get(match.group(0), match.group(0))
-
-    return _HINDI_WORD_RE.sub(_swap, low)
 
 
-def greeting_for_hour(hour: int, lang: str = "en") -> str:
-    """Good morning / afternoon / evening / night for a 0-23 hour."""
-    if lang == "bho":
-        if 5 <= hour < 12:
-            return "Suprabhat"
-        if 12 <= hour < 17:
-            return "Namaste"
-        if 17 <= hour < 21:
-            return "Shubh sandhya"
-        return "Shubh ratri"
-    if lang == "hi":
-        if 5 <= hour < 12:
-            return "शुभ प्रभात"
-        if 12 <= hour < 17:
-            return "शुभ दोपहर"
-        if 17 <= hour < 21:
-            return "शुभ संध्या"
-        return "शुभ रात्रि"
-    if 5 <= hour < 12:
-        return "Good morning"
-    if 12 <= hour < 17:
-        return "Good afternoon"
-    if 17 <= hour < 21:
-        return "Good evening"
-    return "Good night"
+
 
 
 # Devanagari spellings of the Roman-Hindi command words Peter understands.
 # Google's hi-IN recognition returns Devanagari ("समय क्या है"); mapping
 # those words back to Roman keeps the existing command matching working.
 # Words not in this table pass through unchanged.
-DEVANAGARI_WORDS = {
-    "समय": "samay",
-    "मौसम": "mausam",
-    "खोलो": "kholo",
-    "खोल": "khol",
-    "बंद": "band",
-    "नमस्ते": "namaste",
-    "शुक्रिया": "shukriya",
-    "धन्यवाद": "dhanyavad",
-    "खबर": "khabar",
-    "समाचार": "samachar",
-    "मज़ाक": "mazaak",
-    "मजाक": "mazaak",
-    "चुटकुला": "chutkula",
-    "हिसाब": "hisaab",
-    "गणित": "ganit",
-    "नोट": "not",
-    "याद": "yaad",
-    "तस्वीर": "tasveer",
-    "आज": "aaj",
-    "कल": "kal",
-    "बताओ": "batao",
-    "सुनाओ": "sunao",
-    "कैसा": "kaisa",
-    "है": "hai",
-    "गाना": "gaana",
-    "गीत": "geet",
-    "रोशनी": "roshni",
-    "बैटरी": "battery",
-    "स्थिति": "sthiti",
-    "खोजो": "khojo",
-    "ढूंढो": "dhoondho",
-    "लिखो": "likho",
-    "मतलब": "matlab",
-    "अर्थ": "arth",
-    "प्रेरणा": "prerna",
-    "सुविचार": "suvichar",
-    "क्या": "kya",
-    "मेरा": "mera",
-    "मेरी": "meri",
-    "नाम": "naam",
-    "कौन": "kaun",
-    "कहाँ": "kahan",
-    "कहां": "kahan",
-    "मुझे": "mujhe",
-    "मैं": "main",
-    "हूँ": "hoon",
-    "हूं": "hoon",
-    "करो": "karo",
-    "दिखाओ": "dikhao",
-    "बताइए": "batao",
-}
-
-_DEVANAGARI_WORD_RE = re.compile(r"[\u0900-\u097F]+")
 
 
-def transliterate_devanagari(query: str) -> str:
-    """Map known Devanagari words to the Roman-Hindi Peter understands."""
-    def _swap(match):
-        return DEVANAGARI_WORDS.get(match.group(0), match.group(0))
-
-    return _DEVANAGARI_WORD_RE.sub(_swap, query)
 
 
-def find_phone_file(name: str, search_roots: list[str] | None = None) -> str | None:
-    """Find the first file whose name contains ``name`` (case-insensitive).
 
-    Searches Downloads, Documents and DCIM under Termux storage, at most
-    two levels deep. Returns the full path or None.
-    """
-    needle = name.strip().lower()
-    if not needle:
-        return None
-    if search_roots is None:
-        home = os.path.expanduser("~")
-        candidates = [
-            os.path.join(home, "storage", "downloads"),
-            os.path.join(home, "storage", "shared", "Download"),
-            os.path.join(home, "storage", "documents"),
-            os.path.join(home, "storage", "dcim"),
-        ]
-        search_roots = [path for path in candidates if os.path.isdir(path)]
-    for root in search_roots:
-        for dirpath, dirnames, filenames in os.walk(root):
-            depth = dirpath[len(root):].count(os.sep)
-            if depth >= 2:
-                dirnames[:] = []
-            for filename in filenames:
-                if needle in filename.lower():
-                    return os.path.join(dirpath, filename)
-    return None
 
 
 # --------------------------------------------------------------------------
@@ -993,323 +448,74 @@ def save_payee(name: str, upi_id: str) -> bool:
 # Mirrors peter/features.py on the laptop.
 # --------------------------------------------------------------------------
 
-MEMORY_PATH = os.path.join(BASE_DIR, "memory.json")
-HISTORY_PATH = os.path.join(BASE_DIR, "history.json")
-SCHEDULES_PATH = os.path.join(BASE_DIR, "schedules.json")
-
-_REMEMBER_RE = re.compile(
-    r"remember (?:that )?(.+?)\s+(?:is|are)\s+(.+)", re.IGNORECASE
-)
 
 
-def parse_remember(text: str) -> tuple[str, str] | None:
-    """Parse "remember that my favourite colour is blue" -> (key, value)."""
-    match = _REMEMBER_RE.search(text.strip().lower())
-    if not match:
-        return None
-    key = match.group(1).strip()
-    value = match.group(2).strip().strip(".")
-    if not key or not value:
-        return None
-    return key, value
+
 
 
 # Local JSON stores live in pa_core.local_stores (moved verbatim, P6 item 129).
 from pa_core.local_stores import load_json_file, save_json_file
 
 
-def recall_memory(memory: dict, lang: str = "en") -> str:
-    """One spoken line listing everything Peter was taught."""
-    if not memory:
-        if lang == "hi":
-            return "मुझे अभी कुछ याद नहीं है। 'याद रखो...' कहकर सिखाइए।"
-        return "I don't remember anything yet. Teach me with: remember that ..."
-    parts = [f"{key} is {value}" for key, value in memory.items()]
-    if lang == "hi":
-        return "मुझे याद है: " + "; ".join(parts) + "।"
-    return "I remember: " + "; ".join(parts) + "."
 
 
-def answer_from_memory(query: str, memory: dict, lang: str = "en") -> str | None:
-    """Answer a personal question from taught memory, or None."""
-    low = query.lower()
-    for key, value in memory.items():
-        if key in low:
-            label = key[3:] if key.startswith("my ") else key
-            if lang == "hi":
-                return f"आपका {label}, {value} है।"
-            return f"Your {label} is {value}."
-    return None
 
 
-def append_history(path: str, command: str, limit: int = 200) -> None:
-    """Append one command (with time) to the local history file."""
-    history = load_json_file(path)
-    if not isinstance(history, list):
-        history = []
-    history.append(
-        {
-            "time": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
-            "command": command,
-        }
-    )
-    save_json_file(path, history[-limit:])
 
 
-def read_history(path: str, limit: int = 10) -> list[dict]:
-    """Last ``limit`` history entries (oldest first)."""
-    history = load_json_file(path)
-    if not isinstance(history, list):
-        return []
-    return history[-limit:]
 
 
-_SCHEDULE_RE = re.compile(
-    r"remind me every day at (\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s+to (.+)",
-    re.IGNORECASE,
-)
 
 
-def parse_schedule(text: str) -> tuple[str, str] | None:
-    """Parse "remind me every day at 7 am to study" -> ("07:00", "study")."""
-    match = _SCHEDULE_RE.search(text.strip().lower())
-    if not match:
-        return None
-    hour = int(match.group(1))
-    minute = int(match.group(2) or 0)
-    meridiem = (match.group(3) or "").lower()
-    if meridiem == "pm" and hour < 12:
-        hour += 12
-    if meridiem == "am" and hour == 12:
-        hour = 0
-    if hour > 23 or minute > 59:
-        return None
-    return f"{hour:02d}:{minute:02d}", match.group(4).strip().strip(".")
 
 
-def due_schedules(schedules: list, now) -> list[dict]:
-    """Schedules due at ``now`` (a datetime) that have not fired today."""
-    today = now.strftime("%Y-%m-%d")
-    current = now.strftime("%H:%M")
-    return [
-        entry
-        for entry in schedules
-        if entry.get("time") == current and entry.get("last_fired") != today
-    ]
 
 
-_QUESTION_WORDS = (
-    "what", "who", "why", "how", "when", "where", "which",
-    "is", "are", "can", "could", "does", "did", "will", "would", "should",
-)
 
 
-def is_question(text: str) -> bool:
-    """True when the text looks like a question worth asking the web."""
-    low = text.strip().lower()
-    if low.endswith("?"):
-        return True
-    first = low.split(" ", 1)[0] if low else ""
-    return first in _QUESTION_WORDS
 
 
-def parse_duckduckgo_response(data) -> str | None:
-    """Pick an answer from a DuckDuckGo instant-answer reply."""
-    if not isinstance(data, dict):
-        return None
-    abstract = (data.get("AbstractText") or "").strip()
-    if abstract:
-        return abstract
-    for topic in data.get("RelatedTopics") or []:
-        if isinstance(topic, dict):
-            text = (topic.get("Text") or "").strip()
-            if text:
-                return text
-            for sub in topic.get("Topics") or []:
-                text = (sub.get("Text") or "").strip()
-                if text:
-                    return text
-    for result in data.get("Results") or []:
-        text = (result.get("Text") or "").strip()
-        if text:
-            return text
-    return None
 
 
-def format_help(commands, lang: str = "en") -> str:
-    """One spoken line per skill: "time — Tell the current time"."""
-    lines = []
-    for keywords, description in commands:
-        example = keywords[0] if keywords else ""
-        if example and description:
-            lines.append(f"{example} — {description}")
-    if lang == "hi":
-        return "मैं ये सब कर सकता हूँ: " + "; ".join(lines) + "।"
-    return "I can do these things: " + "; ".join(lines) + "."
 
 
-def format_speed(bytes_downloaded: int, seconds: float) -> str | None:
-    """Bytes + seconds -> "12.34 Mbps". None when the timing is invalid."""
-    if seconds <= 0 or bytes_downloaded < 0:
-        return None
-    mbps = bytes_downloaded * 8 / seconds / 1_000_000
-    return f"{mbps:.2f} Mbps"
 
 
-_PING_RE = re.compile(r"time[=<]([\d.]+)\s*ms")
 
 
-def parse_ping_output(text: str) -> float | None:
-    """Extract the latency in ms from ping output. None when not found."""
-    match = _PING_RE.search(text or "")
-    if not match:
-        return None
-    try:
-        return float(match.group(1))
-    except ValueError:
-        return None
 
 
-def build_directions_url(place: str) -> str:
-    """Google Maps directions link for a place. Opens in the browser/app."""
-    return f"https://www.google.com/maps/dir/?api=1&destination={quote_plus(place)}"
 
 
-LANG_CODES = {
-    "hindi": "hi", "english": "en", "spanish": "es", "french": "fr",
-    "german": "de", "tamil": "ta", "telugu": "te", "bengali": "bn",
-    "marathi": "mr", "punjabi": "pa", "urdu": "ur", "arabic": "ar",
-    "portuguese": "pt", "russian": "ru", "japanese": "ja", "korean": "ko",
-    "chinese": "zh", "bhojpuri": "bho", "gujarati": "gu", "kannada": "kn",
-    "malayalam": "ml", "odia": "or", "assamese": "as", "nepali": "ne",
-}
-
-_TRANSLATE_RE = re.compile(r"translate (.+?) to ([a-z]+)\s*$", re.IGNORECASE)
 
 
-def parse_translate_command(text: str) -> tuple[str, str] | None:
-    """Parse "translate hello to hindi" -> ("hello", "hindi")."""
-    match = _TRANSLATE_RE.search(text.strip())
-    if not match:
-        return None
-    return match.group(1).strip(), match.group(2).strip().lower()
 
 
-def parse_mymemory_response(data) -> str | None:
-    """Translated text from a MyMemory reply. None when it failed/quota out."""
-    try:
-        text = data["responseData"]["translatedText"]
-    except (KeyError, TypeError):
-        return None
-    if not text or "MYMEMORY WARNING" in text:
-        return None
-    return text
 
 
-def parse_wifi_connectioninfo(data) -> str | None:
-    """SSID from a termux-wifi-connectioninfo JSON reply."""
-    if not isinstance(data, dict):
-        return None
-    ssid = data.get("ssid")
-    return ssid if isinstance(ssid, str) and ssid else None
 
 
-def search_notes(path: str, word: str) -> list[str]:
-    """Lines in notes.txt containing ``word`` (case-insensitive)."""
-    needle = word.strip().lower()
-    if not needle:
-        return []
-    try:
-        with open(path, encoding="utf-8") as f:
-            lines = f.read().splitlines()
-    except OSError:
-        return []
-    return [line for line in lines if needle in line.lower()]
 
 
-def pick_wallpaper(folder: str) -> str | None:
-    """A random image from the wallpapers folder, or None when empty."""
-    if not os.path.isdir(folder):
-        return None
-    images = [
-        os.path.join(folder, name)
-        for name in sorted(os.listdir(folder))
-        if name.lower().endswith((".jpg", ".jpeg", ".png"))
-    ]
-    if not images:
-        return None
-    return random.choice(images)
 
 
-def wallpaper_folders() -> list[str]:
-    """Where Peter looks for wallpaper images on the phone."""
-    home = os.path.expanduser("~")
-    return [
-        os.path.join(home, "storage", "dcim", "Wallpapers"),
-        os.path.join(home, "storage", "pictures", "Wallpapers"),
-    ]
 
 
-def battery_announcement_text(percent: int | None, time_str: str, lang: str = "en") -> str:
-    """Hourly announcement line: time + battery level."""
-    if lang == "hi":
-        if percent is None:
-            return f"अभी {time_str} बजे हैं।"
-        return f"अभी {time_str} बजे हैं। आपकी बैटरी {percent} प्रतिशत है।"
-    if percent is None:
-        return f"It is {time_str}."
-    return f"It is {time_str}. Your battery is at {percent} percent."
 
 
-def next_voice_index(current: int, total: int) -> int | None:
-    """Next voice index when cycling voices. None when there are none."""
-    if total <= 0:
-        return None
-    return (current + 1) % total
+
 
 
 # --------------------------------------------------------------------------
 # v3.2.0 — alarm clock, timetable, sync, Gemini, offline recognition
 # --------------------------------------------------------------------------
 
-TIMETABLE_PATH = os.path.normpath(os.path.join(BASE_DIR, "..", "timetable.json"))
 # Optional Gemini key file (phone only, gitignored, never in the repo).
-GEMINI_KEY_FILE = os.path.normpath(os.path.join(BASE_DIR, "..", "gemini_key.txt"))
-SYNC_DEFAULT_FILE = "peter-sync.json"
-
-_ALARM_RE = re.compile(r"(\d{1,2})(?::(\d{2}))?\s*(am|pm|baje)?", re.IGNORECASE)
 
 
-def parse_alarm_time(text: str, now: datetime.datetime | None = None) -> tuple[int, int] | None:
-    """Parse "set alarm 7 am" / "alarm 7:30 pm" / "alarm 7 baje" -> (hour, minute).
-
-    Without am/pm the next occurrence is used. Returns None when no
-    time is found.
-    """
-    match = _ALARM_RE.search(text.lower())
-    if not match:
-        return None
-    hour = int(match.group(1))
-    minute = int(match.group(2) or 0)
-    meridiem = (match.group(3) or "").lower()
-    if meridiem == "pm" and hour < 12:
-        hour += 12
-    elif meridiem == "am" and hour == 12:
-        hour = 0
-    elif meridiem == "baje" and hour > 12:
-        return None
-    if hour > 23 or minute > 59:
-        return None
-    return hour, minute
 
 
-def seconds_until_alarm(hour: int, minute: int, now: datetime.datetime | None = None) -> int:
-    """Seconds from ``now`` until the next occurrence of hour:minute."""
-    now = now or datetime.datetime.now()
-    target = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-    if target <= now:
-        target += datetime.timedelta(days=1)
-    return int((target - now).total_seconds())
+
 
 
 def load_timetable(path: str = TIMETABLE_PATH) -> dict:
@@ -1318,123 +524,20 @@ def load_timetable(path: str = TIMETABLE_PATH) -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def classes_today(timetable: dict, weekday: str | None = None) -> list[dict]:
-    """Today's classes from the timetable, sorted by time."""
-    if weekday is None:
-        weekday = datetime.datetime.now().strftime("%A").lower()
-    entries = timetable.get(weekday.lower()) or []
-    if not isinstance(entries, list):
-        return []
-    classes = [
-        {"time": str(entry.get("time", "")), "subject": str(entry.get("subject", ""))}
-        for entry in entries
-        if isinstance(entry, dict) and entry.get("time") and entry.get("subject")
-    ]
-    return sorted(classes, key=lambda entry: entry["time"])
 
 
 # --- laptop <-> phone sync (nothing is uploaded anywhere) -------------------
 # Same file format as peter/sync.py on the laptop: the user moves the file
 # himself (USB, cable, or sending the file) and runs sync import there.
 
-SYNC_APP = "peter-sync"
-SYNC_VERSION = 1
 
 
-def build_sync_data(memory: dict, schedules: list, reminders: list | None = None,
-                    habits: dict | None = None, alarms: list | None = None) -> dict:
-    """Assemble a sync payload from local data (timestamps = export time).
-
-    v3.4.0: ``habits`` and ``alarms`` ride along too (merged by
-    content on import, same as the laptop side). Old sync files
-    without those keys still import fine.
-    """
-    now = datetime.datetime.now().isoformat(timespec="seconds")
-    stamped = {
-        key: {"value": value, "updated_at": now}
-        for key, value in (memory or {}).items()
-    }
-    return {
-        "app": SYNC_APP,
-        "version": SYNC_VERSION,
-        "exported_at": now,
-        "memory": stamped,
-        "schedules": list(schedules or []),
-        "reminders": list(reminders or []),
-        "habits": dict(habits or {}),
-        "alarms": list(alarms or []),
-    }
 
 
-def merge_sync_data(local_memory: dict, local_schedules: list, incoming: dict):
-    """Merge an imported payload into local data.
-
-    Returns ``(memory, schedules, reminders, counts)``. Newest
-    ``updated_at`` wins per memory key; schedules merge by (time, task).
-    """
-    counts = {"memory": 0, "schedules": 0, "reminders": 0}
-    if not isinstance(incoming, dict) or incoming.get("app") != SYNC_APP:
-        return local_memory, local_schedules, [], counts
-    memory = dict(local_memory or {})
-    for key, entry in (incoming.get("memory") or {}).items():
-        if not isinstance(entry, dict) or "value" not in entry:
-            continue
-        if key not in memory or memory.get(key) != entry["value"]:
-            counts["memory"] += 1
-        memory[key] = entry["value"]
-    schedules = list(local_schedules or [])
-    seen = {(entry.get("time"), entry.get("task")) for entry in schedules if isinstance(entry, dict)}
-    for entry in incoming.get("schedules") or []:
-        if not isinstance(entry, dict):
-            continue
-        key = (entry.get("time"), entry.get("task"))
-        if key not in seen:
-            seen.add(key)
-            schedules.append(entry)
-            counts["schedules"] += 1
-    reminders = []
-    for line in incoming.get("reminders") or []:
-        if isinstance(line, str) and line not in reminders:
-            reminders.append(line)
-            counts["reminders"] += 1
-    return memory, schedules, reminders, counts
 
 
-def merge_habit_data(local: dict, incoming: dict) -> tuple[dict, int]:
-    """Merge habit dicts: union of done dates per habit. Returns (merged, added)."""
-    merged = dict(local or {})
-    added = 0
-    for name, habit in (incoming or {}).items():
-        if not isinstance(habit, dict):
-            continue
-        existing = merged.get(name)
-        if existing is None:
-            merged[name] = {"done": list(habit.get("done") or [])}
-            added += 1
-            continue
-        done = set(existing.get("done") or [])
-        for day in habit.get("done") or []:
-            if day not in done:
-                done.add(day)
-                added += 1
-        existing["done"] = sorted(done)
-    return merged, added
 
 
-def merge_alarm_lists(local: list, incoming: list) -> tuple[list, int]:
-    """Merge daily alarms, deduping by time. Returns (merged, added)."""
-    merged = list(local or [])
-    seen = {str(e.get("time")) for e in merged if isinstance(e, dict)}
-    added = 0
-    for entry in incoming or []:
-        if not isinstance(entry, dict):
-            continue
-        key = str(entry.get("time"))
-        if key not in seen:
-            seen.add(key)
-            merged.append(entry)
-            added += 1
-    return merged, added
 
 
 def export_sync_file(out_path: str) -> str | None:
@@ -1531,47 +634,12 @@ def import_sync_file(in_path: str) -> dict | None:
 
 # v3.4.0 local-only files (phone only, gitignored, never in the repo).
 # Same formats as the laptop side so sync can move them (see peter/sync.py).
-HABITS_PATH = os.path.join(BASE_DIR, "habits.json")
-ALARMS_PATH = os.path.join(BASE_DIR, "alarms.json")
-SOS_PATH = os.path.join(BASE_DIR, "emergency_contact.json")
-MY_TRAIN_PATH = os.path.join(BASE_DIR, "my_train.json")
-TRAIN_KEY_FILE = os.path.join(BASE_DIR, "train_key.txt")
-TELEGRAM_TOKEN_FILE = os.path.join(BASE_DIR, "telegram_token.txt")
-YOUTUBE_KEY_FILE = os.path.join(BASE_DIR, "youtube_key.txt")
-GMAIL_CREDS_FILE = os.path.join(BASE_DIR, "gmail_creds.json")
 # Question banks ship in the repo root (quiz/*.json), one level up.
-QUIZ_DIR = os.path.normpath(os.path.join(BASE_DIR, "..", "quiz"))
 # the user's public smg channel — a public identifier, not a secret.
-YOUTUBE_CHANNEL_ID = "UCWWW-lz2J7V23wwxS_EiXsg"
 
 
-def _shorten_reply(text: str) -> str:
-    """First sentence of ``text`` only (battery saver: short replies).
-
-    A terminator only counts when followed by a space or the end, so
-    "100.5 rupees" is not cut in half.
-    """
-    if not isinstance(text, str):
-        return text
-    match = re.search(r"[.!?।](\s|$)", text)
-    if not match:
-        return text
-    return text[: match.start() + 1].strip()
 
 
-def _note(ctx, topic: str | None = None, city: str | None = None) -> None:
-    """Record the topic/city in the session context (v3.4.0 multi-turn).
-
-    A handler context without a context (e.g. FakeCtx in tests) is
-    fine — a missing context must never break a skill.
-    """
-    context = getattr(ctx, "context", None)
-    if context is None:
-        return
-    if topic:
-        context.note_topic(topic)
-    if city:
-        context.note_city(city)
 
 
 # ------------------------------------------------------------- train
@@ -1581,10 +649,6 @@ def _note(ctx, topic: str | None = None, city: str | None = None) -> None:
 # railwayapi no-key unreachable, ixigo 403), so a key is required.
 # Live data depends on the provider and may be delayed.
 
-PNR_RE = re.compile(r"\b(\d{10})\b")
-TRAIN_NO_RE = re.compile(r"\b(\d{5})\b")
-TRAIN_PNR_URL = "https://api.railwayapi.com/v2/pnr-status/pnr/{pnr}/apikey/{key}/"
-TRAIN_LIVE_URL = "https://api.railwayapi.com/v2/live/train/{train}/date/{date}/apikey/{key}/"
 
 
 def load_train_key(base_dir: str | None = None) -> str | None:
@@ -1641,256 +705,31 @@ def save_my_train(path: str | None = None, pnr: str | None = None,
     return current
 
 
-def parse_pnr_status(data: dict) -> dict | None:
-    """Normalise a RailwayAPI v2 PNR response (same as peter/train.py)."""
-    if not isinstance(data, dict):
-        return None
-    if data.get("response_code") not in (200, "200", None):
-        if data.get("response_code") is not None:
-            return None
-    pnr = str(data.get("pnr") or "")
-    if not PNR_RE.fullmatch(pnr):
-        return None
-    train = data.get("train") or {}
-    from_station = data.get("from_station") or {}
-    to_station = data.get("to_station") or {}
-    passengers = []
-    for entry in data.get("passengers") or []:
-        if not isinstance(entry, dict):
-            continue
-        passengers.append(
-            {
-                "booking": str(entry.get("booking_status") or ""),
-                "current": str(entry.get("current_status") or ""),
-            }
-        )
-    return {
-        "pnr": pnr,
-        "train_name": str(train.get("name") or ""),
-        "train_no": str(train.get("number") or ""),
-        "from": str(from_station.get("name") or from_station.get("code") or ""),
-        "to": str(to_station.get("name") or to_station.get("code") or ""),
-        "doj": str(data.get("doj") or ""),
-        "chart_prepared": bool(data.get("chart_prepared", False)),
-        "passengers": passengers,
-    }
 
 
-def parse_live_status(data: dict) -> dict | None:
-    """Normalise a RailwayAPI v2 live-running-status response."""
-    if not isinstance(data, dict):
-        return None
-    if data.get("response_code") not in (200, "200", None):
-        if data.get("response_code") is not None:
-            return None
-    train = data.get("train") or {}
-    train_no = str(train.get("number") or data.get("train_number") or "")
-    if not train_no:
-        return None
-    position = str(data.get("position") or "")
-    current = data.get("current_station") or {}
-    return {
-        "train_name": str(train.get("name") or ""),
-        "train_no": train_no,
-        "position": position,
-        "current_station": str(current.get("name") or current.get("code") or ""),
-    }
 
 
-def _fetch_train_json(url: str, opener=None) -> dict | None:
-    open_url = opener or urllib.request.urlopen
-    try:
-        req = urllib.request.Request(url, headers={"User-Agent": "Peter/3.4"})
-        with open_url(req, timeout=15) as resp:
-            return json.loads(resp.read().decode("utf-8"))
-    except Exception:
-        log.warning("Train API request failed.")
-        return None
 
 
-def fetch_pnr_status(pnr: str, api_key: str, opener=None) -> dict | None:
-    """PNR status from the provider. None on any failure."""
-    if not pnr or not api_key:
-        return None
-    url = TRAIN_PNR_URL.format(pnr=pnr, key=api_key)
-    return parse_pnr_status(_fetch_train_json(url, opener) or {})
 
 
-def fetch_live_status(train_no: str, date_str: str, api_key: str,
-                      opener=None) -> dict | None:
-    """Live running status for a train number on a date (DD-MM-YYYY)."""
-    if not train_no or not api_key:
-        return None
-    url = TRAIN_LIVE_URL.format(train=train_no, date=date_str, key=api_key)
-    return parse_live_status(_fetch_train_json(url, opener) or {})
 
 
-def pnr_reply_lines(status: dict) -> list[str]:
-    """Short spoken lines for a parsed PNR status."""
-    lines = []
-    if status.get("train_name") or status.get("train_no"):
-        lines.append(
-            f"{status.get('train_name', '')} {status.get('train_no', '')}".strip()
-        )
-    route = " to ".join(p for p in (status.get("from"), status.get("to")) if p)
-    if route:
-        lines.append(route)
-    if status.get("doj"):
-        lines.append(f"date {status['doj']}")
-    for i, passenger in enumerate(status.get("passengers") or [], start=1):
-        current = passenger.get("current") or passenger.get("booking") or "unknown"
-        lines.append(f"passenger {i}: {current}")
-    if status.get("chart_prepared"):
-        lines.append("chart is prepared")
-    return lines
 
 
 # ------------------------------------------------------------- quiz
 # Same banks and matching rules as peter/quiz.py.
 
-def load_bank(subject: str, quiz_dir: str) -> list[dict]:
-    """Questions for a subject, or [] when the bank is missing/broken."""
-    name = re.sub(r"[^a-z0-9]+", "", (subject or "").lower())
-    if not name:
-        return []
-    try:
-        with open(os.path.join(quiz_dir, f"{name}.json"), encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError):
-        return []
-    if not isinstance(data, list):
-        return []
-    questions = []
-    for entry in data:
-        if not isinstance(entry, dict):
-            continue
-        options = entry.get("options") or []
-        answer = entry.get("answer")
-        if not entry.get("q") or len(options) < 2:
-            continue
-        try:
-            answer = int(answer)
-        except (TypeError, ValueError):
-            continue
-        if not 0 <= answer < len(options):
-            continue
-        questions.append(
-            {
-                "q": str(entry["q"]),
-                "options": [str(o) for o in options],
-                "answer": answer,
-                "explain": str(entry.get("explain") or ""),
-            }
-        )
-    return questions
 
 
-def list_subjects(quiz_dir: str) -> list[str]:
-    """Subjects with a bank file (sorted, without the .json suffix)."""
-    try:
-        names = os.listdir(quiz_dir)
-    except OSError:
-        return []
-    return sorted(name[:-5] for name in names if name.endswith(".json"))
 
 
-def _quiz_normalise(text: str) -> str:
-    return re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).strip()
 
 
-def check_answer(question: dict, given: str) -> bool:
-    """True when ``given`` matches the correct option.
-
-    Accepts the option letter (a/b/c/d), the option number (1-4), or
-    the option text itself (case-insensitive, substring either way).
-    A single letter only counts when it is the whole answer: "b"
-    alone means option B, but "b" inside "database..." must not
-    match (v3.6.0 A15 fix for the v3.4.0 quirk — mirrors peter/quiz.py).
-    """
-    given_norm = _quiz_normalise(given)
-    if not given_norm:
-        return False
-    options = question["options"]
-    answer = question["answer"]
-    correct = options[answer]
-    correct_norm = _quiz_normalise(correct)
-    letter = given_norm.split()[-1] if given_norm.split() else ""
-    if len(letter) == 1 and letter in "abcd"[: len(options)]:
-        if given_norm in (letter, f"option {letter}"):
-            if ord(letter) - ord("a") == answer:
-                return True
-            return False
-    if given_norm.isdigit() or (
-        given_norm.split()[-1].isdigit()
-        and given_norm.replace("option", "").strip().isdigit()
-    ):
-        num = int(given_norm.split()[-1])
-        if num - 1 == answer:
-            return True
-    if given_norm == correct_norm:
-        return True
-    if len(given_norm) > 1 and (
-        given_norm in correct_norm or correct_norm in given_norm
-    ):
-        return True
-    return False
 
 
-def format_question(question: dict, number: int, total: int,
-                    lang: str = "en") -> str:
-    """One spoken question with its options."""
-    letters = "abcd"
-    options = " ".join(
-        f"{letters[i]}: {opt}" for i, opt in enumerate(question["options"])
-    )
-    return msg(
-        "quiz_question", lang, number=number, total=total,
-        question=question["q"], options=options,
-    )
 
 
-class QuizSession:
-    """One quiz run: asks questions in order, tracks the score."""
-
-    def __init__(self, subject: str, questions: list[dict]):
-        self.subject = subject
-        self.questions = list(questions)
-        self.index = 0
-        self.score = 0
-        self.answered = 0
-
-    @property
-    def total(self) -> int:
-        return len(self.questions)
-
-    @property
-    def finished(self) -> bool:
-        return self.index >= len(self.questions)
-
-    def current(self) -> dict | None:
-        """The question being asked, or None when finished."""
-        if self.finished:
-            return None
-        return self.questions[self.index]
-
-    def answer(self, given: str) -> tuple[bool, str]:
-        """Check ``given`` for the current question.
-
-        Returns (correct, correct_option_text) and advances.
-        """
-        question = self.current()
-        if question is None:
-            return False, ""
-        correct = check_answer(question, given)
-        self.answered += 1
-        if correct:
-            self.score += 1
-        self.index += 1
-        return correct, question["options"][question["answer"]]
-
-    def score_line(self) -> str:
-        """E.g. "7 out of 10"."""
-        return f"{self.score} out of {self.answered}"
 
 
 # ------------------------------------------------------------- photo OCR
@@ -1898,7 +737,6 @@ class QuizSession:
 # `pkg install tesseract` on Termux — Peter says so plainly when it
 # is missing instead of pretending to have read the photo.
 
-IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff")
 
 
 def tesseract_available() -> bool:
@@ -1927,42 +765,8 @@ def ocr_image(path: str, lang: str = "eng+hin", runner=None) -> str | None:
     return text or None
 
 
-def latest_photo(folders: list[str]) -> str | None:
-    """Newest image file in any of ``folders`` (camera roll first)."""
-    newest: str | None = None
-    newest_mtime = -1.0
-    for folder in folders:
-        try:
-            names = os.listdir(folder)
-        except OSError:
-            continue
-        for name in names:
-            if not name.lower().endswith(IMAGE_EXTS):
-                continue
-            path = os.path.join(folder, name)
-            try:
-                mtime = os.path.getmtime(path)
-            except OSError:
-                continue
-            if mtime > newest_mtime:
-                newest_mtime = mtime
-                newest = path
-    return newest
 
 
-def find_image_file(name: str, search_roots: list[str]) -> str | None:
-    """Find an image by (partial) file name under the search roots."""
-    needle = (name or "").strip().lower()
-    if not needle:
-        return None
-    for root in search_roots:
-        for dirpath, _dirs, files in os.walk(root):
-            for filename in files:
-                if not filename.lower().endswith(IMAGE_EXTS):
-                    continue
-                if needle in filename.lower():
-                    return os.path.join(dirpath, filename)
-    return None
 
 
 # ------------------------------------------------------------- emergency SOS
@@ -1971,7 +775,6 @@ def find_image_file(name: str, search_roots: list[str]) -> str | None:
 # its purpose. That tradeoff is stated plainly in the README.
 # The SMS text is never logged (it is only passed to termux-sms-send).
 
-_SOS_NUMBER_RE = re.compile(r"(\+?\d[\d\s\-]{8,14}\d)")
 
 
 def load_emergency_contact(path: str | None = None) -> dict | None:
@@ -1991,46 +794,10 @@ def load_emergency_contact(path: str | None = None) -> dict | None:
     return {"name": name, "number": number}
 
 
-def save_emergency_contact(path: str, name: str, number: str) -> dict | None:
-    """Save the emergency contact. None when the number looks invalid."""
-    number = re.sub(r"[\s\-]", "", (number or "").strip())
-    name = (name or "").strip()
-    if not name or not re.fullmatch(r"\+?\d{10,15}", number):
-        return None
-    contact = {"name": name, "number": number}
-    try:
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(contact, f, indent=2)
-    except OSError:
-        return None
-    return contact
 
 
-def parse_emergency_contact(text: str) -> tuple[str, str] | None:
-    """Parse "emergency contact mom 1111111111" -> ("mom", "1111111111")."""
-    low = (text or "").strip().lower()
-    match = _SOS_NUMBER_RE.search(low)
-    if not match:
-        return None
-    number = re.sub(r"[\s\-]", "", match.group(1))
-    name = low[: match.start()] + " " + low[match.end():]
-    for word in ("emergency contact", "emergency", "contact", "set", "save"):
-        name = name.replace(word, " ")
-    name = " ".join(name.split()).strip(" .")
-    if not name or not re.fullmatch(r"\+?\d{10,15}", number):
-        return None
-    return name, number
 
 
-def build_sos_message(user_name: str, location_text: str | None) -> str:
-    """The SOS text: who, what, and where (when location is known)."""
-    text = (
-        f"EMERGENCY SOS from {user_name}: I need help. "
-        "Please call me as soon as you can."
-    )
-    if location_text:
-        text += f" My location: {location_text}."
-    return text
 
 
 def get_live_location_text() -> str | None:
@@ -2049,167 +816,37 @@ def get_live_location_text() -> str | None:
 # ------------------------------------------------------------- recurring alarms
 # Same {"time", "label", "last_fired"} shape as peter/alarms.py.
 
-def _load_alarms(path: str) -> list:
-    data = load_json_file(path)
-    return data if isinstance(data, list) else []
 
 
-def _save_alarms(path: str, alarms: list) -> bool:
-    return save_json_file(path, alarms)
 
 
-def add_daily_alarm(path: str, hour: int, minute: int, label: str = "") -> dict | None:
-    """Add (or replace) a daily alarm at HH:MM. Returns the entry."""
-    if not 0 <= hour <= 23 or not 0 <= minute <= 59:
-        return None
-    alarms = _load_alarms(path)
-    time_label = f"{hour:02d}:{minute:02d}"
-    alarms = [a for a in alarms if a.get("time") != time_label]
-    entry = {"time": time_label, "label": (label or "").strip(), "last_fired": ""}
-    alarms.append(entry)
-    alarms.sort(key=lambda a: a.get("time", ""))
-    return entry if _save_alarms(path, alarms) else None
 
 
-def cancel_alarm(path: str, hour: int, minute: int) -> bool:
-    """Cancel the daily alarm at HH:MM. False when there was none."""
-    time_label = f"{hour:02d}:{minute:02d}"
-    alarms = _load_alarms(path)
-    kept = [a for a in alarms if a.get("time") != time_label]
-    if len(kept) == len(alarms):
-        return False
-    return _save_alarms(path, kept)
 
 
-def list_alarms(path: str) -> list[dict]:
-    """All daily alarms, sorted by time."""
-    alarms = _load_alarms(path)
-    return sorted(alarms, key=lambda a: a.get("time", ""))
 
 
-def due_alarms(alarms: list, now: datetime.datetime | None = None) -> list[dict]:
-    """Alarms whose HH:MM is now and that have not fired today."""
-    now = now or datetime.datetime.now()
-    today = now.strftime("%Y-%m-%d")
-    current = now.strftime("%H:%M")
-    due = []
-    for alarm in alarms:
-        if not isinstance(alarm, dict):
-            continue
-        if alarm.get("time") != current:
-            continue
-        if alarm.get("last_fired") == today:
-            continue
-        due.append(alarm)
-    return due
 
 
-def mark_fired(alarms: list, alarm: dict, today: str | None = None) -> None:
-    """Record that ``alarm`` fired today (in-place)."""
-    today = today or datetime.date.today().isoformat()
-    alarm["last_fired"] = today
 
 
-def next_alarm_time(hour: int, minute: int,
-                    now: datetime.datetime | None = None) -> datetime.datetime:
-    """Next occurrence of HH:MM (today, or tomorrow when it passed)."""
-    now = now or datetime.datetime.now()
-    target = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-    if target <= now:
-        target += datetime.timedelta(days=1)
-    return target
 
 
 # ------------------------------------------------------------- habits
 # Same {"habits": {name: {"done": [dates]}}} shape as peter/habits.py.
 
-def _load_habits(path: str) -> dict:
-    data = load_json_file(path)
-    if not isinstance(data, dict):
-        return {"habits": {}}
-    habits = data.get("habits")
-    if not isinstance(habits, dict):
-        data["habits"] = {}
-    return data
 
 
-def list_habits(path: str) -> list[str]:
-    """Habit names, in the order they were added."""
-    return list(_load_habits(path).get("habits", {}).keys())
 
 
-def add_habit(path: str, name: str) -> bool:
-    """Add a habit. False when the name is empty or already exists."""
-    name = (name or "").strip().lower()
-    if not name:
-        return False
-    data = _load_habits(path)
-    if name in data["habits"]:
-        return False
-    data["habits"][name] = {"done": []}
-    return save_json_file(path, data)
 
 
-def mark_done(path: str, name: str, day: datetime.date | None = None) -> int | None:
-    """Mark a habit done for ``day`` (today by default).
-
-    Returns the new streak, or None when the habit does not exist.
-    """
-    day = day or datetime.date.today()
-    data = _load_habits(path)
-    name = (name or "").strip().lower()
-    habit = data["habits"].get(name)
-    if habit is None:
-        return None
-    done = habit.get("done")
-    if not isinstance(done, list):
-        done = []
-        habit["done"] = done
-    key = day.isoformat()
-    if key not in done:
-        done.append(key)
-        done.sort()
-    save_json_file(path, data)
-    return streak(path, name, day)
 
 
-def streak(path: str, name: str, today: datetime.date | None = None) -> int:
-    """Consecutive days ending today (or yesterday when today is missed).
-
-    A habit done yesterday but not yet today still counts its streak.
-    """
-    today = today or datetime.date.today()
-    data = _load_habits(path)
-    habit = data["habits"].get((name or "").strip().lower())
-    if habit is None:
-        return 0
-    done = set(habit.get("done") or [])
-    count = 0
-    day = today
-    if day.isoformat() not in done:
-        day = day - datetime.timedelta(days=1)
-    while day.isoformat() in done:
-        count += 1
-        day = day - datetime.timedelta(days=1)
-    return count
 
 
-def done_on(path: str, day: datetime.date | None = None) -> list[str]:
-    """Habits done on ``day`` (today by default)."""
-    day = day or datetime.date.today()
-    key = day.isoformat()
-    data = _load_habits(path)
-    return [
-        name
-        for name, habit in data["habits"].items()
-        if isinstance(habit, dict) and key in (habit.get("done") or [])
-    ]
 
 
-def streaks_all(path: str, today: datetime.date | None = None) -> dict[str, int]:
-    """Current streak of every habit."""
-    today = today or datetime.date.today()
-    return {name: streak(path, name, today) for name in list_habits(path)}
 
 
 # ------------------------------------------------------------- daily diary
@@ -2252,73 +889,6 @@ def build_diary(today: datetime.date | None = None) -> dict:
 # Same rules as peter/nudges.py: exam tomorrow/today, class within
 # 30 minutes, deadline today / in 2 days. Cheap date arithmetic only.
 
-def due_nudges(now: datetime.datetime, timetable: dict, deadlines: list,
-               exam: dict | None = None) -> list[dict]:
-    """Nudges due at ``now``.
-
-    ``deadlines`` is a list of {"subject", "date"} (ISO strings).
-    ``exam`` is {"subject", "date", "days_left"} or None.
-    """
-    nudges = []
-    today = now.date()
-    if exam and exam.get("days_left") == 1:
-        nudges.append(
-            {
-                "id": f"exam-tomorrow-{exam.get('date')}",
-                "key": "nudge_exam_tomorrow",
-                "subject": exam.get("subject", "exam"),
-            }
-        )
-    if exam and exam.get("days_left") == 0:
-        nudges.append(
-            {
-                "id": f"exam-today-{exam.get('date')}",
-                "key": "nudge_exam_today",
-                "subject": exam.get("subject", "exam"),
-            }
-        )
-    for entry in classes_today(timetable):
-        try:
-            hour, minute = (int(p) for p in str(entry.get("time", "")).split(":"))
-            start = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-        except (ValueError, TypeError):
-            continue
-        delta = (start - now).total_seconds()
-        if 0 < delta <= 30 * 60:
-            nudges.append(
-                {
-                    "id": f"class-{today.isoformat()}-{entry.get('time')}",
-                    "key": "nudge_class_soon",
-                    "subject": entry.get("subject", ""),
-                    "minutes": int(delta // 60) or 1,
-                }
-            )
-            break
-    for item in deadlines:
-        try:
-            due = datetime.date.fromisoformat(str(item.get("date", "")))
-        except ValueError:
-            continue
-        days = (due - today).days
-        subject = str(item.get("subject", ""))
-        if days == 0:
-            nudges.append(
-                {
-                    "id": f"deadline-today-{due.isoformat()}-{subject}",
-                    "key": "nudge_deadline_today",
-                    "subject": subject,
-                }
-            )
-        elif days == 2:
-            nudges.append(
-                {
-                    "id": f"deadline-2d-{due.isoformat()}-{subject}",
-                    "key": "nudge_deadline_soon",
-                    "subject": subject,
-                    "days": 2,
-                }
-            )
-    return nudges
 
 
 # ------------------------------------------------------------- Telegram
@@ -2327,7 +897,6 @@ def due_nudges(now: datetime.datetime, timetable: dict, deadlines: list,
 # is a different assistant (n8n + Gemini); Peter on Telegram needs
 # its own bot from BotFather. Voice notes are not supported yet.
 
-TELEGRAM_API_BASE = "https://api.telegram.org/bot{token}/{method}"
 
 
 def load_telegram_token(base_dir: str | None = None) -> str | None:
@@ -2378,7 +947,7 @@ class TelegramBridge:
         try:
             with self.opener(req, timeout=35) as resp:
                 return json.loads(resp.read().decode("utf-8"))
-        except Exception:
+        except (OSError, ValueError, AttributeError, TypeError, http.client.HTTPException):
             log.warning("Telegram request failed: %s", method)
             return None
 
@@ -2420,7 +989,7 @@ class TelegramBridge:
                 continue
             try:
                 reply = self.handler(text)
-            except Exception:
+            except Exception:  # noqa: BLE001 - the handler is injected; any failure means "no reply", never a dropped update
                 log.exception("Telegram handler failed.")
                 reply = None
             if reply:
@@ -2459,52 +1028,10 @@ def load_youtube_key(base_dir: str | None = None) -> str | None:
     return key or None
 
 
-def _parse_yt_int(value) -> int | None:
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return None
 
 
-def parse_channel_stats(data: dict) -> dict | None:
-    """Normalise a YouTube channels.list response.
-
-    Returns {"title", "subscribers", "views", "videos"} (counts are
-    None when YouTube hides them) or None when the payload is unusable.
-    """
-    if not isinstance(data, dict):
-        return None
-    items = data.get("items") or []
-    if not items or not isinstance(items[0], dict):
-        return None
-    item = items[0]
-    statistics = item.get("statistics") or {}
-    snippet = item.get("snippet") or {}
-    return {
-        "title": str(snippet.get("title") or ""),
-        "subscribers": _parse_yt_int(statistics.get("subscriberCount")),
-        "views": _parse_yt_int(statistics.get("viewCount")),
-        "videos": _parse_yt_int(statistics.get("videoCount")),
-    }
 
 
-def fetch_channel_stats(channel_id: str, api_key: str, opener=None) -> dict | None:
-    """Channel statistics from the YouTube Data API. None on failure."""
-    if not channel_id or not api_key:
-        return None
-    url = (
-        "https://www.googleapis.com/youtube/v3/channels"
-        f"?part=snippet,statistics&id={channel_id}&key={api_key}"
-    )
-    open_url = opener or urllib.request.urlopen
-    try:
-        req = urllib.request.Request(url, headers={"User-Agent": "Peter/3.4"})
-        with open_url(req, timeout=15) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-    except Exception:
-        log.warning("YouTube API request failed.")
-        return None
-    return parse_channel_stats(data)
 
 
 # ------------------------------------------------------------- Gmail by voice
@@ -2512,8 +1039,6 @@ def fetch_channel_stats(channel_id: str, api_key: str, opener=None) -> dict | No
 # over IMAP. Only headers are read, never bodies. The app password
 # is sent only to imap.gmail.com over TLS, and never logged.
 
-GMAIL_IMAP_HOST = "imap.gmail.com"
-GMAIL_IMAP_PORT = 993
 
 
 def load_gmail_creds(base_dir: str | None = None) -> dict | None:
@@ -2540,112 +1065,10 @@ def load_gmail_creds(base_dir: str | None = None) -> dict | None:
     return {"email": address, "app_password": password}
 
 
-def _decode_header(value: str) -> str:
-    """Decode an RFC-2047 encoded header to plain text."""
-    if not value:
-        return ""
-    parts = []
-    for chunk, charset in email.header.decode_header(value):
-        if isinstance(chunk, bytes):
-            try:
-                parts.append(chunk.decode(charset or "utf-8", "replace"))
-            except (LookupError, UnicodeDecodeError):
-                parts.append(chunk.decode("utf-8", "replace"))
-        else:
-            parts.append(chunk)
-    return "".join(parts)
 
 
-def parse_message_headers(raw: bytes) -> dict:
-    """{"from", "subject", "date"} from a raw RFC822 header block."""
-    message = email.message_from_bytes(raw)
-    sender = _decode_header(str(message.get("From", "")))
-    sender = email.utils.parseaddr(sender)[1] or sender
-    return {
-        "from": sender,
-        "subject": _decode_header(str(message.get("Subject", ""))),
-        "date": str(message.get("Date", "")),
-    }
 
 
-class GmailClient:
-    """Unread mail over IMAP. ``imap_factory`` is injectable (tests)."""
-
-    def __init__(self, address: str, app_password: str, imap_factory=None):
-        self.address = address
-        self.app_password = app_password
-        self._factory = imap_factory or imaplib.IMAP4_SSL
-        self._imap = None
-
-    def connect(self) -> bool:
-        """Log in and select INBOX. False on any failure."""
-        try:
-            self._imap = self._factory(GMAIL_IMAP_HOST, GMAIL_IMAP_PORT)
-            self._imap.login(self.address, self.app_password)
-            status, _ = self._imap.select("INBOX")
-            return status == "OK"
-        except Exception:
-            log.warning("Gmail IMAP login failed.")
-            self._imap = None
-            return False
-
-    def _ensure(self) -> bool:
-        if self._imap is None:
-            return self.connect()
-        return True
-
-    def unread_count(self) -> int | None:
-        """Number of unread messages, or None on failure."""
-        if not self._ensure():
-            return None
-        try:
-            status, data = self._imap.search(None, "UNSEEN")
-            if status != "OK":
-                return None
-            ids = (data[0] or b"").split()
-            return len(ids)
-        except Exception:
-            log.warning("Gmail unread search failed.")
-            return None
-
-    def latest_unread(self, count: int = 3) -> list[dict] | None:
-        """Sender + subject of the latest unread messages, or None."""
-        if not self._ensure():
-            return None
-        try:
-            status, data = self._imap.search(None, "UNSEEN")
-            if status != "OK":
-                return None
-            ids = (data[0] or b"").split()
-            if not ids:
-                return []
-            out = []
-            for message_id in reversed(ids[-count:]):
-                status, fetched = self._imap.fetch(
-                    message_id, "(BODY.PEEK[HEADER])"
-                )
-                if status != "OK" or not fetched:
-                    continue
-                raw = fetched[0][1] if isinstance(fetched[0], tuple) else b""
-                if raw:
-                    out.append(parse_message_headers(raw))
-            return out
-        except Exception:
-            log.warning("Gmail fetch failed.")
-            return None
-
-    def close(self) -> None:
-        """Log out (best effort)."""
-        if self._imap is not None:
-            try:
-                self._imap.close()
-            except Exception:
-                pass
-            try:
-                self._imap.logout()
-            except Exception:
-                pass
-            self._imap = None
 
 
 # ------------------------------------------------------------- multi-turn
@@ -2654,110 +1077,11 @@ class GmailClient:
 # command and is NOT swallowed as a follow-up. Session memory only,
 # never persisted.
 
-MAX_TURNS = 6
-
-_MORE_PHRASES = {
-    "aur batao",
-    "aur kya",
-    "aur",
-    "tell me more",
-    "what else",
-    "more",
-    "uske baad kya",
-    "aage kya",
-    "aage batao",
-    "continue",
-    "phir kya",
-    "repeat",
-    "what happened after that",
-    "dusra wala",
-    "aur wo dusra wala",
-    "dusra",
-}
-
-_REMEMBER_PHRASES = {
-    "usko yaad rakhna",
-    "isko yaad rakhna",
-    "remember it",
-    "remember that",
-    "yaad rakhna",
-    "usey yaad rakhna",
-}
-
-_WEATHER_PRONOUN_RE = re.compile(
-    r"\b(us(ka|ke|ki)|wahan ka|there)\b.*\b(mausam|weather)\b"
-    r"|\b(mausam|weather)\b.*\b(us(ka|ke|ki)|wahan ka|there)\b"
-)
 
 
-class ConversationContext:
-    """Last few turns of this session + the last topic mentioned."""
 
-    def __init__(self, max_turns: int = MAX_TURNS):
-        self.max_turns = max_turns
-        self.turns: list[dict] = []  # {"role": "user"|"peter", "text": ...}
-        self.last_topic: str = ""
-        self.last_city: str = ""
 
-    def add(self, role: str, text: str) -> None:
-        """Record one turn (user or Peter)."""
-        text = (text or "").strip()
-        if not text:
-            return
-        self.turns.append({"role": role, "text": text})
-        self.turns = self.turns[-self.max_turns:]
 
-    def last_user(self) -> str | None:
-        """The last real user command (follow-ups themselves are skipped,
-        so "aur batao" twice still repeats the original question)."""
-        for turn in reversed(self.turns):
-            if turn["role"] != "user":
-                continue
-            text = (turn["text"] or "").strip().lower().rstrip("?!. ")
-            if text in _MORE_PHRASES or text in _REMEMBER_PHRASES:
-                continue
-            return turn["text"]
-        return None
-
-    def last_peter(self) -> str | None:
-        """The last thing Peter said, or None."""
-        for turn in reversed(self.turns):
-            if turn["role"] == "peter":
-                return turn["text"]
-        return None
-
-    def note_topic(self, topic: str) -> None:
-        """Remember the topic of the last question (city, person, thing)."""
-        topic = (topic or "").strip()
-        if topic:
-            self.last_topic = topic
-
-    def note_city(self, city: str) -> None:
-        """Remember the last city Peter gave the weather for."""
-        city = (city or "").strip()
-        if city:
-            self.last_city = city
-
-    def resolve(self, query: str) -> tuple[str, str | None] | None:
-        """Resolve a follow-up into an action.
-
-        Works on the RAW (pre-translation) query: Roman-Hindi
-        follow-ups ("uske baad kya", "usko yaad rakhna") only match
-        before the Hindi->English translation rewrites them.
-
-        Returns ("remember", topic|None), ("repeat", last_query|None)
-        or ("weather", city|None); None when this is not a follow-up.
-        A None value means "matched, but there is nothing to refer
-        to" — the caller answers with the no-last-turn message.
-        """
-        low = (query or "").strip().lower().rstrip("?!. ")
-        if low in _REMEMBER_PHRASES:
-            return ("remember", self.last_topic or None)
-        if low in _MORE_PHRASES:
-            return ("repeat", self.last_user())
-        if _WEATHER_PRONOUN_RE.search(low) and self.last_city:
-            return ("weather", self.last_city)
-        return None
 
 # --- optional Gemini AI fallback (off by default) ---------------------------
 # Key from PETER_GEMINI_API_KEY or gemini_key.txt (gitignored, never in
@@ -2776,34 +1100,6 @@ def load_gemini_key() -> str | None:
     return key or None
 
 
-def ask_gemini(prompt: str, api_key: str, timeout: int = 15, opener=None) -> str | None:
-    """Ask Gemini one question. Returns the answer text or None."""
-    if not api_key or not prompt.strip():
-        return None
-    url = (
-        "https://generativelanguage.googleapis.com/v1beta/models/"
-        "gemini-2.0-flash:generateContent?key=" + api_key
-    )
-    payload = json.dumps(
-        {"contents": [{"parts": [{"text": prompt.strip()}]}]}
-    ).encode("utf-8")
-    req = urllib.request.Request(
-        url, data=payload, headers={"Content-Type": "application/json"}
-    )
-    open_url = opener or urllib.request.urlopen
-    try:
-        with open_url(req, timeout=timeout) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-    except Exception:
-        log.warning("Gemini request failed.")
-        return None
-    try:
-        candidates = data.get("candidates") or []
-        parts = candidates[0]["content"]["parts"]
-        text = "".join(part.get("text", "") for part in parts).strip()
-        return text or None
-    except (IndexError, KeyError, TypeError):
-        return None
 
 
 # --- offline recognition with Vosk (on-device, free, no key) ----------------
@@ -2812,10 +1108,6 @@ def ask_gemini(prompt: str, api_key: str, timeout: int = 15, opener=None) -> str
 # ~/.peter/vosk-model-small-hi-0.22 — see android/README.md. Without the
 # model, offline mode says so and falls back to Google recognition.
 
-VOSK_MODEL_DIR_NAMES = (
-    "vosk-model-small-hi-0.22",
-    "vosk-model-small-en-us-0.15",
-)
 
 
 def find_vosk_model(model_dir: str | None = None) -> str | None:
@@ -2878,7 +1170,7 @@ class OfflineRecognizer:
                     self._recognizer.AcceptWaveform(data)
             result = json.loads(self._recognizer.FinalResult() or "{}")
             return str(result.get("text", "")).strip().lower()
-        except Exception:
+        except (RuntimeError, OSError, ValueError, AttributeError, TypeError):
             log.exception("Offline recognition failed.")
             return ""
 
@@ -2942,7 +1234,6 @@ def vibrate(milliseconds: int = 200) -> None:
 
 # --- did-you-mean (mirror peter/suggest.py) --------------------------------
 
-SUGGEST_MIN_RATIO = 0.6
 #: Word-level matches need a stricter bar than whole phrases: difflib
 #: rewards substring containment, so "unknown" scores 0.73 against
 #: "know" and "fizzle" 0.80 against "file" — any three-word gibberish
@@ -2953,90 +1244,16 @@ SUGGEST_MIN_RATIO = 0.6
 #: "weather" (0.92) while gibberish suggests nothing.
 
 
-SUGGEST_MIN_WORD_RATIO = 0.75
-SUGGEST_MAX_WORD_LEN_DIFF = 1
 
 
-def _suggest_normalise(text: str) -> str:
-    return " ".join(text.strip().lower().split())
 
 
-def suggest_command(query: str, commands) -> str | None:
-    """Closest known command phrase for ``query``, or None.
-
-    ``commands`` is an iterable of (keywords, description) pairs like
-    :data:`COMMANDS` holds, or a plain iterable of trigger phrases.
-    Matching is done per phrase and per word, so both "wether" (a typo
-    of "weather") and "tine" (a typo of "time") find their command.
-    """
-    query = _suggest_normalise(query)
-    if not query:
-        return None
-    phrases: list[str] = []
-    for entry in commands:
-        if isinstance(entry, (list, tuple)) and entry and isinstance(entry[0], (list, tuple)):
-            phrases.extend(_suggest_normalise(word) for word in entry[0] if word)
-        elif isinstance(entry, dict):
-            phrases.extend(
-                _suggest_normalise(word) for word in entry.get("keywords", []) if word
-            )
-        elif isinstance(entry, str):
-            phrases.append(_suggest_normalise(entry))
-        elif isinstance(entry, (list, tuple)):
-            phrases.extend(_suggest_normalise(word) for word in entry if isinstance(word, str))
-    if not phrases:
-        return None
-    close = difflib.get_close_matches(query, phrases, n=1, cutoff=SUGGEST_MIN_RATIO)
-    if close:
-        return close[0]
-    best: tuple[float, str] | None = None
-    for word in query.split():
-        if len(word) < 3:
-            continue
-        for phrase in phrases:
-            for token in phrase.split():
-                if abs(len(word) - len(token)) > SUGGEST_MAX_WORD_LEN_DIFF:
-                    continue
-                ratio = difflib.SequenceMatcher(None, word, token).ratio()
-                if ratio >= SUGGEST_MIN_WORD_RATIO and (best is None or ratio > best[0]):
-                    best = (ratio, phrase)
-    return best[1] if best else None
 
 
 # --- contacts by name (mirror peter/contacts.py) ----------------------------
 
-CONTACT_MIN_RATIO = 0.55
 
 
-def load_contacts(path: str) -> list[dict]:
-    """Contacts from a JSON file: [{"name": ..., "number": ...}].
-
-    Returns [] when the file is missing or broken. Entries without a
-    name or a number are dropped.
-    """
-    try:
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError):
-        return []
-    contacts = []
-    if isinstance(data, list):
-        entries = data
-    elif isinstance(data, dict):
-        entries = [
-            {"name": name, "number": number}
-            for name, number in data.items()
-        ]
-    else:
-        return []
-    for entry in entries:
-        if not isinstance(entry, dict):
-            continue
-        name = str(entry.get("name", "")).strip()
-        number = str(entry.get("number", "")).strip()
-        if name and number:
-            contacts.append({"name": name, "number": number})
-    return contacts
 
 
 def load_termux_contacts() -> list[dict]:
@@ -3064,64 +1281,12 @@ def load_termux_contacts() -> list[dict]:
     return contacts
 
 
-def _contact_score(name: str, needle: str) -> float:
-    """How well ``needle`` matches a contact ``name`` (0..1)."""
-    name = name.strip().lower()
-    needle = needle.strip().lower()
-    if not name or not needle:
-        return 0.0
-    if needle == name:
-        return 1.0
-    if needle in name or name in needle:
-        return 0.9
-    best = difflib.SequenceMatcher(None, needle, name).ratio()
-    for token in name.split():
-        best = max(best, difflib.SequenceMatcher(None, needle, token).ratio())
-    return best
 
 
-def find_contact(name: str, contacts: list[dict]) -> dict | None:
-    """Best matching contact for ``name``, or None when nothing is close."""
-    needle = (name or "").strip().lower()
-    if not needle or not contacts:
-        return None
-    scored = sorted(
-        ((entry, _contact_score(entry.get("name", ""), needle)) for entry in contacts),
-        key=lambda item: item[1],
-        reverse=True,
-    )
-    best, score = scored[0]
-    return best if score >= CONTACT_MIN_RATIO else None
 
 
-def find_contacts(name: str, contacts: list[dict]) -> list[dict]:
-    """All contacts close to ``name``, best first (for "which one?" asks)."""
-    needle = (name or "").strip().lower()
-    if not needle or not contacts:
-        return []
-    scored = sorted(
-        ((entry, _contact_score(entry.get("name", ""), needle)) for entry in contacts),
-        key=lambda item: item[1],
-        reverse=True,
-    )
-    return [entry for entry, score in scored if score >= CONTACT_MIN_RATIO]
 
 
-def parse_contact_call(query: str) -> str | None:
-    """Name out of "call mom" / "phone mummy" / "mom ko call karo".
-
-    The call words are stripped wherever they sit, so both "call mom"
-    and the Hindi word order "mom ko call karo" give "mom". Returns
-    None when the query is a bare number (handled by the number
-    dialler) or has no name at all.
-    """
-    text = (query or "").strip().lower()
-    for word in ("call", "phone", "dial", "karo", "kar do", "ko", "please", "to"):
-        text = re.sub(rf"\b{re.escape(word)}\b", " ", text)
-    name = " ".join(text.split()).strip(" .")
-    if not name or name.replace("+", "").replace(" ", "").isdigit():
-        return None
-    return name
 
 
 # --- expenses (mirror peter/expenses.py) ------------------------------------
@@ -3174,9 +1339,6 @@ from pa_core.local_stores import (
 # 0.99). Retrain on your own voice with android/scripts/
 # record_hotword_samples.sh + scripts/train_hotword.py for a better one.
 
-HOTWORD_MODEL_FRAMES = 16
-HOTWORD_MODEL_FEATURES = 96
-HOTWORD_DEFAULT_THRESHOLD = 0.7
 
 
 def find_hotword_model(model_path: str | None = None, project_root: str | None = None) -> str | None:
@@ -3266,7 +1428,7 @@ class HotwordDetector:
                         best = max(best, float(value))
                     except (TypeError, ValueError):
                         continue
-        except Exception:
+        except Exception:  # noqa: BLE001 - predict() runs an onnxruntime session whose errors have no common typed base
             log.exception("Hotword scoring failed.")
             return 0.0
         return best
@@ -3317,7 +1479,7 @@ class PiperSpeaker:
             from piper import PiperVoice
 
             self._voice = PiperVoice.load(self.voice_path)
-        except Exception as exc:  # noqa: BLE001 - missing package or bad model
+        except (ImportError, OSError, RuntimeError, ValueError, AttributeError, TypeError) as exc:
             log.warning("Could not load the Piper voice (%s).", exc)
             self._voice = None
 
@@ -3346,7 +1508,7 @@ class PiperSpeaker:
                 for chunk in self._voice.synthesize(text):
                     wav.writeframes(chunk.audio_int16_bytes)
             return buffer.getvalue()
-        except Exception:
+        except Exception:  # noqa: BLE001 - Piper synthesis runs onnxruntime; its errors have no common typed base
             log.exception("Piper synthesis failed.")
             return None
 
@@ -3379,10 +1541,7 @@ class PiperSpeaker:
 # 0.824 — the margin on synthetic voices is small, real-voice accuracy
 # is unvalidated, the PIN remains the real protection).
 
-VOICEPRINT_EMBEDDING_DIM = 256
 # Cosine similarity at or above this counts as the same speaker.
-VOICEPRINT_VERIFY_THRESHOLD = 0.70
-VOICEPRINT_ENROLL_SAMPLES = 3
 
 
 def find_voiceprint_model(model_path: str | None = None, project_root: str | None = None) -> str | None:
@@ -3404,92 +1563,14 @@ def find_voiceprint_model(model_path: str | None = None, project_root: str | Non
     return None
 
 
-def _mel_filterbank(n_mels: int = 80, n_fft: int = 512, sample_rate: int = 16000,
-                    low_hz: float = 20.0, high_hz: float = 8000.0):
-    """(n_mels, n_fft//2+1) triangular mel filter weights (numpy)."""
-    import math as _math
-
-    import numpy as np
-
-    def hz_to_mel(hz: float) -> float:
-        return 2595.0 * _math.log10(1.0 + hz / 700.0)
-
-    def mel_to_hz(mel: float) -> float:
-        return 700.0 * (10.0 ** (mel / 2595.0) - 1.0)
-
-    mel_points = np.linspace(hz_to_mel(low_hz), hz_to_mel(high_hz), n_mels + 2)
-    hz_points = mel_to_hz(mel_points)
-    bins = np.floor((n_fft + 1) * hz_points / sample_rate).astype(int)
-    filters = np.zeros((n_mels, n_fft // 2 + 1), dtype=np.float32)
-    for m in range(1, n_mels + 1):
-        left, centre, right = bins[m - 1], bins[m], bins[m + 1]
-        for k in range(left, centre):
-            filters[m - 1, k] = (k - left) / max(1, centre - left)
-        for k in range(centre, right):
-            filters[m - 1, k] = (right - k) / max(1, right - centre)
-    return filters
 
 
-def compute_fbank(pcm: bytes, sample_rate: int = 16000, n_mels: int = 80):
-    """Log-Mel filterbank features for 16-bit mono PCM. Shape (T, 80)."""
-    import numpy as np
-
-    samples = np.frombuffer(pcm[: len(pcm) // 2 * 2], dtype=np.int16).astype(np.float32)
-    if len(samples) == 0:
-        return np.zeros((0, n_mels), dtype=np.float32)
-    samples = np.append(samples[0], samples[1:] - 0.97 * samples[:-1])
-    frame_length, frame_step = 400, 160
-    n_fft = 512
-    if len(samples) < frame_length:
-        samples = np.pad(samples, (0, frame_length - len(samples)))
-    num_frames = 1 + (len(samples) - frame_length) // frame_step
-    frames = np.lib.stride_tricks.sliding_window_view(samples, frame_length)[::frame_step][:num_frames]
-    window = np.hamming(frame_length).astype(np.float32)
-    frames = frames * window
-    spectrum = np.abs(np.fft.rfft(frames, n=n_fft, axis=1)) ** 2
-    filters = _mel_filterbank(n_mels, n_fft, sample_rate)
-    mel_energy = np.maximum(spectrum @ filters.T, 1e-10)
-    return np.log(mel_energy).astype(np.float32)
 
 
-def cosine_similarity(a, b) -> float:
-    """Cosine similarity of two embedding vectors (0..1 for same direction)."""
-    import numpy as np
-
-    a = np.asarray(a, dtype=np.float64)
-    b = np.asarray(b, dtype=np.float64)
-    denom = float(np.linalg.norm(a) * np.linalg.norm(b))
-    if denom == 0:
-        return 0.0
-    return float(np.dot(a, b) / denom)
 
 
-def load_voiceprint(path: str) -> dict | None:
-    """Stored enrollment ({"embedding": [...], ...}) or None."""
-    try:
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError):
-        return None
-    if not isinstance(data, dict):
-        return None
-    embedding = data.get("embedding")
-    if not isinstance(embedding, list) or len(embedding) != VOICEPRINT_EMBEDDING_DIM:
-        return None
-    return data
 
 
-def save_voiceprint(path: str, embedding, samples: int = VOICEPRINT_ENROLL_SAMPLES) -> bool:
-    """Store an enrollment embedding (numbers only, no audio)."""
-    try:
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(
-                {"embedding": [float(v) for v in embedding], "samples": int(samples)},
-                f,
-            )
-        return True
-    except OSError:
-        return False
 
 
 class Voiceprint:
@@ -3532,7 +1613,7 @@ class Voiceprint:
             try:
                 result = self._embed_fn(pcm)
                 return [float(v) for v in result] if result is not None else None
-            except Exception:
+            except Exception:  # noqa: BLE001 - the embed fn is injected; any stub failure means "no embedding"
                 log.exception("Stub embedding failed.")
                 return None
         if self._session is None or not pcm:
@@ -3551,7 +1632,7 @@ class Voiceprint:
             if norm == 0:
                 return None
             return (embedding / norm).tolist()
-        except Exception:
+        except Exception:  # noqa: BLE001 - session.run raises onnxruntime pybind11 errors with no common typed base
             log.exception("Speaker embedding failed.")
             return None
 
@@ -3586,56 +1667,10 @@ class Voiceprint:
 # to history.json. The read handler speaks the message with a private
 # say (no logging) and only the sender's name/number is ever recorded.
 
-def parse_sms_inbox(text: str) -> list[dict]:
-    """Messages from ``termux-sms-inbox`` JSON output, newest first.
-
-    Each entry keeps only address, date and body. Returns [] when the
-    output is not a JSON list.
-    """
-    try:
-        data = json.loads(text)
-    except (ValueError, TypeError):
-        return []
-    if not isinstance(data, list):
-        return []
-    messages = []
-    for entry in data:
-        if not isinstance(entry, dict):
-            continue
-        messages.append(
-            {
-                "address": str(entry.get("address", "")).strip(),
-                "date": entry.get("date", 0),
-                "read": entry.get("read", 1),
-                "body": str(entry.get("body", "")),
-            }
-        )
-    try:
-        messages.sort(key=lambda m: float(m.get("date") or 0), reverse=True)
-    except (TypeError, ValueError):
-        pass
-    return messages
 
 
-def _sms_is_unread(entry: dict) -> bool:
-    """True when a termux-sms-inbox entry is unread (read == 0 / false)."""
-    read = entry.get("read", 1)
-    if isinstance(read, bool):
-        return not read
-    if isinstance(read, str):
-        return read.strip().lower() in ("0", "false", "no")
-    try:
-        return int(read) == 0
-    except (TypeError, ValueError):
-        return False
 
 
-def latest_unread_sms(messages: list[dict]) -> dict | None:
-    """The newest unread message, or None when there is none."""
-    for entry in messages:
-        if _sms_is_unread(entry):
-            return entry
-    return None
 
 
 # --- battery (termux-battery-status) ----------------------------------------
@@ -3665,326 +1700,63 @@ def read_battery_percent() -> int | None:
 # localhost-only (127.0.0.1): only an app on the same device can
 # reach it.
 
-DASHBOARD_PORT = 8765
 
 
-def _dashboard_esc(value) -> str:
-    return html.escape(str(value if value is not None else "—"))
 
 
-def render_dashboard(data: dict) -> str:
-    """The dashboard page for ``data`` (see :func:`collect_dashboard`)."""
-    reminders = data.get("reminders") or []
-    expenses = data.get("expenses") or []
-    deadlines = data.get("deadlines") or []
-    history = data.get("history") or []
-    rows = "".join(
-        f"<tr><td>{_dashboard_esc(e.get('date'))}</td><td>{_dashboard_esc(e.get('note') or '—')}</td>"
-        f"<td>₹{_dashboard_esc(e.get('amount'))}</td></tr>"
-        for e in expenses
-    )
-    deadline_rows = "".join(
-        f"<tr><td>{_dashboard_esc(d.get('subject'))}</td><td>{_dashboard_esc(d.get('date'))}</td>"
-        f"<td>{_dashboard_esc(d.get('days_left'))} days</td></tr>"
-        for d in deadlines
-    )
-    history_rows = "".join(
-        f"<tr><td>{_dashboard_esc(h.get('time'))}</td><td>{_dashboard_esc(h.get('command'))}</td></tr>"
-        for h in history
-    )
-    reminder_rows = "".join(
-        f"<tr><td>{_dashboard_esc(r.get('time'))}</td><td>{_dashboard_esc(r.get('task'))}</td></tr>"
-        for r in reminders
-    )
-    return f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<title>Peter — dashboard</title>
-<style>body{{font-family:sans-serif;max-width:720px;margin:2em auto;padding:0 1em}}
-h1{{font-size:1.4em}} table{{border-collapse:collapse;width:100%}}
-td,th{{border:1px solid #ccc;padding:4px 8px;text-align:left}}
-p.muted{{color:#666}}</style></head>
-<body>
-<h1>Peter — personal dashboard</h1>
-<p>Version {_dashboard_esc(data.get('version'))} · Language {_dashboard_esc(data.get('language'))} ·
-Battery {_dashboard_esc(data.get('battery'))} · {datetime.datetime.now().strftime('%d %b %Y, %I:%M %p')}</p>
-<p class="muted">Read-only, served from this device only (127.0.0.1). Nothing is uploaded.</p>
-<h2>Reminders today</h2>
-<table><tr><th>Time</th><th>Task</th></tr>{reminder_rows or '<tr><td colspan="2">No reminders</td></tr>'}</table>
-<h2>Expenses this month (₹{_dashboard_esc(data.get('month_total'))})</h2>
-<table><tr><th>Date</th><th>Note</th><th>Amount</th></tr>{rows or '<tr><td colspan="3">No expenses yet</td></tr>'}</table>
-<h2>Upcoming deadlines</h2>
-<table><tr><th>Subject</th><th>Date</th><th>Due in</th></tr>{deadline_rows or '<tr><td colspan="3">No deadlines</td></tr>'}</table>
-<h2>Recent commands</h2>
-<table><tr><th>Time</th><th>Command</th></tr>{history_rows or '<tr><td colspan="2">No history yet</td></tr>'}</table>
-</body></html>"""
 
 
-def collect_dashboard(getter) -> dict:
-    """Collect dashboard data through ``getter(key)`` (injectable).
-
-    ``getter`` is called with "reminders", "expenses", "deadlines",
-    "history", "battery", "language" and "month_total".
-    """
-    return {
-        "version": __version__,
-        "language": getter("language"),
-        "battery": getter("battery"),
-        "reminders": getter("reminders") or [],
-        "expenses": getter("expenses") or [],
-        "deadlines": getter("deadlines") or [],
-        "history": getter("history") or [],
-        "month_total": getter("month_total"),
-    }
 
 
 # POST /command caps (v3.5.0): a spoken command is short; anything
 # bigger is a mistake (or abuse) and is rejected rather than routed
 # to the handler.
-MAX_COMMAND_LENGTH = 1000
-MAX_COMMAND_BODY = 64 * 1024
 
 #: Per-install dashboard token (v3.6.0, A8 — mirrors peter/dashboard.py):
 #: a random secret the APK must send as an ``X-Peter-Token`` header on
 #: POST /command. Local-only file in ~/.peter/, mode 0600, never in
 #: the repo. The phone and the laptop each have their own token file
 #: (same path on each device: ~/.peter/dashboard_token).
-DEFAULT_TOKEN_PATH = os.path.join(
-    os.path.expanduser("~"), ".peter", "dashboard_token"
-)
-TOKEN_HEADER = "X-Peter-Token"
 #: Rate limit: voice use is ~1 request per few seconds; anything over
 #: 10 requests/second from one client is abuse, not a user.
-RATE_LIMIT_PER_SECOND = 10
-RATE_LIMIT_WINDOW_S = 1.0
 
 
-def load_or_create_token(token_path: str | None = None) -> tuple[str, bool]:
-    """The per-install dashboard token, creating it on first run.
-
-    Returns (token, created). ``created`` is True only the first
-    time — the caller prints the token once then, so the user can paste
-    it into the Peter app. The file is mode 0600. ``token_path`` is
-    injectable for tests (and honours ``PETER_DASHBOARD_TOKEN_FILE``).
-    """
-    path = (
-        token_path
-        or os.environ.get("PETER_DASHBOARD_TOKEN_FILE", "")
-        or DEFAULT_TOKEN_PATH
-    )
-    try:
-        with open(path, encoding="utf-8") as f:
-            token = f.read().strip()
-        if token:
-            return token, False
-    except OSError:
-        pass
-    token = secrets.token_hex(32)
-    try:
-        parent = os.path.dirname(path)
-        if parent:
-            os.makedirs(parent, exist_ok=True)
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(token + "\n")
-        os.chmod(path, 0o600)
-    except OSError:
-        pass
-    return token, True
 
 
-def _token_matches(provided: str | None, expected: str | None) -> bool:
-    """Constant-time token check; False when either side is missing."""
-    if not provided or not expected:
-        return False
-    return hmac.compare_digest(provided.strip(), expected.strip())
 
 
-def parse_command_body(body: bytes) -> str:
-    """Parse a POST /command body. Returns the command text.
-
-    Raises ValueError with a short message for a body that is not
-    JSON, is not an object, has a missing/empty ``"text"`` field, or
-    a ``"text"`` over :data:`MAX_COMMAND_LENGTH`. Mirrors
-    ``peter/dashboard.py`` on the laptop.
-    """
-    try:
-        data = json.loads(body.decode("utf-8"))
-    except (ValueError, UnicodeDecodeError) as exc:
-        raise ValueError("body is not valid JSON") from exc
-    if not isinstance(data, dict):
-        raise ValueError("body must be a JSON object")
-    text = data.get("text")
-    if not isinstance(text, str) or not text.strip():
-        raise ValueError('missing or empty "text"')
-    text = text.strip()
-    if len(text) > MAX_COMMAND_LENGTH:
-        raise ValueError("text is too long")
-    return text
 
 
-def make_dashboard_handler(getter, command_handler=None, token=None,
-                           rate_limit_per_second: int = RATE_LIMIT_PER_SECOND):
-    """An http.server handler class serving the dashboard page.
-
-    ``command_handler`` (v3.5.0) is an optional ``text -> reply``
-    callable — on the phone this is ``AndroidAssistant.telegram_reply``,
-    which runs the normal command handler with ``say()`` captured
-    and follow-up questions short-circuited (no microphone over
-    HTTP). When it is None, POST /command answers 503: the page
-    stays read-only and the endpoint is simply not enabled.
-
-    ``token`` (v3.6.0, A8): when given, POST /command requires the
-    ``X-Peter-Token`` header to match it, else 401 — and never
-    accepts an unauthenticated request once a token exists. GET /
-    stays public (it is only a status page). Requests over
-    ``rate_limit_per_second`` per second from one client get 429.
-    Mirrors ``peter/dashboard.py`` on the laptop.
-    """
-
-    class DashboardHandler(http.server.BaseHTTPRequestHandler):
-        _request_times: list[float] = []
-        _rate_lock = threading.Lock()
-
-        def do_GET(self):  # noqa: N802 - stdlib name
-            if self.path not in ("/", "/index.html"):
-                self.send_error(404, "Not found")
-                return
-            page = render_dashboard(collect_dashboard(getter)).encode("utf-8")
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(page)))
-            self.end_headers()
-            self.wfile.write(page)
-
-        def _rate_limited(self) -> bool:
-            # State lives on the CLASS (one per server): assigning to
-            # self._request_times would create a fresh per-connection
-            # list and the limiter would never fire (v3.6.0 A8 fix).
-            now = time.monotonic()
-            cls = type(self)
-            with cls._rate_lock:
-                cls._request_times = [
-                    t for t in cls._request_times
-                    if now - t < RATE_LIMIT_WINDOW_S
-                ]
-                if len(cls._request_times) >= rate_limit_per_second:
-                    return True
-                cls._request_times.append(now)
-                return False
-
-        def do_POST(self):  # noqa: N802 - stdlib name
-            if self.path != "/command":
-                self.send_error(404, "Not found")
-                return
-            if command_handler is None:
-                self._send_json(503, {"error": "command endpoint is not enabled"})
-                return
-            if self._rate_limited():
-                self._send_json(429, {"error": "too many requests"})
-                return
-            if token is not None:
-                provided = self.headers.get(TOKEN_HEADER)
-                if not _token_matches(provided, token):
-                    # Log the attempt, never the token value.
-                    log.warning(
-                        "dashboard: rejected unauthenticated /command from %s",
-                        self.client_address[0],
-                    )
-                    self._send_json(
-                        401,
-                        {"error": "unauthorised — X-Peter-Token header missing or wrong"},
-                    )
-                    return
-            try:
-                length = int(self.headers.get("Content-Length") or 0)
-            except ValueError:
-                length = 0
-            if length > MAX_COMMAND_BODY:
-                self._send_json(413, {"error": "body is too large"})
-                return
-            try:
-                text = parse_command_body(self.rfile.read(length))
-            except ValueError as exc:
-                self._send_json(400, {"error": str(exc)})
-                return
-            try:
-                reply = command_handler(text)
-            except Exception:  # the handler already logs; do not leak it
-                self._send_json(500, {"error": "command failed"})
-                return
-            self._send_json(200, {"reply": reply if reply is not None else ""})
-
-        def _send_json(self, status: int, payload: dict) -> None:
-            body = json.dumps(payload).encode("utf-8")
-            self.send_response(status)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def log_message(self, *args):  # keep the console quiet
-            pass
-
-    return DashboardHandler
 
 
-class _DashboardServer(socketserver.ThreadingTCPServer):
-    daemon_threads = True
-    allow_reuse_address = True
 
 
-def start_dashboard(getter, port: int = 0, command_handler=None, token=None):
-    """Start the dashboard server on 127.0.0.1. Returns (server, url).
-
-    ``port=0`` picks a free port. The caller must keep the server
-    alive (e.g. ``server.serve_forever()`` in a thread) for as long as
-    the page should be up. ``command_handler`` enables POST /command
-    (see :func:`make_dashboard_handler`); without it the endpoint
-    answers 503. ``token`` (v3.6.0) enables the X-Peter-Token check.
-    """
-    server = _DashboardServer(
-        ("127.0.0.1", port),
-        make_dashboard_handler(getter, command_handler, token=token),
-    )
-    actual_port = server.server_address[1]
-    return server, f"http://127.0.0.1:{actual_port}/"
 
 
-def serve_dashboard_in_background(getter, port: int = 0, command_handler=None,
-                                  token=None):
-    """Start the dashboard in a daemon thread. Returns (server, url)."""
-    server, url = start_dashboard(getter, port, command_handler, token=token)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    return server, url
 
 
 # --------------------------------------------------------------------------
 # Command registry (same pattern as the laptop version)
 # --------------------------------------------------------------------------
 
-COMMANDS: list[dict] = []
+from pa_registry import COMMANDS, command, find_handler, StopAssistant, reorder_commands  # noqa: E402,F401  (7.1 re-export)
+from pa_commands import decide_listening_stop, random_quote, greeting_for_hour, append_history, read_history, due_schedules, build_directions_url, search_notes, _note, QuizSession, _load_habits, list_habits, add_habit, mark_done, streak, done_on, streaks_all, introduce, thanks, set_timer, news, convert, dictionary, quote, help_command, rebuild_second_brain, search_second_brain, battery_announcements_on, battery_announcements_off, tell_time, tell_date, wiki, weather, joke, public_ip, check_link_command, password_check, malware_scan, translate, cricket, lock_explainer, power_off_explainer, gemini_off, llm_on, llm_off, llm_status, offline_on, offline_off, switch_bhojpuri, switch_hindi, switch_english, hotword_off, study_stop, piper_off, web_dashboard, hello, nudges_toggle, telegram_toggle, stop, palindrome_cmd, word_count_cmd, ascii_cmd  # noqa: E402,F401  (7.1 re-export)
+from pa_services import GmailClient, _contact_score, _fetch_train_json, _sms_is_unread, build_sync_data, fetch_channel_stats, fetch_live_status, fetch_pnr_status, find_contact, find_contacts, find_image_file, find_phone_file, latest_photo, latest_unread_sms, load_contacts, merge_alarm_lists, merge_habit_data, merge_sync_data, pick_wallpaper, wallpaper_folders  # noqa: E402,F401  (7.1 re-export)
+from pa_notify import collect_dashboard, make_dashboard_handler, serve_dashboard_in_background, start_dashboard  # noqa: E402,F401  (7.1 re-export)
+from pa_notify import _DashboardServer, _battery_saver_command, _dashboard_esc, _load_alarms, _nudges_toggle, _save_alarms, add_daily_alarm, battery_announcement_text, cancel_alarm, due_alarms, due_nudges, list_alarms, next_alarm_time, render_dashboard, seconds_until_alarm  # noqa: E402,F401  (7.1 re-export)
+from pa_security import build_sos_message, pin_sha256, save_emergency_contact, verify_pin  # noqa: E402,F401  (7.1 re-export)
+from pa_memory import ConversationContext, _phone_brain, answer_from_memory, recall_memory  # noqa: E402,F401  (7.1 re-export)
+from pa_voice import _check_speaker, load_voiceprint, next_voice_index, save_voiceprint  # noqa: E402,F401  (7.1 re-export)
+from pa_stt import _ensure_vad, compute_fbank, cosine_similarity, resample_pcm_16k, reset_vad, rms_int16, rms_of_pcm, vad_backend, vad_is_speech, wav_header_info, wav_pcm_params  # noqa: E402,F401  (7.1 re-export)
+from pa_stt import (_VAD_INSTANCE, _VAD_BACKEND)  # noqa: E402,F401  (7.1 re-export)
+from pa_parsers import _parse_habit_done_name, _parse_habit_name, _parse_yt_int, _timer_fired, format_currency, format_help, format_question, format_speed, ocr_translate, parse_alarm_time, parse_channel_stats, parse_command_body, parse_contact_call, parse_currency_command, parse_dictionary_response, parse_duckduckgo_response, parse_emergency_contact, parse_live_status, parse_message_headers, parse_mymemory_response, parse_news_rss, parse_ping_output, parse_pnr_status, parse_remember, parse_schedule, parse_sms_inbox, parse_timer, parse_translate_command, parse_unit_command, parse_wifi_connectioninfo, translate_bhojpuri, translate_hindi, transliterate_devanagari  # noqa: E402,F401  (7.1 re-export)
+from pa_utils import _clean_brain_topic, _decode_header, _extract_image_path, _first_number, _mel_filterbank, _phone_llm, _phone_repo_root, _quiz_normalise, _set_language, _shorten_reply, _suggest_normalise, _token_matches, ask_gemini, check_answer, classes_today, is_question, list_subjects, load_bank, load_or_create_token, mark_fired, msg, pnr_reply_lines, recognition_languages, setup_logging, suggest_command  # noqa: E402,F401  (7.1 re-export)
 
 
-def command(keywords, description=""):
-    """Register a handler for the given trigger words."""
-    def decorator(fn):
-        COMMANDS.append(
-            {"keywords": tuple(keywords), "description": description, "handler": fn}
-        )
-        return fn
-    return decorator
 
 
-def find_handler(query: str):
-    """Return the first handler whose trigger words appear in the query."""
-    for entry in COMMANDS:
-        if any(word in query for word in entry["keywords"]):
-            return entry["handler"]
-    return None
 
 
-class StopAssistant(Exception):
-    """Raised by a handler when Peter should exit."""
 
 
 # --------------------------------------------------------------------------
@@ -4189,7 +1961,7 @@ class AndroidAssistant:
                 ["termux-media-player", "play", path], timeout=TTS_TIMEOUT + 20
             )
             return ok
-        except Exception:
+        except OSError:
             return False
         finally:
             if path:
@@ -4227,7 +1999,7 @@ class AndroidAssistant:
                 ["termux-media-player", "play", path], timeout=TTS_TIMEOUT
             )
             return ok
-        except Exception:
+        except Exception:  # noqa: BLE001 - gTTS raises gtts.gTTSError (no stdlib base) plus network errors; any failure means "no speech"
             return False
         finally:
             if path:
@@ -4504,7 +2276,7 @@ class AndroidAssistant:
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
-        except Exception as exc:  # noqa: BLE001 - no recorder, fall back
+        except (OSError, ValueError) as exc:
             log.warning("Could not start continuous recording: %s", exc)
             return None
         print(self._msg("listening"), flush=True)
@@ -4644,11 +2416,11 @@ class AndroidAssistant:
         try:
             proc.terminate()
             proc.wait(timeout=3)
-        except Exception:
+        except (OSError, subprocess.TimeoutExpired):
             try:
                 proc.kill()
                 proc.wait(timeout=3)
-            except Exception:
+            except (OSError, subprocess.TimeoutExpired):
                 pass
 
     def _listen_fixed(self) -> str:
@@ -4807,7 +2579,7 @@ class AndroidAssistant:
             self.handle(text)
         except StopAssistant:
             pass
-        except Exception:
+        except Exception:  # noqa: BLE001 - handle() dispatches arbitrary command handlers; any failure is logged, never drops the update
             log.exception("Telegram message failed: %s", text)
         finally:
             self.say = original_say  # type: ignore[method-assign]
@@ -4928,7 +2700,7 @@ class AndroidAssistant:
                     extras_handler(self, query)
                 except StopAssistant:
                     raise
-                except Exception:
+                except Exception:  # noqa: BLE001 - extras handlers are arbitrary callables; any failure is logged, never crashes the loop
                     log.exception("Handler failed for query: %s", query)
                     self.say(self._msg("went_wrong"))
                 return
@@ -4958,7 +2730,7 @@ class AndroidAssistant:
             handler(self, query)
         except StopAssistant:
             raise
-        except Exception:
+        except Exception:  # noqa: BLE001 - handle() dispatches arbitrary skill handlers; any failure is logged, never crashes the loop
             if sms_private:
                 log.exception("Handler failed for query: [sms — content hidden]")
             else:
@@ -5000,7 +2772,7 @@ class AndroidAssistant:
             with urllib.request.urlopen(req, timeout=8) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             answer = parse_duckduckgo_response(data)
-        except Exception:
+        except (OSError, ValueError, AttributeError, KeyError, TypeError, http.client.HTTPException):
             answer = None
         if answer:
             self.say(self._msg("from_web", answer=answer))
@@ -5051,7 +2823,7 @@ class AndroidAssistant:
                 from peter.llm import LocalLLM
 
                 self._llm = LocalLLM()
-            except Exception:
+            except (ImportError, OSError):
                 log.warning("On-device LLM unavailable on this phone.")
                 self._llm = False
         if not self._llm:
@@ -5068,7 +2840,7 @@ class AndroidAssistant:
                 from peter.secondbrain import SecondBrain
 
                 self._second_brain = SecondBrain(project_root=root)
-            except Exception:
+            except (ImportError, OSError):
                 log.warning("Second brain unavailable on this phone.")
                 self._second_brain = False
         return self._second_brain if self._second_brain else None
@@ -5133,7 +2905,7 @@ class AndroidAssistant:
                     return
             except (KeyboardInterrupt, EOFError):
                 return
-            except Exception:
+            except Exception:  # noqa: BLE001 - listen loop: file IO, PCM math and the recogniser can fail in varied ways; any failure sleeps and retries, never kills the loop
                 log.exception("Wake-word listen failed.")
                 time.sleep(1)
 
@@ -5160,7 +2932,7 @@ class AndroidAssistant:
                     return True
             except (KeyboardInterrupt, EOFError):
                 return False
-            except Exception:
+            except Exception:  # noqa: BLE001 - recorder plus onnxruntime hotword scoring; errors have no common typed base
                 log.exception("Hotword listen failed.")
                 time.sleep(1)
         return False
@@ -5177,7 +2949,7 @@ class AndroidAssistant:
                     self._fire_due_schedules()
                     self._fire_due_alarms()
                     self._fire_nudges()
-                except Exception:
+                except Exception:  # noqa: BLE001 - the scheduler thread fires arbitrary jobs/alarms/nudges; any failure is logged, never kills the thread
                     log.exception("Scheduler check failed.")
                 for _ in range(60):
                     if self.stop_requested:
@@ -5288,18 +3060,8 @@ class AndroidAssistant:
 
 # ------------------------------------------------------------- small talk
 
-@command(["your name", "who are you", "about yourself"], "Introduce Peter")
-def introduce(ctx, query):
-    bio = short_bio(ctx.knowledge)
-    text = ctx._msg("introduce", name=USER_NAME)
-    if bio:
-        text += f" {bio}"
-    ctx.say(text)
 
 
-@command(["thank you", "thanks"], "Say you are welcome")
-def thanks(ctx, query):
-    ctx.say(ctx._msg("thanks"))
 
 
 # ------------------------------------------------------------- about the user
@@ -5335,29 +3097,12 @@ def about_user(ctx, query):
 # Registered BEFORE the time & date section on purpose: "set a timer"
 # contains the word "time", so the timer handler must win over tell_time.
 
-ACTIVE_TIMERS: list[dict] = []
 
 
-def _timer_fired(ctx, label: str) -> None:
-    ctx._last_fired = {"kind": "timer", "text": label}
-    ctx.say(ctx._msg("timer_finished", label=label))
 
 
-@command(["set a timer", "set timer", "timer for", "timer"], "Set a timer (spoken alert when it fires)")
-def set_timer(ctx, query):
-    seconds = parse_timer(query)
-    if not seconds:
-        ctx.say(ctx._msg("timer_how_long"))
-        return
-    label = format_duration(seconds, _lang_of(ctx))
-    timer = threading.Timer(seconds, _timer_fired, args=(ctx, label))
-    timer.daemon = True  # never block exiting the program
-    timer.start()
-    ACTIVE_TIMERS.append({"label": label, "seconds": seconds})
-    ctx.say(ctx._msg("timer_set", label=label))
 
 
-ACTIVE_ALARMS: list[dict] = []
 
 
 def _alarm_fired(ctx, time_label: str) -> None:
@@ -5391,84 +3136,12 @@ def set_alarm(ctx, query):
     ctx.say(ctx._msg("alarm_set", time=label))
 
 
-@command(["news", "headlines"], "Latest news headlines (Google News RSS, no key)")
-def news(ctx, query):
-    try:
-        req = urllib.request.Request(
-            "https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en",
-            headers={"User-Agent": "Peter/3.0"},
-        )
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            titles = parse_news_rss(resp.read().decode("utf-8", "replace"))
-    except Exception:
-        ctx.say(ctx._msg("news_fail"))
-        return
-    if not titles:
-        ctx.say(ctx._msg("news_empty"))
-        return
-    _note(ctx, topic="news")
-    ctx.say(ctx._msg("news_headlines", titles=" ".join(titles)))
 
 
-@command(["convert"], "Convert units or currency (e.g. convert 5 km to miles, convert 100 usd to inr)")
-def convert(ctx, query):
-    parsed = parse_unit_command(query)
-    if parsed is not None:
-        value, src, dst = parsed
-        result = convert_units(value, src, dst)
-        if result is None:
-            ctx.say(ctx._msg("convert_cannot", src=src, dst=dst))
-            return
-        ctx.say(ctx._msg("convert_result", value=f"{value:g}", src=src, result=f"{result:,.2f}", dst=dst))
-        return
-    currency = parse_currency_command(query)
-    if currency is None:
-        ctx.say(ctx._msg("convert_how"))
-        return
-    amount, src, dst = currency
-    try:
-        with urllib.request.urlopen(
-            f"https://open.er-api.com/v6/latest/{src}", timeout=10
-        ) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        text = format_currency(amount, src, dst, data.get("rates", {}), _lang_of(ctx))
-    except Exception:
-        ctx.say(ctx._msg("convert_unreachable"))
-        return
-    if text is None:
-        ctx.say(ctx._msg("convert_no_rate", dst=dst))
-        return
-    ctx.say(text)
 
 
-@command(["meaning of", "define", "dictionary"], "Meaning of a word (dictionaryapi.dev, no key)")
-def dictionary(ctx, query):
-    words = extract_topic(query, "meaning of", "define", "dictionary").strip().split()
-    word = words[0] if words else ""
-    if not word:
-        asked = ctx.ask("Which word should I look up?").strip().split()
-        word = asked[0] if asked else ""
-    if not word:
-        return
-    try:
-        with urllib.request.urlopen(
-            f"https://api.dictionaryapi.dev/api/v2/entries/en/{quote_plus(word)}",
-            timeout=10,
-        ) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        definition = parse_dictionary_response(data)
-    except Exception:
-        ctx.say(ctx._msg("dictionary_fail", word=word))
-        return
-    if not definition:
-        ctx.say(ctx._msg("dictionary_none", word=word))
-        return
-    ctx.say(ctx._msg("dictionary_result", word=word, definition=definition))
 
 
-@command(["motivate me", "quote", "inspire", "motivation"], "A motivational quote")
-def quote(ctx, query):
-    ctx.say(random_quote(_lang_of(ctx)))
 
 
 @command(["open file", "open folder", "find file"], "Open a file by name (Downloads, Documents, DCIM)")
@@ -5553,9 +3226,6 @@ def recall(ctx, query):
     ctx.say(recall_memory(memory, _lang_of(ctx)))
 
 
-@command(["what can you do", "help", "show commands", "list commands"], "List everything Peter can do")
-def help_command(ctx, query):
-    ctx.say(format_help([(entry["keywords"], entry["description"]) for entry in COMMANDS], _lang_of(ctx)))
 
 
 @command(["show my history", "my history", "show history"], "Show recent commands")
@@ -5614,173 +3284,30 @@ def search_my_notes(ctx, query):
 # Registered BEFORE take_note on purpose: "mere notes me ..." contains
 # "note", so the specific second-brain handler must win.
 
-def _phone_repo_root() -> str:
-    """Repo root (parent of android/) — where peter/ lives."""
-    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def _phone_llm(ctx):
-    """The on-device LLM: the Assistant's lazy one, or None.
-
-    Test fakes have no ``llm()`` — they get None (no model).
-    """
-    accessor = getattr(ctx, "llm", None)
-    if callable(accessor):
-        try:
-            return accessor()
-        except Exception:
-            return None
-    return None
 
 
-def _phone_brain(ctx):
-    """The second brain: the Assistant's lazy one, or a fresh index.
-
-    Test fakes have no ``second_brain()`` — they get a plain index
-    over the repo root instead.
-    """
-    accessor = getattr(ctx, "second_brain", None)
-    if callable(accessor):
-        try:
-            return accessor()
-        except Exception:
-            return None
-    try:
-        root = _phone_repo_root()
-        if root not in sys.path:
-            sys.path.insert(0, root)
-        from peter.secondbrain import SecondBrain
-
-        return SecondBrain(project_root=root)
-    except Exception:
-        return None
 
 
-def _clean_brain_topic(topic: str) -> str:
-    """Strip leftover question words from a notes question.
-
-    "mere notes me dbms kya hai" arrives translated as
-    "mere notes me dbms kya" — drop the trailing "kya"/"what is"
-    and any leading "what is" so the index is searched for "dbms".
-    """
-    words = (topic or "").strip().split()
-    fillers = {"kya", "what", "is", "hai", "hain", "batao", "tell", "me"}
-    while words and words[0] in fillers:
-        words.pop(0)
-    while words and words[-1] in fillers:
-        words.pop()
-    return " ".join(words)
 
 
-@command(["rebuild my notes", "reindex my notes", "rebuild notes", "reindex notes"],
-         "Rebuild the second-brain index after adding files")
-def rebuild_second_brain(ctx, query):
-    brain = _phone_brain(ctx)
-    if brain is None:
-        folder = os.path.join(os.path.expanduser("~"), "peter-files")
-        ctx.say(ctx._msg("brain_no_files", folder=folder))
-        return
-    stats = brain.rebuild()
-    if not stats.get("chunks"):
-        try:
-            root = _phone_repo_root()
-            if root not in sys.path:
-                sys.path.insert(0, root)
-            from peter.secondbrain import DEFAULT_FILES_DIR
-
-            folder = DEFAULT_FILES_DIR
-        except Exception:
-            folder = os.path.join(os.path.expanduser("~"), "peter-files")
-        ctx.say(ctx._msg("brain_no_files", folder=folder))
-        return
-    ctx.say(
-        ctx._msg(
-            "brain_indexed",
-            chunks=stats["chunks"],
-            files=stats["files"],
-        )
-    )
-    if stats.get("scanned_pdf"):
-        ctx.say(
-            ctx._msg("brain_scanned_pdf", files=", ".join(stats["scanned_pdf"]))
-        )
 
 
-@command(
-    ["mere notes me", "my notes me", "in my notes", "mere files me",
-     "in my files", "second brain", "mere notes", "my notes"],
-    "Answer from your own notes, quiz banks and files (local only)",
-)
-def search_second_brain(ctx, query):
-    topic = _clean_brain_topic(
-        extract_topic(
-            query,
-            "mere notes me", "my notes me", "in my notes",
-            "mere files me", "in my files", "second brain",
-            "mere notes", "my notes",
-        )
-    )
-    if not topic:
-        topic = _clean_brain_topic(ctx.ask(ctx._msg("brain_how")))
-    if not topic:
-        return
-    brain = _phone_brain(ctx)
-    if brain is None:
-        ctx.say(ctx._msg("brain_empty", topic=topic))
-        return
-    if not brain.is_indexed():
-        brain.build()
-    answer, sources = brain.answer(topic, llm=_phone_llm(ctx))
-    if answer is None:
-        ctx.say(ctx._msg("brain_empty", topic=topic))
-        return
-    ctx.say(ctx._msg("brain_found", sources=", ".join(sources), answer=answer))
 
 
 # ------------------------------------------------------------- battery announcements
 # Registered BEFORE the phone section on purpose: "battery announcements on"
 # contains "battery", so this handler must win over the battery status one.
 
-@command(["battery announcements on", "start battery announcements"], "Announce time + battery every hour (while running)")
-def battery_announcements_on(ctx, query):
-    if ctx.announce_battery:
-        ctx.say(ctx._msg("battery_ann_already"))
-        return
-    ctx.announce_battery = True
-    ctx.start_announcement_thread()
-    ctx.say(ctx._msg("battery_ann_on"))
 
 
-@command(["battery announcements off", "stop battery announcements"], "Stop the hourly battery announcements")
-def battery_announcements_off(ctx, query):
-    ctx.announce_battery = False
-    ctx.say(ctx._msg("battery_ann_off"))
 
 
 # ------------------------------------------------------------- time & date
 
-@command(["time"], "Tell the current time")
-def tell_time(ctx, query):
-    lang = _lang_of(ctx)
-    now = datetime.datetime.now()
-    if lang == "hi":
-        ctx.say(msg("time_is", lang, time=format_time_hindi(now)))
-    elif lang == "bho":
-        ctx.say(msg("time_is", lang, time=format_time_bhojpuri(now)))
-    else:
-        ctx.say(msg("time_is", lang, time=now.strftime("%I:%M %p")))
 
 
-@command(["date", "day is it"], "Tell today's date")
-def tell_date(ctx, query):
-    lang = _lang_of(ctx)
-    now = datetime.datetime.now()
-    if lang == "hi":
-        ctx.say(msg("date_is", lang, date=format_date_hindi(now)))
-    elif lang == "bho":
-        ctx.say(msg("date_is", lang, date=format_date_bhojpuri(now)))
-    else:
-        ctx.say(msg("date_is", lang, date=now.strftime("%A, %d %B %Y")))
 
 
 # ------------------------------------------------------------- reminders
@@ -5812,26 +3339,8 @@ def _fire_reminder(ctx, delay_seconds: int, text: str) -> None:
 
 # ------------------------------------------------------------- web
 
-SITES = {
-    "youtube": "https://www.youtube.com",
-    "google": "https://www.google.com",
-    "gmail": "https://mail.google.com",
-    "whatsapp": "https://web.whatsapp.com",
-    "instagram": "https://www.instagram.com",
-    "facebook": "https://www.facebook.com",
-    "linkedin": "https://www.linkedin.com",
-    "github": "https://github.com",
-    "chatgpt": "https://chat.openai.com",
-    "gemini": "https://gemini.google.com",
-    "maps": "https://maps.google.com",
-    "play store": "https://play.google.com",
-}
 
 # Apps opened with a real Android intent (no root needed).
-APP_INTENTS = {
-    "camera": ["am", "start", "-a", "android.media.action.STILL_IMAGE_CAMERA"],
-    "settings": ["am", "start", "-a", "android.settings.SETTINGS"],
-}
 
 
 @command(["open"], "Open a website or app")
@@ -5886,58 +3395,12 @@ def play(ctx, query):
         )
 
 
-@command(["wikipedia", "who is", "what is"], "Look something up on Wikipedia")
-def wiki(ctx, query):
-    topic = extract_topic(query, "wikipedia", "who is", "what is")
-    if not topic:
-        topic = ctx.ask(ctx._msg("wiki_ask"))
-    if not topic:
-        return
-    try:
-        import wikipedia
-
-        _note(ctx, topic=topic)
-        ctx.say(wikipedia.summary(topic, sentences=2))
-    except Exception:
-        # Wikipedia is not installed or found nothing — ask the web instead.
-        if hasattr(ctx, "_ask_web") and ctx._ask_web(query):
-            return
-        ctx.say(ctx._msg("wiki_not_found", topic=topic))
 
 
-@command(["weather"], "Current weather for a city (no API key needed)")
-def weather(ctx, query):
-    lang = _lang_of(ctx)
-    city = extract_topic(query, "weather in", "weather", "of") or "Noida"
-    try:
-        import requests
-
-        resp = requests.get(
-            f"https://wttr.in/{quote_plus(city)}?format=%C+%t", timeout=10
-        )
-        if resp.ok and resp.text.strip():
-            _note(ctx, topic=city, city=city)
-            ctx.say(msg("weather_is", lang, city=city, condition=resp.text.strip()))
-        else:
-            ctx.say(msg("weather_fail", lang, city=city))
-    except Exception:
-        ctx.say(msg("weather_unreachable", lang))
 
 
 # ------------------------------------------------------------- fun & notes
 
-@command(["joke"], "Tell a joke")
-def joke(ctx, query):
-    lang = _lang_of(ctx)
-    if lang == "hi":
-        ctx.say(random.choice(HINDI_JOKES))
-        return
-    try:
-        import pyjokes
-
-        ctx.say(pyjokes.get_joke())
-    except ImportError:
-        ctx.say(ctx._msg("jokes_not_installed"))
 
 
 @command(["take a note", "note"], "Save a note with date and time")
@@ -5961,14 +3424,6 @@ def take_note(ctx, query):
 
 # ------------------------------------------------------------- phone
 
-def _check_speaker(ctx) -> bool:
-    """The voice check gate (True when no voiceprint is enrolled).
-
-    A handler context without a speaker check (e.g. FakeCtx in tests)
-    is treated as "no voiceprint enrolled" and allowed through.
-    """
-    check = getattr(ctx, "check_speaker", None)
-    return check() if callable(check) else True
 
 
 def _dial_number(ctx, number: str) -> None:
@@ -6166,15 +3621,6 @@ def system_status(ctx, query):
     ctx.say(ctx._msg("system_status", parts=f"{battery_part}, free storage {free_gb:.1f} GB"))
 
 
-@command(["my ip", "ip address"], "Speak the public IP address")
-def public_ip(ctx, query):
-    try:
-        import requests
-
-        ip = requests.get("https://api.ipify.org", timeout=5).text.strip()
-        ctx.say(ctx._msg("ip_is", ip=ip))
-    except Exception:
-        ctx.say(ctx._msg("ip_fail"))
 
 
 # ------------------------------------------------------------- social media
@@ -6201,27 +3647,6 @@ def draft_post(ctx, query):
 
 # ------------------------------------------------------------- security
 
-@command(["check this link", "is this link safe", "check link", "check this url"], "Check a link (SAFE / SHAK / KHATRA, never opens it)")
-def check_link_command(ctx, query):
-    urls = URL_RE.findall(query)
-    if not urls:
-        link = ctx.ask(ctx._msg("link_ask"))
-        urls = URL_RE.findall(link)
-        text = link
-    else:
-        text = query
-    if not urls:
-        ctx.say(ctx._msg("link_no_link"))
-        return
-    verdict, reasons = check_link(text)
-    lines = [ctx._msg("link_verdict", verdict=verdict)]
-    if reasons:
-        lines.append(ctx._msg("link_reasons", reasons="; ".join(reasons)))
-    if verdict == "SAFE":
-        lines.append(ctx._msg("link_safe_note"))
-    else:
-        lines.append(ctx._msg("link_danger_note"))
-    ctx.say(" ".join(lines))
 
 
 @command(["phone security check", "is my phone safe", "security check"], "Phone security status (only what can be checked without root)")
@@ -6233,58 +3658,8 @@ def phone_security(ctx, query):
     ctx.say(" ".join(lines))
 
 
-@command(["check my password strength", "password strength", "password check"], "Rate a password (never stored or sent)")
-def password_check(ctx, query):
-    password = extract_topic(query, "check my password strength", "password strength", "password check")
-    if not password:
-        password = ctx.ask(ctx._msg("password_ask"))
-    if not password:
-        return
-    score, label, tips = password_strength(password)
-    lines = [ctx._msg("password_strength", label=label, score=score)]
-    if tips:
-        lines.append(ctx._msg("password_tips", tips="; ".join(tips)))
-    lines.append(ctx._msg("password_private"))
-    ctx.say(" ".join(lines))
 
 
-@command(["scan for malware", "scan downloads", "check this file", "scan this file"], "Scan APK files for malware signs (basic static check)")
-def malware_scan(ctx, query):
-    target = extract_topic(query, "scan for malware", "scan downloads", "check this file", "scan this file").strip()
-    files = []
-    if target:
-        path = os.path.expanduser(target)
-        if os.path.isdir(path):
-            files = scan_apks_in_folder(path)
-            folder = path
-        elif os.path.isfile(path):
-            verdict, package, reasons = scan_apk_file(path)
-            files = [(path, verdict, package, reasons)]
-            folder = os.path.dirname(path)
-        else:
-            ctx.say(ctx._msg("malware_not_found", target=target))
-            return
-    else:
-        folder = default_downloads_folder()
-        files = scan_apks_in_folder(folder)
-    if not files:
-        ctx.say(ctx._msg("malware_no_apk", folder=folder))
-        return
-    suspicious = 0
-    lines = [ctx._msg("malware_scanned", count=len(files), folder=folder)]
-    for path, verdict, package, reasons in files:
-        name = os.path.basename(path)
-        shown = f"{name} ({package})" if package else name
-        if verdict == "SUSPICIOUS":
-            suspicious += 1
-            lines.append(ctx._msg("malware_suspicious", name=shown, reasons="; ".join(reasons)))
-        else:
-            lines.append(ctx._msg("malware_safe", name=shown))
-    if suspicious:
-        lines.append(ctx._msg("malware_suspicious_note", count=suspicious))
-    else:
-        lines.append(ctx._msg("malware_safe_note"))
-    ctx.say(" ".join(lines))
 
 
 # ------------------------------------------------------------- phone hardware
@@ -6435,58 +3810,8 @@ def directions(ctx, query):
         ctx.say(ctx._msg("directions_failed", error=error))
 
 
-@command(["translate"], "Translate text (MyMemory, no key)")
-def translate(ctx, query):
-    parsed = parse_translate_command(query)
-    if parsed is None:
-        # v3.4.0: "translate it" / "translate karo" hit this handler
-        # first ("translate" is its keyword) — when a photo was just
-        # read, translate that text instead of asking how to translate.
-        if getattr(ctx, "_last_ocr_text", None) and any(
-            word in query
-            for word in ("translate it", "iska translate", "translate karo", "translate this")
-        ):
-            return ocr_translate(ctx, query)
-        ctx.say(ctx._msg("translate_how"))
-        return
-    text, lang_name = parsed
-    code = LANG_CODES.get(lang_name)
-    if code is None:
-        ctx.say(ctx._msg("translate_unknown_lang", language=lang_name))
-        return
-    try:
-        url = (
-            "https://api.mymemory.translated.net/get"
-            f"?q={quote_plus(text)}&langpair=en|{code}"
-        )
-        with urllib.request.urlopen(url, timeout=10) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        translated = parse_mymemory_response(data)
-    except Exception:
-        ctx.say(ctx._msg("translate_unreachable"))
-        return
-    if translated is None:
-        ctx.say(ctx._msg("translate_busy"))
-        return
-    ctx.say(ctx._msg("translate_result", language=lang_name, text=translated))
 
 
-@command(["cricket score", "cricket"], "Live cricket scores (Cricinfo RSS, no key)")
-def cricket(ctx, query):
-    try:
-        req = urllib.request.Request(
-            "https://static.cricinfo.com/rss/livescores.xml",
-            headers={"User-Agent": "Peter/3.0"},
-        )
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            titles = parse_news_rss(resp.read().decode("utf-8", "replace"), limit=3)
-    except Exception:
-        ctx.say(ctx._msg("cricket_fail"))
-        return
-    if not titles:
-        ctx.say(ctx._msg("cricket_empty"))
-        return
-    ctx.say(ctx._msg("cricket_scores", titles=" ".join(titles)))
 
 
 @command(["which wifi", "wifi am i on", "wifi status"], "Which Wi-Fi network you are on")
@@ -6517,7 +3842,7 @@ def speed_test(ctx, query):
             data = resp.read()
         seconds = time.monotonic() - start
         speed = format_speed(len(data), seconds)
-    except Exception:
+    except (OSError, ValueError, http.client.HTTPException):
         ctx.say(ctx._msg("speed_fail"))
         return
     if speed is None:
@@ -6571,17 +3896,8 @@ def change_voice(ctx, query):
 
 # ------------------------------------------------------------- honest limits
 
-@command(["lock", "lock screen"], "Explain why screen lock is not available")
-def lock_explainer(ctx, query):
-    ctx.say(ctx._msg("lock_explain"))
 
 
-@command(
-    ["power off", "switch off", "shutdown", "shut down"],
-    "Explain why power-off is not available",
-)
-def power_off_explainer(ctx, query):
-    ctx.say(ctx._msg("poweroff_explain"))
 
 
 # ------------------------------------------------------------- v3.2.0
@@ -6596,7 +3912,7 @@ def _fetch_news_titles(limit: int = 3) -> list[str]:
         )
         with urllib.request.urlopen(req, timeout=10) as resp:
             return parse_news_rss(resp.read().decode("utf-8", "replace"), limit=limit)
-    except Exception:
+    except (OSError, ValueError, http.client.HTTPException):
         return []
 
 
@@ -6610,7 +3926,7 @@ def _fetch_weather_text(city: str) -> str | None:
         )
         if resp.ok and resp.text.strip():
             return resp.text.strip()
-    except Exception:
+    except (ImportError, OSError, ValueError):
         return None
     return None
 
@@ -6702,59 +4018,16 @@ def gemini_on(ctx, query):
     ctx.say(ctx._msg("gemini_on"))
 
 
-@command(["gemini off", "turn gemini off", "disable gemini"], "Turn the Gemini AI fallback off")
-def gemini_off(ctx, query):
-    ctx.gemini_enabled = False
-    ctx.say(ctx._msg("gemini_off"))
 
 
-@command(["llm on", "turn llm on", "on-device ai on", "ai brain on"],
-         "Turn the on-device LLM brain on (model stays on this device)")
-def llm_on(ctx, query):
-    ctx.llm_enabled = True
-    if _phone_llm(ctx) is None:
-        ctx.say(ctx._msg("llm_no_model"))
-        return
-    ctx.say(ctx._msg("llm_on"))
 
 
-@command(["llm off", "turn llm off", "on-device ai off", "ai brain off"],
-         "Turn the on-device LLM brain off")
-def llm_off(ctx, query):
-    ctx.llm_enabled = False
-    ctx.say(ctx._msg("llm_off"))
 
 
-@command(["llm status", "ai brain status", "on-device ai status"],
-         "Check whether the on-device LLM model is ready")
-def llm_status(ctx, query):
-    llm = _phone_llm(ctx)
-    model = "no model downloaded yet"
-    if llm is not None:
-        try:
-            model = llm.status().get("model_name") or model
-        except Exception:
-            pass
-    if getattr(ctx, "llm_enabled", True):
-        ctx.say(ctx._msg("llm_status_on", model=model))
-    else:
-        ctx.say(ctx._msg("llm_status_off", model=model))
 
 
-@command(["offline mode on", "turn offline on", "go offline"], "Use on-device speech recognition (no internet needed for listening)")
-def offline_on(ctx, query):
-    recognizer = ctx.offline_recognizer()
-    if recognizer is None or not recognizer.available():
-        ctx.say(ctx._msg("offline_no_model"))
-        return
-    ctx.offline = True
-    ctx.say(ctx._msg("offline_on"))
 
 
-@command(["offline mode off", "turn offline off", "go online"], "Go back to Google speech recognition")
-def offline_off(ctx, query):
-    ctx.offline = False
-    ctx.say(ctx._msg("offline_off"))
 
 
 @command(["sync export", "export sync"], "Save a sync file to move memory + reminders to your laptop (nothing uploaded)")
@@ -6792,38 +4065,14 @@ def sync_import(ctx, query):
 # Mirrors the laptop skills in peter/skills.py (same commands, same
 # file formats) — only the phone parts differ (Termux:API, notifications).
 
-def _first_number(text: str):
-    """First number in ``text`` as a float, or None."""
-    match = re.search(r"(\d+(?:\.\d{1,2})?)", text or "")
-    if not match:
-        return None
-    try:
-        return float(match.group(1))
-    except ValueError:
-        return None
 
 
-def _set_language(ctx, lang: str) -> None:
-    """Switch reply language ("en", "hi" or "bho")."""
-    ctx.lang = lang
-    ctx.tts_lang = "hi-IN" if lang in ("hi", "bho") else "en-IN"
-    code = {"en": "en-IN", "hi": "hi-IN", "bho": "bho-IN"}[lang]
-    ctx.say(ctx._msg("lang_set", language=code))
 
 
-@command(["bhojpuri", "speak bhojpuri", "bhojpuri mein bolo"], "Switch replies to Bhojpuri")
-def switch_bhojpuri(ctx, query):
-    _set_language(ctx, "bho")
 
 
-@command(["speak hindi", "hindi mein bolo"], "Switch replies to Hindi")
-def switch_hindi(ctx, query):
-    _set_language(ctx, "hi")
 
 
-@command(["speak english", "english mein bolo"], "Switch replies to English")
-def switch_english(ctx, query):
-    _set_language(ctx, "en")
 
 
 # ------------------------------------------------------------- hotword
@@ -6845,10 +4094,6 @@ def hotword_on(ctx, query):
         ctx.say(ctx._msg("hotword_no_model"))
 
 
-@command(["hotword off", "wake word off"], "Turn the Hey Peter wake word off")
-def hotword_off(ctx, query):
-    ctx.wake_word = False
-    ctx.say(ctx._msg("hotword_off"))
 
 
 # ------------------------------------------------------------- SMS (phone only)
@@ -7019,14 +4264,6 @@ def study_mode(ctx, query):
     ctx.say(ctx._msg("study_started", minutes=pomodoro.focus_seconds // 60))
 
 
-@command(["study stop", "stop study", "padhai band"], "Stop the focus timer")
-def study_stop(ctx, query):
-    pomodoro = getattr(ctx, "_pomodoro", None)
-    if pomodoro is None or pomodoro.state not in ("focus", "break"):
-        ctx.say(ctx._msg("study_stopped"))
-        return
-    pomodoro.stop()
-    ctx.say(ctx._msg("study_stopped"))
 
 
 @command(["pomodoro", "kitne pomodoro"], "How many focus sessions completed today")
@@ -7102,27 +4339,11 @@ def piper_on(ctx, query):
     ctx.say(ctx._msg("piper_on"))
 
 
-@command(["normal voice", "default voice"], "Switch back to the default voice")
-def piper_off(ctx, query):
-    ctx.tts_choice = "auto"
-    ctx.say(ctx._msg("piper_off"))
 
 
 # ------------------------------------------------------------- web dashboard
 
 
-@command(["dashboard on", "web dashboard", "peter dashboard"], "Open the local web dashboard")
-def web_dashboard(ctx, query):
-    starter = getattr(ctx, "start_web_dashboard", None)
-    if starter is None:
-        ctx.say(ctx._msg("dashboard_web_open", url="http://127.0.0.1:8765"))
-        return
-    try:
-        url = starter()
-    except Exception:
-        ctx.say(ctx._msg("dashboard_web_open", url="http://127.0.0.1:8765"))
-        return
-    ctx.say(ctx._msg("dashboard_web_open", url=url))
 
 
 # ------------------------------------------------------------- voice enrollment
@@ -7168,10 +4389,6 @@ def voice_enroll(ctx, query):
 # ("whatsapp 9876543210 hello", "copy hello to clipboard"), so specific
 # skills must win over the greeting.
 
-@command(["hello", "hi peter"], "Greet Peter")
-def hello(ctx, query):
-    part = greeting_for_hour(datetime.datetime.now().hour, _lang_of(ctx))
-    ctx.say(msg("greeting", _lang_of(ctx), part=part, name=USER_NAME))
 
 
 # ------------------------------------------------------------- v3.4.0
@@ -7249,20 +4466,8 @@ def sos_emergency(ctx, query):
 # ------------------------------------------------------------- habits
 
 
-def _parse_habit_name(query: str) -> str:
-    """Habit name from "habit exercise add karo" -> "exercise"."""
-    text = query
-    for word in ("habit", "aadat", "add karo", "track karo", "shuru karo", "add", "karo", "start"):
-        text = text.replace(word, " ")
-    return " ".join(text.split())
 
 
-def _parse_habit_done_name(query: str) -> str:
-    """Habit name from "aaj exercise ho gaya" -> "exercise"."""
-    text = query
-    for word in ("aaj", "today", "ho gaya", "ho gya", "done", "ho"):
-        text = text.replace(word, " ")
-    return " ".join(text.split())
 
 
 @command(["habit list", "meri habit", "my habits"], "List your habits and streaks")
@@ -7486,13 +4691,6 @@ def quiz_mode(ctx, query):
 # ------------------------------------------------------------- OCR
 
 
-def _extract_image_path(query: str) -> str | None:
-    """A file path mentioned in the query, when it exists."""
-    match = re.search(r"([~\w\-/\\.]+\.(?:jpg|jpeg|png|bmp|webp))", query)
-    if not match:
-        return None
-    path = os.path.expanduser(match.group(1))
-    return path if os.path.isfile(path) else None
 
 
 def _photo_search_folders() -> list[str]:
@@ -7537,34 +4735,6 @@ def ocr_photo(ctx, query):
     ctx.say(ctx._msg("ocr_result", text=text))
 
 
-def ocr_translate(ctx, query):
-    """Translate the last OCR text (MyMemory, no key).
-
-    Called from translate() — "translate it" / "translate karo" hit
-    the translate handler first, so this is a plain function, not a
-    @command. "translate karo" is the phone wording from the task.
-    """
-    text = getattr(ctx, "_last_ocr_text", None)
-    if not text:
-        ctx.say(ctx._msg("ocr_translate_no_text"))
-        return
-    has_devanagari = any("\u0900" <= ch <= "\u097f" for ch in text)
-    src, dst = ("hi", "en") if has_devanagari else ("en", "hi")
-    try:
-        with urllib.request.urlopen(
-            "https://api.mymemory.translated.net/get?q="
-            f"{quote_plus(text[:500])}&langpair={src}|{dst}",
-            timeout=10,
-        ) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        translated = parse_mymemory_response(data)
-    except Exception:
-        ctx.say(ctx._msg("translate_fail"))
-        return
-    if not translated:
-        ctx.say(ctx._msg("translate_fail"))
-        return
-    ctx.say(ctx._msg("ocr_translated", text=translated))
 
 
 # ------------------------------------------------------------- snooze
@@ -7600,38 +4770,13 @@ def snooze(ctx, query):
 # ------------------------------------------------------------- nudges
 
 
-def _nudges_toggle(ctx, query):
-    """Switch proactive nudges on/off (v3.4.0)."""
-    if "off" in query or "stop" in query:
-        ctx.nudges_enabled = False
-        ctx.say(ctx._msg("nudges_off"))
-    else:
-        ctx.nudges_enabled = True
-        ctx.say(ctx._msg("nudges_on"))
 
 
-@command(["nudges on", "nudges off", "nudge on", "nudge off"], "Turn proactive nudges on/off")
-def nudges_toggle(ctx, query):
-    _nudges_toggle(ctx, query)
 
 
 # ------------------------------------------------------------- Telegram
 
 
-@command(["telegram"], "Start/stop Peter on Telegram")
-def telegram_toggle(ctx, query):
-    if "off" in query or "stop" in query:
-        stopper = getattr(ctx, "stop_telegram", None)
-        if callable(stopper):
-            stopper()
-        else:
-            ctx.say(ctx._msg("telegram_stopped"))
-        return
-    starter = getattr(ctx, "start_telegram", None)
-    if callable(starter):
-        starter()
-    else:
-        ctx.say(ctx._msg("telegram_no_token"))
 
 
 # ------------------------------------------------------------- YouTube stats
@@ -7707,24 +4852,6 @@ def gmail_unread(ctx, query):
 # ------------------------------------------------------------- battery saver
 
 
-def _battery_saver_command(ctx, query):
-    """Battery saver on/off/status (v3.4.0). Called from battery()."""
-    setter = getattr(ctx, "set_battery_saver", None)
-    if "off" in query:
-        if callable(setter):
-            setter(False)
-        else:
-            ctx.battery_saver = False
-        ctx.say(ctx._msg("battery_saver_off"))
-    elif "on" in query:
-        if callable(setter):
-            setter(True)
-        else:
-            ctx.battery_saver = True
-        ctx.say(ctx._msg("battery_saver_on"))
-    else:
-        state = getattr(ctx, "battery_saver", False)
-        ctx.say(ctx._msg("battery_saver_status", state="on" if state else "off"))
 
 
 # ------------------------------------------------------------- recurring alarms
@@ -7776,14 +4903,6 @@ def _alarm_cancel(ctx, query):
 
 # ------------------------------------------------------------- exit
 
-@command(["stop", "bye", "good night", "goodnight", "exit", "quit"], "Exit Peter")
-def stop(ctx, query):
-    # v3.4.0: "nudges band karo" (translated to "nudges stop") only
-    # switches the nudges off — it must not exit Peter.
-    if "nudge" in query:
-        return _nudges_toggle(ctx, query)
-    ctx.say(msg("goodbye", _lang_of(ctx), name=USER_NAME))
-    raise StopAssistant()
 
 
 # Extra commands live in pa_extra (moved verbatim, P6 item 129).
@@ -7881,78 +5000,10 @@ from pa_extra import (
 )
 
 
-@extra_command_first(["palindrome"], "Check whether a word reads the same backwards")
-def palindrome_cmd(ctx, query):
-    # "what is a palindrome" is a definition question for Wikipedia.
-    if _is_definition_question(query):
-        return wiki(ctx, query)
-    word = _strip_triggers(query, "palindrome", "check", "is", "kya", "hai")
-    if not word:
-        ctx.say(ctx._msg("palindrome_how"))
-        return
-    word = word.split()[0]
-    if is_palindrome(word):
-        ctx.say(ctx._msg("palindrome_yes", word=word))
-    else:
-        ctx.say(ctx._msg("palindrome_no", word=word))
 
 
-@extra_command_first(
-    ["word count", "count words", "how many words", "kitne shabd"],
-    "Count the words (and characters) in a phrase",
-)
-def word_count_cmd(ctx, query):
-    # "what is word count" is a definition question for Wikipedia.
-    if _is_definition_question(query):
-        return wiki(ctx, query)
-    text = _strip_triggers(
-        query, "word count", "count words", "how many words",
-        "kitne shabd", "in", "of", "the",
-    ).strip()
-    text = _strip_triggers(text, "in", "of").strip()
-    if not text:
-        ctx.say(ctx._msg("word_count_how"))
-        return
-    words, chars = count_words(text)
-    if words == 1:
-        ctx.say(ctx._msg("word_count_one", text=text, chars=chars))
-    else:
-        ctx.say(ctx._msg("word_count_result", text=text, words=words, chars=chars))
 
 
-@extra_command_first(
-    ["ascii", "character code", "char code"],
-    "ASCII code of a character, or the character for a code",
-)
-def ascii_cmd(ctx, query):
-    # "what is ascii" is a definition question for Wikipedia.
-    if _is_definition_question(query):
-        return wiki(ctx, query)
-    low = query.lower()
-    number = _first_int(low)
-    text = _strip_triggers(
-        low, "ascii", "character code", "char code", "character",
-        "code", "of", "is", "ka", "kya", "hai",
-    ).strip()
-    # Drop the number itself from the remainder ("ascii 65" leaves
-    # "65" behind — that is the code, not a character to look up).
-    text = " ".join(re.sub(r"-?\d[\d,]*\.?\d*", " ", text).split())
-    if number is not None and not text:
-        char = char_from_code(number)
-        if char is None:
-            ctx.say(ctx._msg("ascii_range"))
-            return
-        ctx.say(ctx._msg("char_of", code=number, char=char))
-        return
-    if text:
-        char = text.split()[0]
-        code = ascii_code(char)
-        if code is None:
-            ctx.say(ctx._msg("ascii_how"))
-            return
-        ctx.say(ctx._msg("ascii_of", char=char, code=code))
-        return
-    ctx.say(ctx._msg("ascii_how"))
 
 
 # Register into the skill registry: priority entries first so they win
@@ -7963,6 +5014,14 @@ if all(e not in COMMANDS for e in _PRIORITY_COMMANDS):
     COMMANDS[0:0] = _PRIORITY_COMMANDS
 if all(e not in COMMANDS for e in EXTRA_COMMANDS):
     COMMANDS.extend(EXTRA_COMMANDS)
+
+# 7.1: restore the pristine handler registration order (see
+# COMMANDS_ORDER in pa_registry.py). The split registers moved handlers
+# as one block before the shim's own handlers; without this, dispatch
+# priority changes for queries matching both a moved and an unmoved
+# handler (e.g. "find in my notes milk" routed to search_second_brain
+# instead of search_my_notes).
+reorder_commands(COMMANDS)
 
 
 # --------------------------------------------------------------------------

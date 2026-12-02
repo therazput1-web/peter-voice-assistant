@@ -1,9 +1,10 @@
 # Upgrading Peter — 4.1 → 5.0
 
-> **Status (1 Dec 2026): there is no 5.0.0 release yet.** PETER 5.0 is in
-> Phase 1; Phase 0 (audit) is done and the measured baseline is in
-> `PETER_50_TEST_REPORT.md` (3,214 passed, 2 pre-existing environment
-> failures, 11 skipped; public benchmark 164/205, 0.80). There are no
+> **Status (2 Dec 2026): there is no 5.0.0 release yet.** PETER 5.0 is in
+> Phase 7; the latest measured verification is in
+> `PETER_50_TEST_REPORT.md` (Phase 6: 3,723 passed, 2 pre-existing
+> environment failures, 12 skipped; public benchmark original 205 now
+> 205/205, 1.00; expanded tuning 694/853, 81.4%). There are no
 > release artifacts, no signed APK, no built Windows installer and no
 > checksums for 5.0. "Upgrading to 5.0" today means updating to the
 > current working copy / `main` branch — not installing a release.

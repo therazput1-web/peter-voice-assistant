@@ -107,7 +107,7 @@ def summarize_voice_latency(entries: list[dict]) -> dict:
                 from .voice.latency import check_voice_budgets
 
                 budgets = check_voice_budgets(stages)
-            except Exception:
+            except (ImportError, TypeError):
                 budgets = {}
         if budgets.get("response_start") is False:
             response_missed += 1
@@ -205,8 +205,8 @@ def summarize(entries: list[dict], ledger=None) -> dict:
     totals + cap status + cost). Without it the payload is exactly
     as before.
     """
-    tools = Counter()
-    grounding = Counter()
+    tools: Counter[str] = Counter()
+    grounding: Counter[str] = Counter()
     total_ms: list[float] = []
     route_ms: list[float] = []
     llm_ms: list[float] = []

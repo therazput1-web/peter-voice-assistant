@@ -47,8 +47,12 @@ and [`docs/hi/commands.md`](docs/hi/commands.md) (command list).
 - **Plugins & production readiness** — plugins with manifests and sandbox
   scans, a local marketplace, custom agents, a workflow builder, a model
   selector, and an analytics/activity/diagnostics dashboard. Public
-  benchmark: 205 prompts, 164 passed (task success 0.80, 1 Dec 2026;
-  see `docs/v41-tracker.md` item 29). Response-quality
+  benchmark: original 205 prompts now 205/205 (task success 1.00,
+  2 Dec 2026, `evals/benchmarks/reports/benchmark-2026-12-02-032551.json`);
+  expanded set 1,029 prompts, tuning subset 694/853 (81.4%,
+  `evals/benchmarks/reports/benchmark-2026-12-02-042245.json`), held-out
+  set of 176 not run yet (see `docs/benchmark-expansion.md`).
+  Response-quality
   evaluation, beta feedback, crash recovery, backup/restore, and a
   one-command regression runner.
 - **Cloud models are opt-in only** — the on-device model is the default.
@@ -179,7 +183,7 @@ and the trace log before writing. See
 
 ```
 pip install -r requirements-dev.txt
-python -m pytest tests/ -q   # full suite (3,261 passed, 2 pre-existing environment failures, 11 skipped, 1 Dec 2026 — PETER 5.0 Phase 1 verification; see PETER_50_TEST_REPORT.md)
+python -m pytest tests/ -q   # full suite (3,725 passed, 2 pre-existing Vosk environment failures, 12 skipped, 2 Dec 2026 — PETER 5.0 Phase 7 verification; see PETER_50_TEST_REPORT.md)
 ruff check peter/ main.py tests/    # lint
 python scripts/run_regression.py   # full suite + eval gates in one command
 ```
@@ -187,6 +191,9 @@ python scripts/run_regression.py   # full suite + eval gates in one command
 Architecture, design decisions, and the version support matrix:
 [`docs/architecture.md`](docs/architecture.md), [`docs/adr/`](docs/adr/),
 [`docs/version-support.md`](docs/version-support.md).
+
+Contributing — ground rules, setup, tests, PR requirements, and the
+good-first-issue label rules: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Troubleshooting
 

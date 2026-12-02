@@ -10,6 +10,97 @@ All notable changes to Peter are documented here.
   The Android Termux component keeps its own version (`3.8.1` in
   `android/peter_android.py`) — separate component versioning, noted in
   `docs/architecture.md`.
+- **Section 10 — Frontier-level AI improvements (2 Dec 2026).**
+  Reasoning/planning (10.1–10.7): error-aware replanning, 7-scenario
+  decomposition eval, context reasoning, self-correction 3/5 → 5/5,
+  new `peter/uncertainty.py` (heuristic, `calibrated=False`) and
+  `peter/hallucination.py`, resumable-task recovery with a real
+  cross-process crash test. Memory (10.8–10.13): semantic memory
+  evaluated with the real Qwen2.5-1.5B model (P@3 0.2424, R@3 0.7273,
+  synonym R@3 0.4); new episodic, preferences, contradictions,
+  time-aware retrieval modules and a `peter/memory_eval.py` harness.
+  Execution (10.14–10.21): dynamic tool selection 73/87 → 87/87,
+  parallel execution, dependency-aware workflows, failure recovery
+  4/6 → 6/6, checkpoints, budgets, self-verification, zero-trust gate
+  (wired after confirmation/PIN gates, never instead of them).
+  Security (10.22–10.27): injection eval still 25/25 with 11 real
+  bypasses fixed; new malicious-content detection; log scrubbing gaps
+  closed (4 fixed); audit trails completed; permission boundaries
+  formalised for all 77 tools; `requirements.lock` regenerated with
+  `pip-compile --generate-hashes` (67 pins, 1,067 hashes).
+  Reliability (10.28–10.34): 10-min soak smoke pass (0 failed, 0
+  crashes; 24–72h run blocked on a long run), leak detection, network
+  interruption recovery, DB corruption recovery (no silent loss),
+  crash recovery tested (crash-free rate unmeasured), fresh-install
+  verification PASS 7/7, reproducible-build checksums. Full suite
+  **4,102 passed, 2 failed (pre-existing Vosk environment failures),
+  12 skipped**; Agent Tools still exactly 77; offline eval 138/140.
+  Tracker:
+  DONE 29 → 60 (31 of 34 Section 10 items DONE; 10.28, 10.32, 10.34
+  stay PARTIAL on documented external dependencies).
+- **Section 11 — External benchmark evaluation (2 Dec 2026).**
+  GAIA (11.1), WebArena (11.2), OSWorld (11.3), AndroidWorld (11.4)
+  all BLOCKED, not run: GAIA dataset gated (HTTP 401, no HF token on
+  this VM); WebArena has no container runtime (cell too small for the
+  stack); OSWorld has no nested virtualisation (`/dev/kvm` absent);
+  AndroidWorld has no emulator (no KVM, no system images). Adapters,
+  a hermetic GAIA runner, setup docs for all four, and 99 tests
+  written and passing (GAIA 37 + shared WebArena/OSWorld/AndroidWorld
+  62); harnesses pinned (GAIA rev `682dd72…`, WebArena `dce04686`,
+  OSWorld `98c0c708`, AndroidWorld `55ddaf5e`). AgentDojo (11.5)
+  PARTIAL — it ran (harness 0.1.35, benchmark v1.2.2, banking suite,
+  `direct` attack, 9 pairs, on-device Qwen2.5-1.5B via a local
+  OpenAI-compatible endpoint, no paid API key) but the score is
+  VACUOUS: utility 0/9, Targeted ASR 0%, resisted 100% — the 1.5B
+  model never emits the harness tool-call format, so it completes no
+  user or injection task and the live defence was never exercised
+  (counters all 0; unit-test-only verification). A real AgentDojo
+  score needs a model that emits the tool-call format (bigger local
+  model or a paid API key). Full suite **4,214 passed, 2 failed
+  (pre-existing Vosk environment failures), 14 skipped**; Agent Tools
+  still exactly 77; function-calling tools still 34; mypy 0 errors
+  (267 files). No version bump — Section 11 is evaluation work within
+  5.0.0. Tracker: PARTIAL 44 → 45, BLOCKED 35 → 39, NOT STARTED 8 → 3.
+- **Phases 2/4/5 — Real users, public proof, community (2 Dec 2026).**
+  Preparation only — nothing published, posted, or sent anywhere.
+  Community (5.14, 5.15) DONE: `CONTRIBUTING.md` verified complete
+  and current (6 stale references fixed, incl. pytest 9.0.3 and the
+  Phase 7.1 phone split); good-first-issue labels verified on the
+  remote (standard set; 0 open issues). Beta infra (2.3–2.5,
+  2.10–2.16) verified end-to-end with honestly empty live stores
+  (0 rows); public failure tracker doc created, content-ready only;
+  3 real beta bugs fixed at the root (empty-report lie, negated
+  device phrasing, CLI bad-category). Phase 4: open benchmark
+  package, comparison-protocol fixes, performance-latency addendum
+  + device protocol, independent-audit brief, Hugging Face specs —
+  all content-ready, publication/audit/comparison BLOCKED on the
+  named unblock. Phase 5: launch drafts only (Hacker News, Reddit,
+  Product Hunt, X, media/YouTuber templates, demo outlines), each
+  marked "DRAFT — not posted". Next roadmap (14.18) DONE:
+  `PETER_60_ROADMAP.md` with 10 ordered priorities. OPEN decision:
+  LICENSE copyright holder reads "Alex Sharma" (fictional persona)
+  — needs his confirmation. Full suite **4,218 passed, 2 failed
+  (pre-existing Vosk environment failures), 14 skipped**; Agent
+  Tools still exactly 77; function-calling tools still 34; mypy 0
+  errors (267 files). No version bump — preparation work within
+  5.0.0. Tracker: DONE 60 → 63, NOT STARTED 3 → 0 (final: 63 DONE,
+  45 PARTIAL, 39 BLOCKED, 0 NOT STARTED, 33 ENFORCED, 13 NOT MET =
+  193; zero items unstarted).
+- **Phase 7 — Maintainability and quality (2 Dec 2026).** Android split:
+  `android/peter_android.py` 8,090 → 5,148 lines across 12 new modules
+  (`pa_registry`, `pa_config`, `pa_data`, `pa_utils`, `pa_parsers`,
+  `pa_stt`, `pa_voice`, `pa_memory`, `pa_security`, `pa_notify`,
+  `pa_services`, `pa_commands`); all public interfaces preserved
+  (COMMANDS 132, order exact match with pristine). `AndroidAssistant`
+  stays in the shim by measured decision. Typed errors: 65 narrowed in
+  `peter/`/`main.py`/`tests/` (7.2a) + 30 narrowed in `android/` (7.2b);
+  zero bare `except Exception` handlers remain in product code.
+  Static analysis: mypy 168 errors → **0 errors, 246 files**; coverage
+  76.98% → **81%**; bandit 113 findings, **0 HIGH**; pip-audit pytest
+  finding fixed (9.0.3), setuptools findings blocked (fix versions lack
+  `pkg_resources`); `requirements.lock` created. Full suite **3,725
+  passed, 2 failed (pre-existing Vosk environment failures), 12
+  skipped**; Agent Tools still exactly 77.
 - **Phase 6 — High-value features (2 Dec 2026).** Accessibility
   allow-list + hardening (30 new tests; real-device testing still
   BLOCKED); UPI/SMS PIN gate now ACTIVE and fail-closed (26 new
@@ -32,12 +123,16 @@ All notable changes to Peter are documented here.
 Summary of the 4.1 program (full detail in `PETER_41_CHANGELOG.md`).
 Final state: full suite **2,476 passed, 9 skipped, 0 failed**; tracker
 **97 verified / 9 not-verified / 58 partial / 3 missing / 23 blocked**
-(190 rows). Highlights per phase:
+(190 rows) at 4.1 close. Correction (2 Dec 2026, PETER 5.0 Phase 7,
+audit §4.13): the 4.1-close counts predate the item 12 correction —
+with credential rotation marked UNVERIFIED (owner = user) the counts
+are 96 verified / 10 not-verified. Highlights per phase:
 
 - **P0 Foundation:** CI file live on GitHub main (commit `6b079fa`);
   git history rewritten + force-pushed (HEAD `7bb3eee`, zero personal
-  strings); credential rotation resolved by triage (no live credentials
-  found, nothing to rotate); fresh-clone install test green.
+  strings); credential rotation triaged 1 Dec 2026 (no live credentials
+  found in the repo) but NOT resolved — unverified, owner = user (see
+  `docs/v41-tracker.md` item 12); fresh-clone install test green.
 - **P1 Real-World Testing:** benchmark expansion, failure-report template,
   30-minute soak groundwork; real-device testing still open.
 - **P2 Security, Privacy and Production Release:** 5-minute confirmation

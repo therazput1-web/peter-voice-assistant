@@ -303,7 +303,7 @@ def snapshot_from_payload(payload: dict) -> ScreenSnapshot:
                 "true/false"
             ),
         )
-    elements = []
+    elements: list[ScreenElement] = []
     raw = payload.get("elements") or []
     if isinstance(raw, list):
         for item in raw:

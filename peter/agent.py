@@ -21,8 +21,13 @@ Plan → act → observe → verify, over the SAME declarative tool layer
 - **Verify.** A step is verified when its handler produced a reply
   and no error phrase was spoken; write tools additionally verify
   against state when a verifier is registered for them (2C.17).
-  A failed step is retried once, then the loop asks for
-  clarification instead of looping forever.
+  Since 10.20 the reply ALSO passes self-verification against the
+  step's own clause (``peter.verification``: type/shape checks,
+  plausibility checks, per-tool shape checkers) — a parroted
+  request or an empty value never verifies, even when a registered
+  verifier passed.
+  A failed step is retried up to ``max_retries`` times (default 1),
+  then the loop asks for clarification instead of looping forever.
 - **PIN challenge (Phase 4.1, P2 item 43; Phase 5.0, 6.2 — FAIL
   CLOSED).** A ``sensitive`` tool additionally needs a PIN: the
   loop takes an optional :class:`peter.pin.PinSession` (Argon2id,
@@ -70,11 +75,67 @@ Plan → act → observe → verify, over the SAME declarative tool layer
   verified before the next dependent step runs; a failed
   verification stops the chain and reports the partial result
   honestly instead of continuing on a bad value. A failed step is
-  retried once, then the run stops with ``needs_clarification`` —
+  retried up to ``max_retries`` times (default 1), then the run
+  stops with ``needs_clarification`` —
   the missing step's output is never invented.
+- **Error-aware replanning (PETER 5.0, Section 10, 10.1/10.4).**
+  When a step fails its retry, the loop re-routes the step's clause
+  with the failed tool excluded: if a DIFFERENT tool routes cleanly,
+  the plan is revised and that tool runs the same clause instead —
+  the run adapts instead of giving up. A replan never bypasses the
+  gates: a write/sensitive alternative still stops at
+  ``awaiting_confirmation`` / ``awaiting_pin``. At most
+  :data:`MAX_REPLANS_PER_RUN` replans per run, and a tool already
+  tried for the same clause is never tried again. A timed-out step
+  is never replanned: its thread may still be running, so an
+  alternative could double-execute a side effect. The failed
+  attempt stays on the run record, marked with the replan, so the
+  recovery is honest about what happened.
+- **Live tool resolution (10.1).** A planned step is re-resolved by
+  name against the loop's current tool list at execution time: if
+  the tool vanished since planning (context changed), the step is
+  treated as failed and replanned, not run from a stale object.
+- **Run recording (10.7).** A caller may pass ``run_recorder`` (a
+  callable taking the run); it is called after every step and at
+  the end of the run, so a crash at any step boundary leaves a
+  resumable record on disk (see ``peter/resumable.py``). A recorder
+  that raises never breaks a run.
 - **Budget + cancellation (G4/G5).** At most ``MAX_STEPS`` steps;
   :meth:`cancel` stops the run before the next step, and a cancelled
   run reports the steps it already finished.
+- **Execution budgets (PETER 5.0, 10.19).** Each run carries an
+  :class:`peter.budgets.ExecutionBudget` (max steps, max wall-clock
+  time, max tool calls — defaults 5 / 300s / 15). The budget is
+  checked before every step and before every retry; a run that
+  exceeds it stops with ``budget_exceeded`` and a reason naming
+  the exhausted dimension. Budgets are configurable per loop and
+  never silently disabled: a dimension is ``None`` only by an
+  explicit opt-out, and a zero/negative value is rejected.
+- **Zero-trust tool execution (PETER 5.0, 10.21).** When the loop
+  carries a :class:`peter.zero_trust.ZeroTrustGate`, every tool
+  call is checked against the context's explicit allow-list (plus
+  a confirmation requirement for ``write`` / ``execute`` /
+  ``sensitive`` tools and argument validation) before it runs —
+  after the confirmation and PIN gates, never instead of them. A
+  call without permission is refused, logged, and stops the run
+  with ``failed``.
+- **Failure recovery (PETER 5.0, 10.17).** A failed step is retried
+  up to ``max_retries`` times (default 1 — the long-standing
+  contract: first try + one retry), with exponential backoff between
+  attempts when ``retry_backoff_s`` is set (delay ``base *
+  2**(attempt-1)``, injected ``retry_sleep`` so tests never wait).
+  When the retries are exhausted, a registered read-only fallback
+  tool (``fallbacks={tool: fallback}``) runs once with the same
+  clause; a fallback that verifies replaces the failed step. A
+  fallback is NEVER a write / execute / sensitive tool and never
+  the tool itself, so recovery cannot smuggle a state change past
+  the confirmation / PIN gates — those gates run before the step,
+  and the fallback path only ever executes read-only tools. A
+  timed-out step is NOT retried: a hang is fail-fast by design
+  (G4), and retrying it would double the wall time for a handler
+  that already proved slow. Permanent failures still stop the chain
+  honestly (``needs_clarification``) — recovery never invents a
+  result.
 - **Pause / resume (P3 item 73).** :meth:`pause` stops the run
   before the next step like :meth:`cancel`, but the steps not yet
   run are kept on the run (``AgentRun.pending``) so
@@ -92,9 +153,11 @@ Plan → act → observe → verify, over the SAME declarative tool layer
   This is the LIVE hook; the history/trace log is unchanged.
 - **Step cap (P3 item 72).** ``MAX_STEPS`` stays 5 by design:
   plans longer than 5 steps compound error (each step's
-  verification depends on the last) and the loop has no
-  replanning, so a longer request is refused with
-  ``budget_exceeded`` and the user splits it. Multi-step runs of
+  verification depends on the last), so a longer request is refused
+  with ``budget_exceeded`` and the user splits it. Error-aware
+  replanning (10.1/10.4) revises a step's tool after a failure; it
+  does not extend the cap — a replan replaces a failed step, it
+  never adds a sixth planned step. Multi-step runs of
   3, 4 and 5 steps are proven by ``tests/test_p3_agent.py``.
 - **Trace.** Every run is recorded through the Phase 1 trace log
   (``peter.trace``) — query, plan, per-step tool/confidence/
@@ -114,10 +177,12 @@ import re
 import time
 from dataclasses import dataclass, field
 
+from .budgets import DEFAULT_BUDGET, BudgetTracker, ExecutionBudget
 from .core import safe_calculate
 from .errors import ToolError
 from .hinglish import normalize as _normalize_query
-from .reference import RecentState, resolve as _resolve_reference
+from .reference import RecentState
+from .reference import resolve as _resolve_reference
 from .router import route as _route
 from .tools.registry import Tool
 
@@ -126,6 +191,10 @@ from .tools.registry import Tool
 MAX_STEPS = 5
 #: Default per-step wall-clock budget (seconds; audit G4).
 DEFAULT_STEP_TIMEOUT_S = 30.0
+#: Max error-aware replans per run (Section 10, 10.1/10.4). A replan
+#: revises the plan after a failed step; the cap bounds the extra
+#: work a run can do and stops replan ping-pong between tools.
+MAX_REPLANS_PER_RUN = 3
 #: Phrases that mean the handler failed, even though it spoke.
 _ERROR_PHRASES = (
     "went wrong", "could not", "couldn't", "can't", "sorry",
@@ -188,9 +257,18 @@ class _CapturingCtx:
     so this is the observation channel for the loop.
     """
 
-    def __init__(self, ctx):
+    def __init__(self, ctx, delegate_say: bool = True):
         self._ctx = ctx
+        #: 10.15: when False, replies are captured but NOT spoken
+        #: through the wrapped ctx — parallel steps share one ctx,
+        #: and speaking from several threads at once would garble
+        #: the output. The loop replays the captured replies in
+        #: plan order from the run record instead.
+        self.delegate_say = delegate_say
         self.replies: list[str] = []
+        #: Set by the agent loop before a step runs (Phase 3, 3B.6):
+        #: True when the step already passed the confirmation gate.
+        self.agent_confirmed = False
         #: Verified replies of the earlier steps in this run, in
         #: order (Phase 3, 3.8 — chained steps). Set by the loop
         #: before each step runs; empty for the first step. A
@@ -202,6 +280,8 @@ class _CapturingCtx:
 
     def say(self, text: str) -> None:
         self.replies.append(str(text))
+        if not self.delegate_say:
+            return
         say = getattr(self._ctx, "say", None)
         if callable(say):
             say(text)
@@ -395,7 +475,14 @@ class AgentLoop:
                  verifiers: dict | None = None,
                  auto_confirm: bool = False,
                  pin_session=None, pin_configured: bool | None = None,
-                 on_progress=None):
+                 on_progress=None, run_recorder=None,
+                 max_retries: int = 1,
+                 retry_backoff_s: float = 0.0,
+                 retry_sleep=None,
+                 fallbacks: dict | None = None,
+                 checkpoint_store=None,
+                 budget: ExecutionBudget | None = None,
+                 zero_trust=None):
         from .tools import all_tools as _all_tools
 
         self.ctx = ctx
@@ -404,6 +491,34 @@ class AgentLoop:
         self.tools = list(tools) if tools is not None else _all_tools()
         self.max_steps = max_steps
         self.step_timeout_s = step_timeout_s
+        # 10.17: failure-recovery policy. Defaults preserve the
+        # long-standing contract exactly (one retry, no delay, no
+        # fallback); callers opt into stronger recovery explicitly.
+        if max_retries < 0:
+            raise ValueError("max_retries must be >= 0")
+        if retry_backoff_s < 0:
+            raise ValueError("retry_backoff_s must be >= 0")
+        self.max_retries = max_retries
+        self.retry_backoff_s = retry_backoff_s
+        self._retry_sleep = retry_sleep or time.sleep
+        self.fallbacks = dict(fallbacks or {})
+        # 10.18: the checkpoint store for :meth:`resume_checkpoint`
+        # (a :class:`peter.checkpoints.CheckpointStore`, or None).
+        # Recording itself uses the existing ``run_recorder`` hook —
+        # pass ``store.recorder(task_id)`` as the recorder.
+        self.checkpoint_store = checkpoint_store
+        # 10.19: the per-task execution budget (defaults enforced
+        # unless the caller passes another; never silently disabled).
+        self.budget = budget if budget is not None else DEFAULT_BUDGET
+        #: Live accounting for the current run; created fresh by
+        #: :meth:`run` / :meth:`run_parallel`, never reset by a
+        #: resume, so a runaway task cannot escape its budget by
+        #: being paused and resumed.
+        self._budget_tracker: BudgetTracker | None = None
+        # 10.21: the zero-trust gate for this loop's context (a
+        # :class:`peter.zero_trust.ZeroTrustGate`, or None for no
+        # extra enforcement beyond the confirmation / PIN gates).
+        self.zero_trust = zero_trust
         self.tracer = tracer
         self.confirm_manager = confirm_manager
         # P2 item 43 / Phase 5.0 item 6.2: the Argon2id PIN session
@@ -435,6 +550,13 @@ class AgentLoop:
                 verifiers = {}
         self.verifiers = dict(verifiers or {})
         self.auto_confirm = auto_confirm
+        # Section 10, 10.7: an optional callable taking the run,
+        # invoked after every step and at the end of the run so a
+        # crash at any step boundary leaves a resumable record.
+        # ``peter.resumable.StepRecorder`` is the implementation.
+        # A recorder that raises never breaks a run (see
+        # :meth:`_record_run`).
+        self.run_recorder = run_recorder
         self._cancelled = False
         self._paused = False
         # P3 item 74: live progress listeners. Each is called with
@@ -470,6 +592,64 @@ class AgentLoop:
                 "then try again."
             )
         return True, ""
+
+    # -- adaptive planning (Section 10, 10.1/10.4/10.7) --------------
+    def _record_run(self, run: AgentRun) -> None:
+        """Call the run recorder, if any; a failing recorder is ignored."""
+        if self.run_recorder is None:
+            return
+        try:
+            self.run_recorder(run)
+        except Exception:  # noqa: BLE001 - DELIBERATE broad: recording must never break a run
+            pass
+
+    def _live_tool(self, tool):
+        """The current tool object for a planned step, or None.
+
+        Re-resolved by name against this loop's tool list (plus the
+        internal plan steps, which are never in the list): a plan
+        made before the context changed must not run a stale tool
+        object. Internal steps resolve from ``_INTERNAL_TOOLS``.
+        """
+        if tool.name in _INTERNAL_TOOLS:
+            return _INTERNAL_TOOLS[tool.name]
+        return next((t for t in self.tools if t.name == tool.name), None)
+
+    def _replan_step(self, clause: str, exclude: set[str]) -> tuple | None:
+        """Alternative tool for ``clause`` after the excluded tools failed.
+
+        Re-routes the clause with every tool in ``exclude`` removed
+        from the candidate list. Returns ``(tool, confidence)`` when
+        a DIFFERENT tool routes cleanly, else None. An ambiguous or
+        below-threshold route never replans — the run clarifies
+        instead of guessing.
+        """
+        candidates = [t for t in self.tools if t.name not in exclude]
+        result = _route(clause, tools=candidates)
+        if result.tool is None:
+            return None
+        return (result.tool, result.confidence)
+
+    def _queue_replan(self, run: AgentRun, pending: list,
+                      step_texts: list[str] | None, clause: str,
+                      exclude: set[str]) -> tuple | None:
+        """Queue a revised step for ``clause``; (tool, conf) or None.
+
+        The caller appends the failed step to ``run.steps`` FIRST.
+        This inserts the failed step's clause into ``step_texts``
+        (when known) at the failed step's index, so the alternative
+        step receives the same clause, and pushes the alternative
+        onto the front of ``pending``. The alternative goes through
+        the normal loop on the next iteration, so the confirmation
+        and PIN gates still apply to it.
+        """
+        alternative = self._replan_step(clause, exclude)
+        if alternative is None:
+            return None
+        if step_texts is not None:
+            step_texts.insert(len(run.steps), clause)
+        pending.insert(0, alternative)
+        return alternative
 
     # -- control ------------------------------------------------------
     def cancel(self) -> None:
@@ -623,12 +803,20 @@ class AgentLoop:
         return steps, ""
 
     # -- verification -------------------------------------------------
-    def verify(self, tool_name: str, reply: str, before: dict) -> tuple[bool, str]:
-        """Verify a step actually did what it claimed (2C.17).
+    def verify(self, tool_name: str, reply: str, before: dict,
+               query: str = "") -> tuple[bool, str]:
+        """Verify a step actually did what it claimed (2C.17 + 10.20).
 
         Default: a non-empty reply with no error phrase. A registered
         verifier (``verifiers[tool_name]``) gets ``(reply, before)``
         and returns ``(ok, detail)``; it may consult the store.
+        Either way, the reply ALSO passes the self-verification in
+        :func:`peter.verification.verify_result` against the step's
+        own clause (``query``) — type/shape checks, plausibility
+        checks, and any per-tool shape checker. A registered verifier
+        passing does not exempt the reply from those checks: a
+        verifier can confirm the state changed while the reply itself
+        is still a parroted request or an empty value.
         """
         verifier = self.verifiers.get(tool_name)
         if verifier is not None:
@@ -636,28 +824,80 @@ class AgentLoop:
             if callable(verifier):
                 try:
                     ok, detail = verifier(reply, before)
-                    return bool(ok), str(detail)
                 except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: verifiers are injected callables; ANY verifier failure means the step could not be checked, so it must not pass
                     return False, f"verifier error: {exc}"
-            return False, "verifier is not callable"
-        if not (reply or "").strip():
-            return False, "no reply from tool"
-        if _is_error_reply(reply):
-            return False, "tool reported an error"
-        return True, "reply produced, no error reported"
+                if not ok:
+                    return False, str(detail)
+            else:
+                return False, "verifier is not callable"
+        else:
+            if not (reply or "").strip():
+                return False, "no reply from tool"
+            if _is_error_reply(reply):
+                return False, "tool reported an error"
+        from .verification import verify_result
+
+        return verify_result(tool_name, reply, query)
+
+    def _try_fallback(self, tool, query: str,
+                      previous_replies: list[str] | None = None,
+                      ) -> AgentStep | None:
+        """Run the registered fallback tool for ``tool`` (10.17).
+
+        Last-resort recovery, after retries (and the 10.1/10.4
+        replanner) found nothing: the operator-configured fallback
+        runs once with the same clause. Only a READ-ONLY fallback
+        is ever run, and never the tool itself — a fallback must not
+        change state, need a PIN, or loop back into another
+        fallback, so recovery cannot smuggle a state change past
+        the confirmation / PIN gates. Returns the verified fallback
+        step, or None when no fallback applies or the fallback did
+        not verify (the caller then clarifies honestly).
+        """
+        fallback_name = self.fallbacks.get(tool.name)
+        if not fallback_name or fallback_name == tool.name:
+            return None
+        fallback = next(
+            (t for t in self.tools if t.name == fallback_name), None
+        )
+        if fallback is None:
+            return None
+        if not fallback.read_only:
+            return None
+        # 10.19: a fallback is still a tool call — never run one
+        # when the tool-call budget is already spent.
+        if (self._budget_tracker is not None
+                and self._budget_tracker.calls_exceeded()):
+            return None
+        step = self._run_step(fallback, query, previous_replies)
+        verified, detail = self.verify(fallback.name, step.reply, {},
+                                       query)
+        if step.status == "done" and verified:
+            step.verified = True
+            step.detail = f"fallback for {tool.name}: {detail}"
+            return step
+        return None
 
     # -- execution ----------------------------------------------------
     def _run_step(self, tool, query: str,
-                  previous_replies: list[str] | None = None) -> AgentStep:
+                  previous_replies: list[str] | None = None,
+                  delegate_say: bool = True) -> AgentStep:
         """Execute one step under the per-step timeout (G4).
 
         ``query`` is THIS step's clause text, never the full compound
         query (Phase 3, 3.8). ``previous_replies`` are the verified
         replies of the earlier steps in this run, exposed to the
         handler on its capturing context so a later step can build
-        on an earlier result.
+        on an earlier result. ``delegate_say=False`` (10.15) captures
+        replies without speaking them through the shared ctx — for
+        parallel steps, whose shared ctx must not be spoken to from
+        several threads at once.
         """
-        capturing = _CapturingCtx(self.ctx)
+        capturing = _CapturingCtx(self.ctx, delegate_say=delegate_say)
+        # 10.19: every tool invocation counts against the task's
+        # tool-call budget (attempts and retries included).
+        if self._budget_tracker is not None:
+            self._budget_tracker.note_call()
         capturing.previous_replies = list(previous_replies or [])
         # Phase 3 (3B.6): a step running here has already passed the
         # loop's confirmation gate (or auto_confirm, in tests) — the
@@ -736,6 +976,11 @@ class AgentLoop:
         previous_replies: list[str] = [
             s.reply for s in run.steps if s.verified and s.reply
         ]
+        #: Error-aware replanning state (10.1/10.4): tools already
+        #: tried and failed per clause, and how many replans this
+        #: run has used (capped at MAX_REPLANS_PER_RUN).
+        replan_attempted: dict[str, set[str]] = {}
+        replans_done = 0
         self._emit_progress({
             "event": "run_resumed" if run.steps else "run_started",
             "query": query, "total": total,
@@ -745,6 +990,17 @@ class AgentLoop:
             while pending:
                 tool, confidence = pending[0]
                 step_no = len(run.steps) + 1
+                # Recomputed per iteration: a replan inserts a step,
+                # so the planned total grows by one (10.1/10.4).
+                total = len(run.steps) + len(pending)
+                # Live pending (10.7): the run always knows the steps
+                # still to come, so a recorder called after any step
+                # saves a resumable record — a crash at a step
+                # boundary loses at most the in-flight step. A
+                # returned run still only has pending steps when it
+                # stopped at paused / cancelled / a proposal, as
+                # documented on AgentRun.
+                run.pending = list(pending)
                 # This step's own clause text (3.8): the clause at
                 # this step's index in the plan, or the full query
                 # when no clause list is known. ``len(run.steps)``
@@ -762,9 +1018,87 @@ class AgentLoop:
                     run.status = "paused"
                     run.pending = list(pending)
                     break
-                if len(run.steps) >= self.max_steps:
+                # The cap counts plan positions, not executions: a
+                # failed attempt that was replanned does not consume
+                # the budget — the replan replaces it (10.1/10.4).
+                # Without this, a run with replans would hit the cap
+                # on its own recovery attempts. (A run without
+                # replans is unchanged: a failed step ends the run
+                # before this check can matter again.)
+                completed = sum(
+                    1 for s in run.steps if s.status != "failed"
+                )
+                if completed >= self.max_steps:
                     run.status = "budget_exceeded"
+                    run.clarification = (
+                        f"step budget exceeded: {completed} steps "
+                        f"completed (max {self.max_steps})"
+                    )
                     break
+                # 10.19: per-task execution budget (wall clock, tool
+                # calls, and a stricter step cap than the loop's own
+                # when the caller set one). Checked before every
+                # step, so a runaway task stops here, not after
+                # another step runs.
+                if self._budget_tracker is not None:
+                    ok, reason = self._budget_tracker.check(completed)
+                    if not ok:
+                        run.status = "budget_exceeded"
+                        run.clarification = reason
+                        break
+                # Live tool resolution (10.1): the planned tool may
+                # have vanished since planning (context changed). A
+                # stale object is never run; the step counts as
+                # failed and is replanned like any other failed
+                # step, or the run clarifies when no alternative
+                # routes the clause.
+                live = self._live_tool(tool)
+                if live is None:
+                    pending.pop(0)
+                    attempted = replan_attempted.setdefault(step_query, set())
+                    attempted.add(tool.name)
+                    failed = AgentStep(
+                        tool=tool.name, confidence=confidence,
+                        status="failed",
+                        detail="tool is no longer available",
+                    )
+                    run.steps.append(failed)
+                    self._record_run(run)
+                    alternative = None
+                    if replans_done < MAX_REPLANS_PER_RUN:
+                        alternative = self._queue_replan(
+                            run, pending, step_texts, step_query, attempted
+                        )
+                    if alternative is not None:
+                        replans_done += 1
+                        total = len(run.steps) + len(pending)
+                        failed.detail = (
+                            "tool is no longer available; replanned to "
+                            f"{alternative[0].name}"
+                        )
+                        # Record the revised plan at once (10.7): a
+                        # crash before the next step must not lose
+                        # the replan decision.
+                        run.pending = list(pending)
+                        self._record_run(run)
+                        self._emit_progress({
+                            "event": "step_completed", "step": step_no,
+                            "total": total, "tool": tool.name,
+                            "status": "failed", "verified": False,
+                        })
+                        continue
+                    run.status = "needs_clarification"
+                    run.clarification = (
+                        f"The {tool.name} step is no longer available. "
+                        "Could you say it another way?"
+                    )
+                    self._emit_progress({
+                        "event": "step_completed", "step": step_no,
+                        "total": total, "tool": tool.name,
+                        "status": "failed", "verified": False,
+                    })
+                    break
+                tool = live
                 self._emit_progress({
                     "event": "step_started", "step": step_no,
                     "total": total, "tool": tool.name,
@@ -786,6 +1120,7 @@ class AgentLoop:
                         detail="needs user confirmation",
                     )
                     run.steps.append(proposed)
+                    self._record_run(run)
                     pending.pop(0)
                     # Phase 3, 3.8: the steps after the proposed one
                     # are still pending — record them on the run
@@ -825,6 +1160,7 @@ class AgentLoop:
                             detail="needs PIN unlock",
                         )
                         run.steps.append(proposed)
+                        self._record_run(run)
                         pending.pop(0)
                         # Phase 3, 3.8: as with awaiting_confirmation
                         # above — the rest of the plan stays pending on
@@ -837,10 +1173,42 @@ class AgentLoop:
                         })
                         break
                 pending.pop(0)
+                # Live pending (10.7): the record written after this
+                # step must already exclude it, so a crash during the
+                # NEXT step resumes from the step after this one.
+                run.pending = list(pending)
+                # 10.21: zero-trust enforcement — every tool call is
+                # checked against the context's explicit permission
+                # before it runs. This runs AFTER the confirmation
+                # and PIN gates, never instead of them: a refused
+                # call stops the run with "failed" and the reason.
+                if self.zero_trust is not None:
+                    allowed, zt_reason = self.zero_trust.check(
+                        tool, {}, confirmed=self.auto_confirm)
+                    if not allowed:
+                        refused = AgentStep(
+                            tool=tool.name, confidence=confidence,
+                            status="failed",
+                            detail=f"zero-trust refusal: {zt_reason}",
+                        )
+                        run.steps.append(refused)
+                        self._record_run(run)
+                        run.status = "failed"
+                        run.clarification = (
+                            "Refused by zero-trust policy: "
+                            f"{zt_reason}"
+                        )
+                        self._emit_progress({
+                            "event": "step_completed", "step": step_no,
+                            "total": total, "tool": tool.name,
+                            "status": "failed", "verified": False,
+                        })
+                        break
                 step = self._run_step(tool, step_query, previous_replies)
                 step.confidence = confidence
                 # Verify, retry once on failure (2C.17), then clarify.
-                verified, detail = self.verify(tool.name, step.reply, {})
+                verified, detail = self.verify(tool.name, step.reply, {},
+                                               step_query)
                 if step.status == "done" and verified:
                     step.verified = True
                     step.detail = detail
@@ -848,6 +1216,7 @@ class AgentLoop:
                 elif step.status == "timeout":
                     step.detail = detail or step.detail
                     run.steps.append(step)
+                    self._record_run(run)
                     run.status = "failed"
                     run.clarification = (
                         f"The {tool.name} step timed out. "
@@ -861,15 +1230,79 @@ class AgentLoop:
                     })
                     break
                 else:
-                    retry = self._run_step(tool, step_query,
-                                           previous_replies)
-                    retry.confidence = confidence
-                    verified, detail = self.verify(tool.name, retry.reply, {})
+                    # 10.17: retry with exponential backoff, up to
+                    # ``max_retries`` attempts (default 1 — the
+                    # long-standing single retry). The delay before
+                    # retry N is ``retry_backoff_s * 2**(N-1)``. A
+                    # retry that TIMES OUT stops the loop at once:
+                    # its thread may still be running, so neither
+                    # another retry nor a replan may follow it (the
+                    # same fail-fast rule as a first-attempt timeout).
+                    # ``retry`` ends as the last attempt, exactly as
+                    # the old single-retry code left it, so the
+                    # replan / clarify path below is unchanged.
+                    retry = step
+                    budget_hit = False
+                    budget_reason = ""
+                    for attempt in range(1, self.max_retries + 1):
+                        # 10.19: no further call when the tool-call
+                        # budget is spent — the run stops below with
+                        # budget_exceeded instead of retrying.
+                        if (self._budget_tracker is not None
+                                and self._budget_tracker.calls_exceeded()):
+                            budget_hit = True
+                            budget_reason = (
+                                "tool-call budget exceeded: "
+                                f"{self._budget_tracker.calls} calls "
+                                f"(max {self.budget.max_tool_calls})")
+                            break
+                        if self.retry_backoff_s > 0:
+                            self._retry_sleep(
+                                self.retry_backoff_s * (2 ** (attempt - 1)))
+                        retry = self._run_step(tool, step_query,
+                                               previous_replies)
+                        retry.confidence = confidence
+                        verified, detail = self.verify(
+                            tool.name, retry.reply, {}, step_query)
+                        if retry.status == "done" and verified:
+                            break
+                        if retry.status == "timeout":
+                            break
+                    if budget_hit:
+                        retry.detail = detail or retry.detail
+                        run.steps.append(retry)
+                        self._record_run(run)
+                        run.status = "budget_exceeded"
+                        run.clarification = budget_reason
+                        self._emit_progress({
+                            "event": "step_completed", "step": step_no,
+                            "total": total, "tool": tool.name,
+                            "status": retry.status,
+                            "verified": retry.verified,
+                        })
+                        break
+                    if retry.status == "timeout":
+                        retry.detail = detail or retry.detail
+                        run.steps.append(retry)
+                        self._record_run(run)
+                        run.status = "failed"
+                        run.clarification = (
+                            f"The {tool.name} step timed out. "
+                            "Please try again."
+                        )
+                        self._emit_progress({
+                            "event": "step_completed", "step": step_no,
+                            "total": total, "tool": tool.name,
+                            "status": retry.status,
+                            "verified": retry.verified,
+                        })
+                        break
                     if retry.status == "done" and verified:
                         retry.verified = True
                         retry.detail = detail
                         previous_replies.append(retry.reply)
                         run.steps.append(retry)
+                        self._record_run(run)
                         self._emit_progress({
                             "event": "step_completed", "step": step_no,
                             "total": total, "tool": tool.name,
@@ -879,6 +1312,64 @@ class AgentLoop:
                         continue
                     retry.detail = detail or retry.detail
                     run.steps.append(retry)
+                    self._record_run(run)
+                    # Error-aware replanning (10.1/10.4): the step
+                    # failed twice; try a DIFFERENT tool for the
+                    # same clause instead of giving up. Bounded:
+                    # at most MAX_REPLANS_PER_RUN per run, and a
+                    # tool already tried for this clause is never
+                    # tried again. The alternative goes through the
+                    # normal loop on the next iteration, so the
+                    # confirmation and PIN gates still apply to it.
+                    # A timed-out step never reaches here (it stops
+                    # the run above): its thread may still be
+                    # running, so an alternative could
+                    # double-execute a side effect.
+                    attempted = replan_attempted.setdefault(step_query, set())
+                    attempted.add(tool.name)
+                    alternative = None
+                    if replans_done < MAX_REPLANS_PER_RUN:
+                        alternative = self._queue_replan(
+                            run, pending, step_texts, step_query, attempted
+                        )
+                    if alternative is not None:
+                        replans_done += 1
+                        total = len(run.steps) + len(pending)
+                        retry.detail = (
+                            f"{retry.detail}; replanned to "
+                            f"{alternative[0].name}"
+                        )
+                        # Record the revised plan at once (10.7): a
+                        # crash before the next step must not lose
+                        # the replan decision.
+                        run.pending = list(pending)
+                        self._record_run(run)
+                        self._emit_progress({
+                            "event": "step_completed", "step": step_no,
+                            "total": total, "tool": tool.name,
+                            "status": retry.status,
+                            "verified": retry.verified,
+                        })
+                        continue
+                    # 10.17: last resort — an operator-configured
+                    # read-only fallback for this tool (``fallbacks``).
+                    # Only reached when retries AND the replanner
+                    # found nothing; a fallback that verifies
+                    # replaces the failed step.
+                    fallback_step = self._try_fallback(
+                        tool, step_query, previous_replies)
+                    if fallback_step is not None:
+                        fallback_step.confidence = confidence
+                        previous_replies.append(fallback_step.reply)
+                        run.steps.append(fallback_step)
+                        self._record_run(run)
+                        self._emit_progress({
+                            "event": "step_completed", "step": step_no,
+                            "total": total, "tool": fallback_step.tool,
+                            "status": fallback_step.status,
+                            "verified": fallback_step.verified,
+                        })
+                        continue
                     run.status = "needs_clarification"
                     run.clarification = (
                         f"The {tool.name} step did not work "
@@ -892,6 +1383,7 @@ class AgentLoop:
                     })
                     break
                 run.steps.append(step)
+                self._record_run(run)
                 self._emit_progress({
                     "event": "step_completed", "step": step_no,
                     "total": total, "tool": tool.name,
@@ -904,6 +1396,14 @@ class AgentLoop:
             run.latency_ms = round(
                 run.latency_ms + (time.monotonic() - started) * 1000.0, 1
             )
+            # Final pending (10.7): the loop's local ``pending`` is
+            # the truth at exit — the iteration-top value still
+            # holds the step that just ran (or was refused), so
+            # refresh it here. A finished run records pending == [].
+            run.pending = list(pending)
+            # Final record: a paused/cancelled run's pending steps
+            # are on the record, so the run is resumable (10.7).
+            self._record_run(run)
             self._emit_progress({
                 "event": "run_finished", "total": total,
                 "completed": len(run.steps), "status": run.status,
@@ -930,6 +1430,55 @@ class AgentLoop:
             return run
         return self._execute_plan(run.query, [], run=run)
 
+    def resume_checkpoint(self, task_id: str) -> AgentRun | None:
+        """Resume a checkpointed run after an interruption (10.18).
+
+        Rebuilds the run from the last checkpoint for ``task_id``
+        (see :class:`peter.checkpoints.CheckpointStore`) and
+        continues its pending steps. Returns None when there is no
+        checkpoint (or no store). A run with nothing pending is
+        returned as-is, and a run that stopped at a confirmation or
+        PIN gate is NEVER resumed past the gate — it is returned
+        as-is, so resuming cannot skip a permission the user has
+        not given. A pending tool that no longer resolves is
+        recorded as a failed step, never silently dropped.
+        """
+        if self.checkpoint_store is None:
+            return None
+        checkpoint = self.checkpoint_store.load(task_id)
+        if checkpoint is None:
+            return None
+
+        def _resolve(name: str):
+            tool = next(
+                (t for t in self.tools if t.name == name), None)
+            if tool is None:
+                tool = _INTERNAL_TOOLS.get(name)
+            if tool is None:
+                from .tools.registry import get_tool
+
+                tool = get_tool(name)
+            return tool
+
+        run = checkpoint.to_run(_resolve)
+        if not run.pending:
+            return run
+        if run.status not in ("paused", "cancelled"):
+            # Includes "awaiting_confirmation" / "awaiting_pin":
+            # the gate must be satisfied by the user first.
+            return run
+        run.status = "paused"
+        # Keep recording to the same checkpoint while resuming (so
+        # it ends "done" instead of staying "paused"), chained with
+        # any recorder the caller already set.
+        previous_recorder = self.run_recorder
+        self.run_recorder = self.checkpoint_store.recorder(
+            task_id, previous_recorder)
+        try:
+            return self.resume_run(run)
+        finally:
+            self.run_recorder = previous_recorder
+
     def run(self, query: str) -> AgentRun:
         """Plan and execute ``query``; returns the run record."""
         started = time.monotonic()
@@ -937,6 +1486,10 @@ class AgentLoop:
         # A fresh run starts unpaused: a pause requested before the
         # run (or left over from an earlier one) does not apply.
         self._paused = False
+        # 10.19: a fresh run gets a fresh budget tracker. A resume
+        # (resume_run / confirm_and_run) does NOT reset it — the
+        # run's wall clock and call count are cumulative.
+        self._budget_tracker = BudgetTracker(self.budget)
         if not (query or "").strip():
             return AgentRun(query=query, status="no_tool",
                             clarification="Nothing to do.")
@@ -957,6 +1510,207 @@ class AgentLoop:
             return run
         run = self._execute_plan(query, steps)
         self._record_trace(run)
+        return run
+
+    def run_parallel(self, query: str,
+                     max_workers: int | None = None) -> AgentRun:
+        """Plan and execute independent steps concurrently (10.15).
+
+        The plan's steps run in one bounded batch
+        (:class:`peter.parallel.ParallelExecutor`) when — and only
+        when — every step is read-only. Anything else falls back to
+        the sequential :meth:`run`: a ``write`` / ``execute`` /
+        ``sensitive`` step changes shared state or needs the user's
+        confirmation, so it is never parallelised, and neither is a
+        plan with a stale tool or no plan at all.
+
+        Parallel steps run with empty ``previous_replies`` (no
+        chaining: a step cannot build on a sibling's result that
+        has not finished yet) and with ``delegate_say=False`` (their
+        replies are captured per step and replayed in plan order
+        from the run record, never spoken from several threads at
+        once). Each step gets one attempt in the batch; a step that
+        fails verification is retried SEQUENTIALLY with this loop's
+        retry policy (``max_retries`` + backoff), and the run
+        clarifies if that also fails. A failure in one step never
+        corrupts the others: every step's outcome is recorded in
+        plan order, and a failed step's siblings keep their
+        verified results.
+        """
+        from .parallel import (
+            DEFAULT_MAX_WORKERS,
+            ParallelExecutor,
+            steps_are_independent,
+        )
+
+        started = time.monotonic()
+        self._cancelled = False
+        self._paused = False
+        # 10.19: a fresh run gets a fresh budget tracker.
+        self._budget_tracker = BudgetTracker(self.budget)
+        if not (query or "").strip():
+            return AgentRun(query=query, status="no_tool",
+                            clarification="Nothing to do.")
+        steps, _clarification = self.plan(query)
+        if not steps:
+            return self.run(query)
+        independent, _reason = steps_are_independent(steps)
+        if not independent:
+            return self.run(query)
+        if any(self._live_tool(tool) is None for tool, _ in steps):
+            return self.run(query)
+        # 10.19: the batch is one indivisible unit — when the planned
+        # steps alone would spend the remaining call budget, run
+        # sequentially instead (where the budget is enforced per step).
+        remaining = self._budget_tracker.calls_remaining()
+        if remaining is not None and len(steps) > remaining:
+            return self.run(query)
+        # 10.21: a refused step means the plan itself is not
+        # permitted in this context — run sequentially instead, where
+        # the gate is enforced per step and the run stops at the
+        # refusal with a clear record.
+        if self.zero_trust is not None:
+            for tool, _confidence in steps:
+                allowed, _reason = self.zero_trust.check(
+                    tool, {}, confirmed=self.auto_confirm)
+                if not allowed:
+                    return self.run(query)
+        step_texts = _clauses_for(query, len(steps))
+        total = len(steps)
+        run = AgentRun(query=query, status="done")
+        self._emit_progress({"event": "run_started", "query": query,
+                             "total": total, "completed": 0})
+        executor = ParallelExecutor(
+            max_workers=max_workers or DEFAULT_MAX_WORKERS,
+            timeout_s=self.step_timeout_s)
+
+        def _call(index: int, tool, step_query: str):
+            self._emit_progress({"event": "step_started", "step": index + 1,
+                                 "total": total, "tool": tool.name,
+                                 "status": "started"})
+            return self._run_step(tool, step_query, [],
+                                  delegate_say=False)
+
+        outcomes = executor.run_all([
+            (lambda i=i, t=t: _call(
+                i, t, (step_texts[i] if step_texts is not None
+                       and i < len(step_texts) else query)))
+            for i, (t, _c) in enumerate(steps)
+        ])
+        failed: list[tuple[int, AgentStep]] = []
+        timed_out: AgentStep | None = None
+        for index, ((tool, confidence), outcome) in enumerate(
+                zip(steps, outcomes)):
+            if outcome.ok and isinstance(outcome.value, AgentStep):
+                step = outcome.value
+            else:
+                # The batch itself timed out on this call (its thread
+                # may still be running): record it as a timeout, not
+                # a plain failure, so the fail-fast rule below applies.
+                step = AgentStep(
+                    tool=tool.name, confidence=confidence,
+                    status=("timeout" if outcome.error == "timeout"
+                            else "failed"),
+                    detail=(outcome.error or "parallel step failed"),
+                )
+            step.confidence = confidence
+            if step.status == "timeout":
+                # Fail-fast (G4), like the sequential loop: a hung
+                # step is never retried, replanned or fallbacked.
+                if timed_out is None:
+                    timed_out = step
+                run.steps.append(step)
+                self._emit_progress({
+                    "event": "step_completed", "step": index + 1,
+                    "total": total, "tool": tool.name,
+                    "status": step.status, "verified": False,
+                })
+                continue
+            step_query = (step_texts[index]
+                          if step_texts is not None
+                          and index < len(step_texts) else query)
+            verified, detail = self.verify(tool.name, step.reply, {},
+                                           step_query)
+            if step.status == "done" and verified:
+                step.verified = True
+                step.detail = detail
+            else:
+                step.detail = detail or step.detail
+                failed.append((index, step))
+            run.steps.append(step)
+            self._emit_progress({
+                "event": "step_completed", "step": index + 1,
+                "total": total, "tool": tool.name,
+                "status": step.status, "verified": step.verified,
+            })
+        if timed_out is not None:
+            run.status = "failed"
+            run.clarification = (
+                f"The {timed_out.tool} step timed out. "
+                "Please try again."
+            )
+        else:
+            # Sequential retry for the steps the batch could not verify
+            # (10.17 policy: ``max_retries`` attempts with backoff).
+            # A retry that verifies replaces its step in plan order.
+            for index, step in failed:
+                if self._cancelled:
+                    run.status = "cancelled"
+                    break
+                tool, confidence = steps[index]
+                step_query = (step_texts[index]
+                              if step_texts is not None
+                              and index < len(step_texts) else query)
+                recovered: AgentStep | None = None
+                last = step
+                budget_hit = False
+                budget_reason = ""
+                for attempt in range(1, self.max_retries + 1):
+                    # 10.19: no further call when the tool-call
+                    # budget is spent.
+                    if (self._budget_tracker is not None
+                            and self._budget_tracker.calls_exceeded()):
+                        budget_hit = True
+                        budget_reason = (
+                            "tool-call budget exceeded: "
+                            f"{self._budget_tracker.calls} calls "
+                            f"(max {self.budget.max_tool_calls})")
+                        break
+                    if self.retry_backoff_s > 0:
+                        self._retry_sleep(
+                            self.retry_backoff_s * (2 ** (attempt - 1)))
+                    attempt_step = self._run_step(tool, step_query, [])
+                    attempt_step.confidence = confidence
+                    ok, attempt_detail = self.verify(
+                        tool.name, attempt_step.reply, {}, step_query)
+                    if attempt_step.status == "done" and ok:
+                        recovered = attempt_step
+                        recovered.verified = True
+                        recovered.detail = attempt_detail
+                        break
+                    last = attempt_step
+                    last.detail = attempt_detail or attempt_step.detail
+                if recovered is not None:
+                    run.steps[index] = recovered
+                elif budget_hit:
+                    run.steps[index] = last
+                    run.status = "budget_exceeded"
+                    run.clarification = budget_reason
+                    break
+                else:
+                    run.steps[index] = last
+                    run.status = "needs_clarification"
+                    run.clarification = (
+                        f"The {tool.name} step did not work "
+                        f"({last.detail}). Could you say it another way?"
+                    )
+                    break
+        run.latency_ms = round((time.monotonic() - started) * 1000.0, 1)
+        self._record_run(run)
+        self._record_trace(run)
+        self._emit_progress({"event": "run_finished", "total": total,
+                             "completed": len(run.steps),
+                             "status": run.status})
         return run
 
     def confirm_and_run(self, run: AgentRun) -> AgentRun:

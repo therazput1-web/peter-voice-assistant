@@ -25,9 +25,9 @@ Changelog: `PETER_41_CHANGELOG.md`.
 Priority order (per the brief): P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9.
 Implement in order; report after each phase; full suite green before any push.
 
-## P0 — Critical Foundation (17 items: 17 verified — P0 COMPLETE 1 Dec 2026)
+## P0 — Critical Foundation (17 items: 16 verified, 1 not-verified — P0 COMPLETE except item 12, 1 Dec 2026)
 
-**Status (1 Dec 2026; corrected 1 Dec 2026, PETER 5.0 Phase 1):** P0 complete — all 17 items VERIFIED. Items 3–4 went live on GitHub main via the browser route (commit `6b079fa`); item 11's history rewrite + force-push is done (HEAD `7bb3eee`, zero personal strings); item 12 was resolved by triage (no live credentials found, nothing to rotate). The earlier "13 verified, 2 partial, 2 blocked" count and the "P0 done except items 3–4 and 11–12" wording were true at P0 close-out time and are superseded — see `docs/v41-tracker.md` rows 1–17 and the P0 close-out correction. Main suite green (1,764 passed, 9 skipped, 0 failed); fresh-clone re-run green (1,754 passed, 19 skipped, 0 failed). See `docs/v41-tracker.md` P0 close-out and `PETER_41_TEST_REPORT.md`.
+**Status (1 Dec 2026; corrected 1 Dec 2026, PETER 5.0 Phase 1; corrected 2 Dec 2026, PETER 5.0 Phase 7):** P0 complete except item 12 — 16 items VERIFIED, item 12 NOT-VERIFIED (credential rotation is unverified, owner = user; the 1 Dec triage found no live credentials in the repo but cannot prove nothing was exposed or rotated — audit §4.13; see `docs/v41-tracker.md` row 12). Items 3–4 went live on GitHub main via the browser route (commit `6b079fa`); item 11's history rewrite + force-push is done (HEAD `7bb3eee`, zero personal strings). The earlier "13 verified, 2 partial, 2 blocked" count and the "P0 done except items 3–4 and 11–12" wording were true at P0 close-out time and are superseded — see `docs/v41-tracker.md` rows 1–17 and the P0 close-out correction. Main suite green (1,764 passed, 9 skipped, 0 failed); fresh-clone re-run green (1,754 passed, 19 skipped, 0 failed). See `docs/v41-tracker.md` P0 close-out and `PETER_41_TEST_REPORT.md`.
 
 Build now:
 - Fix the date-dependent `test_expenses_store_parity` (item 7) — make the test
