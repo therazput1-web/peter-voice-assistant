@@ -1,0 +1,88 @@
+{
+  "benchmark": "peter-gaia-subset",
+  "runner_version": "1.0.0",
+  "adapter_version": "1.0.0",
+  "status": "blocked",
+  "date": "2026-12-02",
+  "generated_at": "2026-12-02T13:10:39.231248+00:00",
+  "subject": "peter-only",
+  "protocol": {
+    "paper": "https://arxiv.org/abs/2311.12983",
+    "paper_id": "2311.12983",
+    "scoring": "quasi-exact match on the final answer only (see peter/external_benchmarks/gaia.py normalize_answer); reasoning trace not graded",
+    "levels": {
+      "1": "no tool or one tool, at most ~5 steps",
+      "2": "~5-10 steps, several tools",
+      "3": "arbitrarily long action sequences"
+    },
+    "human_baseline_overall": 0.92,
+    "paper_gpt4_plugins_overall": 0.15
+  },
+  "dataset": {
+    "repo": "gaia-benchmark/GAIA",
+    "url": "https://huggingface.co/datasets/gaia-benchmark/GAIA",
+    "paper": "https://arxiv.org/abs/2311.12983",
+    "config": "2023_level1",
+    "revision": "682dd723ee1e1697e00360edccf2366dc8418dd9",
+    "validation_file": "2023/validation/metadata.level1.parquet",
+    "total_questions": 466,
+    "validation_questions": 166,
+    "file_sha256": null,
+    "downloaded": false
+  },
+  "subset": {
+    "split": "validation",
+    "level": 1,
+    "n": 20,
+    "seed": 20261202,
+    "task_ids": null,
+    "definition": "validation split, Level 1, N=20, seed=20261202: pool sorted by task_id, random.Random(seed).sample."
+  },
+  "model": {
+    "name": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "path": "/home/hatch/.peter/models/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "size_mb": 1065.6
+  },
+  "mode": "agent-loop",
+  "timeout_s_per_question": 600,
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "cpu_count": 4,
+    "network_available": true,
+    "llm_model": {
+      "present": true,
+      "name": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "size_mb": 1065.6,
+      "path": "/home/hatch/.peter/models/qwen2.5-1.5b-instruct-q4_k_m.gguf"
+    }
+  },
+  "reshare_notice": "A completed report contains GAIA validation questions and expected answers. Per the dataset's gating terms it must NOT be committed to the public repo or reshared in crawlable form; keep it as a local measurement record.",
+  "blocker": {
+    "type": "GaiaDownloadError",
+    "status": 401,
+    "message": "could not download gaia-benchmark/GAIA/2023/validation/metadata.level1.parquet: 401 Client Error. (Request ID: Root=1-6b1018d7-0b7ac4c22a44b0eb29030346;e7293d98-11b9-4b0c-959e-e4d22ba87c55)\n\nCannot access gated repo for url https://huggingface.co/datasets/gaia-benchmark/GAIA/resolve/682dd723ee1e1697e00360edccf2366dc8418dd9/2023/validation/metadata.level1.parquet.\nAccess to dataset gaia-benchmark/GAIA is restricted. You must have access to it and be authenticated to access it. Please log in.. If this is HTTP 401, the dataset is gated: accept the terms at https://huggingface.co/datasets/gaia-benchmark/GAIA with a Hugging Face account and set HF_TOKEN (see docs/external-benchmarks/gaia-setup.md).",
+    "unblock": "Accept the gating terms at https://huggingface.co/datasets/gaia-benchmark/GAIA with a Hugging Face account, set HF_TOKEN, install pyarrow + huggingface_hub into an isolated venv, then re-run evals/benchmarks/run_gaia.py — see docs/external-benchmarks/gaia-setup.md.",
+    "evidence": {
+      "curl_2026-12-02": "GET huggingface.co/datasets/gaia-benchmark/GAIA/resolve/main/2023/validation/metadata.level1.parquet -> HTTP 401 (no token)",
+      "hf_token_present": false,
+      "token_file_present": false
+    }
+  },
+  "summary": {
+    "attempted": 0,
+    "passed": 0,
+    "score": null,
+    "by_level": {},
+    "attachments_unavailable": 0
+  },
+  "results": [],
+  "failures": [],
+  "notes": [
+    "Peter only — no other assistant was measured in this run.",
+    "SUBSET score (Level 1 validation, N + seed in 'subset'), never the full GAIA score. The full validation set is 166 questions; the 300-question test set is hidden behind the leaderboard.",
+    "Questions needing a file attachment that could not be downloaded were still run and count as failed when wrong, never as skipped.",
+    "A completed report contains GAIA validation questions and expected answers. Per the dataset's gating terms it must NOT be committed to the public repo or reshared in crawlable form; keep it as a local measurement record.",
+    "BLOCKED: no GAIA score exists. The subset definition above is the exact definition to run once the dataset is available; task IDs are unknown until the download succeeds, so none are listed."
+  ]
+}
