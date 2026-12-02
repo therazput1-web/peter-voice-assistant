@@ -58,6 +58,9 @@ def _run_docker(args: list[str]) -> dict:
     if not available["available"]:
         return {"ok": False, "available": False, "reason": available["reason"]}
     exe = shutil.which("docker")
+    if exe is None:
+        return {"ok": False, "available": True,
+                "reason": "docker executable not found on PATH"}
     try:
         proc = subprocess.run(
             [exe, *args], capture_output=True, text=True, timeout=_DOCKER_TIMEOUT_S

@@ -329,6 +329,8 @@ class HealthMonitor:
 
     # -- persistence ------------------------------------------------------
     def _load_store(self) -> None:
+        if self.store_path is None:
+            return
         try:
             with open(self.store_path, encoding="utf-8") as f:
                 data = json.load(f)

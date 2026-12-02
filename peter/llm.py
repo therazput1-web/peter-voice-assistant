@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import logging
 import os
+from typing import Any
 
 from .grounding import (
     GIBBERISH_CLARIFICATION,
@@ -37,7 +38,7 @@ MODEL_BASE = os.path.join(os.path.expanduser("~"), ".peter", "models")
 #: Recommended model: Qwen2.5-1.5B-Instruct, Q4_K_M quantisation.
 #: ~1.0 GB — the biggest model that still runs comfortably on a laptop
 #: and on a modern phone (needs ~2 GB free RAM while answering).
-RECOMMENDED_MODEL = {
+RECOMMENDED_MODEL: dict[str, Any] = {
     "name": "Qwen2.5-1.5B-Instruct (Q4_K_M)",
     "repo": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
     "file": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
@@ -410,8 +411,12 @@ class LocalLLM:
             return GIBBERISH_CLARIFICATION
         if not self.load():
             return None
+        llm = self._llm
+        if llm is None:
+            # Unreachable: load() returning True means _llm is set.
+            return None
         try:
-            result = self._llm(
+            result = llm(
                 self.build_prompt(
                     prompt, system=system, grounding=grounding, history=history
                 ),
@@ -510,7 +515,7 @@ class LocalLLM:
             action, cleaned, _error = validate_tool_call(
                 parsed, allowed=MULTI_TOOL_TOOLS
             )
-            if action is None:
+            if action is None or cleaned is None:
                 return None
             return action, cleaned
         # Single-tool path (v3.7.0, unchanged): remember / add_reminder.
@@ -531,7 +536,7 @@ class LocalLLM:
             return None
         parsed = parse_tool_call(text)
         action, cleaned, _error = validate_tool_call(parsed)
-        if action is None:
+        if action is None or cleaned is None:
             return None
         if action != action_hint:
             # The model was offered exactly one tool; a different
@@ -573,8 +578,12 @@ class LocalLLM:
             return
         if not self.load():
             return
+        llm = self._llm
+        if llm is None:
+            # Unreachable: load() returning True means _llm is set.
+            return
         try:
-            stream = self._llm(
+            stream = llm(
                 self.build_prompt(
                     prompt, system=system, grounding=grounding, history=history
                 ),

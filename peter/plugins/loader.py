@@ -399,7 +399,7 @@ class PluginLoader:
         recorded in :attr:`load_errors` so one broken plugin can never
         take down the rest of Peter.
         """
-        self.load_errors: dict[str, str] = {}
+        self.load_errors = {}
         for plugin_dir in self.discover():
             try:
                 plugin = load_plugin(
@@ -568,7 +568,7 @@ class PluginLoader:
                 shutil.move(str(target), str(backup_target))
             try:
                 shutil.copytree(candidate_dir, target)
-            except Exception as exc:
+            except OSError as exc:
                 self._restore_backup(target, backup_dir, backup_target)
                 raise PluginInstallError(
                     f"Install of {plugin.manifest.name!r} failed while "
@@ -579,7 +579,7 @@ class PluginLoader:
             # is the copy Peter will actually run.
             try:
                 loaded = self.load(plugin.manifest.name)
-            except Exception:
+            except Exception:  # noqa: BLE001 - DELIBERATE broad: load() runs arbitrary plugin code; ANY load failure restores the previous version and re-raises
                 self.unload(plugin.manifest.name)
                 self._restore_backup(target, backup_dir, backup_target)
                 raise

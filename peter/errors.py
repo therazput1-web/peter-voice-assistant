@@ -1,9 +1,14 @@
 """Typed errors + the per-tool error contract (Phase 1, F1.12).
 
-The codebase has 102 bare ``except Exception`` handlers in ``peter/``
-(1 Dec 2026, P6 close-out; down from 220 at the start of P6): every bug becomes "something went wrong" and the real cause
-is hidden. New code raises these typed errors instead, and handlers
-catch the narrowest type they can handle:
+Zero bare ``except Exception`` handlers remain in product code
+(``peter/``, ``main.py``, ``tests/``, ``android/``) as of 2 Dec 2026
+(PETER 5.0 Phase 7: 7.2a narrowed 65 in ``peter/``/``main.py``/``tests/``,
+7.2b narrowed 30 in ``android/``; down from 220 at the start of P6).
+103 broad sites remain, every one documented with ``# noqa: BLE001``
++ reason (73 in ``peter/``, 29 in ``android/``, 1 in ``tests/``).
+15 bare sites remain in ``scripts/``/``evals/`` tooling, out of scope
+for the product pass. New code raises these typed errors instead, and
+handlers catch the narrowest type they can handle:
 
 - :class:`PeterError` — base; every error carries a short ``code``
   (stable for tests/logs) and a user-facing ``message``.
@@ -16,7 +21,9 @@ catch the narrowest type they can handle:
 
 Legacy ``except Exception`` sites are converted opportunistically
 where the failure mode is known; the remaining count is tracked by
-``tests/test_errors.py`` so it can only shrink.
+``tests/test_wave6.py::test_new_phase1_modules_have_no_bare_except``
+(allowlist test for the 15 Phase 1 modules) and by grep for bare
+sites, so it can only shrink.
 """
 
 from __future__ import annotations

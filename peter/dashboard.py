@@ -378,10 +378,13 @@ def health_payload(getter=None, *, monitor=None,
     cpu = None
     try:
         import psutil
-
-        cpu = float(psutil.cpu_percent(interval=None))
-    except (ImportError, Exception):  # noqa: BLE001 - no psutil = no CPU reading
-        cpu = None
+    except ImportError:
+        pass  # no psutil = no CPU reading
+    else:
+        try:
+            cpu = float(psutil.cpu_percent(interval=None))
+        except (OSError, RuntimeError, ValueError, TypeError, psutil.Error):
+            cpu = None
     live["cpu_percent"] = cpu
     if monitor is not None:
         history = monitor.history()
@@ -911,6 +914,9 @@ def start_dashboard(getter, port: int = 0, command_handler=None, token=None,
     )
     scheme = "http"
     if tls_certfile or tls_keyfile:
+        if not tls_certfile or not tls_keyfile:
+            raise ValueError(
+                "TLS needs both tls_certfile and tls_keyfile")
         context = make_tls_context(tls_certfile, tls_keyfile)
         server.socket = context.wrap_socket(server.socket, server_side=True)
         scheme = "https"

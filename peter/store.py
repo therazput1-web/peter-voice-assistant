@@ -489,6 +489,11 @@ def check_device_key_health(directory: str | None = None) -> dict:
         if report["size_bytes"] == _DEVICE_KEY_BYTES:
             try:
                 key = _read_key_file(key_path)
+                if key is None:
+                    # Vanished between the exists/size checks and
+                    # the read; FileNotFoundError is an OSError,
+                    # so the handler below records it as a problem.
+                    raise FileNotFoundError(key_path)
                 salt = os.urandom(_EXPORT_SALT_BYTES)
                 enc_key, mac_key = _derive_export_keys_from_bytes(
                     key, salt)

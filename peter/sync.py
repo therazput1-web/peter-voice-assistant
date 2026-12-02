@@ -26,17 +26,20 @@ from __future__ import annotations
 import datetime
 import json
 import os
+from typing import Any, TypeVar
 
 SYNC_APP = "peter-sync"
 SYNC_VERSION = 1
 DEFAULT_SYNC_FILE = "peter-sync.json"
+
+_T = TypeVar("_T")
 
 
 def _now_iso() -> str:
     return datetime.datetime.now().isoformat(timespec="seconds")
 
 
-def _load(path: str, default):
+def _load(path: str, default: _T) -> _T:
     try:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
@@ -218,8 +221,8 @@ def export_sync_file(project_root: str, memory_path: str, schedules_path: str,
                      habits_path: str | None = None,
                      alarms_path: str | None = None) -> str | None:
     """Write a sync file from the local files. Returns the path or None."""
-    memory = _load(memory_path, {})
-    schedules = _load(schedules_path, [])
+    memory: dict[str, Any] = _load(memory_path, {})
+    schedules: list[Any] = _load(schedules_path, [])
     reminders = []
     if reminders_path and os.path.exists(reminders_path):
         try:
@@ -227,11 +230,11 @@ def export_sync_file(project_root: str, memory_path: str, schedules_path: str,
                 reminders = [line.strip() for line in f if line.strip()]
         except OSError:
             reminders = []
-    expenses = _load(expenses_path, []) if expenses_path else []
-    deadlines = _load(deadlines_path, []) if deadlines_path else []
-    habits_raw = _load(habits_path, {}) if habits_path else {}
+    expenses: list[Any] = _load(expenses_path, []) if expenses_path else []
+    deadlines: list[Any] = _load(deadlines_path, []) if deadlines_path else []
+    habits_raw: dict[str, Any] = _load(habits_path, {}) if habits_path else {}
     habits = habits_raw.get("habits", {}) if isinstance(habits_raw, dict) else {}
-    alarms = _load(alarms_path, []) if alarms_path else []
+    alarms: list[Any] = _load(alarms_path, []) if alarms_path else []
     payload = build_sync_data(
         memory, schedules, reminders, expenses, deadlines, habits, alarms
     )
@@ -257,40 +260,40 @@ def import_sync_file(memory_path: str, schedules_path: str,
             incoming = json.load(f)
     except (OSError, ValueError):
         return None
-    memory = _load(memory_path, {})
-    schedules = _load(schedules_path, [])
+    memory: dict[str, Any] = _load(memory_path, {})
+    schedules: list[Any] = _load(schedules_path, [])
     memory, schedules, new_reminders, counts = merge_sync_data(
         memory, schedules, incoming
     )
     if not _save(memory_path, memory) or not _save(schedules_path, schedules):
         return None
     if expenses_path is not None:
-        local_expenses = _load(expenses_path, [])
+        local_expenses: list[Any] = _load(expenses_path, [])
         merged, added = merge_expense_lists(
             local_expenses, incoming.get("expenses") or []
         )
         counts["expenses"] = added
         _save(expenses_path, merged)
     if deadlines_path is not None:
-        local_deadlines = _load(deadlines_path, [])
+        local_deadlines: list[Any] = _load(deadlines_path, [])
         merged, added = merge_deadline_lists(
             local_deadlines, incoming.get("deadlines") or []
         )
         counts["deadlines"] = added
         _save(deadlines_path, merged)
     if habits_path is not None:
-        local_raw = _load(habits_path, {})
+        local_raw: dict[str, Any] = _load(habits_path, {})
         local_habits = (
             local_raw.get("habits", {}) if isinstance(local_raw, dict) else {}
         )
-        incoming_habits = incoming.get("habits") or {}
+        incoming_habits: dict[str, Any] = incoming.get("habits") or {}
         if isinstance(incoming_habits, dict) and "habits" in incoming_habits:
             incoming_habits = incoming_habits.get("habits") or {}
-        merged, added = merge_habit_data(local_habits, incoming_habits)
+        habits_merged, added = merge_habit_data(local_habits, incoming_habits)
         counts["habits"] = added
-        _save(habits_path, {"habits": merged})
+        _save(habits_path, {"habits": habits_merged})
     if alarms_path is not None:
-        local_alarms = _load(alarms_path, [])
+        local_alarms: list[Any] = _load(alarms_path, [])
         merged, added = merge_alarm_lists(
             local_alarms, incoming.get("alarms") or []
         )

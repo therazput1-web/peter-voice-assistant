@@ -49,6 +49,7 @@ import re
 import time
 import urllib.error
 import urllib.request
+from typing import Any
 
 from .knowledge import profile_dir as _profile_dir
 
@@ -270,7 +271,7 @@ class TileCache:
 
     def _iter_tiles(self) -> list[tuple[float, str, int]]:
         """``(mtime, path, size)`` for every cached tile file."""
-        found = []
+        found: list[tuple[float, str, int]] = []
         if not os.path.isdir(self.tiles_dir):
             return found
         for root, _dirs, files in os.walk(self.tiles_dir):
@@ -450,7 +451,7 @@ def predownload_area(
     sequential (one request at a time, per the tile usage policy).
     """
     tiles = tiles_for_area(area)
-    report = {
+    report: dict[str, Any] = {
         "area": area.name,
         "requested": len(tiles),
         "already_cached": 0,
@@ -517,7 +518,7 @@ def save_area(area: CachedArea, cache: TileCache) -> str:
 
 def list_areas(cache: TileCache) -> list[CachedArea]:
     """Saved area definitions, sorted by name (empty list if none)."""
-    areas = []
+    areas: list[CachedArea] = []
     if not os.path.isdir(cache.areas_dir):
         return areas
     for name in sorted(os.listdir(cache.areas_dir)):

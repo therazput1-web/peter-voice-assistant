@@ -86,9 +86,11 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import sys
 import time
 from dataclasses import dataclass
+from typing import Any
 
 import requests
 
@@ -182,7 +184,7 @@ def find_verification_assets(assets) -> dict:
     "signatures": [...]}``. Anything else is ignored. A release
     with empty lists publishes nothing to verify against.
     """
-    found = {"sha256sums": None, "checksums": [], "signatures": []}
+    found: dict[str, Any] = {"sha256sums": None, "checksums": [], "signatures": []}
     if not isinstance(assets, list):
         return found
     for asset in assets:
@@ -347,7 +349,15 @@ def check_for_update(
         )
 
     tag = payload.get("tag_name")
-    latest_parsed = parse_version(tag) if isinstance(tag, str) else None
+    if not isinstance(tag, str):
+        return UpdateCheckResult(
+            status="error",
+            current_version=current,
+            latest_version=None,
+            release_url=None,
+            message=f"GitHub release tag {tag!r} is not a plain x.y.z version.",
+        )
+    latest_parsed = parse_version(tag)
     if latest_parsed is None:
         return UpdateCheckResult(
             status="error",
@@ -682,7 +692,7 @@ def _resolve_db_path() -> str | None:
         path = store.db_path
         store.close()
         return path
-    except Exception:
+    except (OSError, sqlite3.Error):
         return None
 
 
@@ -724,13 +734,13 @@ def main(argv: list[str] | None = None) -> int:
         app_root = args[1] if len(args) > 1 else default_app_root()
         db_path = _resolve_db_path()
         try:
-            result = create_snapshot(app_root, db_path=db_path)
+            snapshot = create_snapshot(app_root, db_path=db_path)
         except (FileNotFoundError, ValueError, OSError) as exc:
             print(f"Snapshot failed: {exc}")
             return 1
-        print(f"Snapshot created: {result['name']} "
-              f"({len(result['files'])} files, SHA-256 manifest).")
-        if result["db_included"]:
+        print(f"Snapshot created: {snapshot['name']} "
+              f"({len(snapshot['files'])} files, SHA-256 manifest).")
+        if snapshot["db_included"]:
             print("Database peter.db is included in this snapshot.")
         else:
             print("Note: no peter.db was included "
@@ -738,7 +748,7 @@ def main(argv: list[str] | None = None) -> int:
                   "this snapshot rolls back app files only.")
         print("Keep this snapshot until the update is proven good; "
               "roll back with: python -m peter.update rollback "
-              f"{result['name']} confirm")
+              f"{snapshot['name']} confirm")
         return 0
     if action == "list":
         rows = list_snapshots()
@@ -790,15 +800,15 @@ def main(argv: list[str] | None = None) -> int:
             print(str(exc))
             return 1
         try:
-            result = restore_snapshot(path, default_app_root(),
+            restored = restore_snapshot(path, default_app_root(),
                                       db_path=_resolve_db_path())
         except (ValueError, FileNotFoundError, OSError) as exc:
             print(f"Rollback failed: {exc}")
             return 1
         print(f"Rolled back to snapshot {os.path.basename(path)}: "
-              f"{len(result['restored'])} files restored"
+              f"{len(restored['restored'])} files restored"
               + (" (including peter.db)."
-                 if result["db_restored"] else "."))
+                 if restored["db_restored"] else "."))
         print("Note: files an update ADDED that the snapshot never "
               "contained are still there — this rollback restores "
               "what was snapshotted, it does not delete new files.")

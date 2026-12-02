@@ -50,6 +50,7 @@ import threading
 import time
 import urllib.error
 import urllib.parse
+from typing import Any, cast
 import urllib.request
 import webbrowser
 
@@ -608,17 +609,33 @@ class GoogleOAuth:
         )
 
 
+class _CodeReceiverServer(socketserver.TCPServer):
+    """Loopback TCPServer carrying the OAuth redirect state.
+
+    The handler and the sign-in flow read ``received`` / ``got_code``
+    / ``redirect_uri`` off the server; declaring them here (instead
+    of bolting attributes onto a plain TCPServer) keeps the types
+    honest.
+    """
+
+    redirect_uri: str = ""
+    received: dict[str, Any] | None = None
+    got_code: threading.Event
+    _receiver_thread: threading.Thread
+
+
 class _OAuthCodeHandler(http.server.BaseHTTPRequestHandler):
     """Captures ``?code=`` / ``?error=`` from Google's redirect."""
 
     def do_GET(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler name
         query = urllib.parse.parse_qs(
             urllib.parse.urlparse(self.path).query)
-        self.server.received = {
+        server = cast(_CodeReceiverServer, self.server)
+        server.received = {
             "code": query.get("code", [None])[0],
             "state": query.get("state", [None])[0],
             "error": query.get("error", [None])[0],
-            "redirect_uri": self.server.redirect_uri,
+            "redirect_uri": server.redirect_uri,
         }
         body = (
             b"<html><body><h1>Peter sign-in complete</h1>"
@@ -630,7 +647,7 @@ class _OAuthCodeHandler(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
-        self.server.got_code.set()
+        cast(_CodeReceiverServer, self.server).got_code.set()
 
     def log_message(self, *args) -> None:  # keep test output quiet
         pass
@@ -645,7 +662,7 @@ def _start_code_receiver(port: int = 0):
     loopback traffic is ever accepted; nothing leaves this machine.
     Call :func:`_stop_code_receiver` when done.
     """
-    server = socketserver.TCPServer(
+    server = _CodeReceiverServer(
         ("127.0.0.1", port), _OAuthCodeHandler)
     server.allow_reuse_address = True
     actual_port = server.server_address[1]
@@ -659,7 +676,7 @@ def _start_code_receiver(port: int = 0):
     return server
 
 
-def _stop_code_receiver(server) -> None:
+def _stop_code_receiver(server: _CodeReceiverServer) -> None:
     """Shut a receiver started by :func:`_start_code_receiver` down."""
     server.shutdown()
     server.server_close()

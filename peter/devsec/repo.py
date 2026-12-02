@@ -171,7 +171,11 @@ def analyse_repo(path: str | Path) -> dict:
             elif name == "package.json":
                 dependencies.extend(_parse_package_json(text))
     seen: set[str] = set()
-    unique_deps = [d for d in dependencies if not (d in seen or seen.add(d))]
+    unique_deps: list[str] = []
+    for d in dependencies:
+        if d not in seen:
+            seen.add(d)
+            unique_deps.append(d)
     return {
         "ok": True,
         "path": str(root),

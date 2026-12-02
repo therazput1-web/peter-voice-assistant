@@ -85,12 +85,12 @@ def parse_date(text: str, today: datetime.date | None = None) -> datetime.date |
     match = _DATE_RE.search(low)
     if match:
         day = int(match.group(1))
-        month = _MONTHS.get(match.group(2).lower())
-        if not month:
+        month_num = _MONTHS.get(match.group(2).lower())
+        if not month_num:
             return None
         year = int(match.group(3)) if match.group(3) else today.year
         try:
-            parsed = datetime.date(year, month, day)
+            parsed = datetime.date(year, month_num, day)
         except ValueError:
             return None
         if not match.group(3) and parsed < today:

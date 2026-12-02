@@ -444,7 +444,7 @@ class Speaker:
             if os.name == "nt":
                 import winsound
 
-                winsound.PlaySound(path, winsound.SND_FILENAME)
+                winsound.PlaySound(path, winsound.SND_FILENAME)  # type: ignore[attr-defined]  # Windows-only API; invisible to mypy on Linux
                 return True
             aplay = shutil.which("aplay")
             if aplay:

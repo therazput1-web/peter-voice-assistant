@@ -630,7 +630,7 @@ def tts_voice_for_language(lang: str) -> dict:
     """
     lang = (lang or "").strip().lower().replace("_", "-").split("-")[0]
     if lang in HINDI_VOICE_FALLBACK_LANGS:
-        names = VOICE_NAMES.get("hi", ())
+        names: tuple[str, ...] | None = VOICE_NAMES.get("hi", ())
         voice_id = names[0][:-len(".onnx")] if names else None
         return {
             "voice_id": voice_id,
@@ -728,6 +728,8 @@ class PiperSpeaker:
 
     def _silence_frames(self, ms: int) -> bytes:
         """``ms`` milliseconds of silence as raw 16-bit mono frames."""
+        if self._voice is None:
+            return b""
         rate = self._voice.config.sample_rate
         return b"\x00\x00" * int(rate * ms / 1000)
 
@@ -736,6 +738,8 @@ class PiperSpeaker:
         """One SSML-free string to WAV bytes (single length_scale)."""
         import io
 
+        if self._voice is None:
+            return None
         buffer = io.BytesIO()
         with wave.open(buffer, "wb") as wav:
             wav.setnchannels(1)

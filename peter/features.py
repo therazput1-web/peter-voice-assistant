@@ -175,8 +175,11 @@ def format_currency(amount: float, src: str, dst: str, rates: dict, lang: str = 
     """
     if not isinstance(rates, dict):
         return None
+    raw_rate = rates.get(dst.upper())
+    if raw_rate is None:
+        return None
     try:
-        rate = float(rates.get(dst.upper()))
+        rate = float(raw_rate)
     except (TypeError, ValueError):
         return None
     converted = amount * rate
@@ -604,7 +607,7 @@ def open_file(path: str) -> bool:
     """Open a file with the system default app. False when it fails."""
     try:
         if os.name == "nt":
-            os.startfile(path)  # noqa: S606 - path came from the user's own folders
+            os.startfile(path)  # type: ignore[attr-defined]  # noqa: S606 - Windows-only API; invisible to mypy on Linux; path came from the user's own folders
         elif sys.platform == "darwin":
             import subprocess
 

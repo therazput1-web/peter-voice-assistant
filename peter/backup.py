@@ -43,9 +43,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import shutil
+import sqlite3
 import time
+from typing import Any
+
+log = logging.getLogger(__name__)
 
 from .store import (
     DEVICE_KEY_FILENAME,
@@ -123,10 +128,10 @@ def create_backup(db_path: str, dest_root: str,
         files[name] = _sha256(os.path.join(dest, name))
 
     _copy(db_path, "peter.db")
-    for suffix in DB_SIDECARS:
-        sidecar = db_path + suffix
+    for sidecar_suffix in DB_SIDECARS:
+        sidecar = db_path + sidecar_suffix
         if os.path.exists(sidecar):
-            _copy(sidecar, "peter.db" + suffix)
+            _copy(sidecar, "peter.db" + sidecar_suffix)
     if profile_dir:
         for name in PROFILE_FILES:
             src = os.path.join(profile_dir, name)
@@ -156,8 +161,8 @@ def create_backup(db_path: str, dest_root: str,
             envelope = encrypt_bytes_envelope(
                 data, directory=key_directory, passphrase=passphrase,
                 format_marker=_ENCRYPTED_BACKUP_FORMAT)
-            with open(path, "w", encoding="utf-8") as handle:
-                json.dump(envelope, handle, indent=2)
+            with open(path, "w", encoding="utf-8") as out_handle:
+                json.dump(envelope, out_handle, indent=2)
             try:
                 os.chmod(path, 0o600)
             except OSError:
@@ -174,8 +179,8 @@ def create_backup(db_path: str, dest_root: str,
             "`main.py backup restore` — it needs the device key "
             "(or the passphrase) that sealed it.")
     with open(os.path.join(dest, "manifest.json"), "w",
-              encoding="utf-8") as handle:
-        json.dump(manifest, handle, indent=2)
+              encoding="utf-8") as manifest_handle:
+        json.dump(manifest, manifest_handle, indent=2)
     return {"path": dest, "files": sorted(files), "manifest": manifest,
             "encrypted": encrypted}
 
@@ -384,9 +389,9 @@ def load_backup_schedule(config: dict | None) -> dict:
     wipe's pre-wipe backup and restores after a key loss must stay
     possible).
     """
-    schedule = {"enabled": True,
-                "interval_hours": DEFAULT_BACKUP_INTERVAL_HOURS,
-                "encrypted": False}
+    schedule: dict[str, Any] = {"enabled": True,
+                               "interval_hours": DEFAULT_BACKUP_INTERVAL_HOURS,
+                               "encrypted": False}
     if not isinstance(config, dict):
         return schedule
     raw = config.get("backup", config) if isinstance(config, dict) else {}
@@ -479,8 +484,10 @@ def run_backup_job(store, backup_root: str | None = None,
     profile = _profile_dir()
     try:
         store.checkpoint("TRUNCATE")
-    except Exception:
-        pass  # a checkpoint failure must not block the backup itself
+    except sqlite3.Error:
+        log.debug("pre-backup checkpoint failed; continuing with backup",
+                  exc_info=True)
+        # a checkpoint failure must not block the backup itself
     return create_backup(store.db_path, root,
                          profile_dir=profile, encrypted=encrypted,
                          directory=profile)

@@ -80,7 +80,9 @@ def _mel_filterbank(n_mels: int = 80, n_fft: int = 512, sample_rate: int = 16000
     def hz_to_mel(hz: float) -> float:
         return 2595.0 * math.log10(1.0 + hz / 700.0)
 
-    def mel_to_hz(mel: float) -> float:
+    def mel_to_hz(mel: float | np.ndarray) -> float | np.ndarray:
+        # Also applied element-wise to the ndarray of mel points
+        # below (numpy overloads **), hence the wider signature.
         return 700.0 * (10.0 ** (mel / 2595.0) - 1.0)
 
     mel_points = np.linspace(hz_to_mel(low_hz), hz_to_mel(high_hz), n_mels + 2)

@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+from typing import Any
 
 log = logging.getLogger(__name__)
 
@@ -97,7 +98,7 @@ class OfflineRecognizer:
         self.sample_rate = sample_rate
         self.lang = lang
         self.model_dir = find_model(model_dir, lang=lang)
-        self._recognizer = None
+        self._recognizer: Any = None
         self._error: str | None = None
         if self.model_dir is None:
             self._error = "no-model"

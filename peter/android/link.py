@@ -89,6 +89,11 @@ class DeviceLink:
         self.clipboard = ClipboardSync(channel, device_name)
         self.notifications = NotificationHub(channel, device_name)
         self.bridge = bridge or PairedChannelBridge(channel)
+        # Set only by from_loopback(): the test-only loopback server
+        # behind this link (see close()). None for a real LAN link.
+        self._server_thread: threading.Thread | None = None
+        self._server_channel_holder: dict | None = None
+        self._server_stop: threading.Event | None = None
 
     @property
     def connected(self) -> bool:

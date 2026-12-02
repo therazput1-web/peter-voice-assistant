@@ -37,6 +37,7 @@ import os
 import re
 import sqlite3
 import struct
+from typing import Any
 
 DIM = 128
 _WORD_RE = re.compile(r"[a-z0-9]+")
@@ -218,7 +219,9 @@ class RealEmbedder:
         self.cache_dir = cache_dir or os.path.join(
             os.path.expanduser("~"), ".peter", "models", "embeddings")
         self._llama_cls = llama_cls
-        self._model = None
+        # Either a SentenceTransformer or the llama-cpp class: both are
+        # used duck-typed (encode / embed), so Any is the honest type.
+        self._model: Any = None
         self._backend: str | None = None
         self.dim = REAL_MODEL_DIM
 

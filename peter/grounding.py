@@ -433,7 +433,7 @@ def is_gibberish_query(text: str) -> bool:
         from .router import known_command_words
 
         intent_words = known_command_words()
-    except Exception:
+    except (ImportError, AttributeError, KeyError, TypeError, ValueError):
         intent_words = _GIBBERISH_INTENT_FALLBACK
     if any(word in intent_words for word in words):
         return False

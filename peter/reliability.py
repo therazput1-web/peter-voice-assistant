@@ -41,9 +41,15 @@ passes ``crash_reporting_opt_in`` explicitly. Two honest limits:
 from __future__ import annotations
 
 import json
+import logging
 import os
+import sqlite3
 import subprocess
 import time
+from collections.abc import Callable
+from typing import Any
+
+log = logging.getLogger(__name__)
 
 #: Backoff between restarts: base * 2**attempt, capped here.
 DEFAULT_BACKOFF_BASE_S = 1.0
@@ -114,7 +120,7 @@ def crash_reporting_status(consent_path: str | None = None) -> dict:
 class RateLimitTracker:
     """Per-provider 429 state. Clock is injectable for tests."""
 
-    def __init__(self, clock: callable = time.monotonic):
+    def __init__(self, clock: Callable[[], float] = time.monotonic):
         self._clock = clock
         #: provider -> {"limited_until": float, "hits": int,
         #:              "last_retry_after": float | None}
@@ -264,8 +270,8 @@ def run_supervised(command: list[str], *, max_restarts: int = DEFAULT_MAX_RESTAR
                    backoff_base: float = DEFAULT_BACKOFF_BASE_S,
                    backoff_max: float = DEFAULT_BACKOFF_MAX_S,
                    crash_log: str | None = None,
-                   sleep: callable = time.sleep,
-                   run: callable = subprocess.run,
+                   sleep: Callable[[float], None] = time.sleep,
+                   run: Callable[..., Any] = subprocess.run,
                    crash_reporting_opt_in: bool | None = None,
                    consent_path: str | None = None,
                    telemetry=None) -> dict:
@@ -349,8 +355,8 @@ def _telemetry_crash(telemetry, command: list[str], exit_code: int,
     try:
         telemetry.record_crash("supervisor", exit_code,
                                command=list(command), error=error)
-    except Exception:
-        pass
+    except Exception:  # noqa: BLE001 - DELIBERATE broad: telemetry is an injected recorder; ANY recorder failure must be swallowed so supervision never breaks (pinned by test_broken_telemetry_never_breaks_supervision)
+        log.debug("telemetry crash record failed", exc_info=True)
 
 
 def _telemetry_recovery(telemetry, restarts: int) -> None:
@@ -359,8 +365,8 @@ def _telemetry_recovery(telemetry, restarts: int) -> None:
         return
     try:
         telemetry.record_recovery("supervisor", restarts)
-    except Exception:
-        pass
+    except Exception:  # noqa: BLE001 - DELIBERATE broad: same rule as record_crash above — an injected recorder must never break supervision
+        log.debug("telemetry recovery record failed", exc_info=True)
 
 
 # ----------------------------------------------------------------------
@@ -552,15 +558,15 @@ def recover_corrupt_store(db_path: str, backup_root: str | None = None,
     try:
         store = PeterStore(db_path)
         integrity = store.integrity_check()
-    except Exception as exc:  # noqa: BLE001 - a corrupt DB can fail in many ways; report, don't crash
+    except (OSError, sqlite3.Error) as exc:  # a corrupt DB fails here; report, don't crash
         integrity = {"ok": False, "result": "unreadable",
                      "errors": [str(exc)]}
     finally:
         if store is not None:
             try:
                 store.close()
-            except Exception:
-                pass
+            except (AttributeError, RuntimeError):
+                log.debug("store close failed during recovery", exc_info=True)
     ok = bool(integrity.get("ok"))
     if not ok:
         action = "failed"
@@ -608,18 +614,19 @@ def check_store_on_startup(db_path: str | None = None,
         store = PeterStore(path)
         try:
             store.checkpoint("TRUNCATE")
-        except Exception:
+        except sqlite3.Error:
             pass  # checkpoint is best-effort; the check still runs
         integrity = store.integrity_check()
-    except Exception as exc:  # noqa: BLE001 - a corrupt DB fails open in many ways
+    except (OSError, sqlite3.Error) as exc:  # a corrupt DB fails open here
         integrity = {"ok": False, "result": "unreadable",
                      "errors": [str(exc)]}
     finally:
         if store is not None:
             try:
                 store.close()
-            except Exception:
-                pass
+            except (AttributeError, RuntimeError):
+                log.debug("store close failed during startup check",
+                          exc_info=True)
     if integrity.get("ok"):
         return {"status": "ok", "db_path": path,
                 "integrity": integrity, "recovery": None}
@@ -762,6 +769,7 @@ def run_startup_checks(profile_dir: str | None = None) -> dict:
         if store is not None:
             try:
                 store.close()
-            except Exception:
-                pass
+            except (AttributeError, RuntimeError):
+                log.debug("store close failed during startup maintenance",
+                          exc_info=True)
     return report

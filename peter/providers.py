@@ -20,7 +20,8 @@ from __future__ import annotations
 
 import re
 import time
-from typing import TYPE_CHECKING, Protocol
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any, Protocol
 
 if TYPE_CHECKING:
     from .reliability import RateLimitTracker
@@ -51,7 +52,7 @@ class CircuitBreaker:
     """Skip a provider for a while after repeated failures."""
 
     def __init__(self, failure_threshold: int = 3, cooldown_s: float = 60.0,
-                 clock: callable = time.monotonic):
+                 clock: Callable[[], float] = time.monotonic):
         self.failure_threshold = failure_threshold
         self.cooldown_s = cooldown_s
         self._clock = clock
@@ -102,7 +103,12 @@ class GeminiProvider:
         self._api_key = api_key
 
     def ask(self, prompt: str) -> str:
-        return self._gemini.ask_gemini(prompt, api_key=self._api_key)
+        # ask_gemini needs a str key ("" behaves exactly like None
+        # inside it - a falsy key returns None) and returns None on
+        # failure; the Provider contract is -> str, so normalise the
+        # failure to "" instead of leaking None to callers.
+        answer = self._gemini.ask_gemini(prompt, api_key=self._api_key or "")
+        return answer or ""
 
 
 class ClaudeProvider:
@@ -171,7 +177,7 @@ class ProviderRouter:
     def __init__(self, primary: Provider, secondary: Provider | None = None,
                  retry: RetryPolicy | None = None,
                  breaker: CircuitBreaker | None = None,
-                 sleep: callable = time.sleep,
+                 sleep: Callable[[float], None] = time.sleep,
                  rate_limits: "RateLimitTracker | None" = None):
         self.primary = primary
         self.secondary = secondary
@@ -230,7 +236,7 @@ class ProviderRouter:
 
     def health_status(self) -> dict:
         """Health of both providers (for the dashboard / status command)."""
-        status = {
+        status: dict[str, dict[str, Any]] = {
             self.primary.name: {
                 "circuit": "open" if self.breaker.is_open else "closed",
                 "failures": self.breaker.failures,
@@ -307,7 +313,7 @@ class TaskAwareRouter:
                  route_fn=None,
                  retry: RetryPolicy | None = None,
                  breaker: CircuitBreaker | None = None,
-                 sleep: callable = time.sleep,
+                 sleep: Callable[[float], None] = time.sleep,
                  rate_limits: "RateLimitTracker | None" = None):
         if not providers:
             raise ValueError("TaskAwareRouter needs at least one provider.")

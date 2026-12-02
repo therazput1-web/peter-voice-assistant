@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import os
 from dataclasses import dataclass
+from typing import Any
 
 from .knowledge import profile_dir
 
@@ -199,14 +200,14 @@ class Config:
         ``config.example.json`` fallback. Callers that pass an explicit
         ``--config`` path keep the old behaviour exactly.
         """
-        data = dict(DEFAULTS)
+        data: dict[str, Any] = dict(DEFAULTS)
         resolved = path if path else cls.resolve_config_path(None, project_root)
         if resolved and os.path.exists(resolved):
             with open(resolved, "r", encoding="utf-8") as f:
                 data.update(json.load(f))
         for env_key, cfg_key in _ENV_MAP.items():
             if env_key in os.environ:
-                value = os.environ[env_key]
+                value: Any = os.environ[env_key]
                 if cfg_key == "voice_rate":
                     value = int(value)
                 elif cfg_key == "speech_rate":

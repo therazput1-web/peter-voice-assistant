@@ -120,7 +120,7 @@ class GmailClient:
         self.address = address
         self.app_password = app_password
         self._factory = imap_factory or imaplib.IMAP4_SSL
-        self._imap = None
+        self._imap: imaplib.IMAP4_SSL | None = None
 
     def connect(self) -> bool:
         """Log in and select INBOX. False on any failure.
@@ -152,8 +152,11 @@ class GmailClient:
         """Number of unread messages, or None on failure."""
         if not self._ensure():
             return None
+        imap = self._imap
+        if imap is None:
+            return None
         try:
-            status, data = self._imap.search(None, "UNSEEN")
+            status, data = imap.search(None, "UNSEEN")
             if status != "OK":
                 return None
             ids = (data[0] or b"").split()
@@ -171,8 +174,11 @@ class GmailClient:
         """
         if not self._ensure():
             return None
+        imap = self._imap
+        if imap is None:
+            return None
         try:
-            status, data = self._imap.search(None, "UNSEEN")
+            status, data = imap.search(None, "UNSEEN")
             if status != "OK":
                 return None
             ids = (data[0] or b"").split()
@@ -181,8 +187,12 @@ class GmailClient:
             out = []
             for message_id in reversed(ids[-count:]):
                 try:
-                    status, fetched = self._imap.fetch(
-                        message_id, "(BODY.PEEK[HEADER])"
+                    status, fetched = imap.fetch(
+                        # typeshed says str, but imaplib accepts bytes
+                        # for the message set at runtime — and callers
+                        # (and the test fake) pass bytes from .split().
+                        message_id,  # type: ignore[arg-type]
+                        "(BODY.PEEK[HEADER])",
                     )
                     if status != "OK" or not fetched:
                         continue

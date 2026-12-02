@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import re
+import sqlite3
 import threading
 import time
 import urllib.request
@@ -54,6 +55,10 @@ from .telegram_bot import TelegramBridge, load_token as load_telegram_token
 # stays fast until a voice feature is actually switched on.
 from .strings import daypart, get as tr, lang_code
 from .utils import extract_topic, safe_calculate
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .router import RouteResult
 
 log = logging.getLogger(__name__)
 
@@ -78,7 +83,7 @@ def _play_wav_bytes(data: bytes) -> bool:
         if os.name == "nt":
             import winsound
 
-            winsound.PlaySound(path, winsound.SND_FILENAME)
+            winsound.PlaySound(path, winsound.SND_FILENAME)  # type: ignore[attr-defined]  # Windows-only API; invisible to mypy on Linux
             return True
         aplay = shutil.which("aplay")
         if aplay:
@@ -89,9 +94,11 @@ def _play_wav_bytes(data: bytes) -> bool:
 
             playsound.playsound(path)
             return True
-        except Exception:
+        except (ImportError, OSError, RuntimeError):
+            log.debug("playsound playback failed", exc_info=True)
             return False
-    except Exception:
+    except (OSError, RuntimeError, subprocess.TimeoutExpired):
+        log.debug("sound playback failed", exc_info=True)
         return False
     finally:
         if path:
@@ -185,7 +192,7 @@ class Assistant:
         self._consecutive_failures = 0
         self._handled_unknown = False
         self._last_route_ms = 0.0
-        self._last_route = None
+        self._last_route: RouteResult | None = None
         from .trace import TraceLogger
 
         self._tracer = TraceLogger()
@@ -231,7 +238,7 @@ class Assistant:
         self.memory_path = os.path.join(project_root, MEMORY_FILE)
         self.schedules_path = os.path.join(project_root, SCHEDULES_FILE)
         self.timetable_path = os.path.join(project_root, TIMETABLE_FILE)
-        self._schedule_thread = None
+        self._schedule_thread: threading.Thread | None = None
         # v3.3.0: lazy singletons (built on first use, never at startup).
         self._hotword = None
         self._voiceprint = None
@@ -249,7 +256,7 @@ class Assistant:
                 from .store import PeterStore
 
                 self._store = PeterStore()
-            except Exception:
+            except (OSError, sqlite3.Error):
                 self._store_failed = True
                 log.exception("peter.db unavailable; continuing without it")
         return self._store
@@ -372,7 +379,9 @@ class Assistant:
         """
         try:
             ledger = self.token_ledger()
-        except Exception:
+        except (OSError, sqlite3.Error):
+            log.debug("token ledger unavailable; skipping usage record",
+                      exc_info=True)
             return
         try:
             if provider_obj is not None:
@@ -381,8 +390,8 @@ class Assistant:
             else:
                 ledger.record(provider_name, model=model,
                               source="assistant")
-        except Exception:
-            pass
+        except (OSError, sqlite3.Error, AttributeError, TypeError):
+            log.debug("token usage record failed", exc_info=True)
 
     # -- input / output ----------------------------------------------
     def say(self, text: str) -> None:
@@ -420,6 +429,10 @@ class Assistant:
     def listen(self) -> str:
         if self.text_mode:
             return input("You: ").strip().lower()
+        if self.listener is None:
+            # Unreachable by construction (listener is None only in
+            # text mode), but fail soft instead of crashing.
+            return ""
         if self.offline:
             text = self.listener.listen_offline()
             if text is not None:
@@ -465,11 +478,11 @@ class Assistant:
             return
         try:
             import psutil
-        except Exception:
+        except ImportError:
             return
         try:
             battery = psutil.sensors_battery()
-        except Exception:
+        except (OSError, RuntimeError, psutil.Error):
             return
         if battery is not None and battery.percent is not None and battery.percent < 20:
             self.say(self.t("battery_saver_low", percent=int(battery.percent)))
@@ -513,13 +526,13 @@ class Assistant:
             collected.append(msg)
             print(f"{self.config.assistant_name}: {msg}")
 
-        self.say = _collect  # type: ignore[method-assign]
+        self.say = _collect  # type: ignore[assignment]
         self._telegram_mode = True
         try:
             self.handle(text)
         except skills.StopAssistant:
             pass
-        except Exception:
+        except Exception:  # noqa: BLE001 - DELIBERATE broad: handle() dispatches arbitrary skill handlers; any failure must be logged, never crash the loop
             log.exception("Telegram message failed: %s", text)
         finally:
             self.say = original_say  # type: ignore[method-assign]
@@ -631,7 +644,7 @@ class Assistant:
                              pin_session=self.pin_session,
                              pin_configured=self.pin_configured)
             run = loop.run(query)
-        except Exception:
+        except Exception:  # noqa: BLE001 - DELIBERATE broad: the agent loop runs arbitrary tools/skills; any failure must fall back, never crash the voice loop
             log.exception("Agent loop failed on voice query.")
             return ""
         replies = [step.reply for step in run.steps if step.reply]
@@ -668,12 +681,12 @@ class Assistant:
             # speaks it exactly once instead of twice.
             said: list[str] = []
             original_say = self.say
-            self.say = said.append  # type: ignore[method-assign]
+            self.say = said.append  # type: ignore[assignment]
             try:
                 self.handle(query)
             except skills.StopAssistant:
                 raise
-            except Exception:
+            except Exception:  # noqa: BLE001 - DELIBERATE broad: handle() dispatches arbitrary skill handlers; any failure must fall back, never crash the voice loop
                 log.exception("Legacy handler failed on voice query.")
             finally:
                 self.say = original_say  # type: ignore[method-assign]
@@ -827,12 +840,13 @@ class Assistant:
 
             persist_pin_hash(self._pin_hash,
                              project_root=self.project_root)
-        except Exception:
-            pass
+        except (ImportError, OSError, ValueError):
+            log.warning("PIN hash persist failed; PIN stays session-only",
+                        exc_info=True)
         try:
             self.config.pin_hash = self._pin_hash
-        except Exception:
-            pass
+        except (AttributeError, TypeError):
+            log.debug("config PIN hash assignment failed", exc_info=True)
 
     def set_pin(self, pin: str) -> None:
         """Set (or change) the PIN, hashing it with Argon2id.
@@ -873,10 +887,20 @@ class Assistant:
         if not self._pin_hash:
             return False
         if not self._pin_session.unlock(pin, self._pin_hash):
+            # PETER 5.0 Section 10, item 10.25: every PIN attempt
+            # is audited (outcome only — never the PIN). A failed
+            # attempt is visible in the trail; repeated failures
+            # are how a guessing attack shows up.
+            from .audit import record_pin_attempt
+
+            record_pin_attempt(self.store, "failure")
             return False
         if needs_rehash(self._pin_hash):
             self._pin_hash = hash_pin(pin)
             self._persist_pin_hash()
+        from .audit import record_pin_attempt
+
+        record_pin_attempt(self.store, "success")
         return True
 
     def lock_pin(self) -> None:
@@ -944,7 +968,14 @@ class Assistant:
                 from .plugins.loader import PluginLoader
 
                 return [row["name"] for row in plugin_status(PluginLoader())]
-            except Exception:  # noqa: BLE001 — diagnostics never breaks the dashboard
+            except (
+                ImportError,
+                OSError,
+                ValueError,
+                AttributeError,
+                TypeError,
+            ):  # diagnostics never breaks the dashboard
+                log.debug("plugin diagnostics unavailable", exc_info=True)
                 return None
         return None
 
@@ -1033,7 +1064,7 @@ class Assistant:
                     self._fire_due_schedules()
                     self._fire_due_alarms()
                     self._fire_nudges()
-                except Exception:
+                except Exception:  # noqa: BLE001 - DELIBERATE broad: the scheduler thread fires arbitrary jobs/alarms/nudges; any failure must be logged, never kill the thread
                     log.exception("Scheduler check failed.")
                 for _ in range(60):
                     if self.stop_requested:
@@ -1078,7 +1109,7 @@ class Assistant:
                         self.say(self.t("reminder_fired", task=text))
 
                 DurableScheduler(store).run_due(handler=_fire_job)
-        except Exception:
+        except Exception:  # noqa: BLE001 - DELIBERATE broad: run_due() invokes an arbitrary job handler; any failure must be logged, never crash the check
             log.exception("Durable scheduler check failed.")
         schedules = load_json_file(self.schedules_path)
         if not isinstance(schedules, list) or not schedules:
@@ -1138,7 +1169,7 @@ class Assistant:
             nid = nudge.get("id")
             if nid in self._nudges_fired_today:
                 continue
-            self._nudges_fired_today.add(nid)
+            self._nudges_fired_today.add(str(nid))
             key = nudge.get("key")
             if key:
                 self.say(self.t(key, **{k: v for k, v in nudge.items() if k not in ("id", "key")}))
@@ -1204,12 +1235,19 @@ class Assistant:
         return self.t("unknown_alternative")
 
     def _audit(self, action: str, target: str = "", detail: str = "") -> None:
-        """Best-effort audit-log entry (S5.1); never breaks a command."""
+        """Best-effort audit-log entry (S5.1); never breaks a command.
+
+        PETER 5.0 Section 10, item 10.25: the detail is scrubbed
+        with :func:`scrub_log_text` before it is stored, so a
+        secret that reaches an audit detail (an API key in a tool
+        argument) is redacted instead of persisted in ``peter.db``.
+        """
         try:
             store = self.store
             if store is not None:
-                store.audit(action, target, detail)
-        except Exception:
+                store.audit(action, target,
+                            scrub_log_text(str(detail or "")))
+        except (OSError, sqlite3.Error):
             log.exception("audit log failed for %s", action)
 
     def _handle_inner(self, query: str) -> None:
@@ -1227,6 +1265,11 @@ class Assistant:
             # S5.5: only "yes <nonce>" on this one turn confirms. A
             # bare "yes", a wrong code, or any other command drops the
             # proposal — nothing runs on a replayed "yes".
+            # PETER 5.0 Section 10, item 10.25: the pending action
+            # is captured before confirm() consumes the proposal,
+            # so a declined / failed confirmation can be audited
+            # against the action it was for.
+            pending_action = self._confirmations.pending.action
             confirmed = self._confirmations.confirm(query)
             self._pending_tool_call = None
             self._pending_nonce = None
@@ -1246,8 +1289,14 @@ class Assistant:
                 )
                 return
             if query.strip().lower() in _TOOL_NO:
+                from .audit import record_confirmation
+
+                record_confirmation(self.store, pending_action, "denied")
                 self.say(self.t("tool_cancelled"))
                 return
+            from .audit import record_confirmation
+
+            record_confirmation(self.store, pending_action, "failed")
             self.say(self.t("tool_confirm_failed"))
             return
         # S5.11: emergency stop — voice commands + gate for new actions.
@@ -1369,7 +1418,7 @@ class Assistant:
                     extras_handler(self, query)
                 except skills.StopAssistant:
                     raise
-                except Exception:
+                except Exception:  # noqa: BLE001 - DELIBERATE broad: extras handlers are arbitrary callables; any failure must be logged, never crash the loop
                     log.exception("Handler failed for query: %s", query)
                     self.say(self.t("went_wrong"))
                 return
@@ -1411,7 +1460,7 @@ class Assistant:
                 routed.tool.handler(self, query)
             except skills.StopAssistant:
                 raise
-            except Exception:
+            except Exception:  # noqa: BLE001 - DELIBERATE broad: tool handlers are arbitrary callables; any failure must be logged, never crash the loop
                 log.exception("Tool failed for query: %s", query)
                 self.say(self.t("went_wrong"))
             return
@@ -1448,7 +1497,7 @@ class Assistant:
             handler(self, query)
         except skills.StopAssistant:
             raise
-        except Exception:
+        except Exception:  # noqa: BLE001 - DELIBERATE broad: skill handlers are arbitrary callables; any failure must be logged, never crash the loop
             log.exception("Handler failed for query: %s", query)
             self.say(self.t("went_wrong"))
             return
@@ -1471,7 +1520,8 @@ class Assistant:
             with urllib.request.urlopen(req, timeout=8) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             answer = parse_duckduckgo_response(data)
-        except Exception:
+        except (OSError, ValueError, KeyError, TypeError):
+            log.debug("web lookup failed", exc_info=True)
             answer = None
         if answer:
             self.say(self.t("from_web", answer=answer))
@@ -1554,7 +1604,16 @@ class Assistant:
                 notes = grounding_from_results(hits)
             else:
                 notes = None
-        except Exception:
+        except (
+            OSError,
+            RuntimeError,
+            ValueError,
+            TypeError,
+            KeyError,
+            AttributeError,
+            sqlite3.Error,
+        ):
+            log.debug("second-brain grounding failed", exc_info=True)
             notes = None
         if is_personal_question(query):
             if facts and notes:
@@ -1585,7 +1644,7 @@ class Assistant:
                     tool = llm.ask_tool_call(
                         query, grounding=grounding, history=history
                     )
-                except Exception:
+                except (OSError, RuntimeError, ValueError):
                     # A broken tool-call probe must never kill the
                     # answer: fall through to the normal chat path.
                     log.exception("LLM tool-call probe failed.")
@@ -1638,7 +1697,7 @@ class Assistant:
                     else:
                         self.say(text)
                     spoken_any = True
-            except Exception:
+            except (OSError, RuntimeError, ValueError):
                 # Keep whatever was already spoken; fall through to
                 # the whole-answer path only if nothing was spoken.
                 log.exception("Streaming LLM answer failed.")
@@ -1653,7 +1712,7 @@ class Assistant:
             answer = llm.ask(
                 query, max_tokens=150, grounding=grounding, history=history
             )
-        except Exception:
+        except (OSError, RuntimeError, ValueError):
             # llm.ask guards its own inference, but the personal-fact
             # guard runs outside that guard — a failure here must
             # fall back to Gemini / "don't know", never crash the loop.
@@ -1718,7 +1777,13 @@ class Assistant:
                             "PIN gate refused")
                 self.say(reason)
                 return
-        self._audit("tool_call.execute", action, str(args))
+        # PETER 5.0 Section 10, item 10.25: the execution is
+        # audited with sensitive argument values redacted (a phone
+        # number, a message body, a credential never reaches the
+        # log) — see ``peter.audit.record_tool_execution``.
+        from .audit import record_tool_execution
+
+        record_tool_execution(self.store, action, args)
         if action == "set_timer":
             skills.set_timer(self, f"set a timer for {args['minutes']} minutes")
         elif action == "set_alarm":
@@ -1760,8 +1825,9 @@ class Assistant:
                             _target = {"id": _row["id"],
                                        "amount": _row["amount"],
                                        "note": _row["note"]}
-                    except Exception:
-                        pass
+                    except (sqlite3.Error, ValueError, TypeError, KeyError,
+                            IndexError):
+                        log.debug("expense row lookup failed", exc_info=True)
                 self.context.note_entity("expense", _target)
                 self.say(
                     self.t(
@@ -1786,7 +1852,8 @@ class Assistant:
                     _rows = _store.conn.execute(
                         "SELECT id, amount, note FROM expenses"
                         " ORDER BY id").fetchall()
-                except Exception:
+                except sqlite3.Error:
+                    log.debug("expense rows lookup failed", exc_info=True)
                     _rows = []
                 for _i, _row in enumerate(_rows):
                     if (args.get("id") is not None
@@ -1833,7 +1900,8 @@ class Assistant:
                     _row = _store.conn.execute(
                         "SELECT id, title, due FROM deadlines"
                         " WHERE id = ?", (args["id"],)).fetchone()
-                except Exception:
+                except sqlite3.Error:
+                    log.debug("deadline row lookup failed", exc_info=True)
                     _row = None
                 if _row is not None:
                     _removed = {"title": _row["title"],
@@ -1843,7 +1911,9 @@ class Assistant:
                             "DELETE FROM deadlines WHERE id = ?",
                             (args["id"],))
                         _store.conn.commit()
-                    except Exception:
+                    except sqlite3.Error:
+                        log.warning("deadline delete failed; row kept",
+                                    exc_info=True)
                         _removed = None
             if _removed is not None:
                 _dpath = os.path.join(self.project_root, DEADLINES_FILE)
@@ -1962,7 +2032,7 @@ class Assistant:
         # store. Best-effort — a store failure must never stop startup.
         try:
             self.ensure_store_migrated()
-        except Exception:
+        except (OSError, sqlite3.Error, ValueError):
             log.exception("store migration at startup failed")
         if self.offline:
             recognizer = self.offline_recognizer()
@@ -1976,7 +2046,7 @@ class Assistant:
             # not pay the ~1.5 s model load. Best-effort, never fatal.
             try:
                 self.voice_pipeline().speaker.warmup()
-            except Exception:
+            except (OSError, RuntimeError, ValueError):
                 log.exception("TTS warmup failed.")
         if self.wake_word and not self.text_mode:
             self.wait_for_wake_word()

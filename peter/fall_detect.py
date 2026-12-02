@@ -89,6 +89,10 @@ def detect_fall(samples: list[tuple[float, float, float, float]]) -> dict | None
             run_start = None
     if freefall_end is None:
         return None
+    if run_start is None:
+        # Unreachable: freefall_end is only set inside the branch
+        # where a run had started (run_start is not None there).
+        return None
     freefall_time = times[run_start]
 
     # Phase 2: impact — a spike above IMPACT_MIN_G within

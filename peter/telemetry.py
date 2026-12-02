@@ -222,7 +222,7 @@ def stack_hash_for_exception(exc: BaseException) -> str:
     try:
         tb_text = "".join(
             traceback.format_exception(type(exc), exc, exc.__traceback__))
-    except Exception:
+    except (AttributeError, TypeError, ValueError):
         tb_text = f"{type(exc).__name__}: {exc}"
     return stack_hash_for_traceback(tb_text)
 

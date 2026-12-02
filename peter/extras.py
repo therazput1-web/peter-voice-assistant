@@ -513,17 +513,17 @@ def _find_dates(text: str, today: datetime.date) -> list[datetime.date]:
             continue
     for match in _DATE_RE.finditer(low):
         day = int(match.group(1))
-        month = _MONTHS.get(match.group(2).lower())
-        if not month:
+        month_num = _MONTHS.get(match.group(2).lower())
+        if not month_num:
             continue
         year = int(match.group(3)) if match.group(3) else today.year
         try:
-            parsed = datetime.date(year, month, day)
+            parsed = datetime.date(year, month_num, day)
         except ValueError:
             continue
         if not match.group(3) and parsed < today:
             try:
-                parsed = datetime.date(year + 1, month, day)
+                parsed = datetime.date(year + 1, month_num, day)
             except ValueError:
                 continue
         found.append(parsed)

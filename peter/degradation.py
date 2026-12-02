@@ -158,7 +158,7 @@ def offline_capability_report(available: dict[str, bool] | None = None) -> dict:
     by_name = {row["capability"]: row for row in capabilities}
     features = []
     for name, spec in OFFLINE_FEATURES.items():
-        requires = list(spec["requires"])  # type: ignore[arg-type]
+        requires = list(spec["requires"])  # type: ignore[call-overload]
         missing = [c for c in requires if by_name.get(c, {}).get("available") is not True]
         if not requires:
             status = "works_offline"

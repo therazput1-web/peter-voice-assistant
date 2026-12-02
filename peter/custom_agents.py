@@ -102,10 +102,10 @@ def validate_definition(data: Any) -> list[str]:
         unknown = [c for c in categories if c not in KNOWN_CATEGORIES]
         if unknown:
             errors.append(f"{key} has unknown categories: {unknown}")
-    unknown = set(data) - {"name", "purpose", "tools",
-                           "read_categories", "write_categories"}
-    if unknown:
-        errors.append(f"unknown fields: {sorted(unknown)}")
+    unknown_fields = set(data) - {"name", "purpose", "tools",
+                                  "read_categories", "write_categories"}
+    if unknown_fields:
+        errors.append(f"unknown fields: {sorted(unknown_fields)}")
     return errors
 
 

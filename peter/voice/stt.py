@@ -49,6 +49,7 @@ from __future__ import annotations
 import logging
 import os
 import time
+from typing import Any
 
 log = logging.getLogger(__name__)
 
@@ -210,7 +211,7 @@ class SherpaIndicConformerEngine:
                  num_threads: int = 2):
         self.language = lang
         self.model_dir = find_stt_model_dir(lang, model_dir)
-        self._recognizer = None
+        self._recognizer: Any = None
         self._error: str | None = None
         if self.model_dir is None:
             self._error = "no-model"
@@ -287,7 +288,7 @@ class SraVaaniEngine:
                  feature_dim: int = 128):
         self.language = "hi"
         self.model_dir = model_dir or find_sravaani_model()
-        self._recognizer = None
+        self._recognizer: Any = None
         self._error: str | None = None
         self.first_partial_ms: float | None = None
         if self.model_dir is None:
@@ -471,7 +472,8 @@ def make_stt_engine(lang: str = "hi", prefer: str = "sherpa",
     ever returns an engine that claims to work without a model.
     """
     if prefer == "sravaani":
-        engine = SraVaaniEngine(model_dir=model_dir)
+        engine: SraVaaniEngine | SherpaIndicConformerEngine | VoskEngine = (
+            SraVaaniEngine(model_dir=model_dir))
         if engine.available():
             return engine
         return engine

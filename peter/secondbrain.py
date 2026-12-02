@@ -28,6 +28,7 @@ import logging
 import os
 import re
 import sqlite3
+from typing import Any
 
 log = logging.getLogger(__name__)
 
@@ -111,18 +112,18 @@ def _read_pdf_file(path: str) -> str | None:
     reader_cls = None
     pdf_error = None
     try:
-        from pypdf import PdfReader
-        from pypdf.errors import PdfReadError
+        from pypdf import PdfReader as _PypdfReader
+        from pypdf.errors import PdfReadError as _PypdfReadError
 
-        reader_cls = PdfReader
-        pdf_error = PdfReadError
+        reader_cls = _PypdfReader
+        pdf_error = _PypdfReadError
     except ImportError:
         try:
-            from PyPDF2 import PdfReader
-            from PyPDF2.errors import PdfReadError
+            from PyPDF2 import PdfReader as _PyPDF2Reader
+            from PyPDF2.errors import PdfReadError as _PyPDF2ReadError
 
-            reader_cls = PdfReader
-            pdf_error = PdfReadError
+            reader_cls = _PyPDF2Reader
+            pdf_error = _PyPDF2ReadError
         except ImportError:
             return None
     try:
@@ -197,7 +198,7 @@ class SecondBrain:
     def _collect_chunks(self) -> tuple[list[dict], dict]:
         """All chunks + a stats dict (files, skipped PDFs, ...)."""
         chunks: list[dict] = []
-        stats = {
+        stats: dict[str, Any] = {
             "files": 0,
             "skipped_pdf": [],
             "skipped_pdf_no_reader": False,
@@ -219,17 +220,17 @@ class SecondBrain:
                         chunks.extend(_chunk_text(text, rel))
                         stats["files"] += 1
                     elif lower.endswith(".pdf"):
-                        text = _read_pdf_file(path)
-                        if text is None:
+                        pdf_text = _read_pdf_file(path)
+                        if pdf_text is None:
                             stats["skipped_pdf"].append(rel)
                             stats["skipped_pdf_no_reader"] = True
-                        elif not text.strip():
+                        elif not pdf_text.strip():
                             # Readable PDF, no text: a scanned/image
                             # PDF. Reported honestly, never faked.
                             stats["scanned_pdf"].append(rel)
                             stats["files"] += 1
                         else:
-                            chunks.extend(_chunk_text(text, rel))
+                            chunks.extend(_chunk_text(pdf_text, rel))
                             stats["files"] += 1
         # 2. notes.txt next to the project root.
         if self.project_root:

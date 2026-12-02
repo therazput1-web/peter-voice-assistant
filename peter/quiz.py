@@ -47,6 +47,8 @@ def load_bank(subject: str, quiz_dir: str) -> list[dict]:
         answer = entry.get("answer")
         if not entry.get("q") or len(options) < 2:
             continue
+        if answer is None:
+            continue
         try:
             answer = int(answer)
         except (TypeError, ValueError):

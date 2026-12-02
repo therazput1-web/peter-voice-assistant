@@ -177,7 +177,7 @@ class ProactiveService:
 
     # -- planner (3E.29 + G9 study planning) ------------------------
     def _deadline_tasks(self, plan_date: _dt.date) -> list[TaskInput]:
-        tasks = []
+        tasks: list[TaskInput] = []
         try:
             rows = self.store.conn.execute(
                 "SELECT title, due, kind FROM deadlines WHERE done = 0 "
@@ -355,6 +355,9 @@ class ProactiveService:
         if row is None or row["done"]:
             return None
         reminder = self._row_to_reminder(row).snooze(minutes)
+        if reminder.snoozed_until is None:
+            # Unreachable: snooze() always sets snoozed_until.
+            return None
         self.store.update_reminder(
             reminder_id,
             snoozed_until=reminder.snoozed_until.strftime("%Y-%m-%d %H:%M:%S"))
@@ -388,7 +391,8 @@ class ProactiveService:
         reminder_id = (payload or {}).get("reminder_id") or ""
         if not str(reminder_id).isdigit():
             return None
-        row = self.store.get_reminder(int(reminder_id))
+        reminder_id = int(reminder_id)
+        row = self.store.get_reminder(reminder_id)
         if row is None or row["done"]:
             return None
         reminder = self._row_to_reminder(row)
@@ -611,7 +615,11 @@ class ProactiveService:
             deadline.isoformat() if deadline else None,
             milestones or [])
         self.store.audit("goal.add", str(goal_id), title)
-        return self._row_to_goal(self.store.get_goal(goal_id))
+        row = self.store.get_goal(goal_id)
+        if row is None:
+            # Unreachable: the goal was just inserted above.
+            raise RuntimeError(f"goal {goal_id} not found right after insert")
+        return self._row_to_goal(row)
 
     def list_goals(self) -> list[Goal]:
         return [self._row_to_goal(r) for r in self.store.list_goals()]

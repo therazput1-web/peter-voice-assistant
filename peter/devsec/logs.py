@@ -117,8 +117,9 @@ def parse_log_line(line: str) -> dict:
         if month:
             now = datetime.now()
             try:
+                hour, minute, second = map(int, match.group("time").split(":"))
                 parsed = datetime(now.year, month, int(match.group("day")),
-                                  *map(int, match.group("time").split(":")))
+                                  hour, minute, second)
                 entry["timestamp"] = parsed.isoformat()
             except ValueError:
                 pass

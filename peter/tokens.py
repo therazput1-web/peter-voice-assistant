@@ -171,7 +171,7 @@ class TokenLedger:
              str(source or "brain")),
         )
         self.conn.commit()
-        return int(cursor.lastrowid)
+        return int(cursor.lastrowid or 0)
 
     def record_from_provider(self, provider, model: str | None = None,
                              source: str = "brain") -> int:

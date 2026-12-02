@@ -59,6 +59,7 @@ import ssl
 import subprocess
 import threading
 import uuid
+from typing import Any
 
 from ..errors import PeterError
 
@@ -345,7 +346,7 @@ class SecureChannel:
     def send_message(self, msg_type: str, payload: dict) -> str:
         """Send one message. Returns the message id."""
         self._send_seq += 1
-        envelope = {
+        envelope: dict[str, Any] = {
             "v": PROTOCOL_VERSION,
             "type": msg_type,
             "id": uuid.uuid4().hex,

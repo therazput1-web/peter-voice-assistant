@@ -230,15 +230,16 @@ def build_day_plan(
         end = start + _dt.timedelta(minutes=habit.minutes)
         if start < day_start_dt or end > day_end_dt or _overlaps(
                 start, end, blocks):
-            start = _first_gap(blocks, day_start_dt, day_end_dt,
-                               habit.minutes)
-            if start is None:
+            gap = _first_gap(blocks, day_start_dt, day_end_dt,
+                             habit.minutes)
+            if gap is None:
                 plan.unscheduled.append({
                     "title": habit.name,
                     "kind": "habit",
                     "reason": "no free slot inside the day window",
                 })
                 continue
+            start = gap
             end = start + _dt.timedelta(minutes=habit.minutes)
         blocks.append(TimeBlock(
             title=habit.name, start=start, end=end, kind="habit",
@@ -251,9 +252,9 @@ def build_day_plan(
     # fits without overlapping an already-placed block.
     next_earliest = day_start_dt
     for task in sorted(tasks or [], key=lambda t: _score(t, plan_date)):
-        start = _first_gap(blocks, max(next_earliest, day_start_dt),
-                           day_end_dt, task.estimated_minutes)
-        if start is None:
+        slot = _first_gap(blocks, max(next_earliest, day_start_dt),
+                          day_end_dt, task.estimated_minutes)
+        if slot is None:
             reason = "does not fit in the remaining day window"
             if task.due is not None and task.due < plan_date:
                 reason = "overdue and " + reason
@@ -263,6 +264,7 @@ def build_day_plan(
                 "reason": reason,
             })
             continue
+        start = slot
         end = start + _dt.timedelta(minutes=task.estimated_minutes)
         if task.due is not None and task.due < plan_date:
             why = f"overdue (was due {task.due.isoformat()})"
@@ -303,9 +305,9 @@ def build_day_plan(
         for i, block in enumerate(blocks):
             with_breaks.append(block)
             if i + 1 < len(blocks):
-                gap = int((blocks[i + 1].start - block.end)
-                          .total_seconds() // 60)
-                if 0 < gap <= break_minutes * 2:
+                gap_minutes = int((blocks[i + 1].start - block.end)
+                                  .total_seconds() // 60)
+                if 0 < gap_minutes <= break_minutes * 2:
                     with_breaks.append(TimeBlock(
                         title="Break", start=block.end,
                         end=blocks[i + 1].start, kind="break",

@@ -306,7 +306,7 @@ def news(ctx, query):
         )
         with urllib.request.urlopen(req, timeout=10) as resp:
             titles = parse_news_rss(resp.read().decode("utf-8", "replace"))
-    except Exception:
+    except (OSError, ValueError):
         ctx.say(ctx.t("news_fail"))
         return
     if not titles:
@@ -397,7 +397,7 @@ def convert(ctx, query):
         # crash (format_currency handles the shape from here).
         rates = data.get("rates") if isinstance(data, dict) else None
         text = format_currency(amount, src, dst, rates, ctx.lang)
-    except Exception:
+    except (OSError, ValueError, KeyError, TypeError):
         ctx.say(ctx.t("convert_unreachable"))
         return
     if text is None:
@@ -422,7 +422,7 @@ def dictionary(ctx, query):
         ) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         definition = parse_dictionary_response(data)
-    except Exception:
+    except (OSError, ValueError, KeyError, TypeError):
         ctx.say(ctx.t("dictionary_fail", word=word))
         return
     if not definition:
@@ -544,7 +544,8 @@ def _measure_ping() -> float | None:
             capture_output=True, text=True, timeout=10,
         )
         return parse_ping_output(result.stdout)
-    except Exception:
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        log.debug("ping probe failed", exc_info=True)
         return None
 
 
@@ -560,7 +561,7 @@ def speed_test(ctx, query):
             data = resp.read()
         seconds = time.monotonic() - start
         speed = format_speed(len(data), seconds)
-    except Exception:
+    except (OSError, ValueError, TypeError, ZeroDivisionError):
         ctx.say(ctx.t("speed_fail"))
         return
     if speed is None:
@@ -583,7 +584,7 @@ def brightness(ctx, query):
     try:
         current_list = sbc.get_brightness()
         current = current_list[0] if current_list else None
-    except Exception:
+    except (OSError, RuntimeError, ValueError, IndexError):
         current = None
     target = parse_brightness(query, current)
     if target is None:
@@ -592,7 +593,7 @@ def brightness(ctx, query):
     try:
         sbc.set_brightness(target)
         ctx.say(ctx.t("brightness_set", target=target))
-    except Exception:
+    except (OSError, RuntimeError, ValueError):
         ctx.say(ctx.t("brightness_fail"))
 
 
@@ -605,7 +606,7 @@ def window_command(ctx, query):
     action, app = parsed
     try:
         import pygetwindow as gw
-    except Exception:
+    except ImportError:
         ctx.say(ctx.t("window_unavailable"))
         return
     try:
@@ -633,7 +634,7 @@ def window_command(ctx, query):
                 return
             matches[0].activate()
             ctx.say(ctx.t("window_switched", title=matches[0].title))
-    except Exception:
+    except Exception:  # noqa: BLE001 - DELIBERATE broad: pygetwindow/pywin32 raise pywintypes.error, a non-stdlib type not importable on Linux; no stdlib tuple covers the real failure mode
         ctx.say(ctx.t("window_fail"))
 
 
@@ -669,7 +670,7 @@ def translate(ctx, query):
         with urllib.request.urlopen(url, timeout=10) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         translated = parse_mymemory_response(data)
-    except Exception:
+    except (OSError, ValueError, KeyError, TypeError):
         ctx.say(ctx.t("translate_unreachable"))
         return
     if translated is None:
@@ -687,7 +688,7 @@ def cricket(ctx, query):
         )
         with urllib.request.urlopen(req, timeout=10) as resp:
             titles = parse_news_rss(resp.read().decode("utf-8", "replace"), limit=3)
-    except Exception:
+    except (OSError, ValueError):
         ctx.say(ctx.t("cricket_fail"))
         return
     if not titles:
@@ -707,7 +708,7 @@ def wifi_status(ctx, query):
             capture_output=True, text=True, timeout=10,
         )
         info = parse_netsh_wlan(result.stdout)
-    except Exception:
+    except (OSError, subprocess.TimeoutExpired, ValueError):
         ctx.say(ctx.t("wifi_fail"))
         return
     if info is None:
@@ -786,7 +787,8 @@ def _get_llm(ctx):
     if callable(accessor):
         try:
             return accessor()
-        except Exception:
+        except (ImportError, OSError, RuntimeError, ValueError):
+            log.debug("LLM accessor failed", exc_info=True)
             return None
     return None
 
@@ -953,8 +955,16 @@ def confirm_delete_everything(ctx, query):
         ctx.say(ctx.t("wipe_confirm"))
         ctx._pending_wipe = True  # noqa: SLF001 - arming for the next yes
         return
+    from .audit import record_wipe
     from .routine import wipe_data
 
+    # PETER 5.0 Section 10, item 10.25: audit the wipe BEFORE it
+    # runs — the wipe deletes ``peter.db``, so a row written after
+    # it would not exist. The pre-wipe backup taken inside
+    # ``wipe_data`` snapshots the store (and this row with it), so
+    # the record survives in the backup. A fake context (tests)
+    # has no store, so this is a no-op there.
+    record_wipe(getattr(ctx, "store", None))
     ctx._pending_wipe = False  # noqa: SLF001
     deleted = wipe_data(ctx.project_root)
     if not deleted:
@@ -1041,7 +1051,7 @@ def open_something(ctx, query):
             try:
                 subprocess.Popen(exe)
                 ctx.say(ctx.t("opening", name=name))
-            except Exception:
+            except (OSError, ValueError):
                 ctx.say(ctx.t("open_failed", name=name))
             return
     ctx.say(ctx.t("open_unknown"))
@@ -1093,10 +1103,21 @@ def _wiki_summary(topic: str, sentences: int = 2, timeout: float = 15) -> str | 
 
     box: dict = {}
 
+    # wikipedia's own errors live in wikipedia.exceptions, but a stub
+    # module (tests install a bare fake) may not expose that submodule
+    # — resolve it once, and fall back to the stdlib tuple alone.
+    try:
+        from wikipedia.exceptions import WikipediaException
+
+        _wiki_errors: tuple = (WikipediaException,)
+    except ImportError:
+        _wiki_errors = ()
+    _summary_errors = _wiki_errors + (OSError, ValueError, RuntimeError)
+
     def _run() -> None:
         try:
             box["text"] = wikipedia.summary(topic, sentences=sentences)
-        except Exception as exc:  # noqa: BLE001 - surfaced to the caller
+        except _summary_errors as exc:
             box["error"] = exc
 
     worker = threading.Thread(target=_run, daemon=True)
@@ -1123,8 +1144,9 @@ def wiki(ctx, query):
         if summary:
             ctx.say(summary)
             return
-    except Exception:
-        pass
+    except (ImportError, OSError, RuntimeError, ValueError):
+        log.debug("Wikipedia lookup failed; falling back to web",
+                  exc_info=True)
     # Wikipedia is not installed, found nothing, or timed out — ask
     # the web instead.
     if hasattr(ctx, "_ask_web") and ctx._ask_web(query):
@@ -1149,7 +1171,7 @@ def weather(ctx, query):
             ctx.say(ctx.t("weather_is", city=city, condition=resp.text.strip()))
         else:
             ctx.say(ctx.t("weather_fail", city=city))
-    except Exception:
+    except (ImportError, OSError, ValueError):
         ctx.say(ctx.t("weather_unreachable"))
 
 
@@ -1274,7 +1296,7 @@ def public_ip(ctx, query):
         if not ip:
             raise ValueError("empty IP reply")
         ctx.say(ctx.t("ip_is", ip=ip))
-    except Exception:
+    except (ImportError, OSError, ValueError):
         ctx.say(ctx.t("ip_fail"))
 
 
@@ -1364,7 +1386,8 @@ def _fetch_news_titles(limit: int = 3) -> list[str]:
         )
         with urllib.request.urlopen(req, timeout=10) as resp:
             return parse_news_rss(resp.read().decode("utf-8", "replace"), limit=limit)
-    except Exception:
+    except (OSError, ValueError):
+        log.debug("news titles fetch failed", exc_info=True)
         return []
 
 
@@ -1378,7 +1401,8 @@ def _fetch_weather_text(city: str) -> str | None:
         )
         if resp.ok and resp.text.strip():
             return resp.text.strip()
-    except Exception:
+    except (ImportError, OSError, ValueError):
+        log.debug("weather text fetch failed", exc_info=True)
         return None
     return None
 
@@ -1865,7 +1889,7 @@ def web_dashboard(ctx, query):
         return
     try:
         url = starter()
-    except Exception:
+    except (OSError, RuntimeError, ValueError):
         ctx.say(ctx.t("dashboard_web_open", url="http://127.0.0.1:8765"))
         return
     ctx.say(ctx.t("dashboard_web_open", url=url))
@@ -2229,7 +2253,7 @@ def ocr_translate(ctx, query):
         ) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         translated = parse_mymemory_response(data)
-    except Exception:
+    except (OSError, ValueError, KeyError, TypeError):
         ctx.say(ctx.t("translate_fail"))
         return
     if not translated:
