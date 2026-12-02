@@ -113,11 +113,18 @@ def test_suggest_no_generic_word_misfire() -> None:
     assert suggest_command("wether", commands) == "weather"
 
 
-def test_assistant_suggests_instead_of_unknown(tmp_path, capsys) -> None:
+def test_assistant_executes_corrected_typo(tmp_path, capsys) -> None:
+    # PETER 5.0 Phase 3, task 3.3: a high-confidence fuzzy match
+    # now EXECUTES the skill instead of suggesting it, so "tine"
+    # runs the time skill (the old test asserted a "did you mean"
+    # suggestion). The suggestion path itself is still covered by
+    # test_three_step_recovery_escalates (gibberish -> unknown).
+    import re
+
     assistant = Assistant(Config.load(None), str(tmp_path), text_mode=True)
     assistant.handle("tine")
     out = capsys.readouterr().out
-    assert "time" in out.lower()
+    assert re.search(r"\d{1,2}:\d{2}\s*(am|pm)", out.lower())
     assert "did not understand" not in out.lower()
 
 

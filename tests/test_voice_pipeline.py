@@ -114,9 +114,15 @@ def test_language_registry_statuses():
     assert vlang.LANGUAGES["en"]["stt_status"] == "partial"
     assert vlang.LANGUAGES["bho"]["stt_status"] == "partial"
     assert vlang.LANGUAGES["bho"]["stt_model"] is None
+    # mr/ta/bn were measured on-device 2 Dec 2026
+    # (docs/multilingual.md §6) — full STT with a real Piper voice.
     for code in ("mr", "ta", "bn"):
-        assert vlang.LANGUAGES[code]["stt_status"] == "groundwork"
-        assert vlang.LANGUAGES[code]["tts"] is None
+        assert vlang.LANGUAGES[code]["stt_status"] == "full"
+        assert vlang.LANGUAGES[code]["tts_status"] == "full"
+        assert vlang.LANGUAGES[code]["tts"] is not None
+    # Only Telugu is still groundwork.
+    assert vlang.LANGUAGES["te"]["stt_status"] == "groundwork"
+    assert vlang.LANGUAGES["te"]["tts"] is None
 
 
 def test_detect_language_by_script_and_markers():

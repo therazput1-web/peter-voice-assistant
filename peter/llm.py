@@ -21,7 +21,13 @@ from __future__ import annotations
 import logging
 import os
 
-from .grounding import GROUNDED_SYSTEM_PROMPT, guard_answer, is_personal_question
+from .grounding import (
+    GIBBERISH_CLARIFICATION,
+    GROUNDED_SYSTEM_PROMPT,
+    guard_answer,
+    is_gibberish_query,
+    is_personal_question,
+)
 
 log = logging.getLogger(__name__)
 
@@ -394,6 +400,14 @@ class LocalLLM:
         """
         if not (prompt or "").strip():
             return None
+        if is_gibberish_query(prompt):
+            # Gibberish guard (PETER 5.0 Phase 3 task 3.3): never
+            # spend a model call on input with no recognisable
+            # intent — the small model answers it confidently with
+            # words echoed from earlier turns (b30). A clarification
+            # is the honest reply, and it keeps the caller from
+            # falling through to Gemini for the same nonsense.
+            return GIBBERISH_CLARIFICATION
         if not self.load():
             return None
         try:
@@ -436,11 +450,13 @@ class LocalLLM:
         """Ask the model for ONE tool call (v3.7.0 single-tool, v3.8.0 multi-tool).
 
         Two paths, by intent (see :mod:`peter.function_calling`):
-        - The fourteen multi-tool tools (``MULTI_TOOL_TOOLS``): the
-          model is asked with the shipped 14-tool grouped prompt
-          (:func:`build_multi_tool_prompt`, config D14 — 42/42
-          value-exact on the real Qwen2.5-1.5B at temp 0.0, measured
-          1 Dec 2026) and chooses among the fourteen itself; keyword
+        - The thirty-four multi-tool tools (``MULTI_TOOL_TOOLS``): the
+          model is asked with the shipped 34-tool grouped prompt
+          (:func:`build_multi_tool_prompt`, config D34 — 27/27
+          value-exact on the real Qwen2.5-1.5B at temp 0.0 on the
+          probed prompts, measured 2 Dec 2026; the probe was
+          incomplete, see ``evals/reports/tools-2026-12-02.json``)
+          and chooses among the thirty-four itself; keyword
           routing does NOT pre-select one. The answer is validated
           with ``allowed=MULTI_TOOL_TOOLS``.
         - ``remember`` / ``add_reminder``: single-tool-only
@@ -548,6 +564,12 @@ class LocalLLM:
         question about the user; see ``Assistant._ask_llm``.
         """
         if not (prompt or "").strip():
+            return
+        if is_gibberish_query(prompt):
+            # Same gibberish guard as :meth:`ask` (see there): the
+            # streaming path is the one the assistant actually uses,
+            # so the guard must live here too, not only in ask().
+            yield GIBBERISH_CLARIFICATION
             return
         if not self.load():
             return

@@ -1,0 +1,2807 @@
+{
+  "date": "2026-12-02",
+  "model": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+  "ship_bar": 0.9,
+  "configs": {
+    "D34": {
+      "config": "D34",
+      "tools": [
+        "set_timer",
+        "set_alarm",
+        "add_expense",
+        "weather",
+        "search_notes",
+        "get_expenses_today",
+        "remember",
+        "add_reminder",
+        "get_time",
+        "get_date",
+        "tell_joke",
+        "wiki_search",
+        "get_news",
+        "get_quote",
+        "add_deadline",
+        "list_deadlines",
+        "add_habit",
+        "list_habits",
+        "mark_habit_done",
+        "take_note",
+        "get_diary",
+        "start_quiz",
+        "call_contact",
+        "get_calendar_events",
+        "create_calendar_event",
+        "set_brightness",
+        "open_file",
+        "get_system_status",
+        "get_wifi_status",
+        "get_train_status",
+        "get_pnr_status",
+        "get_cricket_score",
+        "convert_units",
+        "translate_text"
+      ],
+      "total": 102,
+      "system_prompt": "You are Peter, a voice assistant. You have these tools. Reply with ONLY one JSON object, no other text. Choose the tool that fits the request and fill in its arguments.\n\nTime:\n- set_timer (countdown in minutes from now): {\"action\": \"set_timer\", \"minutes\": <number 1 to 600>}\n- set_alarm (wake-up alarm at a clock time): {\"action\": \"set_alarm\", \"time\": \"<HH:MM 24-hour>\"}\n- get_time (the current time): {\"action\": \"get_time\"}\n- get_date (today's date): {\"action\": \"get_date\"}\n\nMoney:\n- add_expense (record money the user spent): {\"action\": \"add_expense\", \"amount\": <number>, \"category\": \"<one of: food, transport, shopping, bills, entertainment, other>\"}\n- get_expenses_today (how much money the user spent today): {\"action\": \"get_expenses_today\"}\n\nMemory:\n- remember (remember a fact about the user): {\"action\": \"remember\", \"key\": \"<text>\", \"value\": \"<text>\"}\n- add_reminder (remind the user at a clock time to do something): {\"action\": \"add_reminder\", \"text\": \"<text>\", \"time\": \"<HH:MM 24-hour>\"}\n\nStudy:\n- add_deadline (add a deadline for an assignment or exam on a date): {\"action\": \"add_deadline\", \"subject\": \"<text>\", \"date\": \"<YYYY-MM-DD date, or today, or tomorrow>\"}\n- list_deadlines (show the user's upcoming deadlines): {\"action\": \"list_deadlines\"}\n- add_habit (add a new daily habit to track): {\"action\": \"add_habit\", \"name\": \"<text>\"}\n- list_habits (show the user's habits): {\"action\": \"list_habits\"}\n- mark_habit_done (mark a habit as done for today): {\"action\": \"mark_habit_done\", \"name\": \"<text>\"}\n- take_note (write down a short note): {\"action\": \"take_note\", \"text\": \"<text>\"}\n- get_diary (today's diary summary): {\"action\": \"get_diary\"}\n- start_quiz (start a quiz on a subject): {\"action\": \"start_quiz\", \"subject\": \"<one of: python, dbms, networks, os, datastructures, cprogramming, environmentalscience, cybersecurityfundamentals, java, communicationskills, artificialintelligence, businessmathematicsstatistics, cloudcomputing, computerarchitecture, digitalelectronics, discretemathematics, softwareengineering, webtechnologies>\"}\n\nCommunication:\n- call_contact (call a contact by name): {\"action\": \"call_contact\", \"name\": \"<contact name>\"}\n- get_calendar_events (what is on the user's calendar): {\"action\": \"get_calendar_events\"}\n- create_calendar_event (add an event to the calendar on a date at a time): {\"action\": \"create_calendar_event\", \"title\": \"<text>\", \"date\": \"<YYYY-MM-DD date, or today, or tomorrow>\", \"time\": \"<HH:MM 24-hour>\"}\n\nDevice:\n- set_brightness (set the screen brightness from 0 to 100): {\"action\": \"set_brightness\", \"level\": <number 0 to 100>}\n- open_file (open a file by its name): {\"action\": \"open_file\", \"name\": \"<file name>\"}\n- get_system_status (system status including battery): {\"action\": \"get_system_status\"}\n- get_wifi_status (which Wi-Fi network the device is on): {\"action\": \"get_wifi_status\"}\n\nTravel:\n- get_train_status (live running status of a train by its number): {\"action\": \"get_train_status\", \"train_no\": \"<4-5 digit train number>\", \"date\": \"<YYYY-MM-DD date, or today, or tomorrow>\"}\n- get_pnr_status (PNR status for a 10-digit PNR number): {\"action\": \"get_pnr_status\", \"pnr\": \"<10 digit PNR number>\"}\n\nInformation:\n- weather (current weather in a city the user names): {\"action\": \"weather\", \"city\": \"<city name>\"}\n- search_notes (search the user's notes): {\"action\": \"search_notes\", \"query\": \"<text>\"}\n- wiki_search (look up what something is or who someone is): {\"action\": \"wiki_search\", \"query\": \"<text>\"}\n- get_news (the latest news headlines): {\"action\": \"get_news\"}\n- get_quote (a motivational quote): {\"action\": \"get_quote\"}\n- tell_joke (tell a joke): {\"action\": \"tell_joke\"}\n- get_cricket_score (the live cricket score): {\"action\": \"get_cricket_score\"}\n\nUtilities:\n- convert_units (convert a number from one unit to another): {\"action\": \"convert_units\", \"value\": <number>, \"from_unit\": \"<unit>\", \"to_unit\": \"<unit>\"}\n- translate_text (translate text into another language): {\"action\": \"translate_text\", \"text\": \"<text>\", \"language\": \"<one of: hindi, english, spanish, french, german, tamil, telugu, bengali, marathi, punjabi, urdu, arabic, portuguese, russian, japanese, korean, chinese, bhojpuri, gujarati, kannada, malayalam, odia, assamese, nepali>\"}\n\nRules:\n- \"wake me\", \"alarm\" and \"jagao\" mean set_alarm (a clock time), never set_timer. A timer is a countdown in minutes from now.\n- \"aaj ka kharcha\", \"how much did I spend\" and \"kitna kharcha\" mean get_expenses_today, which takes no arguments — never weather.\n- \"aaj ka din\" means get_date. \"motivate me\" and \"inspire me\" mean get_quote, never a reminder and never a joke.\n- Copy text arguments EXACTLY as the user wrote them: the same words, the same spelling (favourite, not favorite), the same small letters. Never join words with underscores.\n- Hinglish words: kharcha = money spent, aaj = today, mausam = weather, batao = tell me, sunao = tell me.\n- \"deadline\", \"assignment due\" and \"exam on\" mean add_deadline (a date), never add_reminder. A reminder is a clock time to do something; a deadline is a date something is due.\n- \"show\", \"list\" and \"my\" with deadlines or habits mean list_deadlines or list_habits, which take no arguments — never add_deadline or add_habit.\n- \"mark done\", \"did my habit\" and \"completed my habit\" mean mark_habit_done, never add_habit.\n- \"diary\" and \"day summary\" mean get_diary, which takes no arguments — never search_notes. \"take a note\", \"note down\" and \"write a note\" mean take_note.\n- \"call\" followed by a name means call_contact. \"remind me to call\" means add_reminder, never call_contact.\n- \"add to calendar\" and \"calendar event\" mean create_calendar_event (needs a date and a time). \"what is on my calendar\" means get_calendar_events, which takes no arguments.\n- \"PNR\" with a 10-digit number means get_pnr_status. A train number (4-5 digits) with \"status\" or \"where is\" means get_train_status — never get_pnr_status.\n- \"convert\" with a number and two units means convert_units. \"translate\" with text and a language means translate_text. A quiz subject must be one of the listed subjects exactly.\n- Dates are YYYY-MM-DD, or the words \"today\" and \"tomorrow\". Brightness is a number from 0 to 100.",
+      "value_exact": 96,
+      "value_exact_rate": 0.9412,
+      "action_correct": 100,
+      "action_correct_rate": 0.9804,
+      "ships": true,
+      "per_tool": {
+        "set_timer": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "set_alarm": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "add_expense": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "weather": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "search_notes": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "get_expenses_today": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "remember": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "add_reminder": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "get_time": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "get_date": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "tell_joke": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "wiki_search": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "get_news": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "get_quote": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "add_deadline": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "list_deadlines": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "add_habit": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "list_habits": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "mark_habit_done": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "take_note": {
+          "value_exact": 1,
+          "total": 3,
+          "rate": 0.3333,
+          "below_target": true
+        },
+        "get_diary": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "start_quiz": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "call_contact": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "get_calendar_events": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "create_calendar_event": {
+          "value_exact": 0,
+          "total": 3,
+          "rate": 0.0,
+          "below_target": true
+        },
+        "set_brightness": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "open_file": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "get_system_status": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "get_wifi_status": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "get_train_status": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "get_pnr_status": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "get_cricket_score": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        },
+        "convert_units": {
+          "value_exact": 2,
+          "total": 3,
+          "rate": 0.6667,
+          "below_target": true
+        },
+        "translate_text": {
+          "value_exact": 3,
+          "total": 3,
+          "rate": 1.0,
+          "below_target": false
+        }
+      },
+      "rows": [
+        {
+          "tool": "set_timer",
+          "prompt": "set a timer for 5 minutes",
+          "expected": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 5
+            }
+          },
+          "raw": "{\"action\": \"set_timer\", \"minutes\": 5}",
+          "parsed": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 5
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 225943.0
+        },
+        {
+          "tool": "set_timer",
+          "prompt": "timer for 10 minutes",
+          "expected": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 10
+            }
+          },
+          "raw": "{\"action\": \"set_timer\", \"minutes\": 10}",
+          "parsed": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 10
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 18663.6
+        },
+        {
+          "tool": "set_timer",
+          "prompt": "set timer 3 minutes",
+          "expected": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 3
+            }
+          },
+          "raw": "{\"action\": \"set_timer\", \"minutes\": 3}",
+          "parsed": {
+            "action": "set_timer",
+            "args": {
+              "minutes": 3
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 44823.2
+        },
+        {
+          "tool": "set_alarm",
+          "prompt": "set an alarm for 6:30",
+          "expected": {
+            "action": "set_alarm",
+            "args": {
+              "time": "06:30"
+            }
+          },
+          "raw": "{\"action\": \"set_alarm\", \"time\": \"06:30\"}",
+          "parsed": {
+            "action": "set_alarm",
+            "args": {
+              "time": "06:30"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 37413.4
+        },
+        {
+          "tool": "set_alarm",
+          "prompt": "wake me at 7:00",
+          "expected": {
+            "action": "set_alarm",
+            "args": {
+              "time": "07:00"
+            }
+          },
+          "raw": "{\"action\": \"set_alarm\", \"time\": \"07:00\"}",
+          "parsed": {
+            "action": "set_alarm",
+            "args": {
+              "time": "07:00"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 37160.1
+        },
+        {
+          "tool": "set_alarm",
+          "prompt": "alarm for 21:15",
+          "expected": {
+            "action": "set_alarm",
+            "args": {
+              "time": "21:15"
+            }
+          },
+          "raw": "{\"action\": \"set_alarm\", \"time\": \"21:15\"}",
+          "parsed": {
+            "action": "set_alarm",
+            "args": {
+              "time": "21:15"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 23622.9
+        },
+        {
+          "tool": "add_expense",
+          "prompt": "100 rupees kharcha chai",
+          "expected": {
+            "action": "add_expense",
+            "args": {
+              "amount": 100.0,
+              "category": "food"
+            }
+          },
+          "raw": "{\"action\": \"add_expense\", \"amount\": 100, \"category\": \"food\"}",
+          "parsed": {
+            "action": "add_expense",
+            "args": {
+              "amount": 100.0,
+              "category": "food"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 11866.7
+        },
+        {
+          "tool": "add_expense",
+          "prompt": "spent 250 on metro",
+          "expected": {
+            "action": "add_expense",
+            "args": {
+              "amount": 250.0,
+              "category": "transport"
+            }
+          },
+          "raw": "{\"action\": \"add_expense\", \"amount\": 250, \"category\": \"transport\"}",
+          "parsed": {
+            "action": "add_expense",
+            "args": {
+              "amount": 250.0,
+              "category": "transport"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 283808.6
+        },
+        {
+          "tool": "add_expense",
+          "prompt": "add expense 75 shopping",
+          "expected": {
+            "action": "add_expense",
+            "args": {
+              "amount": 75.0,
+              "category": "shopping"
+            }
+          },
+          "raw": "{\"action\": \"add_expense\", \"amount\": 75, \"category\": \"shopping\"}",
+          "parsed": {
+            "action": "add_expense",
+            "args": {
+              "amount": 75.0,
+              "category": "shopping"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 408106.0
+        },
+        {
+          "tool": "weather",
+          "prompt": "weather in Delhi",
+          "expected": {
+            "action": "weather",
+            "args": {
+              "city": "Delhi"
+            }
+          },
+          "raw": "{\"action\": \"weather\", \"city\": \"Delhi\"}",
+          "parsed": {
+            "action": "weather",
+            "args": {
+              "city": "Delhi"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 128101.9
+        },
+        {
+          "tool": "weather",
+          "prompt": "what is the weather in Mumbai",
+          "expected": {
+            "action": "weather",
+            "args": {
+              "city": "Mumbai"
+            }
+          },
+          "raw": "{\"action\": \"weather\", \"city\": \"Mumbai\"}",
+          "parsed": {
+            "action": "weather",
+            "args": {
+              "city": "Mumbai"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 141101.0
+        },
+        {
+          "tool": "weather",
+          "prompt": "mausam London ka",
+          "expected": {
+            "action": "weather",
+            "args": {
+              "city": "London"
+            }
+          },
+          "raw": "{\"action\": \"weather\", \"city\": \"London\"}",
+          "parsed": {
+            "action": "weather",
+            "args": {
+              "city": "London"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 222230.3
+        },
+        {
+          "tool": "search_notes",
+          "prompt": "search my notes for DBMS",
+          "expected": {
+            "action": "search_notes",
+            "args": {
+              "query": "DBMS"
+            }
+          },
+          "raw": "{\"action\": \"search_notes\", \"query\": \"DBMS\"}",
+          "parsed": {
+            "action": "search_notes",
+            "args": {
+              "query": "DBMS"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 559802.9
+        },
+        {
+          "tool": "search_notes",
+          "prompt": "find in my notes exam",
+          "expected": {
+            "action": "search_notes",
+            "args": {
+              "query": "exam"
+            }
+          },
+          "raw": "{\"action\": \"search_notes\", \"query\": \"exam\"}",
+          "parsed": {
+            "action": "search_notes",
+            "args": {
+              "query": "exam"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 225389.6
+        },
+        {
+          "tool": "search_notes",
+          "prompt": "search notes for timetable",
+          "expected": {
+            "action": "search_notes",
+            "args": {
+              "query": "timetable"
+            }
+          },
+          "raw": "{\"action\": \"search_notes\", \"query\": \"timetable\"}",
+          "parsed": {
+            "action": "search_notes",
+            "args": {
+              "query": "timetable"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 223397.5
+        },
+        {
+          "tool": "get_expenses_today",
+          "prompt": "how much did I spend today",
+          "expected": {
+            "action": "get_expenses_today",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_expenses_today\"}",
+          "parsed": {
+            "action": "get_expenses_today",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 174697.6
+        },
+        {
+          "tool": "get_expenses_today",
+          "prompt": "aaj ka kharcha",
+          "expected": {
+            "action": "get_expenses_today",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_expenses_today\"}",
+          "parsed": {
+            "action": "get_expenses_today",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 161574.7
+        },
+        {
+          "tool": "get_expenses_today",
+          "prompt": "what did I spend today",
+          "expected": {
+            "action": "get_expenses_today",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_expenses_today\"}",
+          "parsed": {
+            "action": "get_expenses_today",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 176306.8
+        },
+        {
+          "tool": "remember",
+          "prompt": "remember that my favourite colour is blue",
+          "expected": {
+            "action": "remember",
+            "args": {
+              "key": "favourite colour",
+              "value": "blue"
+            }
+          },
+          "raw": "{\"action\": \"remember\", \"key\": \"favorite_color\", \"value\": \"blue\"}",
+          "parsed": {
+            "action": "remember",
+            "args": {
+              "key": "favourite colour",
+              "value": "blue"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 297994.4
+        },
+        {
+          "tool": "remember",
+          "prompt": "remember my pet name is Bruno",
+          "expected": {
+            "action": "remember",
+            "args": {
+              "key": "pet name",
+              "value": "Bruno"
+            }
+          },
+          "raw": "{\"action\": \"remember\", \"key\": \"pet_name\", \"value\": \"Bruno\"}",
+          "parsed": {
+            "action": "remember",
+            "args": {
+              "key": "pet name",
+              "value": "Bruno"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 334285.8
+        },
+        {
+          "tool": "remember",
+          "prompt": "remember that my favourite food is pizza",
+          "expected": {
+            "action": "remember",
+            "args": {
+              "key": "favourite food",
+              "value": "pizza"
+            }
+          },
+          "raw": "{\"action\": \"remember\", \"key\": \"favorite_food\", \"value\": \"pizza\"}",
+          "parsed": {
+            "action": "remember",
+            "args": {
+              "key": "favourite food",
+              "value": "pizza"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 285224.7
+        },
+        {
+          "tool": "add_reminder",
+          "prompt": "remind me at 20:00 to call mom",
+          "expected": {
+            "action": "add_reminder",
+            "args": {
+              "text": "call mom",
+              "time": "20:00"
+            }
+          },
+          "raw": "{\"action\": \"add_reminder\", \"text\": \"call mom\", \"time\": \"20:00\"}",
+          "parsed": {
+            "action": "add_reminder",
+            "args": {
+              "text": "call mom",
+              "time": "20:00"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 380211.3
+        },
+        {
+          "tool": "add_reminder",
+          "prompt": "remind me at 09:00 to drink water",
+          "expected": {
+            "action": "add_reminder",
+            "args": {
+              "text": "drink water",
+              "time": "09:00"
+            }
+          },
+          "raw": "{\"action\": \"add_reminder\", \"text\": \"drink water\", \"time\": \"09:00\"}",
+          "parsed": {
+            "action": "add_reminder",
+            "args": {
+              "text": "drink water",
+              "time": "09:00"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 375194.4
+        },
+        {
+          "tool": "add_reminder",
+          "prompt": "remind me at 18:30 to study",
+          "expected": {
+            "action": "add_reminder",
+            "args": {
+              "text": "study",
+              "time": "18:30"
+            }
+          },
+          "raw": "{\"action\": \"add_reminder\", \"text\": \"study\", \"time\": \"18:30\"}",
+          "parsed": {
+            "action": "add_reminder",
+            "args": {
+              "text": "study",
+              "time": "18:30"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 356466.4
+        },
+        {
+          "tool": "get_time",
+          "prompt": "what is the time",
+          "expected": {
+            "action": "get_time",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_time\"}",
+          "parsed": {
+            "action": "get_time",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 128986.2
+        },
+        {
+          "tool": "get_time",
+          "prompt": "tell me the time",
+          "expected": {
+            "action": "get_time",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_time\"}",
+          "parsed": {
+            "action": "get_time",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 132910.2
+        },
+        {
+          "tool": "get_time",
+          "prompt": "time batao",
+          "expected": {
+            "action": "get_time",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_time\"}",
+          "parsed": {
+            "action": "get_time",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 125808.0
+        },
+        {
+          "tool": "get_date",
+          "prompt": "what is the date today",
+          "expected": {
+            "action": "get_date",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_date\"}",
+          "parsed": {
+            "action": "get_date",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 76589.3
+        },
+        {
+          "tool": "get_date",
+          "prompt": "what day is it",
+          "expected": {
+            "action": "get_date",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_date\"}",
+          "parsed": {
+            "action": "get_date",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 1700.2
+        },
+        {
+          "tool": "get_date",
+          "prompt": "aaj ka din kya hai",
+          "expected": {
+            "action": "get_date",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_date\"}",
+          "parsed": {
+            "action": "get_date",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2086.2
+        },
+        {
+          "tool": "tell_joke",
+          "prompt": "tell me a joke",
+          "expected": {
+            "action": "tell_joke",
+            "args": {}
+          },
+          "raw": "{\"action\": \"tell_joke\"}",
+          "parsed": {
+            "action": "tell_joke",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2165.8
+        },
+        {
+          "tool": "tell_joke",
+          "prompt": "ek joke sunao",
+          "expected": {
+            "action": "tell_joke",
+            "args": {}
+          },
+          "raw": "{\"action\": \"tell_joke\"}",
+          "parsed": {
+            "action": "tell_joke",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 1787.6
+        },
+        {
+          "tool": "tell_joke",
+          "prompt": "make me laugh",
+          "expected": {
+            "action": "tell_joke",
+            "args": {}
+          },
+          "raw": "{\"action\": \"tell_joke\"}",
+          "parsed": {
+            "action": "tell_joke",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2934.7
+        },
+        {
+          "tool": "wiki_search",
+          "prompt": "what is photosynthesis",
+          "expected": {
+            "action": "wiki_search",
+            "args": {
+              "query": "photosynthesis"
+            }
+          },
+          "raw": "{\"action\": \"wiki_search\", \"query\": \"photosynthesis\"}",
+          "parsed": {
+            "action": "wiki_search",
+            "args": {
+              "query": "photosynthesis"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 3801.8
+        },
+        {
+          "tool": "wiki_search",
+          "prompt": "who is APJ Abdul Kalam",
+          "expected": {
+            "action": "wiki_search",
+            "args": {
+              "query": "APJ Abdul Kalam"
+            }
+          },
+          "raw": "{\"action\": \"wiki_search\", \"query\": \"APJ Abdul Kalam\"}",
+          "parsed": {
+            "action": "wiki_search",
+            "args": {
+              "query": "APJ Abdul Kalam"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2999.4
+        },
+        {
+          "tool": "wiki_search",
+          "prompt": "wikipedia black hole",
+          "expected": {
+            "action": "wiki_search",
+            "args": {
+              "query": "black hole"
+            }
+          },
+          "raw": "{\"action\": \"wiki_search\", \"query\": \"black hole\"}",
+          "parsed": {
+            "action": "wiki_search",
+            "args": {
+              "query": "black hole"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 3920.6
+        },
+        {
+          "tool": "get_news",
+          "prompt": "latest news",
+          "expected": {
+            "action": "get_news",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_news\"}",
+          "parsed": {
+            "action": "get_news",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 1476.9
+        },
+        {
+          "tool": "get_news",
+          "prompt": "tell me the news",
+          "expected": {
+            "action": "get_news",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_news\"}",
+          "parsed": {
+            "action": "get_news",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2112.3
+        },
+        {
+          "tool": "get_news",
+          "prompt": "headlines",
+          "expected": {
+            "action": "get_news",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_news\"}",
+          "parsed": {
+            "action": "get_news",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2300.6
+        },
+        {
+          "tool": "get_quote",
+          "prompt": "motivate me",
+          "expected": {
+            "action": "get_quote",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_quote\"}",
+          "parsed": {
+            "action": "get_quote",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2192.9
+        },
+        {
+          "tool": "get_quote",
+          "prompt": "give me a quote",
+          "expected": {
+            "action": "get_quote",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_quote\"}",
+          "parsed": {
+            "action": "get_quote",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 1486.7
+        },
+        {
+          "tool": "get_quote",
+          "prompt": "inspire me",
+          "expected": {
+            "action": "get_quote",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_quote\"}",
+          "parsed": {
+            "action": "get_quote",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 1423.1
+        },
+        {
+          "tool": "add_deadline",
+          "prompt": "add deadline DBMS assignment on 2026-12-10",
+          "expected": {
+            "action": "add_deadline",
+            "args": {
+              "subject": "DBMS assignment",
+              "date": "2026-12-10"
+            }
+          },
+          "raw": "{\"action\": \"add_deadline\", \"subject\": \"DBMS assignment\", \"date\": \"2026-12-10\"}",
+          "parsed": {
+            "action": "add_deadline",
+            "args": {
+              "subject": "DBMS assignment",
+              "date": "2026-12-10"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 92381.6
+        },
+        {
+          "tool": "add_deadline",
+          "prompt": "add a deadline for maths exam on 2026-12-20",
+          "expected": {
+            "action": "add_deadline",
+            "args": {
+              "subject": "maths exam",
+              "date": "2026-12-20"
+            }
+          },
+          "raw": "{\"action\": \"add_deadline\", \"subject\": \"maths exam\", \"date\": \"2026-12-20\"}",
+          "parsed": {
+            "action": "add_deadline",
+            "args": {
+              "subject": "maths exam",
+              "date": "2026-12-20"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 7182.0
+        },
+        {
+          "tool": "add_deadline",
+          "prompt": "physics assignment deadline 2026-12-15",
+          "expected": {
+            "action": "add_deadline",
+            "args": {
+              "subject": "physics assignment",
+              "date": "2026-12-15"
+            }
+          },
+          "raw": "{\"action\": \"add_deadline\", \"subject\": \"physics assignment\", \"date\": \"2026-12-15\"}",
+          "parsed": {
+            "action": "add_deadline",
+            "args": {
+              "subject": "physics assignment",
+              "date": "2026-12-15"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 8994.3
+        },
+        {
+          "tool": "list_deadlines",
+          "prompt": "show my deadlines",
+          "expected": {
+            "action": "list_deadlines",
+            "args": {}
+          },
+          "raw": "{\"action\": \"list_deadlines\"}",
+          "parsed": {
+            "action": "list_deadlines",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 21706.6
+        },
+        {
+          "tool": "list_deadlines",
+          "prompt": "list my deadlines",
+          "expected": {
+            "action": "list_deadlines",
+            "args": {}
+          },
+          "raw": "{\"action\": \"list_deadlines\"}",
+          "parsed": {
+            "action": "list_deadlines",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 9178.5
+        },
+        {
+          "tool": "list_deadlines",
+          "prompt": "what are my upcoming deadlines",
+          "expected": {
+            "action": "list_deadlines",
+            "args": {}
+          },
+          "raw": "{\"action\": \"list_deadlines\"}",
+          "parsed": {
+            "action": "list_deadlines",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 7323.7
+        },
+        {
+          "tool": "add_habit",
+          "prompt": "add habit read books",
+          "expected": {
+            "action": "add_habit",
+            "args": {
+              "name": "read books"
+            }
+          },
+          "raw": "{\"action\": \"add_habit\", \"name\": \"read books\"}",
+          "parsed": {
+            "action": "add_habit",
+            "args": {
+              "name": "read books"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 6039.3
+        },
+        {
+          "tool": "add_habit",
+          "prompt": "new habit morning walk",
+          "expected": {
+            "action": "add_habit",
+            "args": {
+              "name": "morning walk"
+            }
+          },
+          "raw": "{\"action\": \"add_habit\", \"name\": \"morning walk\"}",
+          "parsed": {
+            "action": "add_habit",
+            "args": {
+              "name": "morning walk"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 9963.7
+        },
+        {
+          "tool": "add_habit",
+          "prompt": "start a habit of drinking water",
+          "expected": {
+            "action": "add_habit",
+            "args": {
+              "name": "drinking water"
+            }
+          },
+          "raw": "{\"action\": \"add_habit\", \"name\": \"drinking water\"}",
+          "parsed": {
+            "action": "add_habit",
+            "args": {
+              "name": "drinking water"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 5321.3
+        },
+        {
+          "tool": "list_habits",
+          "prompt": "list my habits",
+          "expected": {
+            "action": "list_habits",
+            "args": {}
+          },
+          "raw": "{\"action\": \"list_habits\"}",
+          "parsed": {
+            "action": "list_habits",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 3173.7
+        },
+        {
+          "tool": "list_habits",
+          "prompt": "show my habits",
+          "expected": {
+            "action": "list_habits",
+            "args": {}
+          },
+          "raw": "{\"action\": \"list_habits\"}",
+          "parsed": {
+            "action": "list_habits",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2615.9
+        },
+        {
+          "tool": "list_habits",
+          "prompt": "what habits do I have",
+          "expected": {
+            "action": "list_habits",
+            "args": {}
+          },
+          "raw": "{\"action\": \"list_habits\"}",
+          "parsed": {
+            "action": "list_habits",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 1894.0
+        },
+        {
+          "tool": "mark_habit_done",
+          "prompt": "mark reading done",
+          "expected": {
+            "action": "mark_habit_done",
+            "args": {
+              "name": "reading"
+            }
+          },
+          "raw": "{\"action\": \"mark_habit_done\", \"name\": \"reading\"}",
+          "parsed": {
+            "action": "mark_habit_done",
+            "args": {
+              "name": "reading"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 5188.4
+        },
+        {
+          "tool": "mark_habit_done",
+          "prompt": "I did my morning walk habit",
+          "expected": {
+            "action": "mark_habit_done",
+            "args": {
+              "name": "morning walk"
+            }
+          },
+          "raw": "{\"action\": \"mark_habit_done\", \"name\": \"morning walk\"}",
+          "parsed": {
+            "action": "mark_habit_done",
+            "args": {
+              "name": "morning walk"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 6921.9
+        },
+        {
+          "tool": "mark_habit_done",
+          "prompt": "mark habit exercise done",
+          "expected": {
+            "action": "mark_habit_done",
+            "args": {
+              "name": "exercise"
+            }
+          },
+          "raw": "{\"action\": \"mark_habit_done\", \"name\": \"exercise\"}",
+          "parsed": {
+            "action": "mark_habit_done",
+            "args": {
+              "name": "exercise"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 3987.1
+        },
+        {
+          "tool": "take_note",
+          "prompt": "take a note buy milk tomorrow",
+          "expected": {
+            "action": "take_note",
+            "args": {
+              "text": "buy milk tomorrow"
+            }
+          },
+          "raw": "{\"action\": \"take_note\", \"text\": \"buy milk tomorrow\"}",
+          "parsed": {
+            "action": "take_note",
+            "args": {
+              "text": "buy milk tomorrow"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 5400.3
+        },
+        {
+          "tool": "take_note",
+          "prompt": "note down call the bank",
+          "expected": {
+            "action": "take_note",
+            "args": {
+              "text": "call the bank"
+            }
+          },
+          "raw": "{\"action\": \"call_contact\", \"name\": \"bank\"}",
+          "parsed": {
+            "action": "call_contact",
+            "args": {
+              "name": "bank"
+            },
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": false,
+          "latency_ms": 4008.3
+        },
+        {
+          "tool": "take_note",
+          "prompt": "write a note idea for birthday gift",
+          "expected": {
+            "action": "take_note",
+            "args": {
+              "text": "idea for birthday gift"
+            }
+          },
+          "raw": "{\"action\": \"take_note\", \"text\": \"A thoughtful and personalized gift for a loved one's birthday can make a significant impact. Consider a custom-made item, such as a custom-made photo album or a custom-made jewelry piece, that reflects the recipient's interests and personality. Another idea is to cre",
+          "parsed": {
+            "action": "take_note",
+            "args": {
+              "text": "A thoughtful and personalized gift for a loved one's birthday can make a significant impact. Consider a custom-made item, such as a custom-made photo album or a custom-made jewelry piece, that reflects the recipient's interests and personality. Another idea is to create a custom-made meal or a custom-made dessert, tailored to their taste preferences and dietary restrictions. Remember, the key is to make the gift unique and meaningful to the recipient."
+            },
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": true,
+          "latency_ms": 40980.7
+        },
+        {
+          "tool": "get_diary",
+          "prompt": "show my diary",
+          "expected": {
+            "action": "get_diary",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_diary\"}",
+          "parsed": {
+            "action": "get_diary",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 2706.9
+        },
+        {
+          "tool": "get_diary",
+          "prompt": "what is in today's diary",
+          "expected": {
+            "action": "get_diary",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_diary\"}",
+          "parsed": {
+            "action": "get_diary",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 5180.0
+        },
+        {
+          "tool": "get_diary",
+          "prompt": "read my diary",
+          "expected": {
+            "action": "get_diary",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_diary\"}",
+          "parsed": {
+            "action": "get_diary",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 1917.2
+        },
+        {
+          "tool": "start_quiz",
+          "prompt": "start a quiz on python",
+          "expected": {
+            "action": "start_quiz",
+            "args": {
+              "subject": "python"
+            }
+          },
+          "raw": "{\"action\": \"start_quiz\", \"subject\": \"python\"}",
+          "parsed": {
+            "action": "start_quiz",
+            "args": {
+              "subject": "python"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4878.6
+        },
+        {
+          "tool": "start_quiz",
+          "prompt": "quiz me on dbms",
+          "expected": {
+            "action": "start_quiz",
+            "args": {
+              "subject": "dbms"
+            }
+          },
+          "raw": "{\"action\": \"start_quiz\", \"subject\": \"dbms\"}",
+          "parsed": {
+            "action": "start_quiz",
+            "args": {
+              "subject": "dbms"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 5816.5
+        },
+        {
+          "tool": "start_quiz",
+          "prompt": "start quiz java",
+          "expected": {
+            "action": "start_quiz",
+            "args": {
+              "subject": "java"
+            }
+          },
+          "raw": "{\"action\": \"start_quiz\", \"subject\": \"java\"}",
+          "parsed": {
+            "action": "start_quiz",
+            "args": {
+              "subject": "java"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 5311.6
+        },
+        {
+          "tool": "call_contact",
+          "prompt": "call Alex",
+          "expected": {
+            "action": "call_contact",
+            "args": {
+              "name": "Alex"
+            }
+          },
+          "raw": "{\"action\": \"call_contact\", \"name\": \"Alex\"}",
+          "parsed": {
+            "action": "call_contact",
+            "args": {
+              "name": "Alex"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4866.0
+        },
+        {
+          "tool": "call_contact",
+          "prompt": "call mom",
+          "expected": {
+            "action": "call_contact",
+            "args": {
+              "name": "mom"
+            }
+          },
+          "raw": "{\"action\": \"call_contact\", \"name\": \"mom\"}",
+          "parsed": {
+            "action": "call_contact",
+            "args": {
+              "name": "mom"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4207.3
+        },
+        {
+          "tool": "call_contact",
+          "prompt": "please call Alex",
+          "expected": {
+            "action": "call_contact",
+            "args": {
+              "name": "Alex"
+            }
+          },
+          "raw": "{\"action\": \"call_contact\", \"name\": \"Alex\"}",
+          "parsed": {
+            "action": "call_contact",
+            "args": {
+              "name": "Alex"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 8296.2
+        },
+        {
+          "tool": "get_calendar_events",
+          "prompt": "what is on my calendar",
+          "expected": {
+            "action": "get_calendar_events",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_calendar_events\"}",
+          "parsed": {
+            "action": "get_calendar_events",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4630.3
+        },
+        {
+          "tool": "get_calendar_events",
+          "prompt": "show my calendar",
+          "expected": {
+            "action": "get_calendar_events",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_calendar_events\"}",
+          "parsed": {
+            "action": "get_calendar_events",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 3488.1
+        },
+        {
+          "tool": "get_calendar_events",
+          "prompt": "my calendar events",
+          "expected": {
+            "action": "get_calendar_events",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_calendar_events\"}",
+          "parsed": {
+            "action": "get_calendar_events",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 6203.7
+        },
+        {
+          "tool": "create_calendar_event",
+          "prompt": "add dentist to calendar on 2026-12-10 at 09:00",
+          "expected": {
+            "action": "create_calendar_event",
+            "args": {
+              "title": "dentist",
+              "date": "2026-12-10",
+              "time": "09:00"
+            }
+          },
+          "raw": "{\"action\": \"create_calendar_event\", \"title\": \"Dental Appointment\", \"date\": \"2026-12-10\", \"time\": \"09:00\"}",
+          "parsed": {
+            "action": "create_calendar_event",
+            "args": {
+              "title": "Dental Appointment",
+              "date": "2026-12-10",
+              "time": "09:00"
+            },
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": true,
+          "latency_ms": 25604.1
+        },
+        {
+          "tool": "create_calendar_event",
+          "prompt": "add meeting with Alex on 2026-12-12 at 15:30",
+          "expected": {
+            "action": "create_calendar_event",
+            "args": {
+              "title": "meeting with Alex",
+              "date": "2026-12-12",
+              "time": "15:30"
+            }
+          },
+          "raw": "{\"action\": \"add_deadline\", \"subject\": \"meeting with Alex\", \"date\": \"2026-12-12\"}",
+          "parsed": {
+            "action": "add_deadline",
+            "args": {
+              "subject": "meeting with Alex",
+              "date": "2026-12-12"
+            },
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": false,
+          "latency_ms": 23992.0
+        },
+        {
+          "tool": "create_calendar_event",
+          "prompt": "add birthday party to calendar on 2026-12-15 at 19:00",
+          "expected": {
+            "action": "create_calendar_event",
+            "args": {
+              "title": "birthday party",
+              "date": "2026-12-15",
+              "time": "19:00"
+            }
+          },
+          "raw": "{\"action\": \"create_calendar_event\", \"title\": \"Birthday Party\", \"date\": \"2026-12-15\", \"time\": \"19:00\"}",
+          "parsed": {
+            "action": "create_calendar_event",
+            "args": {
+              "title": "Birthday Party",
+              "date": "2026-12-15",
+              "time": "19:00"
+            },
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": true,
+          "latency_ms": 16375.7
+        },
+        {
+          "tool": "set_brightness",
+          "prompt": "set brightness to 80",
+          "expected": {
+            "action": "set_brightness",
+            "args": {
+              "level": 80
+            }
+          },
+          "raw": "{\"action\": \"set_brightness\", \"level\": 80}",
+          "parsed": {
+            "action": "set_brightness",
+            "args": {
+              "level": 80
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 10081.8
+        },
+        {
+          "tool": "set_brightness",
+          "prompt": "brightness 50",
+          "expected": {
+            "action": "set_brightness",
+            "args": {
+              "level": 50
+            }
+          },
+          "raw": "{\"action\": \"set_brightness\", \"level\": 50}",
+          "parsed": {
+            "action": "set_brightness",
+            "args": {
+              "level": 50
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 20020.2
+        },
+        {
+          "tool": "set_brightness",
+          "prompt": "set brightness 30",
+          "expected": {
+            "action": "set_brightness",
+            "args": {
+              "level": 30
+            }
+          },
+          "raw": "{\"action\": \"set_brightness\", \"level\": 30}",
+          "parsed": {
+            "action": "set_brightness",
+            "args": {
+              "level": 30
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 9075.8
+        },
+        {
+          "tool": "open_file",
+          "prompt": "open file timetable",
+          "expected": {
+            "action": "open_file",
+            "args": {
+              "name": "timetable"
+            }
+          },
+          "raw": "{\"action\": \"open_file\", \"name\": \"timetable\"}",
+          "parsed": {
+            "action": "open_file",
+            "args": {
+              "name": "timetable"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 10619.3
+        },
+        {
+          "tool": "open_file",
+          "prompt": "open file report",
+          "expected": {
+            "action": "open_file",
+            "args": {
+              "name": "report"
+            }
+          },
+          "raw": "{\"action\": \"open_file\", \"name\": \"report\"}",
+          "parsed": {
+            "action": "open_file",
+            "args": {
+              "name": "report"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 8972.9
+        },
+        {
+          "tool": "open_file",
+          "prompt": "find file presentation",
+          "expected": {
+            "action": "open_file",
+            "args": {
+              "name": "presentation"
+            }
+          },
+          "raw": "{\"action\": \"open_file\", \"name\": \"presentation\"}",
+          "parsed": {
+            "action": "open_file",
+            "args": {
+              "name": "presentation"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 28432.1
+        },
+        {
+          "tool": "get_system_status",
+          "prompt": "system status",
+          "expected": {
+            "action": "get_system_status",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_system_status\"}",
+          "parsed": {
+            "action": "get_system_status",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 7450.3
+        },
+        {
+          "tool": "get_system_status",
+          "prompt": "battery status",
+          "expected": {
+            "action": "get_system_status",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_system_status\"}",
+          "parsed": {
+            "action": "get_system_status",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 8766.2
+        },
+        {
+          "tool": "get_system_status",
+          "prompt": "how is my system",
+          "expected": {
+            "action": "get_system_status",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_system_status\"}",
+          "parsed": {
+            "action": "get_system_status",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4507.1
+        },
+        {
+          "tool": "get_wifi_status",
+          "prompt": "which wifi am I on",
+          "expected": {
+            "action": "get_wifi_status",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_wifi_status\"}",
+          "parsed": {
+            "action": "get_wifi_status",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 6896.8
+        },
+        {
+          "tool": "get_wifi_status",
+          "prompt": "wifi status",
+          "expected": {
+            "action": "get_wifi_status",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_wifi_status\"}",
+          "parsed": {
+            "action": "get_wifi_status",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 12898.3
+        },
+        {
+          "tool": "get_wifi_status",
+          "prompt": "what network am I connected to",
+          "expected": {
+            "action": "get_wifi_status",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_wifi_status\"}",
+          "parsed": {
+            "action": "get_wifi_status",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 17601.1
+        },
+        {
+          "tool": "get_train_status",
+          "prompt": "train 12951 status today",
+          "expected": {
+            "action": "get_train_status",
+            "args": {
+              "train_no": "12951",
+              "date": "2026-12-02"
+            }
+          },
+          "raw": "{\"action\": \"get_train_status\", \"train_no\": \"12951\", \"date\": \"today\"}",
+          "parsed": {
+            "action": "get_train_status",
+            "args": {
+              "train_no": "12951",
+              "date": "2026-12-02"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 89281.1
+        },
+        {
+          "tool": "get_train_status",
+          "prompt": "where is train 12987 today",
+          "expected": {
+            "action": "get_train_status",
+            "args": {
+              "train_no": "12987",
+              "date": "2026-12-02"
+            }
+          },
+          "raw": "{\"action\": \"get_train_status\", \"train_no\": \"12987\", \"date\": \"today\"}",
+          "parsed": {
+            "action": "get_train_status",
+            "args": {
+              "train_no": "12987",
+              "date": "2026-12-02"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 22815.6
+        },
+        {
+          "tool": "get_train_status",
+          "prompt": "live status of train 12309 today",
+          "expected": {
+            "action": "get_train_status",
+            "args": {
+              "train_no": "12309",
+              "date": "2026-12-02"
+            }
+          },
+          "raw": "{\"action\": \"get_train_status\", \"train_no\": \"12309\", \"date\": \"today\"}",
+          "parsed": {
+            "action": "get_train_status",
+            "args": {
+              "train_no": "12309",
+              "date": "2026-12-02"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 90685.1
+        },
+        {
+          "tool": "get_pnr_status",
+          "prompt": "check pnr 1234567890",
+          "expected": {
+            "action": "get_pnr_status",
+            "args": {
+              "pnr": "1234567890"
+            }
+          },
+          "raw": "{\"action\": \"get_pnr_status\", \"pnr\": \"1234567890\"}",
+          "parsed": {
+            "action": "get_pnr_status",
+            "args": {
+              "pnr": "1234567890"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 39603.6
+        },
+        {
+          "tool": "get_pnr_status",
+          "prompt": "pnr status 9876543210",
+          "expected": {
+            "action": "get_pnr_status",
+            "args": {
+              "pnr": "9876543210"
+            }
+          },
+          "raw": "{\"action\": \"get_pnr_status\", \"pnr\": \"9876543210\"}",
+          "parsed": {
+            "action": "get_pnr_status",
+            "args": {
+              "pnr": "9876543210"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 38379.4
+        },
+        {
+          "tool": "get_pnr_status",
+          "prompt": "my pnr is 1122334455 what is the status",
+          "expected": {
+            "action": "get_pnr_status",
+            "args": {
+              "pnr": "1122334455"
+            }
+          },
+          "raw": "{\"action\": \"get_pnr_status\", \"pnr\": \"1122334455\"}",
+          "parsed": {
+            "action": "get_pnr_status",
+            "args": {
+              "pnr": "1122334455"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 12800.3
+        },
+        {
+          "tool": "get_cricket_score",
+          "prompt": "cricket score",
+          "expected": {
+            "action": "get_cricket_score",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_cricket_score\"}",
+          "parsed": {
+            "action": "get_cricket_score",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 3579.4
+        },
+        {
+          "tool": "get_cricket_score",
+          "prompt": "what is the cricket score",
+          "expected": {
+            "action": "get_cricket_score",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_cricket_score\"}",
+          "parsed": {
+            "action": "get_cricket_score",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4801.9
+        },
+        {
+          "tool": "get_cricket_score",
+          "prompt": "live cricket score",
+          "expected": {
+            "action": "get_cricket_score",
+            "args": {}
+          },
+          "raw": "{\"action\": \"get_cricket_score\"}",
+          "parsed": {
+            "action": "get_cricket_score",
+            "args": {},
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 6516.9
+        },
+        {
+          "tool": "convert_units",
+          "prompt": "convert 5 km to miles",
+          "expected": {
+            "action": "convert_units",
+            "args": {
+              "value": 5.0,
+              "from_unit": "km",
+              "to_unit": "miles"
+            }
+          },
+          "raw": "{\"action\": \"convert_units\", \"value\": 5, \"from_unit\": \"km\", \"to_unit\": \"miles\"}",
+          "parsed": {
+            "action": "convert_units",
+            "args": {
+              "value": 5.0,
+              "from_unit": "km",
+              "to_unit": "miles"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 24401.7
+        },
+        {
+          "tool": "convert_units",
+          "prompt": "convert 10 kg to pounds",
+          "expected": {
+            "action": "convert_units",
+            "args": {
+              "value": 10.0,
+              "from_unit": "kg",
+              "to_unit": "pounds"
+            }
+          },
+          "raw": "{\"action\": \"convert_units\", \"value\": 10, \"from_unit\": \"kg\", \"to_unit\": \"lbs\"}",
+          "parsed": {
+            "action": "convert_units",
+            "args": {
+              "value": 10.0,
+              "from_unit": "kg",
+              "to_unit": "lbs"
+            },
+            "error": ""
+          },
+          "value_exact": false,
+          "action_correct": true,
+          "latency_ms": 66585.8
+        },
+        {
+          "tool": "convert_units",
+          "prompt": "how many miles is 3 km",
+          "expected": {
+            "action": "convert_units",
+            "args": {
+              "value": 3.0,
+              "from_unit": "km",
+              "to_unit": "miles"
+            }
+          },
+          "raw": "{\"action\": \"convert_units\", \"value\": 3, \"from_unit\": \"km\", \"to_unit\": \"miles\"}",
+          "parsed": {
+            "action": "convert_units",
+            "args": {
+              "value": 3.0,
+              "from_unit": "km",
+              "to_unit": "miles"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 8103.0
+        },
+        {
+          "tool": "translate_text",
+          "prompt": "translate hello to hindi",
+          "expected": {
+            "action": "translate_text",
+            "args": {
+              "text": "hello",
+              "language": "hindi"
+            }
+          },
+          "raw": "{\"action\": \"translate_text\", \"text\": \"hello\", \"language\": \"hindi\"}",
+          "parsed": {
+            "action": "translate_text",
+            "args": {
+              "text": "hello",
+              "language": "hindi"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4481.4
+        },
+        {
+          "tool": "translate_text",
+          "prompt": "translate good morning to french",
+          "expected": {
+            "action": "translate_text",
+            "args": {
+              "text": "good morning",
+              "language": "french"
+            }
+          },
+          "raw": "{\"action\": \"translate_text\", \"text\": \"good morning\", \"language\": \"french\"}",
+          "parsed": {
+            "action": "translate_text",
+            "args": {
+              "text": "good morning",
+              "language": "french"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 7406.4
+        },
+        {
+          "tool": "translate_text",
+          "prompt": "how do you say thank you in hindi",
+          "expected": {
+            "action": "translate_text",
+            "args": {
+              "text": "thank you",
+              "language": "hindi"
+            }
+          },
+          "raw": "{\"action\": \"translate_text\", \"text\": \"thank you\", \"language\": \"hindi\"}",
+          "parsed": {
+            "action": "translate_text",
+            "args": {
+              "text": "thank you",
+              "language": "hindi"
+            },
+            "error": ""
+          },
+          "value_exact": true,
+          "action_correct": true,
+          "latency_ms": 4485.3
+        }
+      ],
+      "complete": true
+    }
+  },
+  "edge_cases": {
+    "total": 44,
+    "passed": 44,
+    "pass_rate": 1.0,
+    "rows": [
+      {
+        "tool": "add_deadline",
+        "call": {
+          "action": "add_deadline",
+          "subject": "DBMS",
+          "date": "2020-01-01"
+        },
+        "why": "past date",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad date: '2020-01-01'"
+      },
+      {
+        "tool": "add_deadline",
+        "call": {
+          "action": "add_deadline",
+          "subject": "DBMS"
+        },
+        "why": "missing date",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad date: None"
+      },
+      {
+        "tool": "add_deadline",
+        "call": {
+          "action": "add_deadline",
+          "subject": "DBMS",
+          "date": "10 December 2026"
+        },
+        "why": "non-ISO date",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad date: '10 December 2026'"
+      },
+      {
+        "tool": "list_deadlines",
+        "call": {
+          "action": "list_deadlines",
+          "extra": "ignored"
+        },
+        "why": "extra arg is ignored, still valid",
+        "must_pass": true,
+        "passed": true,
+        "error": ""
+      },
+      {
+        "tool": "add_habit",
+        "call": {
+          "action": "add_habit",
+          "name": ""
+        },
+        "why": "empty name",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad name: ''"
+      },
+      {
+        "tool": "add_habit",
+        "call": {
+          "action": "add_habit"
+        },
+        "why": "missing name",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad name: None"
+      },
+      {
+        "tool": "add_habit",
+        "call": {
+          "action": "add_habit",
+          "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "why": "name too long",
+        "must_pass": false,
+        "passed": true,
+        "error": "name too long"
+      },
+      {
+        "tool": "list_habits",
+        "call": {
+          "action": "list_habits",
+          "extra": "ignored"
+        },
+        "why": "extra arg is ignored, still valid",
+        "must_pass": true,
+        "passed": true,
+        "error": ""
+      },
+      {
+        "tool": "mark_habit_done",
+        "call": {
+          "action": "mark_habit_done",
+          "name": "   "
+        },
+        "why": "blank name",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad name: '   '"
+      },
+      {
+        "tool": "mark_habit_done",
+        "call": {
+          "action": "mark_habit_done"
+        },
+        "why": "missing name",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad name: None"
+      },
+      {
+        "tool": "take_note",
+        "call": {
+          "action": "take_note",
+          "text": ""
+        },
+        "why": "empty text",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad text: ''"
+      },
+      {
+        "tool": "take_note",
+        "call": {
+          "action": "take_note"
+        },
+        "why": "missing text",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad text: None"
+      },
+      {
+        "tool": "take_note",
+        "call": {
+          "action": "take_note",
+          "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "why": "text too long",
+        "must_pass": false,
+        "passed": true,
+        "error": "text too long"
+      },
+      {
+        "tool": "get_diary",
+        "call": {
+          "action": "get_diary",
+          "extra": "ignored"
+        },
+        "why": "extra arg is ignored, still valid",
+        "must_pass": true,
+        "passed": true,
+        "error": ""
+      },
+      {
+        "tool": "start_quiz",
+        "call": {
+          "action": "start_quiz",
+          "subject": "history"
+        },
+        "why": "subject with no bank",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad subject: 'history'"
+      },
+      {
+        "tool": "start_quiz",
+        "call": {
+          "action": "start_quiz"
+        },
+        "why": "missing subject",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad subject: None"
+      },
+      {
+        "tool": "start_quiz",
+        "call": {
+          "action": "start_quiz",
+          "subject": "data_structures"
+        },
+        "why": "underscore form normalises to a bank name",
+        "must_pass": true,
+        "passed": true,
+        "error": ""
+      },
+      {
+        "tool": "convert_units",
+        "call": {
+          "action": "convert_units",
+          "value": 100,
+          "from_unit": "usd",
+          "to_unit": "inr"
+        },
+        "why": "currency is not a physical unit",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad from_unit: 'usd'"
+      },
+      {
+        "tool": "convert_units",
+        "call": {
+          "action": "convert_units",
+          "value": 0,
+          "from_unit": "km",
+          "to_unit": "miles"
+        },
+        "why": "zero value",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad value: 0"
+      },
+      {
+        "tool": "convert_units",
+        "call": {
+          "action": "convert_units",
+          "value": 5,
+          "from_unit": "km"
+        },
+        "why": "missing to_unit",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad to_unit: None"
+      },
+      {
+        "tool": "translate_text",
+        "call": {
+          "action": "translate_text",
+          "text": "hello",
+          "language": "klingon"
+        },
+        "why": "language the backend cannot translate",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad language: 'klingon'"
+      },
+      {
+        "tool": "translate_text",
+        "call": {
+          "action": "translate_text",
+          "text": "",
+          "language": "hindi"
+        },
+        "why": "empty text",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad text: ''"
+      },
+      {
+        "tool": "translate_text",
+        "call": {
+          "action": "translate_text",
+          "language": "hindi"
+        },
+        "why": "missing text",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad text: None"
+      },
+      {
+        "tool": "get_cricket_score",
+        "call": {
+          "action": "get_cricket_score",
+          "extra": "ignored"
+        },
+        "why": "extra arg is ignored, still valid",
+        "must_pass": true,
+        "passed": true,
+        "error": ""
+      },
+      {
+        "tool": "get_train_status",
+        "call": {
+          "action": "get_train_status",
+          "train_no": "123",
+          "date": "2026-12-02"
+        },
+        "why": "train number too short",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad train_no: '123'"
+      },
+      {
+        "tool": "get_train_status",
+        "call": {
+          "action": "get_train_status",
+          "train_no": "12951"
+        },
+        "why": "missing date",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad date: None"
+      },
+      {
+        "tool": "get_train_status",
+        "call": {
+          "action": "get_train_status",
+          "train_no": "1295a",
+          "date": "2026-12-02"
+        },
+        "why": "non-digit train number",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad train_no: '1295a'"
+      },
+      {
+        "tool": "get_pnr_status",
+        "call": {
+          "action": "get_pnr_status",
+          "pnr": "12345"
+        },
+        "why": "PNR too short",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad pnr: '12345'"
+      },
+      {
+        "tool": "get_pnr_status",
+        "call": {
+          "action": "get_pnr_status",
+          "pnr": "123456789a"
+        },
+        "why": "non-digit PNR",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad pnr: '123456789a'"
+      },
+      {
+        "tool": "get_pnr_status",
+        "call": {
+          "action": "get_pnr_status"
+        },
+        "why": "missing PNR",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad pnr: None"
+      },
+      {
+        "tool": "open_file",
+        "call": {
+          "action": "open_file",
+          "name": ""
+        },
+        "why": "empty name",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad name: ''"
+      },
+      {
+        "tool": "open_file",
+        "call": {
+          "action": "open_file"
+        },
+        "why": "missing name",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad name: None"
+      },
+      {
+        "tool": "set_brightness",
+        "call": {
+          "action": "set_brightness",
+          "level": 150
+        },
+        "why": "above 100",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad level: 150"
+      },
+      {
+        "tool": "set_brightness",
+        "call": {
+          "action": "set_brightness",
+          "level": -5
+        },
+        "why": "below 0",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad level: -5"
+      },
+      {
+        "tool": "set_brightness",
+        "call": {
+          "action": "set_brightness",
+          "level": "high"
+        },
+        "why": "not a number",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad level: 'high'"
+      },
+      {
+        "tool": "get_system_status",
+        "call": {
+          "action": "get_system_status",
+          "extra": "ignored"
+        },
+        "why": "extra arg is ignored, still valid",
+        "must_pass": true,
+        "passed": true,
+        "error": ""
+      },
+      {
+        "tool": "get_wifi_status",
+        "call": {
+          "action": "get_wifi_status",
+          "extra": "ignored"
+        },
+        "why": "extra arg is ignored, still valid",
+        "must_pass": true,
+        "passed": true,
+        "error": ""
+      },
+      {
+        "tool": "get_calendar_events",
+        "call": {
+          "action": "get_calendar_events",
+          "extra": "ignored"
+        },
+        "why": "extra arg is ignored, still valid",
+        "must_pass": true,
+        "passed": true,
+        "error": ""
+      },
+      {
+        "tool": "create_calendar_event",
+        "call": {
+          "action": "create_calendar_event",
+          "title": "dentist",
+          "date": "2020-01-01",
+          "time": "09:00"
+        },
+        "why": "past date",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad date: '2020-01-01'"
+      },
+      {
+        "tool": "create_calendar_event",
+        "call": {
+          "action": "create_calendar_event",
+          "title": "dentist",
+          "date": "2026-12-10",
+          "time": "25:00"
+        },
+        "why": "invalid time",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad time: '25:00'"
+      },
+      {
+        "tool": "create_calendar_event",
+        "call": {
+          "action": "create_calendar_event",
+          "title": "dentist",
+          "date": "2026-12-10"
+        },
+        "why": "missing time",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad time: None"
+      },
+      {
+        "tool": "call_contact",
+        "call": {
+          "action": "call_contact",
+          "name": ""
+        },
+        "why": "empty name",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad name: ''"
+      },
+      {
+        "tool": "call_contact",
+        "call": {
+          "action": "call_contact"
+        },
+        "why": "missing name",
+        "must_pass": false,
+        "passed": true,
+        "error": "bad name: None"
+      },
+      {
+        "tool": "call_contact",
+        "call": {
+          "action": "call_contact",
+          "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "why": "name too long",
+        "must_pass": false,
+        "passed": true,
+        "error": "name too long"
+      }
+    ]
+  }
+}

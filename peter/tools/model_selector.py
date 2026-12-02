@@ -5,6 +5,10 @@ available. "select model local" / "select provider gemini" changes
 the selection — cloud selection is refused unless the Phase 2
 opt-in gate passes (explicit opt-in + the user's own key), and
 selecting a local model that is not downloaded is refused too.
+"best model" asks the hardware-aware selector (PETER 5.0 Phase 3,
+task 3.7) which downloaded local model fits this machine and the
+task best, and records the decision for diagnostics — it never
+picks a cloud model and never changes the stored selection.
 This tool is ``write``: the agent loop confirms before changing
 the selection.
 """
@@ -39,6 +43,29 @@ def _handler(ctx, query):
                          + provider["note"])
         ctx.say("\n".join(lines))
         return
+    if ("best model" in low or "recommend model" in low
+            or "which model should" in low):
+        # Hardware-aware recommendation (PETER 5.0 Phase 3, task 3.7):
+        # best DOWNLOADED local model for this machine. Local-only by
+        # construction — never a cloud model — and it does not change
+        # the stored selection; the decision is recorded for diagnostics.
+        decision = _ms.select_hardware_aware()
+        _ms.record_selection_decision(decision)
+        if decision["model"] is None:
+            ctx.say("No local model downloaded yet "
+                    "(see README for the one-time download).")
+            return
+        lines = [f"Best local model for this machine: {decision['model']}."]
+        lines.append(f"Why: {decision['reason']}.")
+        if not decision["fits"]:
+            lines.append("Warning: it does not fully fit the free RAM "
+                         "right now — close other apps or use a smaller "
+                         "model if answers are slow.")
+        if decision["fallback"]:
+            lines.append(f"Fallback if it fails to load: "
+                         f"{decision['fallback']}.")
+        ctx.say("\n".join(lines))
+        return
     select = re.search(r"select (?:model|provider) ([a-z0-9._-]+)", low)
     if select:
         name = select.group(1)
@@ -54,6 +81,7 @@ def _handler(ctx, query):
                 + (f" ({chosen['model']})" if chosen["model"] else ""))
         return
     ctx.say("Model selector: say 'list models' to see what is available, "
+            "'best model' for the hardware-aware recommendation, "
             "or 'select model local' / 'select provider gemini' to change it. "
             "Cloud providers need your explicit opt-in and your own key.")
 
@@ -61,10 +89,11 @@ def _handler(ctx, query):
 TOOL = register(
     Tool(
         name="model_selector",
-        description="List available AI models and select the local model or a cloud provider",
+        description="List available AI models, recommend the best local model "
+                    "for this hardware, and select the local model or a cloud provider",
         keywords=("list models", "model status", "select model",
-                  "select provider", "which models"),
-        examples=("list models", "select model local"),
+                  "select provider", "which models", "best model"),
+        examples=("list models", "select model local", "best model"),
         permissions=("read", "write"),
         handler=_handler,
     )

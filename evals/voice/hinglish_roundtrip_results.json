@@ -1,0 +1,171 @@
+{
+  "set": "hinglish-roundtrip",
+  "method": "ROUND-TRIP PROXY — no human listening: 8 Roman Hinglish phrases synthesised by the Piper Hindi voice (hi_IN-pratham-medium) and recognised by the offline Vosk Hindi model (vosk-model-small-hi-0.22). WER is against the Devanagari reference in both modes. 'before' = raw Roman text straight to the voice (old behaviour); 'after' = Roman words transliterated to Devanagari first (PETER 5.0 Phase 3 fix in peter/piper_tts.py). Clean TTS audio, no noise, no real voice.",
+  "synthesizer": "piper-hi (hi_IN-pratham-medium)",
+  "engine": "vosk",
+  "engine_lang": "hi",
+  "model": "vosk-model-small-hi-0.22 (~40 MB, alphacephei)",
+  "date": "2026-12-02",
+  "n": 8,
+  "status": "measured",
+  "reason": null,
+  "n_measured": 8,
+  "mean_wer_before": 0.613,
+  "mean_wer_after": 0.094,
+  "exact_before": 0,
+  "exact_after": 6,
+  "per_phrase": [
+    {
+      "id": "h01",
+      "text": "time batao",
+      "ref": "टाइम बताओ",
+      "before": {
+        "hyp": "टाइम वार्ता",
+        "wer": 0.5,
+        "decode_ms": 3507.3,
+        "status": "measured",
+        "audio": "evals/voice/audio/hinglish-roundtrip/before/h01.wav"
+      },
+      "after": {
+        "hyp": "टाइम बताओ",
+        "wer": 0.0,
+        "decode_ms": 5200.3,
+        "status": "measured",
+        "audio": "evals/voice/audio/hinglish-roundtrip/after/h01.wav"
+      }
+    },
+    {
+      "id": "h02",
+      "text": "alarm lagao 7 baje",
+      "ref": "अलार्म लगाओ सात बजे",
+      "before": {
+        "hyp": "नीलाम लागत सात बेड",
+        "wer": 0.75,
+        "decode_ms": 5665.5,
+        "status": "measured",
+        "audio": "evals/voice/audio/hinglish-roundtrip/before/h02.wav"
+      },
+      "after": {
+        "hyp": "पलामू लगाव सात बजे",
+        "wer": 0.5,
+        "decode_ms": 5295.1,
+        "status": "measured",
+        "audio": "evals/voice/audio/hinglish-roundtrip/after/h02.wav"
+      }
+    },
+    {
+      "id": "h03",
+      "text": "aaj ki tareekh batao",
+      "ref": "आज की तारीख बताओ",
+      "before": {
+        "hyp": "आधे वार्ता",
+        "wer": 1.0,
+        "decode_ms": 5025.3,
+        "status": "measured",
+        "audio": "evals/voice/audio/hinglish-roundtrip/before/h03.wav"
+      },
+      "after": {
+        "hyp": "आज की तारीख बताओ",
+        "wer": 0.0,
+        "decode_ms": 3899.5,
+        "status": "measured",
+        "audio": "evals/voice/audio/hinglish-roundtrip/after/h03.wav"
+      }
+    },
+    {
+      "id": "h04",
+      "text": "समय क्या है, time batao",
+      "ref": "समय क्या है टाइम बताओ",
+      "before": {
+        "hyp": "समय क्या है टाइम बता",
+        "wer": 0.2,
+        "decode_ms": 2116.8,
+        "status": "measured",
+        "audio": "evals/voice/audio/hinglish-roundtrip/before/h04.wav"
+      },
+      "after": {
+        "hyp": "समय क्या है टाइम बताओ",
+        "wer": 0.0,
+        "decode_ms": 2367.2,
+        "status": "measured",
+        "audio": "evals/voice/audio/hinglish-roundtrip/after/h04.wav"
+      }
+    },
+    {
+      "id": "h05",
+      "text": "kal meri pariksha hai",
+      "ref": "कल मेरी परीक्षा है",
+      "before": {
+        "hyp": "काल में ही पातशाह",
+        "wer": 1.0,
+        "decode_ms": 4909.7,
+        "status": "measured",
+        "audio": "evals/voice/audio/hinglish-roundtrip/before/h05.wav"
+      },
+      "after": {
+        "hyp": "कल मेरी परीक्षा है",
+        "wer": 0.0,
+        "decode_ms": 2962.8,
+        "status": "measured",
+        "audio": "evals/voice/audio/hinglish-roundtrip/after/h05.wav"
+      }
+    },
+    {
+      "id": "h06",
+      "text": "mujhe ek timer lagana hai",
+      "ref": "मुझे एक टाइमर लगाना है",
+      "before": {
+        "hyp": "मध्य एकता में लगाना है",
+        "wer": 0.6,
+        "decode_ms": 4733.5,
+        "status": "measured",
+        "audio": "evals/voice/audio/hinglish-roundtrip/before/h06.wav"
+      },
+      "after": {
+        "hyp": "मुझे एक टाइमर लगाना है",
+        "wer": 0.0,
+        "decode_ms": 3118.9,
+        "status": "measured",
+        "audio": "evals/voice/audio/hinglish-roundtrip/after/h06.wav"
+      }
+    },
+    {
+      "id": "h07",
+      "text": "mera phone kahan hai",
+      "ref": "मेरा फोन कहाँ है",
+      "before": {
+        "hyp": "मेरा फोन कहानी है",
+        "wer": 0.25,
+        "decode_ms": 4588.7,
+        "status": "measured",
+        "audio": "evals/voice/audio/hinglish-roundtrip/before/h07.wav"
+      },
+      "after": {
+        "hyp": "मेरा फोन कहा है",
+        "wer": 0.25,
+        "decode_ms": 2797.5,
+        "status": "measured",
+        "audio": "evals/voice/audio/hinglish-roundtrip/after/h07.wav"
+      }
+    },
+    {
+      "id": "h08",
+      "text": "aaj ka mausam kaisa hai",
+      "ref": "आज का मौसम कैसा है",
+      "before": {
+        "hyp": "आदि का मौसम का सहाय",
+        "wer": 0.6,
+        "decode_ms": 3395.7,
+        "status": "measured",
+        "audio": "evals/voice/audio/hinglish-roundtrip/before/h08.wav"
+      },
+      "after": {
+        "hyp": "आज का मौसम कैसा है",
+        "wer": 0.0,
+        "decode_ms": 2202.3,
+        "status": "measured",
+        "audio": "evals/voice/audio/hinglish-roundtrip/after/h08.wav"
+      }
+    }
+  ]
+}

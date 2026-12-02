@@ -1,0 +1,53 @@
+{
+  "supplement": "gemma native stop <end_of_turn>",
+  "prompt_ids": [
+    1,
+    2,
+    3,
+    5,
+    7
+  ],
+  "correct": 5,
+  "rows": [
+    {
+      "id": 1,
+      "prompt": "What is the capital of France?",
+      "answer": "The capital of France is Paris.",
+      "answer_chars": 31,
+      "latency_ms": 113283.4,
+      "correct": true
+    },
+    {
+      "id": 2,
+      "prompt": "What is 12 times 8?",
+      "answer": "12 times 8 is 96.",
+      "answer_chars": 17,
+      "latency_ms": 9687.3,
+      "correct": true
+    },
+    {
+      "id": 3,
+      "prompt": "What is the chemical symbol for water?",
+      "answer": "The chemical symbol for water is H2O.",
+      "answer_chars": 37,
+      "latency_ms": 20197.6,
+      "correct": true
+    },
+    {
+      "id": 5,
+      "prompt": "What planet is known as the Red Planet?",
+      "answer": "The planet known as the Red Planet is Mars.",
+      "answer_chars": 43,
+      "latency_ms": 40398.6,
+      "correct": true
+    },
+    {
+      "id": 7,
+      "prompt": "What is the largest ocean on Earth?",
+      "answer": "The largest ocean on Earth is the Pacific Ocean.",
+      "answer_chars": 48,
+      "latency_ms": 20905.1,
+      "correct": true
+    }
+  ]
+}

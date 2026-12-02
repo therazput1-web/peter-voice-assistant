@@ -60,7 +60,7 @@ def test_normalize_joke_and_date_regression() -> None:
     assert normalize("mujhe hasao") == "tell me a joke"
     assert normalize("hasao") == "tell me a joke"
     assert normalize("mujhe hansao") == "tell me a joke"
-    assert normalize("aaj ki tareekh batao") == "today ki date tell"
+    assert normalize("aaj ki tareekh batao") == "today ki date"
     assert normalize("tareekh kya hai") == "date what"
     assert normalize("paanch plus teen kitna hai") == "5 plus 3 how much"
 

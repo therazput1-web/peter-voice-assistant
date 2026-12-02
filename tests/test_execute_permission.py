@@ -106,3 +106,24 @@ def test_execute_tool_runs_after_confirmation() -> None:
     assert run.status == "done"
     assert run.steps[0].status == "done"
     assert ctx.said
+
+
+def test_execute_tool_still_routes_after_fuzzy_normaliser_used() -> None:
+    # Regression (2 Dec 2026): this passed in isolation but FAILED
+    # in the full suite. The fuzzy normaliser had already run (an
+    # earlier test file exercised it), so the AgentLoop's plan()
+    # normalised "run diag" -> "run dice" before routing and the
+    # exact keyword "run diag" never matched — the run fell to
+    # needs_clarification instead of awaiting_confirmation. plan()
+    # now tries each clause as-spoken first, then normalised (the
+    # same original-first rule route() applies). Exercising the
+    # normaliser first reproduces the full-suite ordering.
+    from peter.router import fuzzy_normalize
+
+    assert fuzzy_normalize("tine") == "time"  # normaliser warmed up
+    ctx = FakeCtx()
+    loop = AgentLoop(ctx=ctx, tools=[_tool(
+        "run_diag", ("run diag",), permissions=("read", "execute"))])
+    run = loop.run("run diag")
+    assert run.status == "awaiting_confirmation"
+    assert run.proposal["tool"] == "run_diag"

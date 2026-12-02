@@ -23,18 +23,55 @@ Plan → act → observe → verify, over the SAME declarative tool layer
   against state when a verifier is registered for them (2C.17).
   A failed step is retried once, then the loop asks for
   clarification instead of looping forever.
-- **PIN challenge (Phase 4.1, P2 item 43).** A ``sensitive`` tool
-  additionally needs an active PIN session: the loop takes an
-  optional :class:`peter.pin.PinSession` (Argon2id, 5-minute
-  unlock, as built in ``peter/pin.py``) and refuses to execute a
-  sensitive step while it is locked — the run stops with status
-  ``awaiting_pin`` and the step never runs. The gate is active
-  only when a session is supplied: when no PIN is configured the
-  loop passes ``None`` and the nonce confirmation remains the
-  gate, exactly as before (a check that is not set up does not
-  block, mirroring the voiceprint gate in ``peter/skills.py``).
-  The gate is checked at execution time, *after* confirmation —
-  a nonce says the user heard the proposal, it is not a PIN.
+- **PIN challenge (Phase 4.1, P2 item 43; Phase 5.0, 6.2 — FAIL
+  CLOSED).** A ``sensitive`` tool additionally needs a PIN: the
+  loop takes an optional :class:`peter.pin.PinSession` (Argon2id,
+  5-minute unlock, as built in ``peter/pin.py``) and refuses to
+  execute a sensitive step while it is locked — the run stops
+  with status ``awaiting_pin`` and the step never runs. The gate
+  is ALWAYS active for sensitive tools: when no PIN is configured
+  (no session supplied, or ``pin_configured=False``) the step is
+  refused with ``awaiting_pin`` and a clarification telling the
+  user to set a PIN via the setup wizard — it never falls through
+  to unprotected execution. A voiceprint / voice match alone never
+  satisfies this gate (see ``peter.voice.profiles.voice_authorises``,
+  always False). The gate is checked at execution time, *after*
+  confirmation — a nonce says the user heard the proposal, it is
+  not a PIN.
+- **Clause threading (Phase 3, 3.8).** :meth:`plan` splits a compound
+  query into clauses and :meth:`_execute_plan` passes EACH clause's
+  own text to its step handler — never the full compound query to
+  every handler (the ms37/ms38 defect: both ``convert`` steps saw
+  the whole query, so the first conversion repeated and the second
+  never ran). Plans stay ``(tool, confidence)`` pairs, so
+  ``AgentRun.pending`` keeps its existing shape; the clause for a
+  step is derived from the query by step index (offset by the steps
+  already finished, so a resumed run keeps its clauses), and a
+  proposal carries its own clause so :meth:`confirm_and_run`
+  re-runs exactly that clause.
+- **Internal plan steps (Phase 3, 3.8).** Arithmetic
+  (``calculate 45 * 12``) and coin-flip (``flip a coin``) clauses
+  are plannable as INTERNAL steps (``__arithmetic__`` /
+  ``__coin_flip__``) — deterministic, stdlib-only executors defined
+  in this module. They are NOT registry tools: the 77-tool registry
+  is untouched (no new module, no new ``register`` call), and the
+  internal tools never appear in ``AgentLoop.tools`` or in any
+  agent's tool subset. Arithmetic reuses ``peter.core.safe_calculate``
+  (digits/operators only, no code execution); the coin flip uses
+  ``random.choice`` over ``heads``/``tails`` with the same reply
+  words as the legacy coin skill.
+- **Chained steps (Phase 3, 3.8).** A handler receives the verified
+  replies of the earlier steps in its run on its capturing context
+  (``ctx.previous_replies``) — a later step may look up Y from the
+  result of step X. Only VERIFIED replies are exposed, and only to
+  later steps in the same run; a failed step stops the chain, so
+  nothing downstream ever builds on an unverified value.
+- **Verify before proceeding (Phase 3, 3.8).** Every step is
+  verified before the next dependent step runs; a failed
+  verification stops the chain and reports the partial result
+  honestly instead of continuing on a bad value. A failed step is
+  retried once, then the run stops with ``needs_clarification`` —
+  the missing step's output is never invented.
 - **Budget + cancellation (G4/G5).** At most ``MAX_STEPS`` steps;
   :meth:`cancel` stops the run before the next step, and a cancelled
   run reports the steps it already finished.
@@ -72,14 +109,17 @@ acting — an unknown tool name is refused, never executed.
 from __future__ import annotations
 
 import concurrent.futures
+import random
 import re
 import time
 from dataclasses import dataclass, field
 
+from .core import safe_calculate
 from .errors import ToolError
 from .hinglish import normalize as _normalize_query
 from .reference import RecentState, resolve as _resolve_reference
 from .router import route as _route
+from .tools.registry import Tool
 
 #: Hard cap on steps per run (tracker 2C.15). A compound query that
 #: needs more is refused with "budget_exceeded", not run forever.
@@ -151,6 +191,14 @@ class _CapturingCtx:
     def __init__(self, ctx):
         self._ctx = ctx
         self.replies: list[str] = []
+        #: Verified replies of the earlier steps in this run, in
+        #: order (Phase 3, 3.8 — chained steps). Set by the loop
+        #: before each step runs; empty for the first step. A
+        #: handler may use these to look up Y from the result of
+        #: step X. Only verified replies are ever put here — a
+        #: failed step stops the chain before the next step runs,
+        #: so nothing downstream builds on an unverified value.
+        self.previous_replies: list[str] = []
 
     def say(self, text: str) -> None:
         self.replies.append(str(text))
@@ -180,6 +228,163 @@ def _split_compound(query: str) -> list[str]:
     return [p.strip() for p in parts if p.strip()]
 
 
+# ---------------------------------------------------------------------------
+# Internal plan steps (Phase 3, 3.8) — arithmetic + coin flip.
+#
+# These two clause kinds are plannable by the loop but have NO tool in
+# the 77-tool registry (there is no arithmetic tool and no coin tool
+# there, by design: the Assistant answers them through its own
+# ``_calculate`` branch / the legacy coin skill, not through the
+# router). Making them registry tools would change the shipped tool
+# set, so instead the loop plans them as INTERNAL steps: ``Tool``
+# objects that live only in this module, are never registered
+# (``peter.tools.registry`` is untouched), never appear in
+# ``AgentLoop.tools`` or in any agent's tool subset, and are only
+# ever executed by the loop itself, with the clause's own text.
+# ---------------------------------------------------------------------------
+
+#: Word operators / symbols an arithmetic clause must contain, so a
+#: bare number ("5") or a date ("15 August 2027") is never mistaken
+#: for a calculation.
+_ARITHMETIC_OPERATORS = (
+    "+", "-", "*", "/", "%",
+    "plus", "minus", "times", "multiplied by", "divided by", "over",
+)
+
+#: Leading words stripped before the expression is evaluated.
+_ARITHMETIC_LEADERS = ("calculate", "compute", "work out", "what is")
+
+#: Phrases that name a coin flip (the legacy coin skill's triggers).
+_COIN_FLIP_PHRASES = (
+    "flip a coin", "toss a coin", "flip the coin", "toss the coin",
+    "coin flip", "coin toss", "heads or tails",
+)
+
+
+def _extract_arithmetic_expression(clause: str) -> str | None:
+    """The arithmetic expression in ``clause``, or None.
+
+    Strips a leading ``calculate`` / ``what is`` and accepts the
+    clause only when what remains is a safe expression: it must
+    contain a digit and an operator, and :func:`safe_calculate`
+    must accept it (digits/operators only — no code can sneak in).
+    ``calculate tip ...`` / ``calculate emi ...`` / ``convert ...``
+    / ``what is the time`` all fail here and fall through to the
+    router, exactly as before.
+    """
+    text = (clause or "").strip().lower()
+    for leader in _ARITHMETIC_LEADERS:
+        if text.startswith(leader):
+            text = text[len(leader):].strip()
+            break
+    if not text or not any(ch.isdigit() for ch in text):
+        return None
+    if not any(op in text for op in _ARITHMETIC_OPERATORS):
+        return None
+    try:
+        safe_calculate(text)
+    except ValueError:
+        return None
+    return text
+
+
+def _is_coin_flip(clause: str) -> bool:
+    """True when ``clause`` asks for a coin flip."""
+    low = (clause or "").strip().lower()
+    if any(phrase in low for phrase in _COIN_FLIP_PHRASES):
+        return True
+    return re.search(r"\bsikka\b", low) is not None
+
+
+def _arithmetic_handler(ctx, query: str) -> None:
+    """Internal step: say the answer to a simple calculation."""
+    expression = _extract_arithmetic_expression(query)
+    if expression is None:
+        # Hinglish number words only exist after normalisation
+        # ("do plus teen" -> "2 plus 3"): a single step always gets
+        # the RAW query (see _clauses_for), so the handler retries
+        # on the normalised form before giving up. Found while
+        # fixing the execute-permission regression (2 Dec 2026):
+        # plan() accepted the step but the handler could not parse
+        # it, so the run fell to a clarification.
+        expression = _extract_arithmetic_expression(_normalize_query(query))
+    if expression is None:
+        # Unreachable through plan() (the detector already accepted
+        # this clause), but a handler must never crash the loop:
+        # say so honestly instead of inventing an answer.
+        ctx.say("Sorry, I could not calculate that.")
+        return
+    ctx.say(f"The answer is {safe_calculate(expression)}.")
+
+
+def _coin_flip_handler(ctx, query: str) -> None:
+    """Internal step: flip a coin (same reply words as the legacy skill)."""
+    ctx.say("Heads!" if random.choice(["heads", "tails"]) == "heads"
+            else "Tails!")
+
+
+#: Internal plan-step tools. NOT registered — see the block comment
+#: above. ``keywords`` is non-empty only because ``Tool`` requires
+#: it; these tools are never scored by the router.
+_ARITHMETIC_TOOL = Tool(
+    name="__arithmetic__",
+    description="Calculate simple arithmetic (internal AgentLoop plan step, not a registry tool)",
+    keywords=("calculate",),
+    permissions=("read",),
+    handler=_arithmetic_handler,
+)
+_COIN_FLIP_TOOL = Tool(
+    name="__coin_flip__",
+    description="Flip a coin (internal AgentLoop plan step, not a registry tool)",
+    keywords=("flip a coin",),
+    permissions=("read",),
+    handler=_coin_flip_handler,
+)
+
+#: Internal tools by name (``confirm_and_run`` looks here first, so
+#: a proposed internal step — read-only, so it is never proposed in
+#: practice — would still resolve instead of failing as unknown).
+_INTERNAL_TOOLS = {
+    _ARITHMETIC_TOOL.name: _ARITHMETIC_TOOL,
+    _COIN_FLIP_TOOL.name: _COIN_FLIP_TOOL,
+}
+
+
+def _internal_step_for(clause: str) -> Tool | None:
+    """The internal step for ``clause``, or None when it has none.
+
+    Checked BEFORE the router in :meth:`AgentLoop.plan`: arithmetic
+    wins over a generic ``what is`` (wiki) match, and a coin flip
+    has no router match at all.
+    """
+    if _extract_arithmetic_expression(clause) is not None:
+        return _ARITHMETIC_TOOL
+    if _is_coin_flip(clause):
+        return _COIN_FLIP_TOOL
+    return None
+
+
+def _clauses_for(query: str, total_steps: int) -> list[str] | None:
+    """Per-step clause texts for ``query``, or None when unknown.
+
+    Splits the normalised query and returns the clauses only when
+    their count matches the planned step count — otherwise the
+    caller falls back to passing the full query to every step (the
+    old behaviour, kept for a single step and for plans whose shape
+    the splitter cannot account for, e.g. a reference step).
+    A single step ALWAYS gets the raw query: normalisation rewrites
+    the pronouns a reference step's handler needs ("usko call karo"
+    normalises to just "call"), so threading a normalised clause
+    into a one-step plan would break it.
+    """
+    if total_steps <= 1:
+        return None
+    split = _split_compound(_normalize_query(query))
+    if len(split) == total_steps:
+        return split
+    return None
+
+
 class AgentLoop:
     """Plan → act → observe → verify, over the tool registry."""
 
@@ -189,7 +394,8 @@ class AgentLoop:
                  tracer=None, confirm_manager=None,
                  verifiers: dict | None = None,
                  auto_confirm: bool = False,
-                 pin_session=None, on_progress=None):
+                 pin_session=None, pin_configured: bool | None = None,
+                 on_progress=None):
         from .tools import all_tools as _all_tools
 
         self.ctx = ctx
@@ -200,13 +406,21 @@ class AgentLoop:
         self.step_timeout_s = step_timeout_s
         self.tracer = tracer
         self.confirm_manager = confirm_manager
-        # P2 item 43: the Argon2id PIN session (``peter.pin``), or
-        # None when no PIN is configured — the gate is then inactive
-        # and the nonce confirmation remains the only gate. A
-        # supplied session must be unlocked for a ``sensitive`` tool
-        # to execute; a locked or expired session stops the run with
-        # ``awaiting_pin`` instead of running the step.
+        # P2 item 43 / Phase 5.0 item 6.2: the Argon2id PIN session
+        # (``peter.pin``), FAIL CLOSED. ``pin_configured`` says
+        # whether a PIN hash exists; when it is not given it is
+        # inferred from the session (a supplied session means a PIN
+        # is configured, None means it is not). A sensitive tool
+        # executes only when a PIN is configured AND the session is
+        # unlocked. When no PIN is configured the run stops with
+        # ``awaiting_pin`` and a set-a-PIN clarification — the nonce
+        # confirmation alone never authorises a sensitive step, and
+        # a voice match never does either.
         self.pin_session = pin_session
+        self.pin_configured = (
+            pin_session is not None if pin_configured is None
+            else bool(pin_configured)
+        )
         if verifiers is None:
             # Phase 3 (3B.12): computer tools verify against real
             # state by default (file exists, window open, ...). A
@@ -229,6 +443,33 @@ class AgentLoop:
         self._progress_listeners: list = []
         if on_progress is not None:
             self._progress_listeners.append(on_progress)
+
+    def pin_gate(self) -> tuple[bool, str]:
+        """(allowed, reason) for a sensitive step (Phase 5.0, 6.2).
+
+        Fail closed in both refused states: no PIN configured, or
+        the session locked/expired. A voice match is never consulted
+        here — it cannot authorise a sensitive step.
+        """
+        if not self.pin_configured:
+            return False, (
+                "No PIN is set. Sensitive actions are refused until "
+                "a PIN is set — run the setup wizard "
+                "(python main.py setup) and set a PIN, then unlock "
+                "with it and try again."
+            )
+        if self.pin_session is None:
+            return False, (
+                "No PIN session is available. Sensitive actions are "
+                "refused — set a PIN via the setup wizard "
+                "(python main.py setup) and try again."
+            )
+        if not self.pin_session.is_unlocked():
+            return False, (
+                "This needs your PIN first. Unlock with your PIN, "
+                "then try again."
+            )
+        return True, ""
 
     # -- control ------------------------------------------------------
     def cancel(self) -> None:
@@ -322,10 +563,47 @@ class AgentLoop:
                     tool = get_tool(tool_name)
                 if tool is not None:
                     return [(tool, 1.0)], ""
-        clauses = _split_compound(normalized)
+        # Phase 3, 3.8 (fixed 2 Dec 2026): split BOTH the as-spoken
+        # query and its normalised form. Normalisation is lossy —
+        # the fuzzy step "corrects" words that were already right
+        # ("run diag" -> "run dice": diag is not in the wordlist,
+        # dice is 2 edits away with the same Soundex), so a clause
+        # that is routed ONLY in its normalised form loses the
+        # exact keyword match and the run falls through to a
+        # clarification. Each clause is therefore tried as-spoken
+        # first, then normalised — the same original-first rule
+        # :func:`peter.router.route` applies internally. The two
+        # clause lists pair up by index (normalisation never
+        # adds/removes "and"/"aur"); when they do not (a clause
+        # that normalises to empty), fall back to the normalised
+        # list alone, as before.
+        norm_clauses = _split_compound(normalized)
+        orig_clauses = _split_compound((query or "").strip().lower())
+        if len(orig_clauses) == len(norm_clauses):
+            clause_pairs = list(zip(orig_clauses, norm_clauses))
+        else:
+            clause_pairs = [(c, c) for c in norm_clauses]
         steps: list[tuple] = []
-        for clause in clauses:
+        for clause, norm_clause in clause_pairs:
+            # Phase 3, 3.8: arithmetic / coin-flip clauses have no
+            # registry tool, so they plan as internal steps (defined
+            # above — the registry is untouched). Checked before the
+            # router: "what is 5 plus 5" must calculate, not go to wiki.
+            # The original form first ("2 plus 3"), then the
+            # normalised form ("do plus teen" -> "2 plus 3" — the
+            # Hindi number words only exist after normalisation).
+            internal = _internal_step_for(clause)
+            if internal is None and norm_clause != clause:
+                internal = _internal_step_for(norm_clause)
+            if internal is not None:
+                steps.append((internal, 1.0))
+                continue
+            # Original form first ("run diag" matches its keyword),
+            # normalised form as the fallback ("tine" -> time,
+            # "samay kya hai" -> time).
             result = _route(clause, tools=self.tools)
+            if result.tool is None and norm_clause != clause:
+                result = _route(norm_clause, tools=self.tools)
             if result.tool is None:
                 if result.ambiguous and result.candidates:
                     names = ", ".join(
@@ -369,9 +647,18 @@ class AgentLoop:
         return True, "reply produced, no error reported"
 
     # -- execution ----------------------------------------------------
-    def _run_step(self, tool, query: str) -> AgentStep:
-        """Execute one step under the per-step timeout (G4)."""
+    def _run_step(self, tool, query: str,
+                  previous_replies: list[str] | None = None) -> AgentStep:
+        """Execute one step under the per-step timeout (G4).
+
+        ``query`` is THIS step's clause text, never the full compound
+        query (Phase 3, 3.8). ``previous_replies`` are the verified
+        replies of the earlier steps in this run, exposed to the
+        handler on its capturing context so a later step can build
+        on an earlier result.
+        """
         capturing = _CapturingCtx(self.ctx)
+        capturing.previous_replies = list(previous_replies or [])
         # Phase 3 (3B.6): a step running here has already passed the
         # loop's confirmation gate (or auto_confirm, in tests) — the
         # handler may read this to allow its own destructive actions.
@@ -407,7 +694,8 @@ class AgentLoop:
         )
 
     def _execute_plan(self, query: str, steps: list[tuple],
-                      run: AgentRun | None = None) -> AgentRun:
+                      run: AgentRun | None = None,
+                      step_queries: list[str] | None = None) -> AgentRun:
         """Run planned steps; returns the run (never raises).
 
         When ``run`` is given (from :meth:`resume_run`), the steps
@@ -415,6 +703,14 @@ class AgentLoop:
         steps stay finished, step numbers continue, and the planned
         ``total`` reported to progress listeners is the original
         plan's length.
+
+        Clause threading (Phase 3, 3.8): each step receives its OWN
+        clause's text (``step_queries`` when the caller supplies
+        them, else the clauses split from ``query`` when their count
+        matches the planned step count), indexed by step number so
+        a resumed run keeps the right clause per step. When no
+        clause list is known, a step gets the full ``query`` (the
+        old behaviour, kept for a single step).
         """
         started = time.monotonic()
         if run is None:
@@ -428,6 +724,18 @@ class AgentLoop:
             # never inherited from the earlier part of the run.
             run.status = "done"
         total = len(run.steps) + len(pending)
+        if step_queries is not None:
+            step_texts: list[str] | None = list(step_queries)
+        else:
+            step_texts = _clauses_for(query, total)
+        #: Verified replies of the steps already finished in this
+        #: run (empty on a fresh run; the finished steps on a
+        #: resumed one). Each later step's handler sees these on
+        #: its capturing context (``ctx.previous_replies``) so it
+        #: can build on an earlier result — chained steps, 3.8.
+        previous_replies: list[str] = [
+            s.reply for s in run.steps if s.verified and s.reply
+        ]
         self._emit_progress({
             "event": "run_resumed" if run.steps else "run_started",
             "query": query, "total": total,
@@ -437,6 +745,15 @@ class AgentLoop:
             while pending:
                 tool, confidence = pending[0]
                 step_no = len(run.steps) + 1
+                # This step's own clause text (3.8): the clause at
+                # this step's index in the plan, or the full query
+                # when no clause list is known. ``len(run.steps)``
+                # is the index because every iteration appends
+                # exactly one step (done, failed, or proposed).
+                step_query = query
+                if (step_texts is not None
+                        and len(run.steps) < len(step_texts)):
+                    step_query = step_texts[len(run.steps)]
                 if self._cancelled:
                     run.status = "cancelled"
                     run.pending = list(pending)
@@ -458,7 +775,7 @@ class AgentLoop:
                     run.status = "awaiting_confirmation"
                     run.proposal = {
                         "tool": tool.name,
-                        "query": query,
+                        "query": step_query,
                         "note": (
                             f"Run {tool.name}? ({tool.description})"
                         ),
@@ -469,56 +786,65 @@ class AgentLoop:
                         detail="needs user confirmation",
                     )
                     run.steps.append(proposed)
+                    pending.pop(0)
+                    # Phase 3, 3.8: the steps after the proposed one
+                    # are still pending — record them on the run
+                    # (like cancel/pause do) instead of silently
+                    # dropping the rest of the plan. The caller
+                    # continues them after the user confirms.
+                    run.pending = list(pending)
                     self._emit_progress({
                         "event": "step_completed", "step": step_no,
                         "total": total, "tool": tool.name,
                         "status": "proposed", "verified": False,
                     })
-                    pending.pop(0)
                     break
-                # P2 item 43: a sensitive tool needs an active PIN
-                # session at execution time — after confirmation, not
-                # instead of it. A nonce says the user heard the
-                # proposal; it is not a PIN, and ``auto_confirm`` does
-                # not bypass this gate. The step never runs while the
-                # session is locked or expired; the caller asks the user
-                # for the PIN and re-runs from a fresh proposal.
-                if ("sensitive" in tool.permissions
-                        and self.pin_session is not None
-                        and not self.pin_session.is_unlocked()):
-                    run.status = "awaiting_pin"
-                    run.clarification = (
-                        "This needs your PIN first. Unlock with your "
-                        "PIN, then try again."
-                    )
-                    run.proposal = {
-                        "tool": tool.name,
-                        "query": query,
-                        "note": (
-                            f"Run {tool.name}? ({tool.description})"
-                        ),
-                    }
-                    proposed = AgentStep(
-                        tool=tool.name, confidence=confidence,
-                        status="proposed",
-                        detail="needs PIN unlock",
-                    )
-                    run.steps.append(proposed)
-                    self._emit_progress({
-                        "event": "step_completed", "step": step_no,
-                        "total": total, "tool": tool.name,
-                        "status": "proposed", "verified": False,
-                    })
-                    pending.pop(0)
-                    break
+                # P2 item 43 / Phase 5.0 item 6.2: a sensitive tool
+                # needs a PIN at execution time — after confirmation,
+                # not instead of it. A nonce says the user heard the
+                # proposal; it is not a PIN, ``auto_confirm`` does
+                # not bypass this gate, and a voice match never
+                # satisfies it. The gate FAILS CLOSED: no PIN
+                # configured, or a locked/expired session, stops the
+                # run with ``awaiting_pin`` and the step never runs.
+                if "sensitive" in tool.permissions:
+                    allowed, reason = self.pin_gate()
+                    if not allowed:
+                        run.status = "awaiting_pin"
+                        run.clarification = reason
+                        run.proposal = {
+                            "tool": tool.name,
+                            "query": step_query,
+                            "note": (
+                                f"Run {tool.name}? ({tool.description})"
+                            ),
+                        }
+                        proposed = AgentStep(
+                            tool=tool.name, confidence=confidence,
+                            status="proposed",
+                            detail="needs PIN unlock",
+                        )
+                        run.steps.append(proposed)
+                        pending.pop(0)
+                        # Phase 3, 3.8: as with awaiting_confirmation
+                        # above — the rest of the plan stays pending on
+                        # the run instead of being dropped.
+                        run.pending = list(pending)
+                        self._emit_progress({
+                            "event": "step_completed", "step": step_no,
+                            "total": total, "tool": tool.name,
+                            "status": "proposed", "verified": False,
+                        })
+                        break
                 pending.pop(0)
-                step = self._run_step(tool, query)
+                step = self._run_step(tool, step_query, previous_replies)
                 step.confidence = confidence
                 # Verify, retry once on failure (2C.17), then clarify.
                 verified, detail = self.verify(tool.name, step.reply, {})
                 if step.status == "done" and verified:
                     step.verified = True
                     step.detail = detail
+                    previous_replies.append(step.reply)
                 elif step.status == "timeout":
                     step.detail = detail or step.detail
                     run.steps.append(step)
@@ -535,12 +861,14 @@ class AgentLoop:
                     })
                     break
                 else:
-                    retry = self._run_step(tool, query)
+                    retry = self._run_step(tool, step_query,
+                                           previous_replies)
                     retry.confidence = confidence
                     verified, detail = self.verify(tool.name, retry.reply, {})
                     if retry.status == "done" and verified:
                         retry.verified = True
                         retry.detail = detail
+                        previous_replies.append(retry.reply)
                         run.steps.append(retry)
                         self._emit_progress({
                             "event": "step_completed", "step": step_no,
@@ -636,15 +964,29 @@ class AgentLoop:
 
         The caller (Assistant) asks the user first; this method only
         runs after an explicit yes. The proposal step is re-run with
-        confirmation satisfied. A ``sensitive`` tool may still stop
-        at ``awaiting_pin`` here when the PIN session is locked or
-        expired (P2 item 43) — confirmation is not a PIN.
+        confirmation satisfied, with exactly the clause the proposal
+        carried (Phase 3, 3.8 — not the full compound query). A
+        ``sensitive`` tool may still stop at ``awaiting_pin`` here
+        when no PIN is configured or the PIN session is locked or
+        expired (P2 item 43 / 6.2) — confirmation is not a PIN.
         """
         if run.status != "awaiting_confirmation" or not run.proposal:
             return run
         from .tools.registry import get_tool
 
-        tool = get_tool(run.proposal["tool"])
+        # Resolve the proposed tool from THIS loop's own tool list
+        # first (the proposal was planned from those tools — a loop
+        # built with substitute or subset tools must confirm the
+        # tool it actually planned, not a same-named registry tool),
+        # then the internal steps, then the global registry.
+        tool = next(
+            (t for t in self.tools if t.name == run.proposal["tool"]),
+            None,
+        )
+        if tool is None:
+            tool = _INTERNAL_TOOLS.get(run.proposal["tool"]) or get_tool(
+                run.proposal["tool"]
+            )
         if tool is None:
             run.status = "failed"
             run.clarification = "That tool no longer exists."
@@ -652,7 +994,8 @@ class AgentLoop:
         self.auto_confirm = True
         try:
             confirmed = self._execute_plan(
-                run.proposal["query"], [(tool, 1.0)]
+                run.proposal["query"], [(tool, 1.0)],
+                step_queries=[run.proposal["query"]],
             )
         finally:
             self.auto_confirm = False
@@ -661,6 +1004,11 @@ class AgentLoop:
             s for s in run.steps if s.status != "proposed"
         ] + confirmed.steps
         run.status = confirmed.status
+        # Phase 5.0 item 6.2: carry the inner run's clarification
+        # through — without this, an ``awaiting_pin`` stop lost its
+        # reason (e.g. the set-a-PIN message) and the caller saw an
+        # empty clarification.
+        run.clarification = confirmed.clarification
         run.proposal = None
         return run
 

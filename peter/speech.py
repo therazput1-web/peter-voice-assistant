@@ -384,19 +384,42 @@ class Speaker:
         # Lazily built Piper speaker (None until first use).
         self._piper = None
         self._piper_warned = False
+        # Voice actually used by the last Piper speak: "piper-hi",
+        # "piper-hi-fallback-for-bho" (Bhojpuri has no own voice),
+        # "piper-en". None until Piper has spoken once.
+        self.last_tts_voice_label: str | None = None
+        self._piper_voice_lang: str | None = None
+        self._piper_config_lang: str | None = None
 
     def _piper_speaker(self):
         """A PiperSpeaker for the reply language, or None when unavailable.
 
         The speaker honours ``config.speech_rate`` (P4 item 106 — the
         Piper speaking-speed multiplier, 1.0 = normal).
+
+        Bhojpuri has no Piper voice (verified 2 Dec 2026 — see
+        docs/multilingual.md), so a Bhojpuri reply is spoken with
+        the Hindi voice as a LABELLED fallback (``peter/voice/
+        bhojpuri.py``): it used to fall through to the English
+        voice here, which reads Bhojpuri text as English — the
+        worst of the three options. ``last_tts_voice_label`` records
+        which voice actually spoke ("piper-hi",
+        "piper-hi-fallback-for-bho", "piper-en", ...).
         """
         if self._piper is None:
             from .piper_tts import PiperSpeaker
 
-            lang = "hi" if str(self._config.language).lower().startswith("hi") else "en"
+            lang = str(self._config.language).lower()
+            if lang.startswith("hi"):
+                voice_lang = "hi"
+            elif lang.startswith("bho"):
+                voice_lang = "hi"  # labelled Hindi-voice fallback
+            else:
+                voice_lang = "en"
             rate = float(getattr(self._config, "speech_rate", 1.0) or 1.0)
-            self._piper = PiperSpeaker(lang=lang, speech_rate=rate)
+            self._piper = PiperSpeaker(lang=voice_lang, speech_rate=rate)
+            self._piper_voice_lang = voice_lang
+            self._piper_config_lang = lang
         return self._piper if self._piper.available() else None
 
     def _speak_piper(self, text: str) -> bool:
@@ -413,6 +436,11 @@ class Speaker:
                 path = tmp.name
             if not piper.speak_to_file(text, path):
                 return False
+            if (self._piper_config_lang or "").startswith("bho"):
+                self.last_tts_voice_label = "piper-hi-fallback-for-bho"
+            else:
+                self.last_tts_voice_label = (
+                    f"piper-{self._piper_voice_lang or piper.lang}")
             if os.name == "nt":
                 import winsound
 
@@ -475,13 +503,16 @@ class Speaker:
             try:
                 from gtts import gTTS, gTTSError
 
-                lang = "hi" if str(self._config.language).lower().startswith("hi") else "en"
+                # Bhojpuri has no gTTS voice either; the Hindi one
+                # is the labelled fallback (same as Piper).
+                lang = str(self._config.language).lower()
+                gtts_lang = "hi" if lang.startswith(("hi", "bho")) else "en"
                 with tempfile.NamedTemporaryFile(
                     suffix=".mp3", delete=False
                 ) as tmp:
                     path = tmp.name
                 try:
-                    gTTS(text=text, lang=lang).save(path)
+                    gTTS(text=text, lang=gtts_lang).save(path)
                     if os.name == "nt":
                         os.startfile(path)  # noqa: S606 - temp file we made
                     else:

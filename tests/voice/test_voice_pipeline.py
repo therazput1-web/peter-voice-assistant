@@ -109,14 +109,27 @@ def test_identify_returns_none_without_enrollment(tmp_path, monkeypatch) -> None
 
 
 # --------------------------------------------------------------- languages
+#: Measured 2 Dec 2026 (docs/multilingual.md §6, 12 everyday
+#: commands per language): Marathi WER 0.042, Tamil 0.222,
+#: Bengali 0.097 — Sherpa IndicConformer STT + Piper TTS, 12/12
+#: synthesised each. PETER 5.0 Phase 3, task 3.9/3.10: mr/ta/bn
+#: are "full" (measured), not "groundwork".
+MEASURED_VOICE = {
+    "mr": {"tts_voice": "mr_IN-google-medium"},
+    "ta": {"tts_voice": "ta_IN-rasa_female-medium"},
+    "bn": {"tts_voice": "bn_BD-google-medium"},
+}
+
+
 def test_language_registry_statuses() -> None:
     assert vlang.LANGUAGES["hi"]["stt_status"] == "full"
     assert vlang.LANGUAGES["en"]["stt_status"] == "partial"
     assert vlang.LANGUAGES["bho"]["stt_status"] == "partial"
     assert vlang.LANGUAGES["bho"]["stt_model"] is None
     for code in ("mr", "ta", "bn"):
-        assert vlang.LANGUAGES[code]["stt_status"] == "groundwork"
-        assert vlang.LANGUAGES[code]["tts"] is None
+        assert vlang.LANGUAGES[code]["stt_status"] == "full"
+        assert vlang.LANGUAGES[code]["tts"] is not None
+        assert vlang.LANGUAGES[code]["tts_voice"] == MEASURED_VOICE[code]["tts_voice"]
 
 
 def test_detect_language_by_script_and_markers() -> None:

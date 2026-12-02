@@ -97,22 +97,35 @@ def test_grouped_prompt_covers_all_fourteen_probe_tools() -> None:
     assert "\nMemory:\n" in prompt and "\nInformation:\n" in prompt
 
 
-def test_shipped_prompt_is_the_grouped_fourteen_tool_prompt() -> None:
-    """The shipped set is the 14-tool D14 config (42/42 value-exact,
-    1 Dec 2026 probe) — remember / add_reminder are listed, and the
-    prompt is the grouped one, not the v3.8.0 flat 6-tool prompt.
-    The byte-identical pin lives in tests/test_v38a.py; this test
-    asserts the shape here."""
+def test_shipped_prompt_is_the_grouped_thirty_four_tool_prompt() -> None:
+    """The shipped set is the 34-tool D34 config (PETER 5.0 Phase 3
+    task 3.6 — 14 original + 20 new; see
+    ``evals/reports/tools-2026-12-02.json``) — remember /
+    add_reminder are listed, and the prompt is the grouped one, not
+    the v3.8.0 flat 6-tool prompt. The byte-identical pin lives in
+    tests/test_v38a.py; this test asserts the shape here."""
     assert MULTI_TOOL_TOOLS == (
         "set_timer", "set_alarm", "add_expense", "weather",
         "search_notes", "get_expenses_today", "remember", "add_reminder",
         "get_time", "get_date", "tell_joke", "wiki_search",
         "get_news", "get_quote",
+        "add_deadline", "list_deadlines", "add_habit", "list_habits",
+        "mark_habit_done", "take_note", "get_diary", "start_quiz",
+        "call_contact", "get_calendar_events", "create_calendar_event",
+        "set_brightness", "open_file", "get_system_status",
+        "get_wifi_status", "get_train_status", "get_pnr_status",
+        "get_cricket_score", "convert_units", "translate_text",
     )
+    assert len(MULTI_TOOL_TOOLS) == 34
     prompt = build_multi_tool_prompt()
     assert "\nTime:\n" in prompt and "\nRules:\n" in prompt
     assert "- remember (" in prompt
     assert "- add_reminder (" in prompt
+    for group in ("Study", "Communication", "Device", "Travel",
+                  "Utilities"):
+        assert f"\n{group}:\n" in prompt, group
+    for name in MULTI_TOOL_TOOLS:
+        assert f"- {name} (" in prompt, name
     # Subsets still build (e.g. the old config-B trio).
     trio = build_multi_tool_prompt(["set_timer", "set_alarm", "add_expense"])
     assert "- set_timer (" in trio and "- weather (" not in trio

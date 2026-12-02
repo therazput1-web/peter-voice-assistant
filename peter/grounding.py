@@ -350,3 +350,93 @@ def guard_answer(
     if bad:
         return refusal, True
     return answer, False
+
+
+# ------------------------------------------------------------------
+# Gibberish guard (PETER 5.0, Phase 3, task 3.3)
+# ------------------------------------------------------------------
+
+#: Reply for input the on-device LLM must not answer. Contains a
+#: fallback marker the benchmark scorer recognises ("don't
+#: recognize", "rephrase").
+GIBBERISH_CLARIFICATION = (
+    "I don't recognize that — could you rephrase it?"
+)
+
+#: Words that mark a real question, however phrased. A query with
+#: one of these is a question, not gibberish, even when it also
+#: contains an odd token.
+_QUESTION_WORDS = frozenset({
+    "what", "who", "where", "when", "why", "how", "which", "whose",
+    "whom", "is", "are", "was", "were", "can", "could", "would",
+    "should", "do", "does", "did", "tell", "explain", "describe",
+    "say", "says",
+})
+
+#: Core command words, used only when the router vocabulary cannot
+#: be imported (the router is the real source; see below).
+_GIBBERISH_INTENT_FALLBACK = frozenset({
+    "time", "date", "day", "weather", "joke", "convert", "calculate",
+    "timer", "alarm", "hello", "namaste", "help", "news", "call",
+    "music", "photo", "train", "quiz", "expense", "note", "search",
+    "open", "play", "stop", "remember", "flip", "coin",
+})
+
+_VOWELS = frozenset("aeiou")
+
+
+def _is_nonsense_token(token: str) -> bool:
+    """True when a token looks like keyboard mash / ASR noise.
+
+    No vowel (with "y" standing in for one, so "rhythm" and "myth"
+    are fine) or a run of four consonants. Short tokens (under 3
+    letters) are never nonsense — "ok", "hi", "tv" are real.
+    """
+    if len(token) < 3:
+        return False
+    if "y" in token:
+        return False
+    if not any(ch in _VOWELS for ch in token):
+        return True
+    run = 0
+    for ch in token:
+        run = run + 1 if ch not in _VOWELS else 0
+        if run >= 4:
+            return True
+    return False
+
+
+def is_gibberish_query(text: str) -> bool:
+    """True when the input has no recognisable intent at all.
+
+    Fires only when ALL of these hold: at least one token is
+    nonsense-looking, NO token is a known command/intent word, and
+    NO token is a question word. A real question ("what is the
+    capital of France"), a real command ("tell me the time"), and
+    an ordinary statement ("black holes") all pass through — only
+    input like "zzqx unknown gibberish" is stopped, before the
+    on-device LLM can answer it confidently with words echoed from
+    earlier turns (b30). The check runs on the normalised query,
+    so a misspelled command ("tym") is already "time" by then and
+    can never trip the guard.
+    """
+    low = (text or "").strip().lower()
+    if not low:
+        return False
+    words = re.findall(r"[a-z']+", low)
+    if not words:
+        return False
+    try:
+        # Lazy import: router imports grounding lazily only, so
+        # this cannot cycle — but never let the guard break the
+        # LLM path if the import fails for any other reason.
+        from .router import known_command_words
+
+        intent_words = known_command_words()
+    except Exception:
+        intent_words = _GIBBERISH_INTENT_FALLBACK
+    if any(word in intent_words for word in words):
+        return False
+    if any(word in _QUESTION_WORDS for word in words):
+        return False
+    return any(_is_nonsense_token(word) for word in words)

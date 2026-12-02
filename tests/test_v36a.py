@@ -454,9 +454,14 @@ def test_suggestion_counts_as_first_recovery_step(tmp_path):
     the next failure escalates to examples."""
     assistant, said = _assistant(tmp_path)
     assistant.llm_enabled = False  # See test_three_step_recovery_escalates.
-    assistant.handle("set a timr")  # close to "set a timer", not a question
+    # PETER 5.0 Phase 3, task 3.3: "set a timr" no longer reaches
+    # the suggester — the fuzzy normaliser corrects it and the timer
+    # skill runs. "rember this" still produces a suggestion (the
+    # normaliser leaves it alone), so it is the close-but-wrong
+    # input for this test now.
+    assistant.handle("rember this")  # close to "remember this"
     assert "did you mean" in said[0].lower()
-    assert "set a timer" in said[0].lower()
+    assert "remember" in said[0].lower()
     assistant.handle("zzqx unknown gibberish")
     assert said[1] == get("unknown_examples", "en")
 

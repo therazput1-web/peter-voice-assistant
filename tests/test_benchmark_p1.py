@@ -113,11 +113,21 @@ def test_original_30_prompts_unchanged() -> None:
         assert by_id[pid]["prompt"] == text, f"{pid} was changed"
 
 
-def test_no_new_llm_fallback_flags() -> None:
-    # Only the original six prompts reach the on-device LLM.
+def test_llm_fallback_flags_only_llm_needing_categories() -> None:
+    # Phase 3, 3.4/3.5: the expansion added 110 flags to the
+    # original six (116 total — see test_benchmark.py for the
+    # breakdown). The old "only the original six" rule is gone;
+    # the rule now is that a flag is allowed ONLY in an
+    # LLM-needing category, and the count is pinned.
+    from tests.test_benchmark import LLM_NEEDING_CATEGORIES
+
     prompts = load_prompts(PROMPTS_PATH)
     flagged = sorted(p["id"] for p in prompts if p.get("llm_fallback"))
-    assert flagged == ["b25", "b26", "b27", "b28", "b29", "b30"]
+    assert {"b25", "b26", "b27", "b28", "b29", "b30"} <= set(flagged)
+    assert len(flagged) == 116, f"flagged count changed: {len(flagged)}"
+    by_id = {p["id"]: p for p in prompts}
+    for pid in flagged:
+        assert by_id[pid]["category"] in LLM_NEEDING_CATEGORIES, pid
 
 
 def test_scoring_noisy_speech_example() -> None:
@@ -240,9 +250,11 @@ def test_multi_step_status_gate(monkeypatch) -> None:
 
 
 def test_multi_step_live_loop() -> None:
-    """One real multi-step prompt through the real AgentLoop, plus one
-    known loop limitation (ms39: arithmetic clauses cannot be placed
-    by the loop's router, so it must fail).
+    """One real multi-step prompt through the real AgentLoop, plus the
+    formerly failing ms39 (Phase 3, 3.8: arithmetic clauses are now
+    plannable as internal AgentLoop steps, so ms39 passes instead of
+    ending in ``needs_clarification`` — the old limitation this test
+    used to assert is fixed, see ``tests/test_agent_multistep.py``).
 
     ``make_assistant`` points ``PETER_PROFILE_DIR`` at its temp dir
     and never restores it, so this test saves and restores the variable
@@ -255,9 +267,9 @@ def test_multi_step_live_loop() -> None:
         prompts = {p["id"]: p for p in load_prompts(PROMPTS_PATH)}
         ok = run_prompt(assistant, prompts["ms01"], runs=1)
         assert ok["passed"] is True, ok["attempts"][0]["detail"]
-        limited = run_prompt(assistant, prompts["ms39"], runs=1)
-        assert limited["passed"] is False
-        assert limited["attempts"][0]["agent_status"] == "needs_clarification"
+        fixed = run_prompt(assistant, prompts["ms39"], runs=1)
+        assert fixed["passed"] is True, fixed["attempts"][0]["detail"]
+        assert fixed["attempts"][0]["agent_status"] == "done"
     finally:
         for tmp in temp_dirs:
             shutil.rmtree(tmp, ignore_errors=True)

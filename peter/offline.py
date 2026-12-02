@@ -31,21 +31,49 @@ log = logging.getLogger(__name__)
 MODEL_DIR_NAMES = (
     "vosk-model-small-hi-0.22",
     "vosk-model-small-en-us-0.15",
-    "vosk-model-small-hi-0.22",
 )
 MODEL_BASE = os.path.join(os.path.expanduser("~"), ".peter")
 
+#: Vosk model directory names per language, as published by Vosk
+#: (alphacephei.com/vosk/models, checked 2 Dec 2026). Only the
+#: languages Vosk actually ships are listed: Vosk publishes NO
+#: model — small or full — for Marathi, Tamil or Bengali (the
+#: models page contains no mr/ta/bn entry at all), so those
+#: languages are measured with Sherpa IndicConformer instead
+#: (evals/voice/measure_stt_indic.py). "bho" has no own model and
+#: resolves to the Hindi one, the documented fallback.
+VOSK_MODEL_DIRS = {
+    "hi": ("vosk-model-small-hi-0.22", "vosk-model-hi-0.22"),
+    "en": ("vosk-model-small-en-us-0.15",),
+    "gu": ("vosk-model-small-gu-0.42", "vosk-model-gu-0.42"),
+    "te": ("vosk-model-small-te-0.42",),
+}
+#: Languages with no Vosk model of their own (checked 2 Dec 2026).
+#: "bho" is still recognised — through the Hindi model, the
+#: documented fallback — while mr/ta/bn have no Vosk path at all.
+VOSK_NO_OWN_MODEL_LANGS = ("mr", "ta", "bn", "bho")
 
-def find_model(model_dir: str | None = None) -> str | None:
+
+def find_model(model_dir: str | None = None,
+               lang: str | None = None) -> str | None:
     """Path of a usable Vosk model directory, or None.
 
-    Checks the explicit path first, then the usual ``~/.peter`` names.
-    A model directory must contain the Vosk files (``conf`` / ``am``).
+    Checks the explicit path first, then the usual ``~/.peter``
+    names — for ``lang`` when given (``"bho"`` resolves to the
+    Hindi model), else the historic hi/en names. A model directory
+    must contain the Vosk files (``conf`` / ``am``).
     """
     candidates = []
     if model_dir:
         candidates.append(model_dir)
-    candidates.extend(os.path.join(MODEL_BASE, name) for name in MODEL_DIR_NAMES)
+    if lang:
+        lang = lang.lower().split("-")[0]
+        names = VOSK_MODEL_DIRS.get(
+            "hi" if lang == "bho" else lang, ())
+        candidates.extend(os.path.join(MODEL_BASE, name) for name in names)
+    else:
+        candidates.extend(
+            os.path.join(MODEL_BASE, name) for name in MODEL_DIR_NAMES)
     for path in candidates:
         if os.path.isdir(path) and (
             os.path.exists(os.path.join(path, "conf"))
@@ -56,12 +84,19 @@ def find_model(model_dir: str | None = None) -> str | None:
     return None
 
 
+def vosk_model_available(lang: str) -> bool:
+    """True when a Vosk model is installed for ``lang`` (bho -> hi)."""
+    return find_model(lang=lang) is not None
+
+
 class OfflineRecognizer:
     """Speech-to-text with Vosk. ``available()`` is False until a model loads."""
 
-    def __init__(self, model_dir: str | None = None, sample_rate: int = 16000):
+    def __init__(self, model_dir: str | None = None, sample_rate: int = 16000,
+                 lang: str | None = None):
         self.sample_rate = sample_rate
-        self.model_dir = find_model(model_dir)
+        self.lang = lang
+        self.model_dir = find_model(model_dir, lang=lang)
         self._recognizer = None
         self._error: str | None = None
         if self.model_dir is None:

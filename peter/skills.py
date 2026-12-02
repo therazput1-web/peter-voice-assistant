@@ -316,6 +316,42 @@ def news(ctx, query):
     ctx.say(ctx.t("news_headlines", titles=" ".join(titles)))
 
 
+#: Unit words (length / weight / temperature) for the convert
+#: disambiguation guard below. Mirrors the tables in
+#: :mod:`peter.features`; kept here so the guard does not reach
+#: into private module state.
+_UNIT_WORDS = frozenset({
+    "mm", "millimetre", "millimetres", "millimeter", "millimeters",
+    "cm", "centimetre", "centimetres", "centimeter", "centimeters",
+    "m", "metre", "metres", "meter", "meters",
+    "km", "kilometre", "kilometres", "kilometer", "kilometers",
+    "inch", "inches", "foot", "feet", "ft",
+    "yard", "yards", "yd", "mile", "miles", "mi",
+    "mg", "milligram", "milligrams", "g", "gram", "grams", "gm",
+    "kg", "kilogram", "kilograms", "oz", "ounce", "ounces",
+    "lb", "lbs", "pound", "pounds",
+    "celsius", "fahrenheit", "kelvin",
+})
+
+
+def _looks_like_misspelled_unit(word: str) -> bool:
+    """True when ``word`` is a near-miss of a real unit word.
+
+    Only words of 4+ letters count, and only when they are NOT
+    already a unit: "usd"/"inr" (3 letters) and exact units
+    ("pounds", "meters") fall through to the currency path exactly
+    as before. A near-miss uses the router's fuzzy acceptance (same
+    first letter, edit distance <= 2, same Soundex) — "myles" is a
+    misspelled "miles", not currency MYL.
+    """
+    word = (word or "").lower()
+    if len(word) < 4 or word in _UNIT_WORDS:
+        return False
+    from .router import correction_candidates
+
+    return bool(correction_candidates(word, vocabulary=_UNIT_WORDS))
+
+
 @command(["convert"], "Convert units or currency (e.g. convert 5 km to miles, convert 100 usd to inr)")
 def convert(ctx, query):
     parsed = parse_unit_command(query)
@@ -324,6 +360,19 @@ def convert(ctx, query):
         result = convert_units(value, src, dst)
         if result is not None:
             ctx.say(ctx.t("convert_result", value=f"{value:g}", src=src, result=f"{result:,.2f}", dst=dst))
+            return
+        # Unit-vs-currency disambiguation (PETER 5.0 Phase 3 task
+        # 3.3): when either side is a near-miss of a real unit
+        # ("myles" for "miles"), this is a misspelled unit
+        # conversion, not a currency pair — do not fall through to
+        # the currency path, which would read the fragments as
+        # currency codes ("MYL", "MIL") and ask the network for a
+        # rate that cannot exist (mp26/mp27). The fuzzy normaliser
+        # upstream normally fixes the spelling first; this guard is
+        # the second line of defence for anything that reaches the
+        # handler un-normalised.
+        if _looks_like_misspelled_unit(src) or _looks_like_misspelled_unit(dst):
+            ctx.say(ctx.t("convert_cannot", src=parsed[1], dst=parsed[2]))
             return
         # The unit pattern is loose ("100 usd to inr" parses as
         # units) — when the pair is not convertible, fall through
@@ -1271,7 +1320,7 @@ def hello(ctx, query):
 
 # ------------------------------------------------------------- exit
 
-@command(["stop", "bye", "good night", "goodnight", "exit", "quit"], "Exit Peter")
+@command(["stop", "bye", "good night", "goodnight"], "Exit Peter")
 def stop(ctx, query):
     # "study stop" / "padhai band" (translated to "padhai stop") must
     # stop the focus timer, not exit Peter.
@@ -1281,6 +1330,22 @@ def stop(ctx, query):
     # switches the nudges off — it must not exit Peter.
     if "nudge" in query:
         return _nudges_toggle(ctx, query)
+    # PETER 5.0 Phase 3 task 3.3: exit only as a whole command.
+    # "stop" stays a legacy keyword (after the router gate drops the
+    # stop tool for "study stop" / "nudges stop", the legacy path is
+    # how those reach the special cases above), but "quit" and
+    # "exit" were removed: find_handler matches substrings, so they
+    # fired on content — "I quit my job", "exit interview", even
+    # "meaning of ubiquitous" ("quit" inside "ubiquitous"). Bare
+    # "quit" / "exit" are owned by the confidence router, gated by
+    # router.is_exit_command. Anything else that reaches here
+    # ("stop the music") is a "stop X" request, not an exit — say
+    # so instead of shutting Peter down.
+    from .router import is_exit_command
+
+    if not is_exit_command(query):
+        ctx.say(ctx.t("unknown"))
+        return
     ctx.say(ctx.t("goodbye", name=ctx.config.display_name))
     raise StopAssistant()
 
@@ -1518,6 +1583,40 @@ def sync_import(ctx, query):
 # ============================================================
 
 
+def _require_pin(ctx) -> bool:
+    """PIN gate for a sensitive skill handler (Phase 5.0, 6.2).
+
+    The registry paths (agent loop + direct router) enforce the PIN
+    gate before a handler runs, but a handler reached through the
+    legacy ``skills.find_handler`` path bypasses them — the docs
+    used to call that voiceprint-only. It is not any more: when the
+    context is a real Assistant (it exposes ``pin_configured`` /
+    ``pin_unlocked``) the PIN gate applies here too, fail closed —
+    no PIN configured, or a locked session, refuses with the
+    setup-wizard / unlock message and the handler does nothing. A
+    context without PIN state (unit-test fakes, non-Assistant
+    callers) has nothing to enforce against and is allowed through,
+    exactly as before. A voice match is never consulted here.
+    """
+    configured = getattr(ctx, "pin_configured", None)
+    if configured is None:
+        return True
+    if not configured:
+        ctx.say(
+            "No PIN is set. I cannot do that until a PIN is set — "
+            "run the setup wizard (python main.py setup) and set a "
+            "PIN, then unlock with it and try again."
+        )
+        return False
+    if not getattr(ctx, "pin_unlocked", False):
+        ctx.say(
+            "This needs your PIN first. Unlock with your PIN, "
+            "then try again."
+        )
+        return False
+    return True
+
+
 def _check_speaker(ctx) -> bool:
     """The voice check gate (True when no voiceprint is enrolled)."""
     check = getattr(ctx, "check_speaker", None)
@@ -1610,6 +1709,11 @@ def call_contact(ctx, query):
         ctx.say(ctx.t("contact_which", names=names))
         return
     contact = matches[0]
+    # Phase 5.0 item 6.2: PIN first (fail closed when no PIN is
+    # configured), then the voice check. Either refusal reveals
+    # nothing — the number is only spoken after both pass.
+    if not _require_pin(ctx):
+        return
     if not _check_speaker(ctx):
         return
     ctx.say(

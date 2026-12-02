@@ -51,16 +51,36 @@ MIXED_WORDS = {
     "bhejo": "send", "bhej": "send",
     "mitao": "delete", "hatao": "delete", "delete karo": "delete",
     "badlo": "change", "badal": "change",
+    # "aur" ("and") and "mein" ("in") are among the commonest Hindi
+    # words in mixed queries ("aur batao", "Delhi mein mausam").
+    # Without mappings the fuzzy corrector reads them as typos
+    # ("aur" -> "are", "mein" -> "mean") and rewrites real words.
+    "aur": "and", "mein": "in",
+    # "ko" is the postposition "to" ("5 km ko miles me badlo" =
+    # "convert 5 km to miles", cm13-cm18). The unit parser needs
+    # the literal "to"; "me" stays untouched (it is also the
+    # English pronoun, and the parser tolerates trailing words).
+    "ko": "to",
     # Question words.
     "kya": "what", "kaisa": "how", "kaisi": "how", "kaise": "how",
     "kab": "when", "kahan": "where",
-    "kaun": "who", "kis": "whose", "kitna": "how much",
+    # "kon" is the common Romanization of कौन alongside "kaun".
+    # It must be a known word: without this mapping the fuzzy
+    # corrector reads it as a typo of "kyon" ("why") and "tum kon
+    # ho" ("who are you") stops routing (mp40).
+    "kaun": "who", "kon": "who", "kis": "whose", "kitna": "how much",
     "kitne": "how many", "kitni": "how many",
     "kyun": "why", "kyon": "why",
     # Possessives / pronouns.
     "mera": "my", "meri": "my", "mere": "my", "meraa": "my",
     "hamara": "our", "hamari": "our", "tumhara": "your",
     "tumhari": "your", "tera": "your", "teri": "your",
+    # Bhojpuri "your": "tuhar" is the common variant spelling of
+    # "tohar" (already in BHOJPURI_WORDS in features.py). Without
+    # a mapping the fuzzy corrector reads it as a typo of "that"
+    # and "tuhar naam ka ba" ("what is your name") stops routing
+    # (bh43).
+    "tuhar": "your", "tohar": "your",
     "uska": "his", "uski": "her", "uske": "his",
     "mujhe": "me", "mujhko": "me", "mujhse": "from me",
     "tujhe": "you", "tumko": "you",
@@ -93,6 +113,16 @@ MIXED_WORDS = {
     # Politeness / fillers that carry no intent.
     "please": "", "zara": "", "thoda": "", "bhai": "",
     "yaar": "", "na": "", "toh": "", "bhi": "",
+    # "theek" ("okay/fine") and "chalo" ("let's go") are discourse
+    # fillers in the same class: without mappings the fuzzy
+    # corrector reads them as typos ("theek" -> "thank", "chalo"
+    # -> "call") and rewrites real words.
+    "theek": "", "chalo": "",
+    # "hota / hoti / hote" ("is / happens", the copula, like "hai"
+    # which HINDI_WORDS already drops): without this, "8 times 7
+    # kitna hota hai" arrives as "8 times 7 how much hota" and the
+    # arithmetic gate cannot strip the tail (cm01).
+    "hota": "", "hoti": "", "hote": "",
 }
 
 #: Roman-Hindi number words -> digits (the tool layer needs digits).
@@ -268,6 +298,15 @@ _PHRASES = {
     "hasao": "tell me a joke",
     "mujhe hansao": "tell me a joke",
     "hansao": "tell me a joke",
+    # "mujhe motivate karo" (motivate me) is the Hinglish motivate
+    # request (cm38): without a phrase the word swap turns it into
+    # "me motivate do", which matches no keyword of the quote tool
+    # ("motivate me" needs the words in order), so it fell through
+    # to a "Did you mean 'motivate me'?" suggestion. Same pattern
+    # as "mujhe hasao" above.
+    "mujhe motivate karo": "motivate me",
+    "mujhe motivate": "motivate me",
+    "motivate karo": "motivate me",
     "alarm lagao": "set alarm",
     "timer lagao": "set timer",
     "kharcha kitna hua": "how much have i spent",
@@ -276,6 +315,20 @@ _PHRASES = {
     "mera naam kya hai": "what is my name",
     "mera naam batao": "what is my name",
     "tum kaun ho": "who are you",
+    "tum kon ho": "who are you",
+    # "tell me who you are" is the natural English word order for
+    # the question; the introduce tool's keyword is "who are you",
+    # which is NOT a substring of it ("who you are" vs "who are
+    # you"), so without this phrase the query fell through to a
+    # "Did you mean 'tell me about me'?" suggestion (mr38).
+    "tell me who you are": "who are you",
+    # "kya haal hai" ("how are you") is a greeting, not a question
+    # for the LLM: it routes to the hello tool, which answers with
+    # the time-of-day greeting the benchmark expects (hs42/hs45).
+    # The "bhai" in "kya haal hai bhai" is stripped by the filler
+    # swap below, so the phrase matches with or without it.
+    "kya haal hai": "hello",
+    "kya haal hain": "hello",
     "apna naam batao": "what is your name",
     "call karo": "call",
     "usko call karo": "call",
@@ -288,10 +341,75 @@ _PHRASES = {
 #: auxiliary ("what do you remember"), and mapping it unconditionally
 #: corrupts every English "do" question. These gate words are Hindi
 #: postpositions/particles with no English meaning.
-_HINDI_GATE_WORDS = frozenset({
-    "ka", "ke", "ki", "ko", "se", "mein", "par", "aur", "ghante",
-    "baje", "kya", "hai", "mera", "meri", "mere", "aaj", "kal",
-})
+#: Filler words from speech ("umm", "uh") that carry no intent.
+#: Stripped before routing so "calculate 45 * 12 umm" reaches the
+#: calculator instead of failing the arithmetic parse (ns26-ns29,
+#: PETER 5.0 Phase 3 task 3.3).
+_FILLER_RE = re.compile(r"\b(?:umm|um|uh|uhh|ummm|ah|erm|hmm|mmm)\b")
+
+
+def _strip_fillers(text: str) -> str:
+    """Remove whole-word speech fillers ("umm", "uh", "ah")."""
+    return " ".join(_FILLER_RE.sub("", text).split())
+
+
+#: "do" is the Hindi number 2 only before a quantity word, a unit
+#: or an operator ("do ghante", "do kilo", "do baje", "do plus
+#: teen"). Before anything else it is the English auxiliary
+#: ("what can you do", "kya kar do") and must stay "do".
+_DO_NUMBER_RE = re.compile(
+    r"\bdo\b(?=\s+(?:ghante|ghanta|baje|minute|minutes|min|second"
+    r"|seconds|din|saal|mahine|mahina|hafte|hafta|kilo|kilogram"
+    r"|kilograms|gram|grams|liter|litre|liters|litres|rupay"
+    r"|rupaye|rupees|paisa|paise|sau|hazaar|lakh|crore|plus"
+    r"|minus|times|multiply|multiplied|divide|divided|guna|jama"
+    r"|ghata|bhag|ek|teen|chaar|paanch|chhah|chhe|saat|aath|nau"
+    r"|das|gyarah|baarah)\b)"
+)
+
+
+#: A trailing "batao" ("tell") is an imperative filler: the intent
+#: lives in the topic word ("calculate 7 * 9 batao" is a sum, not a
+#: request to narrate). Left in place it breaks the arithmetic
+#: parser ("calculate 7 * 9 tell" -> "could not calculate", cm06)
+#: and pollutes names ("weather Delhi ka batao" -> city "delhi ka
+#: tell"). Stripped only at the end, before the word swap — the
+#: "time batao" phrase still matches first when it is the whole
+#: command, and an English trailing "tell" ("what did you tell")
+#: is never touched.
+_TRAILING_BATAO_RE = re.compile(r"\s+\b(?:batao|bata|bataiye)\s*$")
+
+
+def _collapse_repeats(text: str) -> str:
+    """Collapse an adjacent repeated command word.
+
+    "calculate calculate 45 * 12" -> "calculate 45 * 12" (ns28).
+    Only command words collapse: a repeated ordinary word ("ha ha",
+    "bye bye") is left alone.
+    """
+    from .router import known_command_words
+
+    vocab = known_command_words()
+    out: list[str] = []
+    for word in text.split():
+        if out and word == out[-1] and word in vocab:
+            continue
+        out.append(word)
+    return " ".join(out)
+
+
+def _apply_phrases(low: str) -> str:
+    """Replace known Hinglish phrases with their English form.
+
+    Longest first: "mera kharcha kitna hua" must win over its
+    substring "kharcha kitna hua", or "mera" survives as "my".
+    """
+    for phrase, english in sorted(
+        _PHRASES.items(), key=lambda kv: -len(kv[0])
+    ):
+        if phrase in low:
+            low = low.replace(phrase, english)
+    return low
 
 
 def normalize(query: str) -> str:
@@ -307,6 +425,10 @@ def normalize(query: str) -> str:
     low = (query or "").strip().lower()
     if not low:
         return ""
+    low = _strip_fillers(low)
+    low = _collapse_repeats(low)
+    if not low:
+        return ""
     # Devanagari first (Phase 4, V3.6): the on-device STT transcribes
     # Hindi in Devanagari, and nothing downstream reads it. Phrases
     # before words, longest first — same order as the Roman passes.
@@ -316,24 +438,44 @@ def normalize(query: str) -> str:
         if phrase in low:
             low = low.replace(phrase, english)
     low = translate_devanagari(low)
-    # Longest phrase first: "mera kharcha kitna hua" must win over
-    # its substring "kharcha kitna hua", or "mera" survives as "my".
-    for phrase, english in sorted(_PHRASES.items(), key=lambda kv: -len(kv[0])):
-        if phrase in low:
-            low = low.replace(phrase, english)
+    # Exact Roman phrases BEFORE fuzzy normalisation: a phrase is
+    # the highest-confidence signal, and fuzzy must not rewrite its
+    # words ("haal" in "kya haal hai" is one edit from "hail").
+    low = _apply_phrases(low)
+    # A trailing "batao" is an imperative filler (see
+    # _TRAILING_BATAO_RE): strip it before routing so it cannot
+    # break the arithmetic parser or pollute names. It is stripped
+    # AFTER the phrase pass, not before: a phrase ending in
+    # "batao" ("apna naam batao" -> "what is your name", cm44)
+    # must match whole, or the strip eats its last word and the
+    # phrase never matches. A query that was only "batao" is empty
+    # after the strip.
+    low = _TRAILING_BATAO_RE.sub("", low).strip()
+    if not low:
+        return ""
+    # Phonetic / fuzzy normalisation (PETER 5.0 Phase 3 task 3.3):
+    # misspelled command words are corrected before the word swap,
+    # so "tyme" is "time" by the time the router scores it.
+    from .router import fuzzy_normalize as _fuzzy_normalize
+
+    low = _fuzzy_normalize(low)
+    # ... and phrases AGAIN: a typo'd phrase ("samae kya hai")
+    # only matches once fuzzy has fixed it ("samay kya hai").
+    low = _apply_phrases(low)
     # Number words first (they are also in MIXED_WORDS' neighbourhood).
-    # "do" is gated: it is the Hindi number 2 AND the English
-    # auxiliary — map it only when another Hindi word proves the
-    # query is (partly) Hindi.
-    words = set(_WORD_RE.findall(low))
-    hindi_present = bool(words & _HINDI_GATE_WORDS
-                         or words & set(MIXED_WORDS)
-                         or words & (set(NUMBER_WORDS) - {"do"}))
+    # "do" is the Hindi number 2 AND the English auxiliary — map it
+    # only when the NEXT word proves it is a number ("do ghante" =
+    # 2 hours, "do plus teen" = 2 plus 3). The old gate (any Hindi
+    # word anywhere in the query) turned "what can you do batao"
+    # into "what can you 2 tell" (cm45): "batao" proved Hindi while
+    # "do" was the English verb. A bare "do" at the end of a
+    # question is never the number 2.
+    low = _DO_NUMBER_RE.sub("2", low)
 
     def _swap_number(match):
         word = match.group(0)
-        if word == "do" and not hindi_present:
-            return word
+        if word == "do":
+            return word  # handled by _DO_NUMBER_RE above
         return NUMBER_WORDS.get(word, word)
 
     low = _WORD_RE.sub(_swap_number, low)

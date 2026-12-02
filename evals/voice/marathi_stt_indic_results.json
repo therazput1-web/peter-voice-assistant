@@ -1,0 +1,213 @@
+{
+  "set": "mr",
+  "language": "Marathi",
+  "method": "SYNTHETIC — 12 everyday Marathi sentences rendered by the Marathi Piper voice (mr_IN-google-medium) and recognised by the Marathi IndicConformer int8 model (Docglasses-AI/indic-conformer-600m-sherpa-onnx-int8 indicconformer-mr.int8.onnx). Clean TTS audio, no noise, no real voice — a smoke signal, not a benchmark. No human listening test was done; TTS intelligibility is proxied by audio sanity markers + independent STT recovery (WER).",
+  "synthesizer": "piper-mr (mr_IN-google-medium)",
+  "synthesizer_note": "official Piper voice (rhasspy/piper-voices)",
+  "engine": "sherpa-indicconformer",
+  "engine_lang": "mr",
+  "model": "Docglasses-AI/indic-conformer-600m-sherpa-onnx-int8 indicconformer-mr.int8.onnx (~659 MB)",
+  "date": "2026-12-02",
+  "n": 12,
+  "status": "measured",
+  "reason": null,
+  "n_measured": 12,
+  "mean_wer": 0.042,
+  "mean_rtf": 2.394,
+  "exact": 11,
+  "tts_synthesised": 12,
+  "per_phrase": [
+    {
+      "id": "m01",
+      "ref": "वेळ किती आहे",
+      "hyp": "वेळ किती आहे",
+      "wer": 0.0,
+      "rtf": 2.667,
+      "decode_ms": 3809.2,
+      "duration_s": 1.43,
+      "tts": {
+        "duration_s": 1.43,
+        "sample_rate": 22050,
+        "rms": 5017
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-mr/m01.wav"
+    },
+    {
+      "id": "m02",
+      "ref": "आजचे हवामान कसे आहे",
+      "hyp": "आजचे हवामान कसे आहे",
+      "wer": 0.0,
+      "rtf": 3.185,
+      "decode_ms": 6508.6,
+      "duration_s": 2.04,
+      "tts": {
+        "duration_s": 2.04,
+        "sample_rate": 22050,
+        "rms": 4410
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-mr/m02.wav"
+    },
+    {
+      "id": "m03",
+      "ref": "मला टायमर लावायचा आहे",
+      "hyp": "मला टायमर लावायचा आहे",
+      "wer": 0.0,
+      "rtf": 2.71,
+      "decode_ms": 5664.4,
+      "duration_s": 2.09,
+      "tts": {
+        "duration_s": 2.09,
+        "sample_rate": 22050,
+        "rms": 5278
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-mr/m03.wav"
+    },
+    {
+      "id": "m04",
+      "ref": "उद्या माझी परीक्षा आहे",
+      "hyp": "उद्या माझी परीक्षा आहे",
+      "wer": 0.0,
+      "rtf": 1.736,
+      "decode_ms": 3526.2,
+      "duration_s": 2.03,
+      "tts": {
+        "duration_s": 2.03,
+        "sample_rate": 22050,
+        "rms": 4743
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-mr/m04.wav"
+    },
+    {
+      "id": "m05",
+      "ref": "मला माझ्या गृहपाठाची आठवण करून दे",
+      "hyp": "मला माझ्या गृहपाठाची आठवण करून दे",
+      "wer": 0.0,
+      "rtf": 1.26,
+      "decode_ms": 3671.9,
+      "duration_s": 2.91,
+      "tts": {
+        "duration_s": 2.91,
+        "sample_rate": 22050,
+        "rms": 5480
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-mr/m05.wav"
+    },
+    {
+      "id": "m06",
+      "ref": "मला सकाळी सात वाजता अलार्म लावायचा आहे",
+      "hyp": "मला सकाळी सात वाजता अलार्म लावायचा आहे",
+      "wer": 0.0,
+      "rtf": 2.254,
+      "decode_ms": 6803.1,
+      "duration_s": 3.02,
+      "tts": {
+        "duration_s": 3.02,
+        "sample_rate": 22050,
+        "rms": 5951
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-mr/m06.wav"
+    },
+    {
+      "id": "m07",
+      "ref": "आजची तारीख काय आहे",
+      "hyp": "आजची तारीख काय आहे",
+      "wer": 0.0,
+      "rtf": 2.263,
+      "decode_ms": 4099.4,
+      "duration_s": 1.81,
+      "tts": {
+        "duration_s": 1.81,
+        "sample_rate": 22050,
+        "rms": 4434
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-mr/m07.wav"
+    },
+    {
+      "id": "m08",
+      "ref": "माझा फोन कुठे आहे",
+      "hyp": "माझा फोन कुठे आहे",
+      "wer": 0.0,
+      "rtf": 2.355,
+      "decode_ms": 4374.2,
+      "duration_s": 1.86,
+      "tts": {
+        "duration_s": 1.86,
+        "sample_rate": 22050,
+        "rms": 6111
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-mr/m08.wav"
+    },
+    {
+      "id": "m09",
+      "ref": "आज खूप गरम आहे",
+      "hyp": "आज खूप गरम आहे",
+      "wer": 0.0,
+      "rtf": 3.373,
+      "decode_ms": 5482.7,
+      "duration_s": 1.63,
+      "tts": {
+        "duration_s": 1.63,
+        "sample_rate": 22050,
+        "rms": 5513
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-mr/m09.wav"
+    },
+    {
+      "id": "m10",
+      "ref": "मला एक विनोद सांग",
+      "hyp": "मला एक विनोद सांग",
+      "wer": 0.0,
+      "rtf": 1.863,
+      "decode_ms": 3093.2,
+      "duration_s": 1.66,
+      "tts": {
+        "duration_s": 1.66,
+        "sample_rate": 22050,
+        "rms": 5684
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-mr/m10.wav"
+    },
+    {
+      "id": "m11",
+      "ref": "पाच मिनिटांचा टायमर लाव",
+      "hyp": "पाच मिनिटांचा टायमटला",
+      "wer": 0.5,
+      "rtf": 3.074,
+      "decode_ms": 6423.4,
+      "duration_s": 2.09,
+      "tts": {
+        "duration_s": 2.09,
+        "sample_rate": 22050,
+        "rms": 5802
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-mr/m11.wav"
+    },
+    {
+      "id": "m12",
+      "ref": "माझे नाव राम आहे",
+      "hyp": "माझे नाव राम आहे",
+      "wer": 0.0,
+      "rtf": 1.991,
+      "decode_ms": 3490.9,
+      "duration_s": 1.75,
+      "tts": {
+        "duration_s": 1.75,
+        "sample_rate": 22050,
+        "rms": 6215
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-mr/m12.wav"
+    }
+  ]
+}

@@ -1,0 +1,231 @@
+{
+  "model": "Qwen2.5-0.5B-Instruct-Q4_K_M.gguf",
+  "model_path": "/home/hatch/.peter/models/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf",
+  "file_size_bytes": 397808192,
+  "date": "2026-12-01",
+  "prompt_ids": [
+    1,
+    2,
+    3,
+    5,
+    7,
+    12,
+    13,
+    17,
+    21,
+    23,
+    26,
+    28,
+    33,
+    40,
+    41,
+    42,
+    49,
+    20,
+    36,
+    44
+  ],
+  "n_prompts": 20,
+  "correct": 12,
+  "accuracy": 0.6,
+  "load_s": 4.4,
+  "load_ok": true,
+  "rss_before_mb": 14.8,
+  "rss_after_load_mb": 531.0,
+  "rss_delta_mb": 516.1,
+  "sys_avail_before_mb": 2769.6,
+  "sys_avail_after_mb": 2759.9,
+  "latency_ms": {
+    "median": 52203.3,
+    "mean": 59015.3,
+    "p95": 110505.7,
+    "min": 2694.7,
+    "max": 171913.7
+  },
+  "temperature": 0.0,
+  "max_tokens": 256,
+  "n_ctx": 1024,
+  "n_threads": 4,
+  "rows": [
+    {
+      "id": 1,
+      "lang": "en",
+      "kind": "fact",
+      "prompt": "What is the capital of France?",
+      "answer": "The capital of France is Paris.",
+      "latency_ms": 5051.6,
+      "correct": true
+    },
+    {
+      "id": 2,
+      "lang": "en",
+      "kind": "fact",
+      "prompt": "What is 12 times 8?",
+      "answer": "12 times 8 equals 96.",
+      "latency_ms": 2694.7,
+      "correct": true
+    },
+    {
+      "id": 3,
+      "lang": "en",
+      "kind": "fact",
+      "prompt": "What is the chemical symbol for water?",
+      "answer": "Water's chemical symbol is H2O.",
+      "latency_ms": 20889.8,
+      "correct": true
+    },
+    {
+      "id": 5,
+      "lang": "en",
+      "kind": "fact",
+      "prompt": "What planet is known as the Red Planet?",
+      "answer": "The planet known as the Red Planet is Mars.",
+      "latency_ms": 40588.1,
+      "correct": true
+    },
+    {
+      "id": 7,
+      "lang": "en",
+      "kind": "fact",
+      "prompt": "What is the largest ocean on Earth?",
+      "answer": "The largest ocean on Earth is the Pacific Ocean, which covers about 19% of the Earth's surface.",
+      "latency_ms": 56307.8,
+      "correct": true
+    },
+    {
+      "id": 12,
+      "lang": "en",
+      "kind": "fact",
+      "prompt": "How many minutes are there in 2 hours?",
+      "answer": "There are 120 minutes in 2 hours.",
+      "latency_ms": 51017.6,
+      "correct": true
+    },
+    {
+      "id": 13,
+      "lang": "en",
+      "kind": "fact",
+      "prompt": "What is the square root of 144?",
+      "answer": "The square root of 144 is 12.",
+      "latency_ms": 110505.7,
+      "correct": true
+    },
+    {
+      "id": 17,
+      "lang": "en",
+      "kind": "fact",
+      "prompt": "What force keeps us on the ground?",
+      "answer": "The force that keeps us on the ground is gravity.",
+      "latency_ms": 28084.0,
+      "correct": true
+    },
+    {
+      "id": 21,
+      "lang": "hi",
+      "kind": "fact",
+      "prompt": "Bharat ki rajdhani kya hai?",
+      "answer": "Bharat ki rajdhani is a popular Indian dish, typically made with potatoes, onions, tomatoes, and spices.",
+      "latency_ms": 171913.7,
+      "correct": false
+    },
+    {
+      "id": 23,
+      "lang": "hi",
+      "kind": "fact",
+      "prompt": "15 guna 6 kitna hota hai?",
+      "answer": "15 gunas in Hinduism are the fundamental principles of the religion.",
+      "latency_ms": 107870.1,
+      "correct": false
+    },
+    {
+      "id": 26,
+      "lang": "hi",
+      "kind": "fact",
+      "prompt": "Ek saal me kitne mahine hote hain?",
+      "answer": "Ek saal me kitne mahine hote hain.",
+      "latency_ms": 91290.5,
+      "correct": false
+    },
+    {
+      "id": 28,
+      "lang": "hi",
+      "kind": "fact",
+      "prompt": "CPU ka full form kya hai?",
+      "answer": "CPU ka full form is Central Processing Unit.",
+      "latency_ms": 52501.0,
+      "correct": true
+    },
+    {
+      "id": 33,
+      "lang": "hi",
+      "kind": "fact",
+      "prompt": "Ek ghante me kitne minute hote hain?",
+      "answer": "Ek ghante me kitne minute hote hain.",
+      "latency_ms": 54522.2,
+      "correct": false
+    },
+    {
+      "id": 40,
+      "lang": "hi",
+      "kind": "fact",
+      "prompt": "Bharat me kitne rajya hain?",
+      "answer": "Bharat mein kaun se rajya hai.",
+      "latency_ms": 81582.7,
+      "correct": false
+    },
+    {
+      "id": 41,
+      "lang": "bho",
+      "kind": "fact",
+      "prompt": "Bihar ke rajdhani ka ha?",
+      "answer": "Bihar ke rajdhani ka ha, 1971.",
+      "latency_ms": 16830.6,
+      "correct": false
+    },
+    {
+      "id": 42,
+      "lang": "bho",
+      "kind": "fact",
+      "prompt": "Chhath puja me kaun devta ke puja ho la?",
+      "answer": "Chhath puja is a Hindu festival dedicated to Lord Shiva.",
+      "latency_ms": 80967.6,
+      "correct": false
+    },
+    {
+      "id": 49,
+      "lang": "bho",
+      "kind": "fact",
+      "prompt": "Bhojpuri bhasha kahan bolal jala?",
+      "answer": "Bhojpuri bhasha kahan bolal jala is \"Bhojpuri\".",
+      "latency_ms": 21588.5,
+      "correct": false
+    },
+    {
+      "id": 20,
+      "lang": "en",
+      "kind": "open",
+      "prompt": "Give one tip for studying better.",
+      "answer": "Study in a quiet, distraction-free environment to focus better.",
+      "latency_ms": 35002.2,
+      "correct": true
+    },
+    {
+      "id": 36,
+      "lang": "hi",
+      "kind": "open",
+      "prompt": "Padhai ke liye ek achhi aadat batao.",
+      "answer": "Ek achhi aadat batao.",
+      "latency_ms": 51905.6,
+      "correct": true
+    },
+    {
+      "id": 44,
+      "lang": "bho",
+      "kind": "open",
+      "prompt": "Bhojpuri me 'dhanyavad' ke ka kahal jala?",
+      "answer": "Bhojpuri me 'dhanyavad' ke ka kahal jala is 'Bhojpuri'.",
+      "latency_ms": 99192.1,
+      "correct": true
+    }
+  ]
+}

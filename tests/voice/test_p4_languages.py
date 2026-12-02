@@ -1,9 +1,12 @@
 """P4.1 item 93 — Indic SR registry completeness (Telugu groundwork).
 
-The registry is groundwork, not a claim of support: mr/ta/bn/te name
-a model file (~659 MB each) that is NOT downloaded and NOT measured
-here, and their WERs are model-card numbers. These tests prove the
-registry is complete and consistent — every entry has what its
+Marathi, Tamil and Bengali are measured and full (2 Dec 2026,
+``docs/multilingual.md`` §6: each has its IndicConformer 600M int8
+model downloaded and measured on a 12-phrase everyday-command set,
+plus a real Piper TTS voice). Only Telugu is still groundwork: it
+names a model file (~659 MB) that is NOT downloaded and NOT
+measured here, and its WER is a model-card number. These tests prove
+the registry is complete and consistent — every entry has what its
 status requires, Telugu is present on the same footing as mr/ta/bn,
 and the Telugu script range actually detects Telugu text.
 """
@@ -20,7 +23,19 @@ from peter.voice.languages import (
     validate_registry,
 )
 
-GROUNDWORK = ("mr", "ta", "bn", "te")
+GROUNDWORK = ("te",)
+
+#: Measured 2 Dec 2026 (docs/multilingual.md §6): per-language
+#: IndicConformer 600M int8 WER / exact / CER on 12 everyday
+#: commands, plus the Piper TTS voice that synthesised 12/12.
+MEASURED = {
+    "mr": {"wer": 0.042, "exact": "11/12", "cer": 0.008,
+           "tts_voice": "mr_IN-google-medium"},
+    "ta": {"wer": 0.222, "exact": "6/12", "cer": 0.036,
+           "tts_voice": "ta_IN-rasa_female-medium"},
+    "bn": {"wer": 0.097, "exact": "9/12", "cer": 0.023,
+           "tts_voice": "bn_BD-google-medium"},
+}
 
 
 def test_telugu_entry_present_on_same_footing_as_mr_ta_bn() -> None:
@@ -36,6 +51,24 @@ def test_telugu_entry_present_on_same_footing_as_mr_ta_bn() -> None:
     assert entry["stt_status"] == "groundwork"
     assert entry["tts"] is None
     assert entry["tts_status"] == "groundwork"
+
+
+def test_measured_entries_carry_their_measured_numbers() -> None:
+    # mr/ta/bn are "full" only because they were measured
+    # on-device (2 Dec 2026, docs/multilingual.md §6) — the entry
+    # must carry the measurement, and the model-card WER stays
+    # alongside as quoted context, not a measurement.
+    for code, measured in MEASURED.items():
+        entry = LANGUAGES[code]
+        assert entry["stt_model_file"] == f"indicconformer-{code}.int8.onnx"
+        assert entry["stt_model_size_mb"] == 659
+        assert entry["stt_status"] == "full"
+        assert entry["stt_measured_wer"] == measured["wer"]
+        assert entry["stt_measured_exact"] == measured["exact"]
+        assert entry["stt_measured_cer"] == measured["cer"]
+        assert entry["tts_status"] == "full"
+        assert entry["tts_voice"] == measured["tts_voice"]
+        assert entry["tts_measured"] == "12/12 phrases synthesised"
 
 
 def test_groundwork_entries_share_model_file_pattern() -> None:
@@ -74,7 +107,7 @@ def test_telugu_script_detected_and_routed_to_itself() -> None:
 def test_registry_lists_telugu_but_not_as_full_stt() -> None:
     assert "te" in supported_languages()
     assert "te" not in FULL_STT_LANGUAGES
-    assert FULL_STT_LANGUAGES == ("hi",)
+    assert FULL_STT_LANGUAGES == ("hi", "mr", "ta", "bn")
     assert language_status("te")["stt_status"] == "groundwork"
 
 

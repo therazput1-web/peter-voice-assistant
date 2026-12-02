@@ -1,0 +1,213 @@
+{
+  "set": "bn",
+  "language": "Bengali",
+  "method": "SYNTHETIC — 12 everyday Bengali sentences rendered by the Bengali Piper voice (bn_BD-google-medium) and recognised by the Bengali IndicConformer int8 model (Docglasses-AI/indic-conformer-600m-sherpa-onnx-int8 indicconformer-bn.int8.onnx). Clean TTS audio, no noise, no real voice — a smoke signal, not a benchmark. No human listening test was done; TTS intelligibility is proxied by audio sanity markers + independent STT recovery (WER).",
+  "synthesizer": "piper-bn (bn_BD-google-medium)",
+  "synthesizer_note": "official Piper voice (rhasspy/piper-voices)",
+  "engine": "sherpa-indicconformer",
+  "engine_lang": "bn",
+  "model": "Docglasses-AI/indic-conformer-600m-sherpa-onnx-int8 indicconformer-bn.int8.onnx (~659 MB)",
+  "date": "2026-12-02",
+  "n": 12,
+  "status": "measured",
+  "reason": null,
+  "n_measured": 12,
+  "mean_wer": 0.097,
+  "mean_rtf": 2.471,
+  "exact": 9,
+  "tts_synthesised": 12,
+  "per_phrase": [
+    {
+      "id": "n01",
+      "ref": "এখন কটা বাজে",
+      "hyp": "এখন কটা বাজে",
+      "wer": 0.0,
+      "rtf": 3.058,
+      "decode_ms": 4012.0,
+      "duration_s": 1.31,
+      "tts": {
+        "duration_s": 1.31,
+        "sample_rate": 22050,
+        "rms": 4191.4
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-bn/n01.wav"
+    },
+    {
+      "id": "n02",
+      "ref": "আজকের আবহাওয়া কেমন",
+      "hyp": "আজকের আবহাওয়া কেমন",
+      "wer": 0.0,
+      "rtf": 2.317,
+      "decode_ms": 4600.6,
+      "duration_s": 1.99,
+      "tts": {
+        "duration_s": 1.99,
+        "sample_rate": 22050,
+        "rms": 4231.5
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-bn/n02.wav"
+    },
+    {
+      "id": "n03",
+      "ref": "আমার একটা টাইমার লাগাতে হবে",
+      "hyp": "আমার একটা টাইমার লাগাতে হবে",
+      "wer": 0.0,
+      "rtf": 2.298,
+      "decode_ms": 5122.6,
+      "duration_s": 2.23,
+      "tts": {
+        "duration_s": 2.23,
+        "sample_rate": 22050,
+        "rms": 3117.7
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-bn/n03.wav"
+    },
+    {
+      "id": "n04",
+      "ref": "কাল আমার পরীক্ষা আছে",
+      "hyp": "কাল আমার পরীক্ষা আছে",
+      "wer": 0.0,
+      "rtf": 2.435,
+      "decode_ms": 3900.6,
+      "duration_s": 1.6,
+      "tts": {
+        "duration_s": 1.6,
+        "sample_rate": 22050,
+        "rms": 3936.6
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-bn/n04.wav"
+    },
+    {
+      "id": "n05",
+      "ref": "আমাকে আমার হোমওয়ার্কের কথা মনে করিয়ে দাও",
+      "hyp": "আমাকে আমার হোমওয়ার্কের কথা মনে করিয়ে দাও",
+      "wer": 0.0,
+      "rtf": 1.577,
+      "decode_ms": 3734.7,
+      "duration_s": 2.37,
+      "tts": {
+        "duration_s": 2.37,
+        "sample_rate": 22050,
+        "rms": 5250.6
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-bn/n05.wav"
+    },
+    {
+      "id": "n06",
+      "ref": "সকাল সাতটায় অ্যালার্ম দাও",
+      "hyp": "সকাল সাতটায় অ্যালার্ম দাও",
+      "wer": 0.0,
+      "rtf": 2.585,
+      "decode_ms": 5701.9,
+      "duration_s": 2.21,
+      "tts": {
+        "duration_s": 2.21,
+        "sample_rate": 22050,
+        "rms": 2938.7
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-bn/n06.wav"
+    },
+    {
+      "id": "n07",
+      "ref": "আজকের তারিখ কত",
+      "hyp": "আজ কি তারিখ কত",
+      "wer": 0.667,
+      "rtf": 2.225,
+      "decode_ms": 3410.6,
+      "duration_s": 1.53,
+      "tts": {
+        "duration_s": 1.53,
+        "sample_rate": 22050,
+        "rms": 2982.0
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-bn/n07.wav"
+    },
+    {
+      "id": "n08",
+      "ref": "আমার ফোন কোথায়",
+      "hyp": "আমার ফোন কোথায়",
+      "wer": 0.0,
+      "rtf": 2.944,
+      "decode_ms": 3725.4,
+      "duration_s": 1.27,
+      "tts": {
+        "duration_s": 1.27,
+        "sample_rate": 22050,
+        "rms": 4701.0
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-bn/n08.wav"
+    },
+    {
+      "id": "n09",
+      "ref": "আজ খুব গরম",
+      "hyp": "আজ খুব গরম",
+      "wer": 0.0,
+      "rtf": 2.23,
+      "decode_ms": 2900.3,
+      "duration_s": 1.3,
+      "tts": {
+        "duration_s": 1.3,
+        "sample_rate": 22050,
+        "rms": 3371.6
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-bn/n09.wav"
+    },
+    {
+      "id": "n10",
+      "ref": "আমাকে একটা কৌতুক বলো",
+      "hyp": "আমাকে একটা কৌতুক বল",
+      "wer": 0.25,
+      "rtf": 2.165,
+      "decode_ms": 3920.9,
+      "duration_s": 1.81,
+      "tts": {
+        "duration_s": 1.81,
+        "sample_rate": 22050,
+        "rms": 3760.5
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-bn/n10.wav"
+    },
+    {
+      "id": "n11",
+      "ref": "পাঁচ মিনিটের টাইমার দাও",
+      "hyp": "পাঁচ মিনিটে টাইমার দাও",
+      "wer": 0.25,
+      "rtf": 2.636,
+      "decode_ms": 4499.5,
+      "duration_s": 1.71,
+      "tts": {
+        "duration_s": 1.71,
+        "sample_rate": 22050,
+        "rms": 3813.6
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-bn/n11.wav"
+    },
+    {
+      "id": "n12",
+      "ref": "আমার নাম রাম",
+      "hyp": "আমার নাম রাম",
+      "wer": 0.0,
+      "rtf": 3.187,
+      "decode_ms": 3700.2,
+      "duration_s": 1.16,
+      "tts": {
+        "duration_s": 1.16,
+        "sample_rate": 22050,
+        "rms": 4479.2
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-bn/n12.wav"
+    }
+  ]
+}

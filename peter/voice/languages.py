@@ -24,18 +24,28 @@ Status levels: ``"full"`` (measured on-device), ``"partial"``
   commands, unmeasured, and the reply TTS is the honest Hindi-voice
   fallback (see :mod:`peter.voice.bhojpuri`). Never presented as a
   native Bhojpuri path.
-* Marathi / Tamil / Bengali / Telugu (``mr``/``ta``/``bn``/``te``):
-  groundwork. Per-language IndicConformer 600M int8 files exist
-  (``Docglasses-AI/indic-conformer-600m-sherpa-onnx-int8`` on
-  Hugging Face: ``indicconformer-mr.int8.onnx``,
-  ``indicconformer-ta.int8.onnx``, ``indicconformer-bn.int8.onnx``,
-  ``indicconformer-te.int8.onnx``,
-  ~659 MB each, shared ``indicconformer-tokens.txt``). The model
-  card's own WERs on synthetic medical dialogues are mr 11.5%,
-  bn 16.6%, ta 18.1%, te 11.5% — *model-card numbers, not measured
-  here*. None of the four is downloaded or measured in this phase;
-  enabling one means downloading ~659 MB and running the Phase 4
-  eval on it first. No TTS voice is claimed for any of them.
+* Marathi / Tamil / Bengali (``mr``/``ta``/``bn``): full — measured
+  2 Dec 2026, see ``docs/multilingual.md`` §6. Each uses its own
+  Sherpa IndicConformer 600M int8 model (``indicconformer-{mr,ta,
+  bn}.int8.onnx``, ~659 MB, downloaded to
+  ``~/.peter/models/indicconformer-{mr,ta,bn}-int8/``) on the same
+  12-phrase everyday-command set: mr WER 0.042 (exact 11/12, CER
+  0.008, RTF 2.39), ta WER 0.222 (exact 6/12, CER 0.036, RTF 2.40),
+  bn WER 0.097 (exact 9/12, CER 0.023, RTF 2.47). "Full" means
+  measured on-device, not good: Tamil's WER is honestly poor
+  (mostly word-boundary merges). TTS is a real Piper voice per
+  language (mr ``mr_IN-google-medium``, ta
+  ``ta_IN-rasa_female-medium`` — community voice, Piper ships no
+  official Tamil voice — bn ``bn_BD-google-medium``), each
+  synthesising 12/12 phrases. The model-card WERs (mr 11.5%, bn
+  16.6%, ta 18.1% on synthetic medical dialogues) are kept in the
+  entries as quoted context, not measurements.
+* Telugu (``te``): groundwork. Its IndicConformer 600M int8 file
+  exists (``indicconformer-te.int8.onnx``, ~659 MB, same Hugging
+  Face repo) but it is NOT downloaded or measured here; the model
+  card's own WER is 11.5% — *a model-card number, not measured
+  here*. Enabling it means downloading ~659 MB and running the
+  Phase 4 eval on it first. No TTS voice is claimed for it.
 """
 
 from __future__ import annotations
@@ -81,9 +91,17 @@ LANGUAGES: dict[str, dict] = {
         "stt_model_file": "indicconformer-mr.int8.onnx",
         "stt_model_size_mb": 659,
         "stt_model_card_wer": 0.115,
-        "stt_status": "groundwork",
-        "tts": None,
-        "tts_status": "groundwork",
+        # Measured 2 Dec 2026 (docs/multilingual.md §6, 12 everyday
+        # commands): WER 0.042, exact 11/12, CER 0.008, RTF 2.39.
+        "stt_measured_wer": 0.042,
+        "stt_measured_exact": "11/12",
+        "stt_measured_cer": 0.008,
+        "stt_measured_rtf": 2.39,
+        "stt_status": "full",
+        "tts": "piper-mr",
+        "tts_voice": "mr_IN-google-medium",
+        "tts_measured": "12/12 phrases synthesised",
+        "tts_status": "full",
     },
     "ta": {
         "name": "Tamil",
@@ -92,9 +110,20 @@ LANGUAGES: dict[str, dict] = {
         "stt_model_file": "indicconformer-ta.int8.onnx",
         "stt_model_size_mb": 659,
         "stt_model_card_wer": 0.181,
-        "stt_status": "groundwork",
-        "tts": None,
-        "tts_status": "groundwork",
+        # Measured 2 Dec 2026 (docs/multilingual.md §6, 12 everyday
+        # commands): WER 0.222, exact 6/12, CER 0.036, RTF 2.40.
+        # "Full" is measured, not good — mostly word-boundary merges.
+        "stt_measured_wer": 0.222,
+        "stt_measured_exact": "6/12",
+        "stt_measured_cer": 0.036,
+        "stt_measured_rtf": 2.40,
+        "stt_status": "full",
+        "tts": "piper-ta",
+        "tts_voice": "ta_IN-rasa_female-medium",
+        "tts_voice_note": "community voice (tinisoft, CC-BY-4.0); "
+        "Piper ships no official Tamil voice",
+        "tts_measured": "12/12 phrases synthesised",
+        "tts_status": "full",
     },
     "bn": {
         "name": "Bengali",
@@ -103,9 +132,17 @@ LANGUAGES: dict[str, dict] = {
         "stt_model_file": "indicconformer-bn.int8.onnx",
         "stt_model_size_mb": 659,
         "stt_model_card_wer": 0.166,
-        "stt_status": "groundwork",
-        "tts": None,
-        "tts_status": "groundwork",
+        # Measured 2 Dec 2026 (docs/multilingual.md §6, 12 everyday
+        # commands): WER 0.097, exact 9/12, CER 0.023, RTF 2.47.
+        "stt_measured_wer": 0.097,
+        "stt_measured_exact": "9/12",
+        "stt_measured_cer": 0.023,
+        "stt_measured_rtf": 2.47,
+        "stt_status": "full",
+        "tts": "piper-bn",
+        "tts_voice": "bn_BD-google-medium",
+        "tts_measured": "12/12 phrases synthesised",
+        "tts_status": "full",
     },
     "te": {
         "name": "Telugu",

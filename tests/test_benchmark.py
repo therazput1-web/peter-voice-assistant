@@ -187,10 +187,31 @@ def test_filter_prompts_skip_llm_fallback() -> None:
     assert skipped == []
 
 
+#: Categories whose prompts legitimately reach the on-device LLM
+#: (Phase 3, 3.4/3.5 expansion — docs/benchmark-expansion.md §6):
+#: reasoning and llm_path need the model to answer at all; the
+#: language categories (bhojpuri, devanagari, hinglish, code_mixed)
+#: need it for understanding; unknown is the unanswerable prompt.
+#: No other category may carry the flag.
+LLM_NEEDING_CATEGORIES = frozenset({
+    "reasoning", "llm_path", "bhojpuri", "devanagari", "hinglish",
+    "unknown", "code_mixed",
+})
+
+
 def test_prompt_set_llm_fallback_flags() -> None:
+    # Phase 3, 3.4/3.5: the expansion added 110 flags (reasoning 70,
+    # llm_path 33, bhojpuri 5, devanagari 4, hinglish 2, unknown 1,
+    # code_mixed 1) to the original six — 116 in total. The count is
+    # pinned so an accidental flag change breaks loudly, and every
+    # flagged prompt must sit in an LLM-needing category.
     prompts = load_prompts(PROMPTS_PATH)
     flagged = sorted(p["id"] for p in prompts if p.get("llm_fallback"))
-    assert flagged == ["b25", "b26", "b27", "b28", "b29", "b30"]
+    assert {"b25", "b26", "b27", "b28", "b29", "b30"} <= set(flagged)
+    assert len(flagged) == 116, f"flagged count changed: {len(flagged)}"
+    by_id = {p["id"]: p for p in prompts}
+    for pid in flagged:
+        assert by_id[pid]["category"] in LLM_NEEDING_CATEGORIES, pid
 
 
 def test_prompt_set_structure() -> None:

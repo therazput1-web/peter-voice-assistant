@@ -451,10 +451,20 @@ def test_three_step_recovery_in_hindi(tmp_path) -> None:
 
 def test_suggestion_counts_as_first_recovery_step(tmp_path) -> None:
     """A close-but-wrong command gets 'did you mean?' (step 1), and
-    the next failure escalates to examples."""
+    the next failure escalates to examples.
+
+    "set a thing" still suggests: "thing" is a real English word,
+    so the fuzzy normaliser leaves it alone — it only corrects
+    non-words. (Do not use "set a clock" here: "clock" contains
+    "lock", so the legacy router claims it for the lock skill.)
+    A one-letter typo of a command word ("set a timr") now
+    EXECUTES the timer skill instead of suggesting (PETER 5.0
+    Phase 3 task 3.3: a high-confidence fuzzy match must execute);
+    see tests/test_p50_fuzzy_routing.py for that behaviour.
+    """
     assistant, said = _assistant(tmp_path)
     assistant.llm_enabled = False  # See test_three_step_recovery_escalates.
-    assistant.handle("set a timr")  # close to "set a timer", not a question
+    assistant.handle("set a thing")  # close to "set a timer", not a question
     assert "did you mean" in said[0].lower()
     assert "set a timer" in said[0].lower()
     assistant.handle("zzqx unknown gibberish")

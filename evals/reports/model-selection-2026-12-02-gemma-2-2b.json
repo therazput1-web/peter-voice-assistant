@@ -1,0 +1,231 @@
+{
+  "model": "gemma-2-2b-it-Q4_K_M.gguf",
+  "model_path": "/home/hatch/.peter/models/gemma-2-2b-it-Q4_K_M.gguf",
+  "file_size_bytes": 1708582752,
+  "date": "2026-12-01",
+  "prompt_ids": [
+    1,
+    2,
+    3,
+    5,
+    7,
+    12,
+    13,
+    17,
+    21,
+    23,
+    26,
+    28,
+    33,
+    40,
+    41,
+    42,
+    49,
+    20,
+    36,
+    44
+  ],
+  "n_prompts": 20,
+  "correct": 16,
+  "accuracy": 0.8,
+  "load_s": 15.6,
+  "load_ok": true,
+  "rss_before_mb": 14.8,
+  "rss_after_load_mb": 2168.1,
+  "rss_delta_mb": 2153.4,
+  "sys_avail_before_mb": 1687.1,
+  "sys_avail_after_mb": 1428.3,
+  "latency_ms": {
+    "median": 9829.2,
+    "mean": 11862.0,
+    "p95": 28310.0,
+    "min": 7700.6,
+    "max": 31887.0
+  },
+  "temperature": 0.0,
+  "max_tokens": 256,
+  "n_ctx": 1024,
+  "n_threads": 4,
+  "rows": [
+    {
+      "id": 1,
+      "lang": "en",
+      "kind": "fact",
+      "prompt": "What is the capital of France?",
+      "answer": "The capital of France is Paris.",
+      "latency_ms": 16973.1,
+      "correct": true
+    },
+    {
+      "id": 2,
+      "lang": "en",
+      "kind": "fact",
+      "prompt": "What is 12 times 8?",
+      "answer": "12 times 8 is 96.",
+      "latency_ms": 7877.8,
+      "correct": true
+    },
+    {
+      "id": 3,
+      "lang": "en",
+      "kind": "fact",
+      "prompt": "What is the chemical symbol for water?",
+      "answer": "The chemical symbol for water is H2O.",
+      "latency_ms": 11996.3,
+      "correct": true
+    },
+    {
+      "id": 5,
+      "lang": "en",
+      "kind": "fact",
+      "prompt": "What planet is known as the Red Planet?",
+      "answer": "The planet known as the Red Planet is Mars.",
+      "latency_ms": 8029.8,
+      "correct": true
+    },
+    {
+      "id": 7,
+      "lang": "en",
+      "kind": "fact",
+      "prompt": "What is the largest ocean on Earth?",
+      "answer": "The largest ocean on Earth is the Pacific Ocean.",
+      "latency_ms": 8174.5,
+      "correct": true
+    },
+    {
+      "id": 12,
+      "lang": "en",
+      "kind": "fact",
+      "prompt": "How many minutes are there in 2 hours?",
+      "answer": "There are 120 minutes in 2 hours.",
+      "latency_ms": 10724.5,
+      "correct": true
+    },
+    {
+      "id": 13,
+      "lang": "en",
+      "kind": "fact",
+      "prompt": "What is the square root of 144?",
+      "answer": "The square root of 144 is 12.",
+      "latency_ms": 9375.3,
+      "correct": true
+    },
+    {
+      "id": 17,
+      "lang": "en",
+      "kind": "fact",
+      "prompt": "What force keeps us on the ground?",
+      "answer": "Gravity is the force that keeps us on the ground.",
+      "latency_ms": 10812.3,
+      "correct": true
+    },
+    {
+      "id": 21,
+      "lang": "hi",
+      "kind": "fact",
+      "prompt": "Bharat ki rajdhani kya hai?",
+      "answer": "भारत की राजधानी दिल्ली है।",
+      "latency_ms": 8909.3,
+      "correct": false
+    },
+    {
+      "id": 23,
+      "lang": "hi",
+      "kind": "fact",
+      "prompt": "15 guna 6 kitna hota hai?",
+      "answer": "15 गुना 6 से 90 हो जाता है।|",
+      "latency_ms": 9898.9,
+      "correct": true
+    },
+    {
+      "id": 26,
+      "lang": "hi",
+      "kind": "fact",
+      "prompt": "Ek saal me kitne mahine hote hain?",
+      "answer": "एक साल में 12 महिने होते हैं।",
+      "latency_ms": 8479.1,
+      "correct": true
+    },
+    {
+      "id": 28,
+      "lang": "hi",
+      "kind": "fact",
+      "prompt": "CPU ka full form kya hai?",
+      "answer": "CPU का पूरा नाम है Central Processing Unit।",
+      "latency_ms": 7700.6,
+      "correct": true
+    },
+    {
+      "id": 33,
+      "lang": "hi",
+      "kind": "fact",
+      "prompt": "Ek ghante me kitne minute hote hain?",
+      "answer": "एक घंटे में 60 मिनट होते हैं।",
+      "latency_ms": 8540.0,
+      "correct": true
+    },
+    {
+      "id": 40,
+      "lang": "hi",
+      "kind": "fact",
+      "prompt": "Bharat me kitne rajya hain?",
+      "answer": "भारत में 28 राज्यों और 8 केंद्र शासित प्रदेश हैं।",
+      "latency_ms": 9858.9,
+      "correct": true
+    },
+    {
+      "id": 41,
+      "lang": "bho",
+      "kind": "fact",
+      "prompt": "Bihar ke rajdhani ka ha?",
+      "answer": "बिहार का राजधानी है पटना।",
+      "latency_ms": 7909.9,
+      "correct": false
+    },
+    {
+      "id": 42,
+      "lang": "bho",
+      "kind": "fact",
+      "prompt": "Chhath puja me kaun devta ke puja ho la?",
+      "answer": "चट्ठ पूजा में मुख्य देवता है **रानी लक्ष्मी**।",
+      "latency_ms": 10783.3,
+      "correct": false
+    },
+    {
+      "id": 49,
+      "lang": "bho",
+      "kind": "fact",
+      "prompt": "Bhojpuri bhasha kahan bolal jala?",
+      "answer": "मैं बोलता हूँ।  |",
+      "latency_ms": 9799.5,
+      "correct": false
+    },
+    {
+      "id": 20,
+      "lang": "en",
+      "kind": "open",
+      "prompt": "Give one tip for studying better.",
+      "answer": "Try to break down large tasks into smaller, more manageable chunks.",
+      "latency_ms": 11199.5,
+      "correct": true
+    },
+    {
+      "id": 36,
+      "lang": "hi",
+      "kind": "open",
+      "prompt": "Padhai ke liye ek achhi aadat batao.",
+      "answer": "एक अच्छी आदत है, पढ़ाई के लिए समय निर्धारित करना।",
+      "latency_ms": 28310.0,
+      "correct": true
+    },
+    {
+      "id": 44,
+      "lang": "bho",
+      "kind": "open",
+      "prompt": "Bhojpuri me 'dhanyavad' ke ka kahal jala?",
+      "answer": "धन्यवाद।",
+      "latency_ms": 31887.0,
+      "correct": true
+    }
+  ]
+}
