@@ -12,12 +12,12 @@ from __future__ import annotations
 from ..skills import search_my_notes
 from .registry import Tool, register
 
-
 TOOL = register(
     Tool(
         name='search_notes',
         description='Search your notes',
-        keywords=('find in my notes', 'search my notes', 'search notes'),
+        keywords=('find in my notes', 'search my notes', 'search notes',
+                  'mere notes'),
         examples=('search my notes for DBMS',),
         permissions=('read',),
         handler=search_my_notes,

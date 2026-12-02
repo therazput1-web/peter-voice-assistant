@@ -74,7 +74,7 @@ TOOL = register(
         name="goal_track",
         description="Goal tracking: add goals, add progress, complete milestones, see status",
         keywords=("my goals", "add a goal", "goal progress",
-                  "track my goal"),
+                  "track my goal", "mere goals"),
         examples=("my goals", "add a goal read 12 books target 12 books"),
         permissions=("read", "write"),
         handler=_goal_handler,

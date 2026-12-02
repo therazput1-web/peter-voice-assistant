@@ -241,3 +241,88 @@ def test_enrolment_recording_deleted_after_read(monkeypatch):
             os.remove(rec_path)
         except OSError:
             pass
+
+
+# -- Scrubber gaps closed (PETER 5.0 Section 10, item 10.24) -----------
+# Probing in Dec 2026 found four shapes the original scrubber
+# missed; each is pinned here with the realistic secret shape it
+# must redact. (This file is exempt from the repo secret scan, so
+# realistic-looking vectors are safe here.)
+
+#: Realistic secret shapes for the scrub tests. Deliberately fake
+#: values in real formats (the AWS one is AWS's published
+#: documentation example).
+_SK_LIVE = "sk-live-abcdefghijklmnopqrstuvwx"
+_GHP = "ghp_abcdefghijklmnopqrstuvwx"
+_TELEGRAM_TOKEN = "123456789:" + "A" * 35
+_BASIC_B64 = "dXNlcjpwYXNzd29yZA=="
+
+
+def test_scrub_log_text_redacts_prefixed_secret_names() -> None:
+    # Underscore-prefixed names leaked before the fix: the \b
+    # before the bare name never matched inside "client_secret".
+    assert scrub_log_text(
+        'client_secret = "s3cr3t-value-123456"') == (
+        'client_secret = [redacted]')
+    assert scrub_log_text(
+        'refresh_token = "abc12345-refresh-token-value"') == (
+        'refresh_token = [redacted]')
+    assert scrub_log_text(
+        'my_app_password = "app-pass-value-1234"') == (
+        'my_app_password = [redacted]')
+    # The bare names still redact exactly as before.
+    assert scrub_log_text(
+        'api_key = "abcdefgh12345678"') == 'api_key = [redacted]'
+    assert scrub_log_text(
+        "token = 'a1b2c3d4e5f6a1b2'") == "token = [redacted]"
+
+
+def test_scrub_log_text_redacts_json_secret_names() -> None:
+    # A JSON-quoted name ("client_secret": "…") leaked before the
+    # fix: the separator needed :/= directly after the name.
+    assert scrub_log_text(
+        '"client_secret": "s3cr3t-value-123456"') == (
+        '"client_secret": [redacted]')
+    assert scrub_log_text(
+        '"api_key": "abcdefgh12345678"') == '"api_key": [redacted]'
+    assert scrub_log_text(
+        '"secret": "s3cr3t-value-123456"') == '"secret": [redacted]'
+
+
+def test_scrub_log_text_redacts_telegram_token_and_basic_auth() -> None:
+    assert scrub_log_text(
+        f"Telegram token {_TELEGRAM_TOKEN}") == "Telegram token [redacted]"
+    assert _TELEGRAM_TOKEN.split(":")[1] not in scrub_log_text(
+        f"Telegram token {_TELEGRAM_TOKEN}")
+    assert scrub_log_text(
+        f"Authorization: Basic {_BASIC_B64}") == (
+        "Authorization: Basic [redacted]")
+    assert scrub_log_text(
+        f"authorization: basic {_BASIC_B64}") == (
+        "authorization: basic [redacted]")
+
+
+def test_scrub_log_text_redacts_short_unquoted_values() -> None:
+    # A short unquoted secret leaked before the fix (8-char floor).
+    assert scrub_log_text("password=abc123") == "password=[redacted]"
+    assert scrub_log_text("token=expired") == "token=[redacted]"
+    assert scrub_log_text("api_key: abcd") == "api_key: [redacted]"
+    # Provider-prefixed keys redact whole, whatever surrounds them.
+    assert scrub_log_text(f"key is {_SK_LIVE} here") == "key is [redacted] here"
+    assert scrub_log_text(f"token {_GHP} leaked") == "token [redacted] leaked"
+    # Benign lines stay byte-identical.
+    assert scrub_log_text("what is the time") == "what is the time"
+    assert scrub_log_text("call 9876543210") == "call 9876543210"
+
+
+def test_scripted_session_never_logs_api_key(tmp_path, caplog) -> None:
+    """A spoken API key must not appear in any log record."""
+    assistant = Assistant(Config.load(None), str(tmp_path), text_mode=True)
+    said = []
+    assistant.say = said.append
+    with caplog.at_level(logging.INFO, logger="peter.assistant"):
+        assistant.handle(f"my api key is {_SK_LIVE}")
+        assistant.handle(f"telegram token {_TELEGRAM_TOKEN}")
+    assert _SK_LIVE not in caplog.text
+    assert _TELEGRAM_TOKEN not in caplog.text
+    assert "[redacted]" in caplog.text

@@ -38,18 +38,41 @@ ALLOWED_PLACEHOLDERS = {
 #: A 10-digit number that is not an allowlisted placeholder.
 _PHONE_RE = re.compile(r"(?<![\d.])(\d{10})(?![\d.])")
 #: Looks like a secret assignment: key/token/password/secret = "value".
-#: Group 2 is the separator, so :func:`scrub_log_text` can keep the
-#: name and the ``=``/``:`` and redact only the value.
+#: Group 1 is the name — with any ``[\w-]*`` prefix, so
+#: ``client_secret``, ``refresh_token`` and ``my_app_password``
+#: redact exactly like a bare ``secret`` (PETER 5.0 Section 10,
+#: item 10.24: the original ``\b`` before the bare name missed
+#: every underscore-prefixed name). Group 2 is the separator — it
+#: allows an optional closing quote, so a JSON name
+#: (``"client_secret": "…"``) redacts exactly like a bare one
+#: (item 10.24: the original separator needed ``:``/``=`` directly
+#: after the name, so every JSON-quoted name leaked). It keeps the
+#: name and the ``=``/``:`` and redacts only the value.
 _SECRET_ASSIGN_RE = re.compile(
-    r"(?i)\b(api[_-]?key|token|password|passwd|secret|app[_-]?password|"
-    r"access[_-]?token)(\s*[:=]\s*)[\"'][A-Za-z0-9_\-]{8,}[\"']"
+    r"(?i)\b([\w-]*(?:api[_-]?key|token|password|passwd|secret|"
+    r"app[_-]?password|access[_-]?token))(\s*[\"']?\s*[:=]\s*)"
+    r"[\"'][A-Za-z0-9_\-]{8,}[\"']"
 )
 #: The same names with an UNQUOTED value (``api_key = sk-...`` in a
-#: log line is just as much a leak as the quoted form).
+#: log line is just as much a leak as the quoted form). The value
+#: floor is 4 chars, not 8: a short unquoted secret (``password =
+#: abc123``) is still the secret, and an unquoted value after one
+#: of these names has no legitimate non-secret reading.
 _SECRET_ASSIGN_UNQUOTED_RE = re.compile(
-    r"(?i)\b(api[_-]?key|token|password|passwd|secret|app[_-]?password|"
-    r"access[_-]?token)(\s*[:=]\s*)([A-Za-z0-9_\-]{8,})"
+    r"(?i)\b([\w-]*(?:api[_-]?key|token|password|passwd|secret|"
+    r"app[_-]?password|access[_-]?token))(\s*[\"']?\s*[:=]\s*)"
+    r"([A-Za-z0-9_\-]{4,})"
 )
+#: A Telegram bot token: numeric bot id, a colon, 35+ chars (item
+#: 10.24). The bare-token rule cannot catch it — the part after
+#: the colon is short and is preceded by ``:`` — so it gets its
+#: own pattern. Redacted whole.
+_TELEGRAM_TOKEN_RE = re.compile(r"\b\d{8,10}:[A-Za-z0-9_\-]{35,}\b")
+#: ``Authorization: Basic <base64>`` — the scheme stays, the
+#: credential goes (item 10.24). (Bearer is handled by
+#: :data:`_BEARER_RE`.)
+_BASIC_AUTH_RE = re.compile(
+    r"(?i)(authorization:\s*basic\s+)[A-Za-z0-9+/=]{8,}")
 #: An API key / token with a recognisable provider prefix (PETER 5.0
 #: Phase 1, security gap G10). The value is redacted whole; the
 #: surrounding text stays readable. Deliberately prefix-bound: a
@@ -123,24 +146,32 @@ def scrub_log_text(text: str) -> str:
     API keys and tokens (PETER 5.0 Phase 1, security gap G10) are
     redacted by provider prefix (``sk-…``, ``AKIA…``, ``ghp_…``,
     Slack ``xox…``, Google ``AIza…``, Hugging Face ``hf_…``,
-    SendGrid ``SG.…``, npm ``npm_…``), as JWTs, as ``Bearer`` tokens,
-    as PEM private-key blocks, as named assignments (quoted or
-    unquoted), and as long bare tokens (40+ chars).
+    SendGrid ``SG.…``, npm ``npm_…``), as JWTs, as ``Bearer`` /
+    ``Basic`` auth credentials, as Telegram bot tokens, as PEM
+    private-key blocks, as named assignments (quoted or unquoted —
+    including underscore-prefixed names such as ``client_secret``
+    and ``refresh_token``; unquoted values redact from 4 chars),
+    and as long bare tokens (40+ chars).
 
     Honest limits: a long bare token is only redacted when it is not
     a git SHA-1 / SHA-256 hash (content hashes stay readable), and a
     token embedded in a URL path is left alone (the URL itself is
     the caller's to log, and mangling it would hide where a request
-    went). Unquoted long tokens with no recognisable shape at all
-    are still caught by the bare-token rule — the prefix list is a
-    floor, not the whole defence.
+    went). A quoted assignment value shorter than 8 chars is not
+    redacted (quoted placeholders such as ``"test"`` in docs would
+    otherwise be mangled); an unquoted value after a secret name
+    redacts from 4 chars. Unquoted long tokens with no recognisable
+    shape at all are still caught by the bare-token rule — the
+    prefix list is a floor, not the whole defence.
     """
     text = _PRIVATE_KEY_BLOCK_RE.sub("[redacted private key]", text or "")
     text = _JWT_RE.sub("[redacted]", text)
     text = _BEARER_RE.sub(r"\1[redacted]", text)
+    text = _BASIC_AUTH_RE.sub(r"\1[redacted]", text)
     text = _SECRET_ASSIGN_RE.sub(_redact_assignment, text)
     text = _SECRET_ASSIGN_UNQUOTED_RE.sub(_redact_assignment, text)
     text = _API_KEY_PREFIX_RE.sub("[redacted]", text)
+    text = _TELEGRAM_TOKEN_RE.sub("[redacted]", text)
     text = _BARE_TOKEN_RE.sub(_redact_bare_token, text)
     text = _PASSWORD_CHECK_RE.sub(r"\1[redacted]", text)
     text = _PIN_RE.sub(r"\1[redacted]", text)

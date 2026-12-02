@@ -72,13 +72,23 @@ ended in `needs_clarification` with an empty reply.
   here. The suite proves the gate (the loop asks and does not act);
   proving a real provider's booking would need that provider's
   sandbox and the user's explicit go-ahead, and is out of scope.
-- **Replanning.** The loop still has no replanning: a plan is fixed
-  at plan time, and a step whose tool is only known after an earlier
-  result must be driven by the caller (or by a handler reading
-  `ctx.previous_replies`). A failed step ends the run; the caller
-  re-asks with a corrected query.
-- **"Retry with a different approach".** The loop's single retry
+- **Replanning (UPDATE 2 Dec 2026, PETER 5.0 Section 10, 10.1/10.4).**
+  The loop NOW has error-aware replanning: a step that fails its
+  retry re-routes its clause with the failed tool excluded, and a
+  different tool runs the same clause instead (at most 3 replans
+  per run; a timed-out step is never replanned; the confirmation
+  and PIN gates still apply to the alternative). Measured in
+  `tests/test_s10_self_correction.py` (fixed 8-scenario set:
+  recovery 3/5 = 60% before, 5/5 = 100% after) and
+  `tests/test_s10_adaptive_planning.py` (tool vanishes mid-run,
+  chained replan to a third tool, replan budget, PIN gate). The
+  older note below ("the loop still has no replanning") is kept
+  for the record but no longer true.
+- **"Retry with a different approach".** ~~The loop's single retry
   re-runs the same step with the same clause — it recovers transient
   failures (S4) but does not try an alternative tool. If the retry
   fails, the run reports the partial result honestly (S5/S6).
-  Trying a different tool on retry is future work, not claimed here.
+  Trying a different tool on retry is future work, not claimed here.~~
+  SUPERSEDED 2 Dec 2026 (see the replanning note above): the retry
+  still re-runs the same step first, but if it also fails, the loop
+  now tries a different tool for the same clause before giving up.

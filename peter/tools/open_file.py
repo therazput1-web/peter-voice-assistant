@@ -12,12 +12,11 @@ from __future__ import annotations
 from ..skills import open_file_by_name
 from .registry import Tool, register
 
-
 TOOL = register(
     Tool(
         name='open_file',
         description='Open a file by name',
-        keywords=('open file', 'open folder', 'find file'),
+        keywords=('open file', 'open the file', 'open folder', 'find file'),
         examples=('open file report',),
         permissions=('read',),
         handler=open_file_by_name,

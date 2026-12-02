@@ -65,7 +65,8 @@ TOOL = register(
     Tool(
         name="phone_email",
         description="Email: unread count and latest subjects from Gmail (opt-in + own credentials)",
-        keywords=("my email", "unread email", "check my email", "latest email"),
+        keywords=("my email", "unread email", "check my email", "latest email",
+                  "mera email"),
         examples=("my email", "unread email"),
         permissions=("read", "network"),
         handler=_phone_email_handler,

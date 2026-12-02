@@ -14,7 +14,8 @@ TOOL = register(
     Tool(
         name='date',
         description="Tell today's date",
-        keywords=('what is the date', 'what day is it', 'date', 'day is it', 'din'),
+        keywords=('what is the date', 'what day is it', 'date', 'day is it', 'din',
+                  'tareekh'),
         examples=('what is the date',),
         permissions=('read',),
         handler=tell_date,

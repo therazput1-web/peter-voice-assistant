@@ -12,12 +12,11 @@ from __future__ import annotations
 from ..skills import wifi_status
 from .registry import Tool, register
 
-
 TOOL = register(
     Tool(
         name='wifi',
         description='Which Wi-Fi network you are on',
-        keywords=('which wifi', 'wifi am i on', 'wifi status'),
+        keywords=('which wifi', 'wifi am i on', 'wifi status', 'wifi ka status'),
         examples=('which wifi am i on',),
         permissions=('read',),
         handler=wifi_status,

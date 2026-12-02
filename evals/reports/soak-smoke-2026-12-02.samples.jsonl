@@ -1,0 +1,10 @@
+{"rss_mb": 35.78, "cpu_percent": 34.8, "ts": "2026-12-02T09:43:26", "elapsed_s": 0.5, "turn": 1, "query": "what is the time", "turn_latency_ms": 455.6, "crashes": 0, "battery_percent": null}
+{"rss_mb": 35.88, "cpu_percent": 0.0, "ts": "2026-12-02T09:44:26", "elapsed_s": 60.5, "turn": 2, "query": "what is the date today", "turn_latency_ms": 11.3, "crashes": 0, "battery_percent": null}
+{"rss_mb": 35.89, "cpu_percent": 0.0, "ts": "2026-12-02T09:45:26", "elapsed_s": 120.5, "turn": 3, "query": "what is 12 plus 7", "turn_latency_ms": 2.4, "crashes": 0, "battery_percent": null}
+{"rss_mb": 36.02, "cpu_percent": 0.0, "ts": "2026-12-02T09:46:26", "elapsed_s": 180.7, "turn": 4, "query": "tell me a joke", "turn_latency_ms": 111.3, "crashes": 0, "battery_percent": null}
+{"rss_mb": 36.09, "cpu_percent": 0.0, "ts": "2026-12-02T09:47:26", "elapsed_s": 240.8, "turn": 5, "query": "hello", "turn_latency_ms": 56.8, "crashes": 0, "battery_percent": null}
+{"rss_mb": 36.07, "cpu_percent": 0.0, "ts": "2026-12-02T09:48:27", "elapsed_s": 301.0, "turn": 6, "query": "what is 45 minus 19", "turn_latency_ms": 21.6, "crashes": 0, "battery_percent": null}
+{"rss_mb": 32.03, "cpu_percent": 0.0, "ts": "2026-12-02T09:49:27", "elapsed_s": 361.1, "turn": 7, "query": "who are you", "turn_latency_ms": 63.9, "crashes": 0, "battery_percent": null}
+{"rss_mb": 32.05, "cpu_percent": 0.0, "ts": "2026-12-02T09:50:27", "elapsed_s": 421.3, "turn": 8, "query": "what is 8 times 6", "turn_latency_ms": 14.7, "crashes": 0, "battery_percent": null}
+{"rss_mb": 32.05, "cpu_percent": 0.0, "ts": "2026-12-02T09:51:27", "elapsed_s": 481.5, "turn": 9, "query": "what is the time", "turn_latency_ms": 3.0, "crashes": 0, "battery_percent": null}
+{"rss_mb": 27.82, "cpu_percent": 0.0, "ts": "2026-12-02T09:52:27", "elapsed_s": 541.8, "turn": 10, "query": "what is the date today", "turn_latency_ms": 132.5, "crashes": 0, "battery_percent": null}

@@ -128,7 +128,7 @@ _COMMON_WORDS = frozenset({
     "red", "blue", "green", "black", "white", "yellow",
     "day", "way", "top", "far", "all", "any", "some", "more",
     "most", "other", "same", "only", "own", "very", "just",
-    "also", "than", "too", "now", "then", "once", "again",
+    "also", "than", "too", "now", "once", "again",
     "something", "anything", "everything", "nothing", "someone",
     "anyone", "everyone", "nobody",
     "don't", "can't", "won't", "isn't", "aren't", "wasn't",
@@ -253,7 +253,7 @@ def _build_vocabulary() -> tuple[frozenset, frozenset]:
     except (ImportError, AttributeError, TypeError, KeyError):
         pass
     try:
-        from .hinglish import MIXED_WORDS, NUMBER_WORDS, _PHRASES
+        from .hinglish import _PHRASES, MIXED_WORDS, NUMBER_WORDS
 
         words.update(MIXED_WORDS)
         words.update(v for v in MIXED_WORDS.values() if v)
@@ -868,10 +868,49 @@ def _keyword_matches(query: str, keyword: str) -> bool:
 
     Whole-word matching stops "time" firing on "sometimes"; phrases
     still match as substrings ("what is the time" contains "time").
+    A single word does NOT match inside a dotted token ("hello" in
+    "hello.py" is a filename, not a greeting — 10.14: "hello.py"
+    used to route to ``hello``; "generate file hello.py" only
+    worked because the phrase tie-break rescued it). A trailing
+    full stop ("hello.") is ordinary punctuation, not a dotted
+    token, so only a dot followed by a letter disqualifies the
+    match.
     """
     if " " in keyword:
         return keyword in query
-    return re.search(r"\b" + re.escape(keyword) + r"\b", query) is not None
+    match = re.search(r"\b" + re.escape(keyword) + r"\b", query)
+    if match is None:
+        return False
+    after = match.end()
+    if (after + 1 < len(query) and query[after] == "."
+            and query[after + 1].isalpha()):
+        return False
+    before = match.start()
+    return not (before >= 2 and query[before - 1] == "."
+                and query[before - 2].isalnum())
+
+
+def _first_match_pos(query: str, keywords: list[str]) -> int:
+    """Earliest start index of any of ``keywords`` in ``query``.
+
+    Used by the weak-tie rule in :func:`_route_attempt`: in a voice
+    command the intent verb comes first ("translate hello to
+    hindi" — "translate" at 0 is the command, "hello" at 10 is its
+    content), so when two tools tie weakly the one named first
+    wins. Returns ``len(query)`` when nothing matches (never
+    happens for a scored tool).
+    """
+    best = len(query)
+    for keyword in keywords:
+        if " " in keyword:
+            at = query.find(keyword)
+            if at != -1:
+                best = min(best, at)
+        else:
+            match = re.search(r"\b" + re.escape(keyword) + r"\b", query)
+            if match is not None:
+                best = min(best, match.start())
+    return best
 
 
 #: Question-word phrases that name no topic of their own. A tool
@@ -1068,7 +1107,7 @@ def _route_attempt(query: str, tools: list[Tool]) -> RouteResult:
     # the topic tool wins. With no topic match, a personal question
     # ("what is my favourite colour") drops wiki too: the guard, not
     # the web, must answer it. Otherwise wiki keeps the query.
-    top_tool, top_score = scored[0]
+    top_tool = scored[0][0]
     if top_tool.name == "wiki" and set(matched["wiki"]) <= _GENERIC_QUESTION:
         has_topic = any(
             set(matched[tool.name]) - _GENERIC_QUESTION
@@ -1085,18 +1124,28 @@ def _route_attempt(query: str, tools: list[Tool]) -> RouteResult:
         and round(best_score - scored[1][1], 2) < AMBIGUITY_MARGIN
     )
     if ambiguous:
-        # Tie-break (Phase 3): a tool that matched an exact
-        # multi-word phrase ("generate file") beats one that only
-        # matched a bare single word ("hello" inside "hello.py").
-        # Two phrase matches stay ambiguous — the router must not
-        # guess between them ("what is my name").
+        # Tie-breaks (10.14 — a tie is resolved ONLY when one side is
+        # clearly weaker; two maximally confident matches mean two
+        # real intents, and the router abstains instead of guessing):
+        #
+        # 1. Two phrase matches — resolve ONLY when one matched
+        #    phrase strictly contains the other (Phase 6, 3E.33).
+        # 2. Phrase vs bare single word — the phrase wins ONLY when
+        #    the single word is a WEAK match (< 0.9). A bare topic
+        #    word at full confidence (0.9, short query) is a second
+        #    real intent, not noise: "who are you time" stays
+        #    ambiguous (benchmark #185) instead of guessing
+        #    ``introduce``. (Phase 3's "generate file hello.py"
+        #    case no longer needs this rule: "hello" does not match
+        #    inside the filename "hello.py" at all.)
+        # 3. Weak tie, no phrase advantage — the tool named FIRST in
+        #    the query is the command verb; a later word is its
+        #    content ("translate hello to hindi" -> ``translate``,
+        #    not ``hello``).
         def _has_phrase(name: str) -> bool:
             return any(" " in kw for kw in matched.get(name, []))
 
-        if _has_phrase(best_tool.name) and not _has_phrase(
-                scored[1][0].name):
-            ambiguous = False
-        elif _has_phrase(best_tool.name) and _has_phrase(scored[1][0].name):
+        if _has_phrase(best_tool.name) and _has_phrase(scored[1][0].name):
             # Phase 6 (3E.33): two phrase matches — resolve ONLY when
             # one matched phrase strictly contains the other, so the
             # longer one is unambiguously the more specific form of
@@ -1118,6 +1167,47 @@ def _route_attempt(query: str, tools: list[Tool]) -> RouteResult:
                     scored = [scored[1], scored[0]] + list(scored[2:])
                     best_tool, best_score = scored[0]
                     ambiguous = False
+        elif _has_phrase(best_tool.name) and not _has_phrase(
+                scored[1][0].name):
+            # The phrase wins over a bare word when the word is a
+            # WEAK match (< 0.9) — or when the word is inside the
+            # phrase itself, so the phrase is the more specific form
+            # of the SAME intent ("phone ki battery" contains
+            # "battery": device_health, not system_status). A bare
+            # topic word at full confidence (0.9) that is NOT in the
+            # phrase is a second real intent: "who are you time"
+            # stays ambiguous (benchmark #185).
+            second_words = {
+                kw for kw in matched.get(scored[1][0].name, [])
+                if " " not in kw
+            }
+            best_phrase_words = {
+                word
+                for kw in matched.get(best_tool.name, [])
+                if " " in kw
+                for word in kw.split()
+            }
+            if scored[1][1] < 0.9 or second_words <= best_phrase_words:
+                ambiguous = False
+        elif (not _has_phrase(best_tool.name)
+                and not _has_phrase(scored[1][0].name)
+                and len(query.split()) >= 3):
+            # Weak tie between two bare words: the tool named by the
+            # FIRST word of the query is the command verb; a later
+            # word is its content ("translate hello to hindi" ->
+            # ``translate``, not ``hello``). Requires a 3+ word
+            # query — in a two-word query ("time weather") both
+            # words are topics, so it stays ambiguous.
+            first_pos = _first_match_pos(
+                query, matched.get(best_tool.name, []))
+            second_pos = _first_match_pos(
+                query, matched.get(scored[1][0].name, []))
+            if first_pos == 0 and second_pos > 0:
+                ambiguous = False
+            elif second_pos == 0 and first_pos > 0:
+                scored = [scored[1], scored[0]] + list(scored[2:])
+                best_tool, best_score = scored[0]
+                ambiguous = False
     if best_score < CONFIDENCE_THRESHOLD:
         return RouteResult(None, best_score, ambiguous, tuple(scored))
     return RouteResult(

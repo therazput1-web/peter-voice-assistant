@@ -1,0 +1,337 @@
+{
+  "fixture": "fictional user Aarav; 18 memories, 11 semantic queries, 4 episodes",
+  "evaluated_at": "2026-12-02 12:00:00",
+  "semantic_retrieval": {
+    "vector_source": "llama-cpp",
+    "retrievers": {
+      "keyword": {
+        "n_queries": 11,
+        "precision@3": 0.1818,
+        "recall@3": 0.5455,
+        "mrr": 0.5455,
+        "paraphrase": {
+          "precision@3": 0.3333,
+          "recall@3": 1.0
+        },
+        "synonym": {
+          "precision@3": 0.0,
+          "recall@3": 0.0
+        },
+        "per_query": [
+          {
+            "precision@3": 0.3333,
+            "recall@3": 1.0,
+            "mrr": 1.0,
+            "kind": "paraphrase",
+            "query": "Aarav's dog Bruno"
+          },
+          {
+            "precision@3": 0.3333,
+            "recall@3": 1.0,
+            "mrr": 1.0,
+            "kind": "paraphrase",
+            "query": "red hatchback car"
+          },
+          {
+            "precision@3": 0.3333,
+            "recall@3": 1.0,
+            "mrr": 1.0,
+            "kind": "paraphrase",
+            "query": "favourite food biryani"
+          },
+          {
+            "precision@3": 0.3333,
+            "recall@3": 1.0,
+            "mrr": 1.0,
+            "kind": "paraphrase",
+            "query": "cricket Sunday morning"
+          },
+          {
+            "precision@3": 0.3333,
+            "recall@3": 1.0,
+            "mrr": 1.0,
+            "kind": "paraphrase",
+            "query": "guitar living room"
+          },
+          {
+            "precision@3": 0.3333,
+            "recall@3": 1.0,
+            "mrr": 1.0,
+            "kind": "paraphrase",
+            "query": "metro to Noida"
+          },
+          {
+            "precision@3": 0.0,
+            "recall@3": 0.0,
+            "mrr": 0.0,
+            "kind": "synonym",
+            "query": "canine pet"
+          },
+          {
+            "precision@3": 0.0,
+            "recall@3": 0.0,
+            "mrr": 0.0,
+            "kind": "synonym",
+            "query": "automobile"
+          },
+          {
+            "precision@3": 0.0,
+            "recall@3": 0.0,
+            "mrr": 0.0,
+            "kind": "synonym",
+            "query": "feline companion"
+          },
+          {
+            "precision@3": 0.0,
+            "recall@3": 0.0,
+            "mrr": 0.0,
+            "kind": "synonym",
+            "query": "beloved novel"
+          },
+          {
+            "precision@3": 0.0,
+            "recall@3": 0.0,
+            "mrr": 0.0,
+            "kind": "synonym",
+            "query": "pedal bike repair"
+          }
+        ]
+      },
+      "hashed_tf": {
+        "n_queries": 11,
+        "precision@3": 0.2121,
+        "recall@3": 0.6364,
+        "mrr": 0.6177,
+        "paraphrase": {
+          "precision@3": 0.3333,
+          "recall@3": 1.0
+        },
+        "synonym": {
+          "precision@3": 0.0667,
+          "recall@3": 0.2
+        },
+        "per_query": [
+          {
+            "precision@3": 0.3333,
+            "recall@3": 1.0,
+            "mrr": 1.0,
+            "kind": "paraphrase",
+            "query": "Aarav's dog Bruno"
+          },
+          {
+            "precision@3": 0.3333,
+            "recall@3": 1.0,
+            "mrr": 1.0,
+            "kind": "paraphrase",
+            "query": "red hatchback car"
+          },
+          {
+            "precision@3": 0.3333,
+            "recall@3": 1.0,
+            "mrr": 1.0,
+            "kind": "paraphrase",
+            "query": "favourite food biryani"
+          },
+          {
+            "precision@3": 0.3333,
+            "recall@3": 1.0,
+            "mrr": 1.0,
+            "kind": "paraphrase",
+            "query": "cricket Sunday morning"
+          },
+          {
+            "precision@3": 0.3333,
+            "recall@3": 1.0,
+            "mrr": 1.0,
+            "kind": "paraphrase",
+            "query": "guitar living room"
+          },
+          {
+            "precision@3": 0.3333,
+            "recall@3": 1.0,
+            "mrr": 1.0,
+            "kind": "paraphrase",
+            "query": "metro to Noida"
+          },
+          {
+            "precision@3": 0.0,
+            "recall@3": 0.0,
+            "mrr": 0.0556,
+            "kind": "synonym",
+            "query": "canine pet"
+          },
+          {
+            "precision@3": 0.0,
+            "recall@3": 0.0,
+            "mrr": 0.0625,
+            "kind": "synonym",
+            "query": "automobile"
+          },
+          {
+            "precision@3": 0.3333,
+            "recall@3": 1.0,
+            "mrr": 0.5,
+            "kind": "synonym",
+            "query": "feline companion"
+          },
+          {
+            "precision@3": 0.0,
+            "recall@3": 0.0,
+            "mrr": 0.0769,
+            "kind": "synonym",
+            "query": "beloved novel"
+          },
+          {
+            "precision@3": 0.0,
+            "recall@3": 0.0,
+            "mrr": 0.1,
+            "kind": "synonym",
+            "query": "pedal bike repair"
+          }
+        ]
+      },
+      "vector": {
+        "n_queries": 11,
+        "precision@3": 0.2424,
+        "recall@3": 0.7273,
+        "mrr": 0.5,
+        "paraphrase": {
+          "precision@3": 0.3333,
+          "recall@3": 1.0
+        },
+        "synonym": {
+          "precision@3": 0.1333,
+          "recall@3": 0.4
+        },
+        "per_query": [
+          {
+            "precision@3": 0.3333,
+            "recall@3": 1.0,
+            "mrr": 0.3333,
+            "kind": "paraphrase",
+            "query": "Aarav's dog Bruno"
+          },
+          {
+            "precision@3": 0.3333,
+            "recall@3": 1.0,
+            "mrr": 1.0,
+            "kind": "paraphrase",
+            "query": "red hatchback car"
+          },
+          {
+            "precision@3": 0.3333,
+            "recall@3": 1.0,
+            "mrr": 1.0,
+            "kind": "paraphrase",
+            "query": "favourite food biryani"
+          },
+          {
+            "precision@3": 0.3333,
+            "recall@3": 1.0,
+            "mrr": 1.0,
+            "kind": "paraphrase",
+            "query": "cricket Sunday morning"
+          },
+          {
+            "precision@3": 0.3333,
+            "recall@3": 1.0,
+            "mrr": 0.3333,
+            "kind": "paraphrase",
+            "query": "guitar living room"
+          },
+          {
+            "precision@3": 0.3333,
+            "recall@3": 1.0,
+            "mrr": 0.5,
+            "kind": "paraphrase",
+            "query": "metro to Noida"
+          },
+          {
+            "precision@3": 0.0,
+            "recall@3": 0.0,
+            "mrr": 0.0,
+            "kind": "synonym",
+            "query": "canine pet"
+          },
+          {
+            "precision@3": 0.3333,
+            "recall@3": 1.0,
+            "mrr": 0.3333,
+            "kind": "synonym",
+            "query": "automobile"
+          },
+          {
+            "precision@3": 0.0,
+            "recall@3": 0.0,
+            "mrr": 0.0,
+            "kind": "synonym",
+            "query": "feline companion"
+          },
+          {
+            "precision@3": 0.3333,
+            "recall@3": 1.0,
+            "mrr": 1.0,
+            "kind": "synonym",
+            "query": "beloved novel"
+          },
+          {
+            "precision@3": 0.0,
+            "recall@3": 0.0,
+            "mrr": 0.0,
+            "kind": "synonym",
+            "query": "pedal bike repair"
+          }
+        ]
+      }
+    }
+  },
+  "staleness": {
+    "live_memories": 24,
+    "total_memories": 25,
+    "expired_but_live": 2,
+    "expired_but_live_share": 0.0833,
+    "superseded": 1,
+    "superseded_share": 0.04,
+    "median_age_days": 22
+  },
+  "contradictions": {
+    "facts_checked": 3,
+    "conflicts_found": 1,
+    "contradiction_rate": 0.3333,
+    "first_fact_conflict": false,
+    "second_fact_conflict": true,
+    "unrelated_fact_conflict": false,
+    "current_answer": "green",
+    "current_answer_flags_conflict": true,
+    "previous_values_kept": [
+      "blue"
+    ]
+  },
+  "preferences": {
+    "repeated_choice_learned": true,
+    "learned_option": "tea",
+    "learned_share": 0.8,
+    "learned_confidence": 0.6667,
+    "split_vote_learned": false
+  },
+  "time_aware": {
+    "yesterday_correct": true,
+    "yesterday_returned": [
+      "met Priya at the library"
+    ],
+    "last_week_correct": true,
+    "last_week_returned": [
+      "met Priya at the library",
+      "played cricket with Rohan"
+    ],
+    "most_recent_cricket_first": true,
+    "most_recent_cricket_top": "note about cricket practice drills"
+  },
+  "episodic": {
+    "episodes_stored": 4,
+    "by_person_priya": 1,
+    "by_person_correct": true,
+    "day_summary_nonempty": true,
+    "day_summary": "10:00 — met Priya at the library with Priya at library"
+  }
+}

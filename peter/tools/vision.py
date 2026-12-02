@@ -42,7 +42,8 @@ TOOL = register(
     Tool(
         name="vision",
         description="Visual understanding: describe the screen, propose safe actions",
-        keywords=("describe screen", "what is on my screen",
+        keywords=("describe screen", "describe my screen",
+                  "what is on my screen",
                   "what is on the screen", "propose actions",
                   "what should i do"),
         examples=("describe screen", "propose actions for open my notes"),

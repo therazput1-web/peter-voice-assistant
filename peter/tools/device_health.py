@@ -58,7 +58,7 @@ TOOL = register(
         name="device_health",
         description="Device health monitoring: battery, storage, memory, this device and the paired phone",
         keywords=("device health", "phone health status", "battery status",
-                  "how is my phone doing"),
+                  "how is my phone doing", "phone ki battery"),
         examples=("device health",),
         permissions=("read", "network"),
         handler=_device_health_handler,

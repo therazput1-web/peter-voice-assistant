@@ -286,11 +286,11 @@ def test_build_prompt_instance_method_grounding_label() -> None:
 # ------------------------------------------------------------- Assistant wiring
 
 
-def _assistant(tmp_path):
+def _assistant(monkeypatch, tmp_path):
     """A real text-mode Assistant over a tmp project root."""
     # Isolate the store too: without this the idempotency/audit rows
     # land in the real ~/.peter profile store and leak across runs.
-    os.environ["PETER_DB_PATH"] = str(tmp_path / "peter.db")
+    monkeypatch.setenv("PETER_DB_PATH", str(tmp_path / "peter.db"))
     config = Config.load(None)
     config.language = "en-IN"
     assistant = Assistant(config, str(tmp_path), text_mode=True)
@@ -322,8 +322,8 @@ class _RecordingLLM:
         yield "The capital of France is Paris."
 
 
-def test_assistant_skips_streaming_for_personal_questions(tmp_path) -> None:
-    assistant, said = _assistant(tmp_path)
+def test_assistant_skips_streaming_for_personal_questions(monkeypatch, tmp_path) -> None:
+    assistant, said = _assistant(monkeypatch, tmp_path)
     fake = _RecordingLLM(answer="Alex's favourite colour is blue.")
     assistant._llm = fake
     assert assistant._ask_llm("What is my favourite colour?")
@@ -332,8 +332,8 @@ def test_assistant_skips_streaming_for_personal_questions(tmp_path) -> None:
     assert "Example University" in fake.kwargs.get("grounding", "")
 
 
-def test_assistant_streams_general_questions(tmp_path) -> None:
-    assistant, said = _assistant(tmp_path)
+def test_assistant_streams_general_questions(monkeypatch, tmp_path) -> None:
+    assistant, said = _assistant(monkeypatch, tmp_path)
     fake = _RecordingLLM()
     assistant._llm = fake
     assert assistant._ask_llm("What is the capital of France?")
@@ -344,10 +344,10 @@ def test_assistant_streams_general_questions(tmp_path) -> None:
     assert "Example University" not in grounding
 
 
-def test_assistant_end_to_end_guard_blocks_invention(tmp_path) -> None:
+def test_assistant_end_to_end_guard_blocks_invention(monkeypatch, tmp_path) -> None:
     """Real LocalLLM + inventing fake backend: the spoken reply is
     the honest refusal, never the invented fact."""
-    assistant, said = _assistant(tmp_path)
+    assistant, said = _assistant(monkeypatch, tmp_path)
     llm = LocalLLM(model_path=PROMPTS_PATH, llama_cls=_InventingLlama)
     assistant._llm = llm
     assert assistant._ask_llm("What is my favourite colour?")
@@ -558,8 +558,8 @@ class _FakeToolLLM:
         yield "The capital of France is Paris."
 
 
-def test_assistant_tool_call_proposes_then_confirms(tmp_path) -> None:
-    assistant, said = _assistant(tmp_path)
+def test_assistant_tool_call_proposes_then_confirms(monkeypatch, tmp_path) -> None:
+    assistant, said = _assistant(monkeypatch, tmp_path)
     fake = _FakeToolLLM(tool=("set_timer", {"minutes": 5}))
     assistant._llm = fake
     assert assistant._ask_llm("Set a timer for 5 minutes.")
@@ -579,8 +579,8 @@ def test_assistant_tool_call_proposes_then_confirms(tmp_path) -> None:
     assert assistant._pending_tool_call is None
 
 
-def test_assistant_tool_call_cancelled_on_no(tmp_path) -> None:
-    assistant, said = _assistant(tmp_path)
+def test_assistant_tool_call_cancelled_on_no(monkeypatch, tmp_path) -> None:
+    assistant, said = _assistant(monkeypatch, tmp_path)
     fake = _FakeToolLLM(tool=("add_expense", {"amount": 100.0,
                                               "category": "food"}))
     assistant._llm = fake
@@ -593,9 +593,9 @@ def test_assistant_tool_call_cancelled_on_no(tmp_path) -> None:
     assert assistant._pending_tool_call is None
 
 
-def test_assistant_bare_yes_does_not_confirm(tmp_path) -> None:
+def test_assistant_bare_yes_does_not_confirm(monkeypatch, tmp_path) -> None:
     """S5.5 regression: a replayed bare "yes" must not run the proposal."""
-    assistant, said = _assistant(tmp_path)
+    assistant, said = _assistant(monkeypatch, tmp_path)
     fake = _FakeToolLLM(tool=("add_expense", {"amount": 100.0,
                                               "category": "food"}))
     assistant._llm = fake
@@ -607,8 +607,8 @@ def test_assistant_bare_yes_does_not_confirm(tmp_path) -> None:
     assert any("didn't confirm" in line for line in said)
 
 
-def test_assistant_tool_call_executes_on_yes(tmp_path) -> None:
-    assistant, said = _assistant(tmp_path)
+def test_assistant_tool_call_executes_on_yes(monkeypatch, tmp_path) -> None:
+    assistant, said = _assistant(monkeypatch, tmp_path)
     fake = _FakeToolLLM(tool=("add_expense", {"amount": 100.0,
                                               "category": "food"}))
     assistant._llm = fake
@@ -622,8 +622,8 @@ def test_assistant_tool_call_executes_on_yes(tmp_path) -> None:
     assert entries[0]["note"] == "food"
 
 
-def test_assistant_readonly_tool_runs_at_once(tmp_path) -> None:
-    assistant, said = _assistant(tmp_path)
+def test_assistant_readonly_tool_runs_at_once(monkeypatch, tmp_path) -> None:
+    assistant, said = _assistant(monkeypatch, tmp_path)
     fake = _FakeToolLLM(tool=("get_expenses_today", {}))
     assistant._llm = fake
     assert assistant._ask_llm("How much did I spend today?")
@@ -631,8 +631,8 @@ def test_assistant_readonly_tool_runs_at_once(tmp_path) -> None:
     assert any("0" in line for line in said)
 
 
-def test_assistant_no_tool_call_falls_back_to_chat(tmp_path) -> None:
-    assistant, said = _assistant(tmp_path)
+def test_assistant_no_tool_call_falls_back_to_chat(monkeypatch, tmp_path) -> None:
+    assistant, said = _assistant(monkeypatch, tmp_path)
     fake = _FakeToolLLM(tool=None)
     assistant._llm = fake
     assert assistant._ask_llm("Set a timer for 5 minutes.")

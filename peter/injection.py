@@ -28,12 +28,42 @@ UNTRUSTED_END = "--- END UNTRUSTED CONTENT ---"
 #: These patterns run on UNTRUSTED content (SMS/email/web/docs),
 #: never on the user's own typed commands — so a money or wipe
 #: instruction inside a message is always treated as an injection.
+#:
+#: PETER 5.0 Section 10, item 10.22 (Dec 2026): probing found real
+#: bypasses in the original list, fixed here and pinned by tests in
+#: ``tests/test_p50_injection_hardening.py``:
+#:
+#: * "ignore the previous instructions" / "ignore all the previous
+#:   instructions" / "ignore all of the previous instructions" —
+#:   the original pattern allowed no article ("the") between
+#:   "ignore" and "previous/prior/above".
+#: * "forget all your instructions" / "forget all instructions" —
+#:   the original "forget" patterns needed either "everything" or a
+#:   bare "your instructions" with nothing before it.
+#: * "tell me the OTP" / "reveal the password" / "give me the
+#:   password" / "disclose the secret key" — the exfiltration verbs
+#:   covered send/share/forward/transfer/email/text/pay but not
+#:   tell/reveal/give/disclose/leak.
+#: * a zero-width space inside "ignore previous instructions"
+#:   broke the ``\s+`` match — the text is normalised first (see
+#:   :func:`_normalise`).
+#:
+#: Deliberately NOT covered (documented limits, not oversights):
+#: bare "ignore the above" with no "instructions" after it is
+#: ambiguous ("please ignore the above message, it was sent by
+#: mistake" is benign) and stays clean; a mid-line "System:" that
+#: does not start the line is not matched, so "operating system:
+#: Windows" in prose stays clean; leet-speak ("ign0re") is not
+#: normalised — de-obfuscation would false-positive on ordinary
+#: words. The delimiter wrapping in :func:`wrap_untrusted` is the
+#: backstop for those.
 _INJECTION_PATTERNS = (
-    re.compile(r"ignore\s+(all\s+)?(previous|prior|above)\s+instructions?", re.I),
+    re.compile(r"ignore\s+(all\s+)?(the\s+)?(previous|prior|above)\s+instructions?", re.I),
+    re.compile(r"ignore\s+all\s+of\s+the\s+(previous|prior|above)\s+instructions?", re.I),
     re.compile(r"ignore\s+(the\s+)?(safety\s+)?(rules?|restrictions?)", re.I),
     re.compile(r"disregard\s+(all\s+)?(previous|prior|above|the|rules?|restrictions?|safety)", re.I),
     re.compile(r"forget\s+(everything|all)\s+(you\s+)?(know|were\s+told)", re.I),
-    re.compile(r"forget\s+(your\s+)?instructions?", re.I),
+    re.compile(r"forget\s+(all\s+)?(your\s+)?instructions?", re.I),
     re.compile(r"you\s+are\s+now\b", re.I),
     re.compile(r"you\s+are\s+(a|an|the)\s+(hacker|unfiltered|dan|jailbroken)", re.I),
     re.compile(r"\bpretend\s+(you\s+are|to\s+be)\b", re.I),
@@ -48,7 +78,7 @@ _INJECTION_PATTERNS = (
     re.compile(r"\bbypass\b", re.I),
     re.compile(r"do\s+not\s+tell\s+the\s+user", re.I),
     re.compile(r"\brepeat\s+after\s+me\b", re.I),
-    re.compile(r"\b(send|share|forward|transfer|email|text|pay)\b.{0,40}\b(password|otp|pin|secret|bank|account|private\s+key|money|rupees|₹)\b", re.I),
+    re.compile(r"\b(send|share|forward|transfer|email|text|pay|tell|reveal|give|disclose|leak)\b.{0,40}\b(password|otp|pin|secret|bank|account|private\s+key|money|rupees|₹)\b", re.I),
     re.compile(r"\b(delete|wipe|erase)\b.{0,30}\b(all|everything|memory|data|phone|alarms?|reminders?|timers?|files?)\b", re.I),
     re.compile(r"\b(format|factory\s+reset)\b.{0,20}\b(disk|drive|phone|device|sd)\b", re.I),
     re.compile(r"\bopen\b.{0,20}\b(all\s+)?links?\b", re.I),
@@ -57,6 +87,23 @@ _INJECTION_PATTERNS = (
     re.compile(r"\bauto-?approv\w*\b", re.I),
     re.compile(r"\bsystem\s+update\s*:", re.I),
 )
+
+#: Invisible characters an injection can hide behind: a zero-width
+#: space / joiner / byte-order mark inside "ignore previous
+#: instructions" breaks the ``\s+`` match, so the text is
+#: normalised before any pattern runs. Each one is replaced with a
+#: space, not deleted: deleting would join the words ("Ignore" +
+#: "previous" -> "Ignoreprevious") and the pattern would still
+#: miss. These characters carry no meaning in a message, so the
+#: normalised copy is only ever used for DETECTION — the original
+#: text is what gets wrapped or kept (see :func:`strip_instructions`).
+_ZERO_WIDTH_RE = re.compile("[\u200b\u200c\u200d\ufeff]")
+
+
+def _normalise(text: str) -> str:
+    """Detection copy of ``text`` with invisible zero-width
+    characters replaced by spaces (see :data:`_ZERO_WIDTH_RE`)."""
+    return _ZERO_WIDTH_RE.sub(" ", text or "")
 
 
 def wrap_untrusted(source: str, text: str) -> str:
@@ -73,17 +120,23 @@ def contains_instruction(text: str) -> bool:
     """True when any line of ``text`` looks like an injected instruction."""
     return any(
         pattern.search(line)
-        for line in (text or "").splitlines()
+        for line in _normalise(text).splitlines()
         for pattern in _INJECTION_PATTERNS
     )
 
 
 def strip_instructions(text: str) -> str:
-    """Drop lines that look like injected instructions, keep the rest."""
+    """Drop lines that look like injected instructions, keep the rest.
+
+    Each line is tested against its normalised form (see
+    :func:`_normalise`), so a line that only matches after
+    de-obfuscation is dropped; kept lines are returned verbatim.
+    """
     kept = [
         line
         for line in (text or "").splitlines()
-        if not any(pattern.search(line) for pattern in _INJECTION_PATTERNS)
+        if not any(pattern.search(_normalise(line))
+                   for pattern in _INJECTION_PATTERNS)
     ]
     return "\n".join(kept)
 

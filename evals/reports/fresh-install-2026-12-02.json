@@ -1,0 +1,62 @@
+{
+  "kind": "peter-fresh-install",
+  "root": "/home/hatch/workspace/github-projects/jarvis-voice-assistant",
+  "expected_version": "5.0.0",
+  "venv": "/tmp/peter-fresh-install-6za_p1_k/venv",
+  "steps": [
+    {
+      "name": "create-venv",
+      "ok": true,
+      "returncode": 0,
+      "duration_s": 43.7,
+      "output_tail": ""
+    },
+    {
+      "name": "pip-install-peter",
+      "ok": true,
+      "returncode": 0,
+      "duration_s": 91.8,
+      "output_tail": "cting pyscreeze>=0.1.21 (from pyautogui==0.9.54->peter-voice-assistant==5.0.0)\n  Using cached pyscreeze-1.0.1-py3-none-any.whl\nCollecting mouseinfo (from pyautogui==0.9.54->peter-voice-assistant==5.0.0)\n  Using cached mouseinfo-0.1.3-py3-none-any.whl\nCollecting pyrect (from pygetwindow==0.0.9->peter-voice-assistant==5.0.0)\n  Using cached PyRect-0.2.0-py2.py3-none-any.whl\nCollecting charset_normalizer<4,>=2 (from requests==2.34.2->peter-voice-assistant==5.0.0)\n  Using cached charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (43 kB)\nCollecting idna<4,>=2.5 (from requests==2.34.2->peter-voice-assistant==5.0.0)\n  Using cached idna-3.20-py3-none-any.whl.metadata (7.2 kB)\nCollecting urllib3<3,>=1.26 (from requests==2.34.2->peter-voice-assistant==5.0.0)\n  Using cached urllib3-2.8.0-py3-none-any.whl.metadata (7.4 kB)\nCollecting certifi>=2023.5.7 (from requests==2.34.2->peter-voice-assistant==5.0.0)\n  Using cached certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)\nCollecting typing-extensions (from SpeechRecognition==3.18.0->peter-voice-assistant==5.0.0)\n  Using cached typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)\nCollecting beautifulsoup4 (from wikipedia==1.4.0->peter-voice-assistant==5.0.0)\n  Using cached beautifulsoup4-4.15.0-py3-none-any.whl.metadata (3.8 kB)\nCollecting soupsieve>=1.6.1 (from beautifulsoup4->wikipedia==1.4.0->peter-voice-assistant==5.0.0)\n  Using cached soupsieve-4.1.4-py3-none-any.whl.metadata (4.4 kB)\nCollecting pyperclip (from mouseinfo->pyautogui==0.9.54->peter-voice-assistant==5.0.0)\n  Using cached pyperclip-1.11.0-py3-none-any.whl.metadata (2.4 kB)\nUsing cached psutil-7.2.2-cp36-abi3-manylinux2010_x86_64.manylinux_2_12_x86_64.manylinux_2_28_x86_64.whl (155 kB)\nUsing cached pyjokes-0.8.3-py3-none-any.whl (47 kB)\nUsing cached pyttsx3-2.99-py3-none-any.whl (32 kB)\nUsing cached requests-2.34.2-py3-none-any.whl (73 kB)\nUsing cached screen_brightness_control-0.24.0-py3-none-any.whl (35 kB)\nUsing cached speechrecognition-3.18.0-py3-none-any.whl (32.9 MB)\nUsing cached certifi-2026.11.20-py3-none-any.whl (127 kB)\nUsing cached charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (257 kB)\nUsing cached idna-3.20-py3-none-any.whl (69 kB)\nUsing cached urllib3-2.8.0-py3-none-any.whl (135 kB)\nUsing cached beautifulsoup4-4.15.0-py3-none-any.whl (109 kB)\nUsing cached typing_extensions-4.16.0-py3-none-any.whl (45 kB)\nUsing cached pymsgbox-2.0.1-py3-none-any.whl (10.0 kB)\nUsing cached soupsieve-4.1.4-py3-none-any.whl (62 kB)\nUsing cached pyperclip-1.11.0-py3-none-any.whl (11 kB)\nBuilding wheels for collected packages: peter-voice-assistant\n  Building wheel for peter-voice-assistant (pyproject.toml): started\n  Building wheel for peter-voice-assistant (pyproject.toml): finished with status 'done'\n  Created wheel for peter-voice-assistant: filename=peter_voice_assistant-5.0.0-py3-none-any.whl size=945547 sha256=dc7bb0ff9cb5719c7cdd02e4960ce21d9c946d513721b80d6c3c6bffdf81b47e\n  Stored in directory: /home/hatch/.cache/pip/wheels/29/89/c4/60e944f300686d83a5863c625970363820fc743b640ffc41dc\nSuccessfully built peter-voice-assistant\nInstalling collected packages: pytweening, pyttsx3, python3-Xlib, pyscreeze, pyrect, pyperclip, urllib3, typing-extensions, soupsieve, screen-brightness-control, pymsgbox, pyjokes, pygetwindow, psutil, mouseinfo, idna, charset_normalizer, certifi, SpeechRecognition, requests, pyautogui, beautifulsoup4, wikipedia, peter-voice-assistant\nSuccessfully installed SpeechRecognition-3.18.0 beautifulsoup4-4.15.0 certifi-2026.11.20 charset_normalizer-3.5.3 idna-3.20 mouseinfo-0.1.3 peter-voice-assistant-5.0.0 psutil-7.2.2 pyautogui-0.9.54 pygetwindow-0.0.9 pyjokes-0.8.3 pymsgbox-2.0.1 pyperclip-1.11.0 pyrect-0.2.0 pyscreeze-1.0.1 python3-Xlib-0.15 pyttsx3-2.99 pytweening-1.2.0 requests-2.34.2 screen-brightness-control-0.24.0 soupsieve-4.1.4 typing-extensions-4.16.0 urllib3-2.8.0 wikipedia-1.4.0\n"
+    },
+    {
+      "name": "pip-check",
+      "ok": true,
+      "returncode": 0,
+      "duration_s": 7.8,
+      "output_tail": "No broken requirements found.\n"
+    },
+    {
+      "name": "import-installed-package",
+      "ok": true,
+      "returncode": 0,
+      "duration_s": 0.2,
+      "output_tail": "installed peter 5.0.0\n"
+    },
+    {
+      "name": "console-script-version",
+      "ok": true,
+      "returncode": 0,
+      "duration_s": 2.3,
+      "output_tail": "Peter 5.0.0\n"
+    },
+    {
+      "name": "pip-install-dev-deps",
+      "ok": true,
+      "returncode": 0,
+      "duration_s": 116.5,
+      "output_tail": "2-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (15.6 MB)\nUsing cached pytest_cov-7.1.0-py3-none-any.whl (22 kB)\nUsing cached pip_audit-2.10.1-py3-none-any.whl (62 kB)\nUsing cached bandit-1.9.4-py3-none-any.whl (134 kB)\nUsing cached soundfile-0.14.0-py2.py3-none-manylinux_2_28_x86_64.whl (1.3 MB)\nUsing cached setuptools-80.10.2-py3-none-any.whl (1.1 MB)\nUsing cached numpy-2.5.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (15.7 MB)\nUsing cached pypdf-7.2.0-py3-none-any.whl (428 kB)\nUsing cached ast_serialize-0.13.1-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (1.3 MB)\nUsing cached cachecontrol-0.15.0-py3-none-any.whl (22 kB)\nUsing cached cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (221 kB)\nUsing cached coverage-7.18.0-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (266 kB)\nUsing cached cyclonedx_python_lib-11.14.0-py3-none-any.whl (539 kB)\nUsing cached iniconfig-2.3.1-py3-none-any.whl (7.6 kB)\nUsing cached librt-0.17.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (623 kB)\nUsing cached mypy_extensions-1.2.0-py3-none-any.whl (5.1 kB)\nUsing cached packaging-26.4-py3-none-any.whl (140 kB)\nUsing cached pathspec-1.1.1-py3-none-any.whl (57 kB)\nUsing cached pip_api-0.0.35-py3-none-any.whl (123 kB)\nUsing cached pip_requirements_parser-32.0.1-py3-none-any.whl (35 kB)\nUsing cached platformdirs-4.14.9-py3-none-any.whl (94 kB)\nUsing cached pluggy-1.7.0-py3-none-any.whl (27 kB)\nUsing cached pygments-2.21.0-py3-none-any.whl (1.3 MB)\nUsing cached pyyaml-6.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (849 kB)\nUsing cached rich-15.0.0-py3-none-any.whl (310 kB)\nUsing cached stevedore-5.10.0-py3-none-any.whl (56 kB)\nUsing cached tomli-2.5.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (286 kB)\nUsing cached tomli_w-1.2.0-py3-none-any.whl (6.7 kB)\nUsing cached filelock-4.3.2-py3-none-any.whl (244 kB)\nUsing cached license_expression-30.4.4-py3-none-any.whl (120 kB)\nUsing cached markdown_it_py-4.3.0-py3-none-any.whl (96 kB)\nUsing cached msgpack-1.2.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (475 kB)\nUsing cached packageurl_python-0.17.6-py3-none-any.whl (36 kB)\nUsing cached py_serializable-2.2.0-py3-none-any.whl (23 kB)\nUsing cached sortedcontainers-2.4.0-py2.py3-none-any.whl (29 kB)\nUsing cached pycparser-3.12-py3-none-any.whl (62 kB)\nUsing cached pyparsing-3.3.3-py3-none-any.whl (126 kB)\nUsing cached boolean_py-5.0-py3-none-any.whl (26 kB)\nUsing cached defusedxml-0.7.1-py2.py3-none-any.whl (25 kB)\nUsing cached mdurl-0.1.2-py3-none-any.whl (10.0 kB)\nInstalling collected packages: webrtcvad, sortedcontainers, boolean.py, tomli-w, tomli, stevedore, setuptools, ruff, PyYAML, pypdf, pyparsing, pygments, pycparser, pluggy, platformdirs, pip-api, pathspec, packaging, packageurl-python, numpy, mypy_extensions, msgpack, mdurl, license-expression, iniconfig, filelock, defusedxml, coverage, ast-serialize, pytest, py-serializable, pip-requirements-parser, markdown-it-py, librt, cffi, CacheControl, soundfile, rich, pytest-cov, mypy, cyclonedx-python-lib, pip-audit, bandit\nSuccessfully installed CacheControl-0.15.0 PyYAML-6.0.4 ast-serialize-0.13.1 bandit-1.9.4 boolean.py-5.0 cffi-2.1.1 coverage-7.18.0 cyclonedx-python-lib-11.14.0 defusedxml-0.7.1 filelock-4.3.2 iniconfig-2.3.1 librt-0.17.0 license-expression-30.4.4 markdown-it-py-4.3.0 mdurl-0.1.2 msgpack-1.2.4 mypy-2.4.1 mypy_extensions-1.2.0 numpy-2.5.5 packageurl-python-0.17.6 packaging-26.4 pathspec-1.1.1 pip-api-0.0.35 pip-audit-2.10.1 pip-requirements-parser-32.0.1 platformdirs-4.14.9 pluggy-1.7.0 py-serializable-2.2.0 pycparser-3.12 pygments-2.21.0 pyparsing-3.3.3 pypdf-7.2.0 pytest-9.0.3 pytest-cov-7.1.0 rich-15.0.0 ruff-0.6.9 setuptools-80.10.2 sortedcontainers-2.4.0 soundfile-0.14.0 stevedore-5.10.0 tomli-2.5.0 tomli-w-1.2.0 webrtcvad-2.0.10\n"
+    },
+    {
+      "name": "smoke-tests",
+      "ok": true,
+      "returncode": 0,
+      "duration_s": 18.8,
+      "output_tail": ".............................................                            [100%]\n45 passed in 14.46s\n",
+      "note": "Tests run with cwd at the repo root, so the tested code is the working copy; the fresh part is the interpreter and every dependency."
+    }
+  ],
+  "passed": true,
+  "duration_s": 281.1,
+  "steps_passed": 7,
+  "steps_total": 7
+}
