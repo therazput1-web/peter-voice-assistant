@@ -1371,3 +1371,26 @@ def test_android_parser_flags() -> None:
     assert args.wake_word is True
     assert ja.build_parser().parse_args([]).wake_word is False
     assert ja.__version__ == "3.8.1"
+
+
+def test_commands_order_matches_pristine() -> None:
+    """7.1 split regression: COMMANDS must register in pristine order.
+
+    The split moves @command handlers into pa_commands.py, which
+    registers them as one block before the shim's own handlers; the
+    shim restores the pristine order via reorder_commands() (see
+    pa_registry.COMMANDS_ORDER). If this fails, dispatch priority
+    between a moved and an unmoved handler has changed.
+    """
+    from pa_registry import COMMANDS_ORDER
+
+    assert len(ja.COMMANDS) == 132
+    assert [e["handler"].__name__ for e in ja.COMMANDS] == COMMANDS_ORDER
+
+
+def test_find_handler_prefers_pristine_priority() -> None:
+    """'find in my notes milk' must route to search_my_notes, not the
+    moved search_second_brain (7.1 order regression)."""
+    assert ja.find_handler("find in my notes milk").__name__ == "search_my_notes"
+    assert ja.find_handler("hello").__name__ == "hello"
+    assert ja.find_handler("what is the time").__name__ == "tell_time"

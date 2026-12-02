@@ -5,6 +5,7 @@ runs on its own thread, so the store must work from any thread —
 a single sqlite3 connection refuses cross-thread use.
 """
 
+import sqlite3
 import threading
 
 from peter.store import PeterStore
@@ -20,7 +21,7 @@ def test_store_usable_from_another_thread(tmp_path) -> None:
             store.add_memory("Alex likes coffee", category="preferences")
             assert len(store.list_memories()) == 2
             assert store.delete_memory(1) is True
-        except Exception as exc:  # noqa: BLE001 — reported to the main thread
+        except (AssertionError, OSError, sqlite3.Error) as exc:
             errors.append(exc)
 
     thread = threading.Thread(target=worker)

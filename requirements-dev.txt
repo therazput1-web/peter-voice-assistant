@@ -1,10 +1,13 @@
 -r requirements.txt
-pytest==8.3.4
+pytest==9.0.3
 ruff==0.6.9
 mypy==2.4.1
 pytest-cov==7.1.0
 # pip-audit: dependency vulnerability scanning (P6 item 143), CI step.
 pip-audit==2.10.1
+# bandit: static security scanning (PETER 5.0 Phase 7.3), CI step.
+# Baseline 2 Dec 2026: 113 findings (88 LOW, 25 MEDIUM, 0 HIGH).
+bandit==1.9.4
 # The suite needs these beyond pytest (T-10): numpy for the hotword
 # tests, pypdf for the second-brain PDF tests, psutil + requests
 # for the system/network tests. A bare checkout could not run the
