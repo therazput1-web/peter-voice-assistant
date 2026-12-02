@@ -52,7 +52,25 @@ do not publish details until a fix is released.
 
 - There has been **no independent security audit** yet (tracker
   1E.4). This policy is the process for getting one arranged.
-- Plugins are **not signed or verified**; the manifest + static
-  scan is the whole check. Only install plugins from sources you
-  trust, and review the permissions a plugin declares before
-  installing it.
+- Plugins **are signed and verified with HMAC-SHA256** (PETER 4.1,
+  Phase 7, item 149; `peter/plugins/signing.py`): a plugin's
+  manifest may carry a signature over the manifest plus the SHA-256
+  of every plugin file, and a tampered signed plugin is **refused**
+  at install time (full check: manifest HMAC + file hashes) and at
+  load time (manifest HMAC). The signing key lives in a keyring
+  file outside the repo (`~/.peter/plugin-keys.json`, mode 0600),
+  created only by the explicit `plugin gen-key` command. What a
+  signature does **not** prove: who the author is (`author` is
+  free text), or that the plugin is safe — signed plugins go
+  through the same manifest, version-range and sandbox checks as
+  unsigned ones, and the key is a shared secret (anyone holding
+  it can sign), not a public-key identity scheme; Ed25519 is
+  future work. An **unsigned** plugin is installable only from
+  local, user-curated sources, with a warning — never treated as
+  verified — and `plugin install --require-signed` refuses
+  unsigned, unverifiable and unknown-key plugins outright. Only
+  install plugins from sources you trust, and review the
+  permissions a plugin declares before installing it. (An earlier
+  version of this policy said plugins were "not signed or
+  verified"; that was stale — signing shipped in 4.1 P7 and is
+  covered by `tests/test_phase7_plugins.py`.)

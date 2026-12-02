@@ -108,13 +108,18 @@ Everything else is refused:
 
 ### How enforcement works
 
-1. **Load-time static scan** — before the plugin is imported, its
-   source is parsed and checked for direct capability use:
-   importing `socket`/`urllib`/`requests` without a network
-   permission, `subprocess` without `"shell": true`, or calling bare
-   `open()` without any filesystem permission refuses the plugin.
-   Declared capabilities pass the scan; the runtime checks below
-   still bound them to the declared scope.
+1. **Load-time static scan** — before the plugin is imported, **every
+   `.py` file in the plugin** is parsed and checked for direct
+   capability use: importing `socket`/`urllib`/`requests` without a
+   network permission, `subprocess` without `"shell": true`, calling
+   bare `open()` without any filesystem permission, importing
+   `ctypes`, or calling a dynamic-code builtin (`eval` / `exec` /
+   `__import__` / `compile`) refuses the plugin. (Only the entry
+   point used to be scanned; a helper module loaded with
+   `importlib` could previously slip past it — the install path
+   now scans the whole package, and the scan never imports or
+   executes plugin code.) Declared capabilities pass the scan; the
+   runtime checks below still bound them to the declared scope.
 2. **Runtime capability checks** — every I/O operation goes through
    the `api` object (`api.read_text`, `api.write_text`,
    `api.fetch`, `api.run_command`, ...). Each call re-checks the
@@ -158,7 +163,8 @@ loader.remove("my-plugin")   # unload + delete the directory
 **Install flow:**
 
 1. The candidate is validated first — manifest, Peter version
-   range, static scan, **signature verification** (manifest HMAC
+   range, static scan of the **whole package** (every `.py`
+   file, never executed), **signature verification** (manifest HMAC
    plus on-disk file hashes; a tampered signed plugin is refused
    before anything is copied, an unsigned plugin installs with a
    warning) — **before anything is copied**. A bad plugin never
@@ -170,7 +176,17 @@ loader.remove("my-plugin")   # unload + delete the directory
 3. The installed copy is loaded from its new location, so the
    plugin Peter runs is exactly the copy on disk.
 4. Installing a name that already exists is refused unless
-   `overwrite=True`.
+   `overwrite=True`. When overwriting, the old version is moved
+   aside first: if copying or loading the new version fails, the
+   old version is restored (rollback) — a failed install never
+   leaves a broken or missing plugin behind. A failed
+   verification of the new version likewise leaves the old
+   version untouched, because verification runs before anything
+   is copied.
+5. Strict signing is opt-in: `loader.install(..., require_signed=True)`
+   or `plugin install --require-signed` refuses unsigned,
+   unverifiable and unknown-key plugins; tampered plugins are
+   refused whether or not strict signing is on.
 
 **Remove flow:**
 
@@ -262,18 +278,35 @@ python -m pytest tests/test_plugins.py -q
 - Set `min_peter_version` to the oldest Peter your plugin works
   with, and `max_peter_version` only when you know a future Peter
   will break it. A plugin whose range excludes the running Peter
-  is refused at load time with a clear error.
+  is refused at load time with a clear error, and the marketplace
+  lists it as `incompatible` (with the reason) instead of
+  `available`.
 - `api_version` is the plugin API version, not your plugin's
   version. It stays `1` until Peter ships a new plugin API.
+- Permission declarations are tightened: permission categories
+  come from a fixed allow-list (`filesystem`, `network`, `shell`)
+  and anything else is rejected; a filesystem path or network
+  host declared twice is rejected; a network wildcard must name
+  a domain (`*.example.org` — `*.com` is refused as too broad);
+  and a filesystem path of `.` (the whole plugin directory) is
+  refused — declare the specific subdirectory instead.
 
 ## 7. What Phase 7 still needs
 
 - **Hosted marketplace** (3H.58): the Phase 7 marketplace is a local
   directory of plugin packages (`peter.plugins.marketplace`) — list,
   inspect, install, with signature status shown per package and
-  tampered packages un-installable. Discovery, search, ratings and
-  remote downloads do not exist, and must not exist until a
-  public-key signature scheme lands (below).
+  tampered packages un-installable. Since PETER 5.0 Phase 6
+  (item 6.5) listing also reports version compatibility
+  (`incompatible` instead of `available`), whole-package scan
+  findings (`unsafe`), and dangerous permissions
+  (`shell: true`, network wildcards); installing from the
+  marketplace refuses incompatible and unsafe packages, refuses
+  dangerous permissions unless explicitly allowed
+  (`allow_dangerous=True` / `--allow-dangerous`), and rolls a
+  failed replacement back to the installed version. Discovery,
+  search, ratings and remote downloads do not exist, and must
+  not exist until a public-key signature scheme lands (below).
 - **Signing / verification**: implemented in 4.1 P7 (§9) as
   HMAC-SHA256 over the manifest + SHA-256 of every plugin file,
   with a keyring file outside the repo. What it does **not** do:
@@ -373,6 +406,7 @@ what the holder of the signing key signed.
 |---|---|---|
 | Signature verifies | installs, `signature_status: verified` | loads |
 | No signature | installs **with a warning** — local, user-curated sources only | loads with a warning |
+| No signature, strict signing on (`--require-signed`) | **refused** | **refused** |
 | Signature present, key not in the keyring | installs with a warning (`unknown-key`) | loads with a warning |
 | Signature present, no keys configured | installs with a warning (`unverifiable`) | loads with a warning |
 | Signature does not verify (`tampered`) | **refused** — nothing is copied | **refused** |
@@ -395,8 +429,15 @@ python main.py plugin verify ./my-plugin.zip --keyring ~/.peter/plugin-keys.json
 
 The marketplace lists each package's `signature_status`
 (`verified` / `unsigned` / `tampered` / `unknown-key` /
-`unverifiable`); tampered packages are listed but can never be
-installed. To verify a plugin without a keyring, pass no
+`unverifiable`), its version compatibility (`compatible`, with a
+reason when `incompatible`), its whole-package scan findings
+(`scan_findings`; a package with findings is listed `unsafe`),
+and its dangerous permissions (`dangerous_permissions`: shell
+access, network wildcards). Tampered, incompatible and unsafe
+packages are listed but can never be installed, and a package
+with dangerous permissions installs only with an explicit
+allowance (`install_from_marketplace(..., allow_dangerous=True)`
+or `plugin install-marketplace ... --allow-dangerous`). To verify a plugin without a keyring, pass no
 `--keyring` — a signed plugin then reports `unverifiable`
 instead of `verified`, which is the honest answer.
 

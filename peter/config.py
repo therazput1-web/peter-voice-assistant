@@ -59,6 +59,15 @@ DEFAULTS = {
     # 0.5–2.0 (clamped by PiperSpeaker). Only the Piper path uses it;
     # pyttsx3 keeps using voice_rate above.
     "speech_rate": 1.0,
+    # PIN hash (Phase 5.0, 6.2): the salted Argon2id/scrypt hash from
+    # ``peter.pin.hash_pin`` — NEVER a plaintext PIN, and never set
+    # from an environment variable (no _ENV_MAP entry on purpose).
+    # Empty means no PIN is set up, and the PIN gate then FAILS
+    # CLOSED for sensitive tools instead of letting them through.
+    # Lives only in the local profile / local config.json (both
+    # gitignored, never pushed); config.example.json must never
+    # carry a value for it.
+    "pin_hash": "",
 }
 
 _ENV_MAP = {
@@ -117,6 +126,10 @@ class Config:
     update_check_on_startup: bool = False
     # Piper speaking-speed multiplier (P4 item 106): 1.0 = normal.
     speech_rate: float = 1.0
+    # Salted PIN hash (``peter.pin.hash_pin`` output, or a legacy
+    # SHA-256 hash still accepted by ``verify_pin``). Empty = no PIN
+    # set up; the PIN gate fails closed in that state.
+    pin_hash: str = ""
 
     @property
     def display_name(self) -> str:
@@ -204,3 +217,48 @@ class Config:
         config = cls(**{key: data[key] for key in DEFAULTS})
         config.validate()
         return config
+
+
+def persist_pin_hash(
+    stored: str, project_root: str | None = None, path: str | None = None
+) -> str | None:
+    """Persist a PIN *hash* to the local config file (Phase 5.0, 6.2).
+
+    ``stored`` must already be a ``hash_pin`` output (or a legacy
+    SHA-256 hash); a plaintext PIN must never be passed here — the
+    function cannot tell one from a legacy hash, so callers must
+    only pass hashes. Writes only the ``pin_hash`` key into the
+    resolved config file (profile config first, else the repo-local
+    ``config.json``), preserving every other key, and sets mode
+    0600 on the file. Returns the path written, or None when the
+    write failed. Never logs the hash.
+    """
+    target = path or Config.resolve_config_path(None, project_root)
+    if target is None:
+        target = os.path.join(profile_dir(), CONFIG_FILENAME)
+    try:
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+    except OSError:
+        return None
+    data: dict = {}
+    try:
+        with open(target, encoding="utf-8") as f:
+            loaded = json.load(f)
+        if isinstance(loaded, dict):
+            data = loaded
+    except (OSError, ValueError):
+        data = {}
+    if stored:
+        data["pin_hash"] = stored
+    else:
+        data.pop("pin_hash", None)
+    try:
+        with open(target, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+        try:
+            os.chmod(target, 0o600)
+        except OSError:
+            pass
+    except OSError:
+        return None
+    return target

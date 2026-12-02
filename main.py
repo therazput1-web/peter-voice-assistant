@@ -152,7 +152,7 @@ def build_parser() -> argparse.ArgumentParser:
                  "pairing", "phone", "sms-autopilot", "plan", "goals",
                  "reminders", "proactive", "report", "plugin", "workflow",
                  "agent-custom", "model", "voice-profile", "analytics",
-                 "collaborate", "beta", "failures", "backup", "update",
+                 "collaborate", "beta", "failures", "backup", "key", "update",
                  "run-supervised", "failure-report", "telemetry"],
     )
     # Free text on purpose: the same slot carries the sub-action for
@@ -461,8 +461,8 @@ def run_phase7(command: str, args) -> int:
 
 
 def run_phase8(command: str, args) -> int:
-    """Phase 8 commands: beta / failures / backup / run-supervised /
-    failure-report.
+    """Phase 8 commands: beta / failures / backup / key /
+    run-supervised / failure-report.
 
     ``args`` is the parsed argparse namespace; ``sync_action`` carries
     the sub-action, ``sync_file`` the target, ``sync_extra`` the extra
@@ -591,6 +591,84 @@ def run_phase8(command: str, args) -> int:
         print("Usage: python main.py failures list | seed | summary | "
               "fix <id>")
         return 2
+    if command == "key":
+        # PETER 5.0 Phase 6 (item 6.3): device encryption key
+        # status / rotation.
+        # `key status` — health-check the key file (never creates
+        # one, never prints key material).
+        # `key rotate-request` — issue the confirmation nonce.
+        # `key rotate <nonce>` — rotate, presenting the nonce back.
+        # There is deliberately NO key backup/export command
+        # (ADR 0012): the user copies memory_encryption.key
+        # themselves — see docs/encrypted-memory-recovery.md.
+        from peter.store import (check_device_key_health,
+                                 request_key_rotation, rotate_device_key)
+
+        action = args.sync_action
+        if action == "status":
+            report = check_device_key_health()
+            print(f"Device key: {'present' if report['exists'] else 'MISSING'}"
+                  f" (generation {report['generation']})")
+            if report["exists"]:
+                print(f"  size: {report['size_bytes']} bytes "
+                      f"(expected 32)")
+                print(f"  mode: {report['mode']} "
+                      f"({'ok' if report['mode_ok'] else 'NOT 0o600'})")
+                print(f"  round-trip check: "
+                      f"{'ok' if report['round_trip_ok'] else 'FAILED'}")
+            print(f"  previous generation key preserved: "
+                  f"{'yes' if report['old_key_present'] else 'no'}")
+            if report["problems"]:
+                for problem in report["problems"]:
+                    print(f"  PROBLEM: {problem}")
+                print("See docs/encrypted-memory-recovery.md for the "
+                      "recovery steps.")
+                return 1
+            print("Key is healthy.")
+            return 0
+        if action == "rotate-request":
+            try:
+                issued = request_key_rotation()
+            except ValueError as exc:
+                print(str(exc))
+                return 1
+            print("Rotation requested. To confirm, run within "
+                  f"{issued['expires_in_seconds'] // 60} minutes:")
+            print(f"  python main.py key rotate {issued['nonce']}")
+            print("The old key is preserved as memory_encryption.key.old "
+                  "so exports/backups made with it stay importable; "
+                  "only ONE previous generation is kept.")
+            return 0
+        if action == "rotate":
+            if not args.sync_file:
+                print("Usage: python main.py key rotate-request, then "
+                      "python main.py key rotate <nonce>")
+                return 2
+            try:
+                result = rotate_device_key(nonce=args.sync_file)
+            except ValueError as exc:
+                print(str(exc))
+                return 1
+            print(f"Key rotated: generation {result['old_generation']} -> "
+                  f"{result['new_generation']}. Previous key preserved as "
+                  f"{result['old_key_file']}.")
+            try:
+                store = PeterStore()
+                try:
+                    store.audit(
+                        "key_rotation",
+                        target=f"generation {result['old_generation']} -> "
+                               f"{result['new_generation']}",
+                        detail="previous key preserved as "
+                               f"{result['old_key_file']}")
+                finally:
+                    store.close()
+            except Exception:
+                pass  # the rotation already happened; audit is a record, not a gate
+            return 0
+        print("Usage: python main.py key status | key rotate-request | "
+              "key rotate <nonce>")
+        return 2
     if command == "backup":
         # `backup create [dest]` | `backup list [dest]` |
         # `backup restore <dir> confirm` |
@@ -649,22 +727,37 @@ def run_phase8(command: str, args) -> int:
             for row in backups:
                 print(f"{row['name']}: "
                       f"{'verified' if row['ok'] else 'FAILED verification'} "
-                      f"({len(row['files'])} files)")
+                      f"({len(row['files'])} files)"
+                      f"{' [encrypted]' if row.get('encrypted') else ''}")
                 for problem in row["problems"]:
                     print(f"  - {problem}")
             return 0
         if action == "create":
+            # `backup create [dest] [encrypted]` — the "encrypted"
+            # token may sit in sync_file (no dest given) or
+            # sync_extra (dest given). Encrypted backups are sealed
+            # with the device key; plaintext stays the default
+            # (see peter/backup.py for why).
+            encrypted = False
+            dest = args.sync_file
+            if dest == "encrypted":
+                dest, encrypted = None, True
+            elif args.sync_extra == "encrypted":
+                encrypted = True
+            dest_root = dest or default_backup_root()
             store = PeterStore()
             db_path = store.db_path
             store.close()
             try:
                 result = create_backup(db_path, dest_root,
-                                       profile_dir=_profile_dir())
+                                       profile_dir=_profile_dir(),
+                                       encrypted=encrypted)
             except FileNotFoundError as exc:
                 print(str(exc))
                 return 1
             print(f"Backup created: {result['path']} "
-                  f"({len(result['files'])} files, SHA-256 manifest).")
+                  f"({len(result['files'])} files, SHA-256 manifest)"
+                  f"{' [encrypted]' if encrypted else ''}.")
             return 0
         if action == "restore" and args.sync_file:
             if args.sync_extra != "confirm":
@@ -689,7 +782,8 @@ def run_phase8(command: str, args) -> int:
                   if check["ok"] else
                   "Backup FAILED verification: " + "; ".join(check["problems"]))
             return 0 if check["ok"] else 1
-        print("Usage: python main.py backup create [dest] | backup list [dest] | "
+        print("Usage: python main.py backup create [dest] [encrypted] | "
+              "backup list [dest] | "
               "backup verify <dir> | backup restore <dir> confirm | "
               "backup schedule [dest] [hours] | backup run-due [dest]")
         return 2
@@ -1150,7 +1244,7 @@ def run_phone(action: str, arg1: str | None, arg2: str | None) -> int:
 
     * ``status`` — opt-ins, pairing sessions, battery/background report.
     * ``optin <integration> on|off`` — calendar/contacts/email/drive
-      (and google_calendar/google_drive).
+      (and google_calendar/google_drive/google_gmail).
     * ``action <ACTION> on|off`` — per-action Accessibility opt-in
       (CLICK, SCROLL_FORWARD, TYPE_TEXT, …; all default OFF).
     * ``health`` — battery + background-reliability report.
@@ -1587,7 +1681,9 @@ def main(argv=None) -> int:
         setup_logging(PROJECT_ROOT)
         config = Config.load(args.config, project_root=PROJECT_ROOT)
         assistant = Assistant(config, PROJECT_ROOT, text_mode=True)
-        loop = AgentLoop(ctx=assistant, store=getattr(assistant, "store", None))
+        loop = AgentLoop(ctx=assistant, store=getattr(assistant, "store", None),
+                         pin_session=assistant.pin_session,
+                         pin_configured=assistant.pin_configured)
         run = loop.run(args.sync_action)
         print(f"status: {run.status}  ({run.latency_ms} ms)")
         for step in run.steps:
@@ -1639,13 +1735,14 @@ def main(argv=None) -> int:
         # Phase 7: plugin ecosystem, workflows, custom agents, model
         # selector, voice profiles, analytics, multi-agent collaboration.
         return run_phase7(args.command, args)
-    if args.command in ("beta", "failures", "backup", "update",
+    if args.command in ("beta", "failures", "backup", "key", "update",
                         "run-supervised", "telemetry",
                         "failure-report"):
         # Phase 8: beta feedback, failure tracker, backup/recovery,
         # crash-recovery supervisor, Android failure report.
         # PETER 4.1 P9 (item 188): update check + snapshot/rollback.
         # PETER 5.0 Phase 1 (item 1.10): crash telemetry consent.
+        # PETER 5.0 Phase 6 (item 6.3): device-key status/rotation.
         return run_phase8(args.command, args)
     if args.profile:
         # Named profile for this run: point the profile loader at it.

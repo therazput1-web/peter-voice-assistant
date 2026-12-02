@@ -8,6 +8,7 @@ module-level ``PAYEES_PATH`` there.
 
 from __future__ import annotations
 
+import math
 import re
 from urllib.parse import urlencode
 
@@ -24,9 +25,31 @@ def is_valid_upi_id(value: str) -> bool:
 
 
 def build_upi_link(pa: str, pn: str, amount: float) -> str:
-    """Build a prefilled UPI payment link. The link itself sends nothing."""
+    """Build a prefilled UPI payment link. The link itself sends nothing.
+
+    Phase 5.0 item 6.2: refuses to build a link for an invalid
+    payee or a non-positive / non-finite amount — a malformed link
+    must never reach the UPI app. The per-transaction cap is
+    enforced by the ``upi_pay`` handler (``MAX_UPI_AMOUNT``), not
+    here, so this helper stays usable for validation in tests.
+    """
+    if not is_valid_upi_id(pa or ""):
+        raise ValueError("not a valid UPI ID")
+    try:
+        amount = float(amount)
+    except (TypeError, ValueError):
+        raise ValueError("amount must be a number") from None
+    if not math.isfinite(amount) or amount <= 0:
+        raise ValueError("amount must be positive")
     params = {"pa": pa, "pn": pn, "am": f"{amount:g}", "cu": "INR"}
     return "upi://pay?" + urlencode(params)
+
+
+#: UPI per-transaction cap enforced by ``upi_pay`` (₹1,00,000 — the
+#: standard UPI per-transaction limit). Amounts above it are refused
+#: before any confirmation is asked, so a misheard amount can never
+#: open a large payment link.
+MAX_UPI_AMOUNT = 100000.0
 
 
 def parse_payment_command(query: str) -> tuple[float | None, str | None]:

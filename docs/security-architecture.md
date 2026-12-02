@@ -11,7 +11,7 @@ strong as its enforcement point.
 |---|---|---|---|
 | **Default deny: every tool declares its permissions** | A tool is one file in `peter/tools/` with a declared permission set (`read` / `write` / `execute` / `network` / `sensitive`). A tool that only reads never asks for confirmation; a `write`, `execute` or `sensitive` tool does. | `peter/tools/registry.py` (`Tool`, `read_only`), `peter/router.py` | `tests/tools/` |
 | **Write needs explicit confirmation; read does not** | The agent loop proposes write/sensitive calls and only executes them after the user's explicit yes. A bare "yes" never confirms a consequential action — a nonce + 1-turn window + 5-minute wall-clock window is required. | `peter/agent.py`, `peter/confirm.py` | `tests/test_agent.py`, `tests/test_security.py`, `tests/test_confirm_window.py` |
-| **Sensitive tools need a PIN, not just a yes** | A `sensitive` tool needs an active Argon2id PIN session (5-minute unlock) at execution time, in the agent loop and in the assistant's direct-router path. A nonce confirmation does not substitute for the PIN. The gate is active only once a PIN is configured; until then the nonce remains the gate. | `peter/agent.py:350`, `peter/assistant.py:689-750,1225`, `peter/pin.py` | `tests/test_pin_challenge.py` |
+| **Sensitive tools need a PIN, not just a yes** | A `sensitive` tool needs a configured PIN + an active Argon2id PIN session (5-minute unlock) at execution time, in the agent loop, in the assistant's direct-router path, and in the confirmed LLM tool-call path. A nonce confirmation does not substitute for the PIN, and a voice match never does. The gate FAILS CLOSED: with no PIN configured the tool is refused with a set-a-PIN message (setup wizard), never run unprotected. | `peter/agent.py`, `peter/assistant.py`, `peter/skills.py` (`_require_pin`), `peter/pin.py`, `peter/config.py` (`persist_pin_hash`) | `tests/test_pin_challenge.py`, `tests/test_p6_upi_sms_pin_gate.py` |
 | **Financial / messaging payloads are ground-checked** | Before a proposed financial or messaging action executes, its amount / recipient / message text is checked against what the user actually said; a mismatch is refused, never executed. | `peter/selfcheck.py:136`, `peter/assistant.py` (`_execute_tool_call`) | `tests/test_self_checks.py` |
 | **Destructive actions need confirmation twice** | Close-window / kill-process need the agent-loop confirmation AND an in-handler "confirm" (desktop control); terminal commands run only from an explicit allow-list, no shell. | `peter/tools/desktop_control.py`, `peter/coding.py: terminal_run` | `tests/test_computer_desktop*.py`, `tests/test_coding.py` |
 | **Least-privilege file access** | Reads are confined to `~/peter-files/` + the profile directory; anything else raises `PermissionError`. Symlinks are resolved first. The devsec tool additionally refuses `~/.peter` itself and anything outside `$HOME`. | `peter/sandbox.py`, `peter/tools/devsec.py` | `tests/test_sandbox.py`, `tests/test_phase8_devsec.py` |
@@ -88,26 +88,43 @@ confirmable again. Tests: `tests/test_confirm_window.py`.
 
 - The PIN session itself (`peter/pin.py`, Argon2id, 5-minute
   unlock) is reused unchanged. The wiring is new: the agent loop
-  takes the session (`peter/agent.py:164,350`) and the Assistant
-  owns one (`peter/assistant.py:689-750`) and passes it to the loop
-  (`assistant.py:564`) and enforces it on the direct-router path
-  (`assistant.py:1225`).
-- **No persistent PIN storage exists yet.** The hash lives in
-  memory only (`Assistant.set_pin` / `set_pin_hash`); a restart
-  forgets it and sensitive tools lock again until it is set anew.
-  Until the setup wizard / persistent-storage follow-up lands, no
-  PIN is configured in production, so the gate is inactive there
-  and the nonce confirmation remains the gate — the wiring is
-  real and tested, the activation awaits setup.
+  takes the session (`peter/agent.py`) and the Assistant owns one
+  (`peter/assistant.py`) and passes it to the loop and enforces it
+  on the direct-router path and on the confirmed LLM tool-call
+  path (`_execute_tool_call`, for `call_contact`).
+- **Persistent PIN storage (Phase 5.0, 6.2).** The hash lives in
+  the local profile config (`config.pin_hash`, loaded by
+  `peter/config.py`, persisted by `persist_pin_hash` — hash only,
+  never a plaintext PIN, file mode 0600, never via an environment
+  variable). The setup wizard (`peter/wizard.py`) offers an
+  optional 4–6 digit PIN step (enter twice, never echoed) and
+  keeps an already-set PIN when re-run. A restart keeps the hash
+  but locks the session again until the PIN is unlocked anew.
+  On the phone the hash already lived in `peter_config.json`
+  (`android/peter_android.py: load_pin_hash`); the phone gate
+  (`check_pin`) now FAILS CLOSED when no hash is configured
+  instead of allowing through, which covers UPI payments, SMS
+  send/reply and calls. UPI amounts are validated before any
+  confirmation is asked (₹1–₹1,00,000, `android/pa_core/upi.py`:
+  `MAX_UPI_AMOUNT`); the confirmation still shows the exact
+  amount + payee + UPI ID, and UPI stays a prefilled `upi://pay`
+  link only — no real money movement.
 - **No voice/text PIN-entry command was added on purpose.** A PIN
   spoken or typed into the command channel risks landing in
   history, trace logs, or a shoulder-surfer's ear. Unlocking is
   via `Assistant.unlock_pin()` (wizard / dashboard / CLI to call
   it); the entry UI is part of the same follow-up.
 - The legacy skills path (`peter/skills.py` handlers reached
-  without the registry router) still relies on its own
-  voiceprint-only checks (`_check_speaker`); the PIN gate covers
-  the registry-tool paths (agent loop + direct router).
+  without the registry router) is now PIN-gated too
+  (`_require_pin` in `call_contact`): the old voiceprint-only
+  check there is gone for the call handler. SOS stays NOT
+  PIN-gated by design (see `peter/sos.py`).
+- **Device auth (biometric / screen lock) is NOT wired up.**
+  No platform device-auth API exists in this codebase (Termux
+  exposes no biometric prompt, the laptop has no such API wired
+  in), so no device-auth result is claimed or invented — the PIN
+  is the strong verification. Wiring real device auth is
+  follow-up work, not a silent pass.
 
 ## Injection-flag consumer (P2 item 46)
 
@@ -202,6 +219,15 @@ device** — it is NOT a passphrase the user types.
   and must keep that copy as safe as the key itself.
 - **If the key file is lost, every encrypted memory export made
   with it is unrecoverable.** There is no recovery path.
+- PETER 5.0 Phase 6 (item 6.3, ADR 0013) adds: encrypted
+  backups (opt-in; plaintext stays the default — the wipe's
+  pre-wipe backup must stay restorable after the key is
+  deleted), key rotation with a confirmation nonce that
+  preserves exactly one previous generation (envelopes record
+  ``"key_generation"``), and a health check
+  (``python main.py key status``). The wipe deletes the key.
+  Full recovery story:
+  ``docs/encrypted-memory-recovery.md``.
 - This decision covers memory EXPORTS only. Item 37 (encrypted
   memory at rest — the live database) is still a separate,
   blocked decision about a user-held key for the live store.

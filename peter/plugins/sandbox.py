@@ -4,12 +4,18 @@ A plugin may ONLY use the permissions it declared in its manifest. This
 module enforces that in two places, and both are real checks, not
 documentation:
 
-1. **Load-time static scan** (:func:`scan_source`) — the plugin's entry
-   point is parsed with :mod:`ast` before it is ever imported. Direct
-   use of ``socket``/``urllib``/``http.client`` without a declared
-   network permission, ``subprocess``/``os.system``/``os.popen`` without
-   the shell permission, or a bare ``open()`` without a declared
-   filesystem permission is refused at load time. A plugin that wants
+1. **Load-time static scan** (:func:`scan_source`, and the whole-package
+   :func:`scan_plugin_directory` / :func:`scan_plugin_zip` used at
+   install time) — every ``.py`` file in the plugin is parsed with
+   :mod:`ast` before it is ever imported. Direct use of ``socket``/
+   ``urllib``/``http.client`` without a declared network permission,
+   ``subprocess``/``os.system``/``os.popen`` without the shell
+   permission, a bare ``open()`` without a declared filesystem
+   permission, ``ctypes``, or a dynamic-code builtin (``eval`` /
+   ``exec`` / ``__import__`` / ``compile``) is refused at load/install
+   time. Only the entry point used to be scanned; a helper module
+   loaded with ``importlib`` could previously slip past it, so the
+   install path now scans the whole package. A plugin that wants
    those capabilities must declare them *and* go through the sandbox
    API below.
 
@@ -43,6 +49,7 @@ import subprocess
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -55,10 +62,20 @@ logger = logging.getLogger("peter.plugins.sandbox")
 # Modules whose import implies a capability the plugin did not declare.
 _NETWORK_MODULES = {"socket", "urllib", "urllib.request", "urllib.parse", "http", "http.client", "requests"}
 _SHELL_MODULES = {"subprocess", "pty", "commands"}
+# Imports that escape the sandbox outright: ctypes loads native code,
+# which no declared permission can bound.
+_NATIVE_MODULES = {"ctypes"}
 # Builtin / attribute calls that perform I/O directly.
 _NETWORK_CALLS = {"socket", "create_connection", "getaddrinfo", "urlopen"}
 _SHELL_CALLS = {"system", "popen", "execv", "execve", "execl", "execlp", "spawnl", "spawnlp", "fork"}
 _FILE_CALLS = {"open"}
+# Bare builtin calls that execute arbitrary code. A plugin that needs
+# to evaluate an expression must parse it (see the calculator sample,
+# which uses :mod:`ast` and never ``eval``) — there is no sandbox API
+# for dynamic code execution, so no declared permission can allow
+# these. (A *method* named e.g. ``_eval`` or ``obj.eval(...)`` is not
+# a bare builtin call and is not flagged.)
+_DYNAMIC_CODE_CALLS = {"eval", "exec", "__import__", "compile"}
 
 MAX_COMMAND_TIMEOUT_SECONDS = 30
 MAX_FETCH_BYTES = 5 * 1024 * 1024  # 5 MiB — a plugin must not download unbounded data.
@@ -119,28 +136,20 @@ def _module_base(dotted: str) -> str:
     return dotted.split(".")[0]
 
 
-def scan_source(source: str, manifest: PluginManifest, *, source_name: str = "<plugin>") -> None:
-    """Statically scan plugin source for undeclared capability use.
+def _scan_tree(tree: ast.AST, manifest: PluginManifest, source_name: str) -> list[str]:
+    """Collect every undeclared-capability finding in one parsed tree.
 
-    Refuses the plugin (raises :class:`SandboxViolationError`) when its
-    code imports a network module without a declared ``network``
-    permission, imports a shell module or calls a shell builtin without
-    ``shell: true``, or calls bare ``open()`` without any declared
-    filesystem permission. Declared capabilities pass the scan — the
-    runtime checks in :class:`PluginSandbox` still bound them to the
-    declared scope.
+    Pure static analysis (:mod:`ast` only) — nothing here imports or
+    executes the plugin code. Findings name the file and line so an
+    install refusal can report exactly what was found.
     """
     findings: list[str] = []
-    try:
-        tree = ast.parse(source, filename=source_name)
-    except SyntaxError as exc:
-        raise SandboxViolationError(
-            f"{source_name}: plugin source does not parse: {exc}", [str(exc)]
-        ) from exc
-
     needs_network = bool(manifest.permissions.network)
     needs_shell = manifest.permissions.shell
     needs_filesystem = bool(manifest.permissions.filesystem)
+
+    def where(node: ast.AST) -> str:
+        return f"{source_name}: line {getattr(node, 'lineno', '?')}"
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -149,30 +158,40 @@ def scan_source(source: str, manifest: PluginManifest, *, source_name: str = "<p
                 if base in _NETWORK_MODULES or alias.name in _NETWORK_MODULES:
                     if not needs_network:
                         findings.append(
-                            f"line {node.lineno}: imports network module "
+                            f"{where(node)}: imports network module "
                             f"{alias.name!r} without a declared network permission"
                         )
                 if base in _SHELL_MODULES or alias.name in _SHELL_MODULES:
                     if not needs_shell:
                         findings.append(
-                            f"line {node.lineno}: imports shell module "
+                            f"{where(node)}: imports shell module "
                             f"{alias.name!r} without 'shell: true'"
                         )
+                if base in _NATIVE_MODULES or alias.name in _NATIVE_MODULES:
+                    findings.append(
+                        f"{where(node)}: imports native-code module "
+                        f"{alias.name!r} — loading native code is never allowed"
+                    )
         elif isinstance(node, ast.ImportFrom):
             module = node.module or ""
             base = _module_base(module)
             if base in _NETWORK_MODULES or module in _NETWORK_MODULES:
                 if not needs_network:
                     findings.append(
-                        f"line {node.lineno}: imports from network module "
+                        f"{where(node)}: imports from network module "
                         f"{module!r} without a declared network permission"
                     )
             if base in _SHELL_MODULES or module in _SHELL_MODULES:
                 if not needs_shell:
                     findings.append(
-                        f"line {node.lineno}: imports from shell module "
+                        f"{where(node)}: imports from shell module "
                         f"{module!r} without 'shell: true'"
                     )
+            if base in _NATIVE_MODULES or module in _NATIVE_MODULES:
+                findings.append(
+                    f"{where(node)}: imports from native-code module "
+                    f"{module!r} — loading native code is never allowed"
+                )
         elif isinstance(node, ast.Call):
             func = node.func
             call_name: str | None = None
@@ -180,27 +199,128 @@ def scan_source(source: str, manifest: PluginManifest, *, source_name: str = "<p
                 call_name = func.id
             elif isinstance(func, ast.Attribute):
                 call_name = func.attr
-            if call_name in _SHELL_CALLS and not needs_shell:
+            if (
+                isinstance(func, ast.Name)
+                and func.id in _DYNAMIC_CODE_CALLS
+            ):
                 findings.append(
-                    f"line {node.lineno}: calls {call_name!r} without 'shell: true'"
+                    f"{where(node)}: calls {func.id!r} — dynamic code "
+                    "execution is never allowed (parse expressions with "
+                    "ast instead)"
+                )
+            elif call_name in _SHELL_CALLS and not needs_shell:
+                findings.append(
+                    f"{where(node)}: calls {call_name!r} without 'shell: true'"
                 )
             elif call_name in _NETWORK_CALLS and not needs_network:
                 findings.append(
-                    f"line {node.lineno}: calls {call_name!r} without a "
+                    f"{where(node)}: calls {call_name!r} without a "
                     "declared network permission"
                 )
             elif call_name in _FILE_CALLS and not needs_filesystem:
                 findings.append(
-                    f"line {node.lineno}: calls open() without a declared "
+                    f"{where(node)}: calls open() without a declared "
                     "filesystem permission"
                 )
+    return findings
 
+
+def scan_source(source: str, manifest: PluginManifest, *, source_name: str = "<plugin>") -> None:
+    """Statically scan plugin source for undeclared capability use.
+
+    Refuses the plugin (raises :class:`SandboxViolationError`) when its
+    code imports a network module without a declared ``network``
+    permission, imports a shell module or calls a shell builtin without
+    ``shell: true``, calls bare ``open()`` without any declared
+    filesystem permission, imports ``ctypes``, or calls a dynamic-code
+    builtin (``eval`` / ``exec`` / ``__import__`` / ``compile``).
+    Declared capabilities pass the scan — the runtime checks in
+    :class:`PluginSandbox` still bound them to the declared scope.
+    """
+    try:
+        tree = ast.parse(source, filename=source_name)
+    except SyntaxError as exc:
+        raise SandboxViolationError(
+            f"{source_name}: plugin source does not parse: {exc}", [str(exc)]
+        ) from exc
+    findings = _scan_tree(tree, manifest, source_name)
     if findings:
         raise SandboxViolationError(
             f"{source_name}: plugin source uses capabilities it did not "
             f"declare ({len(findings)} finding(s)): " + "; ".join(findings),
             findings,
         )
+
+
+def scan_plugin_directory(plugin_dir: str | Path, manifest: PluginManifest) -> list[str]:
+    """Scan **every** ``.py`` file in a plugin directory (not just the entry point).
+
+    The load-time scan (:func:`scan_source`) only ever saw the entry
+    point, so a helper module loaded with ``importlib`` could import
+    ``socket`` unchallenged — verified by probe 2026-12-02 (a helper
+    importing ``socket`` loaded and ran). This scan closes that gap:
+    it parses each file with :mod:`ast` and reports every finding,
+    without importing or executing any plugin code. Returns the list
+    of findings (empty = clean). ``__pycache__`` is skipped (bytecode
+    is a build artefact, not plugin content).
+    """
+    plugin_dir = Path(plugin_dir)
+    findings: list[str] = []
+    for file_path in sorted(plugin_dir.rglob("*.py")):
+        if "__pycache__" in file_path.parts:
+            continue
+        rel = file_path.relative_to(plugin_dir).as_posix()
+        try:
+            source = file_path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            findings.append(f"{rel}: cannot be read for scanning: {exc}")
+            continue
+        try:
+            tree = ast.parse(source, filename=rel)
+        except SyntaxError as exc:
+            findings.append(f"{rel}: plugin source does not parse: {exc}")
+            continue
+        findings.extend(_scan_tree(tree, manifest, rel))
+    return findings
+
+
+def scan_plugin_zip(zip_path: str | Path, manifest: PluginManifest) -> list[str]:
+    """Scan every ``.py`` file in a plugin ``.zip`` without extracting it.
+
+    Same checks as :func:`scan_plugin_directory`, run in-memory on the
+    archive entries, so a malicious package is refused before anything
+    is written to disk. Returns the list of findings (empty = clean).
+    """
+    zip_path = Path(zip_path)
+    try:
+        with zipfile.ZipFile(zip_path) as archive:
+            manifest_names = [n for n in archive.namelist() if n.endswith("plugin.json")]
+            prefix = manifest_names[0][: -len("plugin.json")] if len(manifest_names) == 1 else ""
+            findings: list[str] = []
+            for info in archive.infolist():
+                if info.is_dir() or not info.filename.endswith(".py"):
+                    continue
+                if not info.filename.startswith(prefix):
+                    continue
+                rel = info.filename[len(prefix):]
+                if "__pycache__" in Path(rel).parts:
+                    continue
+                try:
+                    source = archive.read(info.filename).decode("utf-8")
+                except UnicodeDecodeError as exc:
+                    findings.append(f"{rel}: cannot be decoded for scanning: {exc}")
+                    continue
+                try:
+                    tree = ast.parse(source, filename=rel)
+                except SyntaxError as exc:
+                    findings.append(f"{rel}: plugin source does not parse: {exc}")
+                    continue
+                findings.extend(_scan_tree(tree, manifest, rel))
+    except zipfile.BadZipFile as exc:
+        return [f"{zip_path}: not a valid zip archive: {exc}"]
+    except OSError as exc:
+        return [f"{zip_path}: cannot read zip: {exc}"]
+    return findings
 
 
 def _host_allowed(host: str, allowlist: tuple[str, ...]) -> bool:

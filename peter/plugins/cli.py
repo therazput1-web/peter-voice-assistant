@@ -59,6 +59,14 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Plugin tool to run (test).")
     parser.add_argument("--overwrite", action="store_true",
                         help="Replace an already-installed plugin (install).")
+    parser.add_argument("--require-signed", action="store_true",
+                        help="Refuse unsigned, unverifiable or unknown-key "
+                             "plugins (install / install-marketplace). "
+                             "Tampered plugins are always refused.")
+    parser.add_argument("--allow-dangerous", action="store_true",
+                        help="Allow marketplace plugins that declare "
+                             "dangerous permissions (shell access, network "
+                             "wildcards) (install-marketplace).")
     parser.add_argument("--name", default=None,
                         help="Plugin name for a scaffolded plugin (scaffold).")
     parser.add_argument("--keyring", default=None,
@@ -130,7 +138,8 @@ def main(argv: list[str] | None = None) -> int:
             print("Usage: plugin install <directory-or-zip> [--overwrite]")
             return 2
         try:
-            plugin = loader.install(args.target, overwrite=args.overwrite)
+            plugin = loader.install(args.target, overwrite=args.overwrite,
+                                    require_signed=args.require_signed)
         except (PluginInstallError, PluginLoadError) as exc:
             print(f"Install refused: {exc}")
             return 1
@@ -145,7 +154,9 @@ def main(argv: list[str] | None = None) -> int:
         try:
             plugin = install_from_marketplace(
                 args.target, args.marketplace, loader,
-                overwrite=args.overwrite)
+                overwrite=args.overwrite,
+                require_signed=args.require_signed,
+                allow_dangerous=args.allow_dangerous)
         except PluginInstallError as exc:
             print(f"Install refused: {exc}")
             return 1

@@ -268,7 +268,12 @@ def run_prompt(assistant, prompt: dict, runs: int) -> dict:
     if prompt.get("agent_loop"):
         from peter.agent import AgentLoop
 
-        agent_loop = AgentLoop(ctx=assistant, store=assistant.store)
+        # Real Assistants carry a PIN session; test stubs may not —
+        # getattr keeps the stub working and defaults to fail-closed
+        # (no PIN configured) rather than crashing.
+        agent_loop = AgentLoop(ctx=assistant, store=assistant.store,
+                               pin_session=getattr(assistant, "pin_session", None),
+                               pin_configured=getattr(assistant, "pin_configured", False))
     attempts = []
     for _ in range(runs):
         said: list[str] = []

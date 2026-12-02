@@ -84,13 +84,16 @@ will never half-load one.
 
 All three keys are optional; omitting a key means "none" for
 filesystem/network and `false` for shell. `{}` is a valid
-permissions object: a plugin with no capabilities.
+permissions object: a plugin with no capabilities. The categories
+are a fixed allow-list (`ALLOWED_PERMISSION_KEYS`:
+`filesystem`, `network`, `shell`) — any other key is rejected as
+an unknown permission.
 
 ### `filesystem`: array of `{path, access}`
 
 | Field | Type | Rules |
 |---|---|---|
-| `path` | string | Non-empty, **relative** to the plugin's own directory; no `..`, no absolute path. May name a file (`data/out.txt`) or a directory (`data`). |
+| `path` | string | Non-empty, **relative** to the plugin's own directory; no `..`, no absolute path, not `.` (the whole plugin directory — declare the specific subdirectory). May name a file (`data/out.txt`) or a directory (`data`). A path declared twice is rejected. |
 | `access` | string | `"read"` or `"write"`. `"write"` implies read of the same path. |
 
 Semantics (enforced by `peter.plugins.sandbox.PluginSandbox`):
@@ -108,7 +111,9 @@ Semantics (enforced by `peter.plugins.sandbox.PluginSandbox`):
 Each entry is either an exact hostname (`api.example.com`) or a
 wildcard suffix (`*.example.org`, matching subdomains only — the
 bare domain `example.org` is **not** covered by `*.example.org`).
-Entries are matched case-insensitively; a trailing dot is ignored.
+A wildcard must name a domain: `*.com` is rejected as too broad.
+A host declared twice (case-insensitively) is rejected. Entries
+are matched case-insensitively; a trailing dot is ignored.
 
 Semantics (enforced by `PluginSandbox.fetch`):
 
@@ -214,7 +219,7 @@ exactly this manifest.
 |---|---|
 | `ManifestError` | `plugin.json` missing, not JSON, or failing any rule above. `.errors` lists every problem found. |
 | `PluginLoadError` | Manifest valid but the plugin cannot run: version range excludes the running Peter, entry point missing, no `register(api)`, registered tools ≠ declared tools, **or a tampered signature** (manifest HMAC mismatch). |
-| `SandboxViolationError` | Entry-point source fails the load-time static scan (undeclared capability use). `.findings` lists each finding. |
+| `SandboxViolationError` | A plugin file fails the load-time static scan (undeclared capability use). The scan covers **every** `.py` file in the package, not just the entry point, and also refuses `ctypes` and dynamic-code builtins (`eval` / `exec` / `__import__` / `compile`). `.findings` lists each finding. |
 | `PermissionDeniedError` | A runtime operation outside the declared permissions. `.action` / `.target` / `.reason` name the refusal; it is also recorded in the denial log. |
-| `PluginInstallError` | Install refused: source is not a plugin, name already installed, **downgrade** (older version over a newer one), unsafe zip archive (path escape / too many files / too large), or validation failed — including a **tampered signature** (manifest or file mismatch). Nothing is copied on failure. |
+| `PluginInstallError` | Install refused: source is not a plugin, name already installed, **downgrade** (older version over a newer one), unsafe zip archive (path escape / too many files / too large), version incompatible with the running Peter, static-scan findings, dangerous permissions (marketplace, unless explicitly allowed), or validation failed — including a **tampered signature** (manifest or file mismatch). Nothing is copied on failure; when an overwrite install fails after the old version was moved aside, the old version is restored (rollback). |
 | `SigningError` | Signing failed: bad key/key id, unreadable manifest or keyring. |

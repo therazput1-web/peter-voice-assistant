@@ -87,6 +87,7 @@ class LoopbackPhoneBridge(PhoneBridge):
         current: str = "com.example.launcher",
         enabled_actions: set[str] | None = None,
         service_connected: bool = True,
+        allowed_packages: set[str] | frozenset[str] | None = None,
     ) -> None:
         self.screens: dict[str, list[ScreenElement]] = screens or {
             "com.example.launcher": [
@@ -117,6 +118,13 @@ class LoopbackPhoneBridge(PhoneBridge):
         self.current = current
         self._enabled = set(enabled_actions or ())
         self.service_connected = service_connected
+        #: Per-app allow-list passed to the policy gate (Phase 6, 6.1).
+        #: None means no app check here — the controller enforces it.
+        self._allowed_packages = (
+            frozenset(allowed_packages)
+            if allowed_packages is not None
+            else None
+        )
 
     @property
     def connected(self) -> bool:
@@ -146,6 +154,18 @@ class LoopbackPhoneBridge(PhoneBridge):
         target_id: str | None = None,
         text: str | None = None,
     ) -> ActionResult:
+        # Service-off is checked FIRST: with the service off there
+        # is no screen and no element, so "no element 0/0" would
+        # mislead the user about what is actually wrong (Phase 6,
+        # item 6.1 — report the missing grant, not a missing node).
+        if not self.service_connected:
+            return ActionResult(
+                ok=False, allowed=False,
+                reason="Accessibility service is not connected — "
+                       "enable it in Settings → Accessibility → Peter, "
+                       "then ask again",
+                target=target_id,
+            )
         snapshot = self.describe()
         element = None
         if target_id is not None:
@@ -169,7 +189,8 @@ class LoopbackPhoneBridge(PhoneBridge):
         if target is None:
             target = ActionTarget(package_name=self.current)
         decision = policy.decide(
-            action, target, self.enabled_actions(), self.service_connected
+            action, target, self.enabled_actions(), self.service_connected,
+            allowed_packages=self._allowed_packages,
         )
         if not decision.allowed:
             return ActionResult(
@@ -256,29 +277,77 @@ def snapshot_to_payload(snapshot: ScreenSnapshot) -> dict:
 
 
 def snapshot_from_payload(payload: dict) -> ScreenSnapshot:
-    """Rebuild a snapshot from a wire payload (unknown fields ignored)."""
+    """Rebuild a snapshot from a wire payload (unknown fields ignored).
+
+    Defensive about malformed input (Phase 6, item 6.1): the phone
+    is trusted code, but a buggy or tampered reply must never crash
+    the agent loop or smuggle an unbounded node list past the
+    snapshot caps. A payload whose ``available`` flag is not a real
+    bool is treated as unavailable, non-dict / id-less elements are
+    skipped, labels are truncated to ``MAX_LABEL_LENGTH`` and the
+    element list is capped at ``MAX_SNAPSHOT_NODES``.
+    """
+    if not isinstance(payload, dict):
+        return ScreenSnapshot(
+            available=False,
+            unavailable_reason=(
+                "malformed snapshot from phone: reply was not an object"
+            ),
+        )
+    available = payload.get("available")
+    if not isinstance(available, bool):
+        return ScreenSnapshot(
+            available=False,
+            unavailable_reason=(
+                "malformed snapshot from phone: 'available' was not "
+                "true/false"
+            ),
+        )
     elements = []
     raw = payload.get("elements") or []
     if isinstance(raw, list):
         for item in raw:
+            if len(elements) >= policy.MAX_SNAPSHOT_NODES:
+                break
             if not isinstance(item, dict):
                 continue
+            element_id = item.get("id")
+            if not isinstance(element_id, str) or not element_id.strip():
+                continue
+            label = item.get("label")
+            if isinstance(label, str) and len(label) > policy.MAX_LABEL_LENGTH:
+                label = label[:policy.MAX_LABEL_LENGTH]
+            elif not isinstance(label, str):
+                label = None
             bounds = item.get("bounds")
+            if not (
+                isinstance(bounds, list)
+                and len(bounds) == 4
+                and all(
+                    isinstance(b, int) and not isinstance(b, bool)
+                    for b in bounds
+                )
+            ):
+                bounds = None
+            class_name = item.get("class_name")
             elements.append(ScreenElement(
-                id=str(item.get("id", "")),
+                id=element_id,
                 package_name=str(item.get("package_name", "")),
-                class_name=item.get("class_name"),
-                label=item.get("label"),
+                class_name=class_name if isinstance(class_name, str) else None,
+                label=label,
                 clickable=bool(item.get("clickable", False)),
                 editable=bool(item.get("editable", False)),
                 is_password=bool(item.get("is_password", False)),
-                bounds=tuple(bounds) if isinstance(bounds, list) and len(bounds) == 4 else None,
+                bounds=tuple(bounds) if bounds is not None else None,
             ))
+    screenshot_path = payload.get("screenshot_path")
     return ScreenSnapshot(
-        available=bool(payload.get("available", False)),
+        available=available,
         package_name=str(payload.get("package_name", "")),
         elements=elements,
-        screenshot_path=payload.get("screenshot_path"),
+        screenshot_path=(
+            screenshot_path if isinstance(screenshot_path, str) else None
+        ),
         unavailable_reason=str(payload.get("unavailable_reason", "")),
     )
 
@@ -289,13 +358,27 @@ class PairedChannelBridge(PhoneBridge):
     ``channel`` must be an open :class:`peter.pairing.channel.SecureChannel`
     whose session authenticated. Every request is one channel message;
     the phone answers with the snapshot / action result. A closed
-    channel, a rejected message, or a malformed reply all fail
-    closed — the caller gets "not available", never a guessed state.
+    channel, a rejected message, a timed-out reply (the channel
+    socket bounds every request — 60 s by default), or a malformed
+    reply all fail closed — the caller gets "not available", never a
+    guessed state.
     """
 
-    def __init__(self, channel, enabled_actions: set[str] | None = None) -> None:
+    def __init__(
+        self,
+        channel,
+        enabled_actions: set[str] | None = None,
+        allowed_packages: set[str] | frozenset[str] | None = None,
+    ) -> None:
         self._channel = channel
         self._enabled = set(enabled_actions or ())
+        #: Per-app allow-list for the laptop-side gate (Phase 6, 6.1).
+        #: None means no app check here — the controller enforces it.
+        self._allowed_packages = (
+            frozenset(allowed_packages)
+            if allowed_packages is not None
+            else None
+        )
 
     @property
     def connected(self) -> bool:
@@ -321,6 +404,18 @@ class PairedChannelBridge(PhoneBridge):
     def describe(self) -> ScreenSnapshot:
         try:
             reply = self._request(MSG_DESCRIBE, {})
+        except TimeoutError as exc:
+            # The channel socket bounds every request (default 60 s);
+            # a timeout is a phone that stopped answering, not a
+            # missing screen — say so instead of a generic
+            # "unreachable" (Phase 6, item 6.1).
+            return ScreenSnapshot(
+                available=False,
+                unavailable_reason=(
+                    "phone did not reply in time "
+                    f"(channel timeout): {exc}"
+                ),
+            )
         except (ChannelError, ChannelAuthError, OSError) as exc:
             return ScreenSnapshot(
                 available=False, unavailable_reason=f"phone unreachable: {exc}"
@@ -343,7 +438,8 @@ class PairedChannelBridge(PhoneBridge):
         # already refuses (the phone re-checks anyway).
         gate_target = target or ActionTarget(package_name="")
         decision = policy.decide(
-            action, gate_target, self.enabled_actions(), self.connected
+            action, gate_target, self.enabled_actions(), self.connected,
+            allowed_packages=self._allowed_packages,
         )
         if not decision.allowed:
             return ActionResult(
@@ -356,6 +452,12 @@ class PairedChannelBridge(PhoneBridge):
                 "target_id": target_id,
                 "text": text,
             })
+        except TimeoutError as exc:
+            return ActionResult(
+                ok=False, allowed=False,
+                reason=f"phone did not reply in time (channel timeout): {exc}",
+                target=target_id,
+            )
         except (ChannelError, ChannelAuthError, OSError) as exc:
             return ActionResult(
                 ok=False, allowed=False,
@@ -372,6 +474,9 @@ class PairedChannelBridge(PhoneBridge):
     def screenshot(self) -> dict:
         try:
             return self._request(MSG_SCREENSHOT, {})
+        except TimeoutError as exc:
+            return {"ok": False, "allowed": False,
+                    "reason": f"phone did not reply in time (channel timeout): {exc}"}
         except (ChannelError, ChannelAuthError, OSError) as exc:
             return {"ok": False, "allowed": False,
                     "reason": f"phone unreachable: {exc}"}

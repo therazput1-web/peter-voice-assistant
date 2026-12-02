@@ -47,6 +47,7 @@ from .signing import (
 )
 from .state import enabled_plugins, forget, is_enabled, set_enabled
 from .manifest import (
+    ALLOWED_PERMISSION_KEYS,
     SUPPORTED_API_VERSION,
     FilesystemPermission,
     ManifestError,
@@ -59,6 +60,7 @@ from .manifest import (
     parse_version,
     validate_manifest,
 )
+from .marketplace import dangerous_permissions
 from .sandbox import (
     DenialLog,
     DenialRecord,
@@ -66,10 +68,13 @@ from .sandbox import (
     PluginAPI,
     PluginSandbox,
     SandboxViolationError,
+    scan_plugin_directory,
+    scan_plugin_zip,
     scan_source,
 )
 
 __all__ = [
+    "ALLOWED_PERMISSION_KEYS",
     "DEFAULT_PLUGINS_DIR",
     "SUPPORTED_API_VERSION",
     "STATUS_TAMPERED",
@@ -98,6 +103,7 @@ __all__ = [
     "SigningError",
     "ToolDeclaration",
     "compare_versions",
+    "dangerous_permissions",
     "enabled_plugins",
     "forget",
     "generate_key",
@@ -112,6 +118,8 @@ __all__ = [
     "remove_plugin",
     "run_tool_isolated",
     "save_keyring",
+    "scan_plugin_directory",
+    "scan_plugin_zip",
     "scan_source",
     "scaffold_plugin",
     "set_enabled",

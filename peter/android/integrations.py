@@ -26,14 +26,19 @@ redirect receiver + ``webbrowser``): the venv has no
 ``google-auth`` installed, so no Google client library is used.
 The user creates their own OAuth client in Google Cloud Console
 and drops the downloaded ``google_client.json`` into their
-profile folder; tokens land in ``google_token.json`` in the same
-folder (mode 0600, never in the repo). Every Google API call has
+profile folder; tokens land in ``google_token_<service>.json`` in the same
+folder (mode 0600, never in the repo) — one token file per service,
+because a refresh token carries exactly the scopes its own sign-in
+granted and must never be shared across services (see
+:func:`default_google_token_path`). Every Google API call has
 a 15 s timeout, matching the Gmail discipline.
 """
 
 from __future__ import annotations
 
+import base64
 import datetime
+import email.message
 import http.client
 import http.server
 import json
@@ -54,6 +59,7 @@ from .. import contacts as _contacts
 from ..errors import PeterError
 from .. import gmail as _gmail
 from ..features import load_json_file, save_json_file
+from ..injection import contains_instruction
 from ..profiles import profile_dir
 from ..sandbox import guard_read, peter_files_dir
 from .optins import OptInStore
@@ -86,8 +92,19 @@ def _require_optin(optins: OptInStore | None, name: str) -> None:
 #: folder. Never in the repo, never shared, never logged.
 GOOGLE_CLIENT_FILE = "google_client.json"
 #: Stored OAuth tokens (access + refresh + expiry), profile-local,
-#: mode 0600 via :func:`save_json_file`.
+#: mode 0600 via :func:`save_json_file`. One file per service — a
+#: refresh token carries exactly the scopes its own sign-in
+#: granted, so sharing one file across Calendar / Drive / Gmail
+#: would hand each service a token scoped for another (a Calendar
+#: call with a Drive-scoped token fails with 403). The plain
+#: ``google_token.json`` name is kept only as the legacy default
+#: when no service is given (see :func:`default_google_token_path`).
 GOOGLE_TOKEN_FILE = "google_token.json"
+GOOGLE_TOKEN_FILES = {
+    "calendar": "google_token_calendar.json",
+    "drive": "google_token_drive.json",
+    "gmail": "google_token_gmail.json",
+}
 
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -95,11 +112,19 @@ GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 CALENDAR_API_BASE = "https://www.googleapis.com/calendar/v3"
 DRIVE_API_BASE = "https://www.googleapis.com/drive/v3"
 DRIVE_UPLOAD_BASE = "https://www.googleapis.com/upload/drive/v3"
+GMAIL_API_BASE = "https://gmail.googleapis.com/gmail/v1"
 
 #: Same 15 s timeout discipline as Gmail (``peter/gmail.py``).
 GOOGLE_HTTP_TIMEOUT_S = 15
 #: Refresh the access token this many seconds before it expires.
 TOKEN_REFRESH_LEEWAY_S = 60
+#: Default access-token lifetime when Google answers without a
+#: usable ``expires_in`` (see :func:`_token_expires_at`).
+TOKEN_DEFAULT_LIFETIME_S = 3600
+#: Longest wait a 429 message ever asks the user for (Retry-After
+#: is honoured, never retried automatically — see
+#: :class:`_GoogleApiClient`).
+RATE_LIMIT_WAIT_CAP_S = 60
 
 #: Read-only Calendar scope — the provider lists events, never
 #: writes them, so it asks for nothing more.
@@ -110,6 +135,38 @@ DRIVE_SCOPES = (
     "https://www.googleapis.com/auth/drive.metadata.readonly",
     "https://www.googleapis.com/auth/drive.file",
 )
+#: Gmail scopes: read message metadata (headers) only, plus send.
+#: ``gmail.metadata`` — not ``gmail.readonly`` — because Peter
+#: never reads bodies, only sender / subject / date (the same
+#: header-only rule as the IMAP path in :mod:`peter.gmail`).
+#: ``gmail.send`` covers the confirmed send; nothing else.
+GMAIL_SCOPES = (
+    "https://www.googleapis.com/auth/gmail.metadata",
+    "https://www.googleapis.com/auth/gmail.send",
+)
+
+#: Minimum OAuth scopes per service (least privilege). Each
+#: provider requests exactly its own entry — never another
+#: service's scopes, never a broader one:
+#:
+#: - ``calendar`` — ``calendar.readonly``: list events. The
+#:   provider never writes, so no write scope is requested.
+#: - ``drive`` — ``drive.metadata.readonly`` + ``drive.file``:
+#:   listing every file's metadata needs the readonly scope
+#:   (``drive.file`` alone only sees files the app created);
+#:   creating files needs ``drive.file``. No full-drive scope
+#:   (``https://www.googleapis.com/auth/drive``) is requested.
+#: - ``gmail`` — ``gmail.metadata`` + ``gmail.send``: headers
+#:   only (never bodies — ``gmail.readonly`` would allow them)
+#:   plus sending. No full-mailbox scope is requested.
+#:
+#: The scope tuples above are derived from this table; the test
+#: suite pins them so a scope can only be widened deliberately.
+GOOGLE_SCOPES = {
+    "calendar": CALENDAR_SCOPES,
+    "drive": DRIVE_SCOPES,
+    "gmail": GMAIL_SCOPES,
+}
 
 
 class GoogleApiError(PeterError):
@@ -117,20 +174,65 @@ class GoogleApiError(PeterError):
 
     Joins the typed error contract (:mod:`peter.errors`); the
     ``status`` attribute and every existing ``except GoogleApiError``
-    are unchanged.
+    are unchanged. ``error`` is Google's machine-readable error
+    code from the response body (``"invalid_grant"``,
+    ``"invalid_client"``, …) or None when the endpoint gave none —
+    callers use it to tell a revoked grant (re-auth needed) from a
+    transient failure (keep the stored token).
     """
 
-    def __init__(self, message: str, status: int | None = None):
+    def __init__(self, message: str, status: int | None = None,
+                 error: str | None = None):
         super().__init__(message)
         self.status = status
+        self.error = error
 
 
 def default_google_client_path() -> str:
     return os.path.join(profile_dir(), GOOGLE_CLIENT_FILE)
 
 
-def default_google_token_path() -> str:
-    return os.path.join(profile_dir(), GOOGLE_TOKEN_FILE)
+def default_google_token_path(service: str | None = None) -> str:
+    """Profile-local token path for ``service``.
+
+    One file per service (``google_token_calendar.json`` …) so a
+    refresh token — which carries exactly the scopes its own
+    sign-in granted — is never reused by another service. With no
+    service the legacy shared ``google_token.json`` is returned
+    (kept for direct :class:`GoogleOAuth` use only; every provider
+    passes its own service).
+    """
+    filename = GOOGLE_TOKEN_FILES.get(service) if service else None
+    return os.path.join(profile_dir(), filename or GOOGLE_TOKEN_FILE)
+
+
+def _token_expires_at(data: dict) -> float:
+    """``expires_at`` for a token-endpoint answer.
+
+    Google answers ``expires_in`` in seconds; a missing or
+    non-numeric value falls back to :data:`TOKEN_DEFAULT_LIFETIME_S`
+    instead of crashing the exchange / refresh — the stored token
+    is then simply refreshed a little early on next use.
+    """
+    try:
+        lifetime = float(data.get("expires_in", TOKEN_DEFAULT_LIFETIME_S))
+    except (TypeError, ValueError):
+        lifetime = float(TOKEN_DEFAULT_LIFETIME_S)
+    if lifetime <= 0:
+        lifetime = float(TOKEN_DEFAULT_LIFETIME_S)
+    return time.time() + lifetime
+
+
+def _is_invalid_grant(exc: GoogleApiError) -> bool:
+    """True when Google refused the grant itself (HTTP 400 +
+    ``invalid_grant``): the refresh token is dead — revoked by the
+    user, expired, or issued for a deleted client — and no retry
+    will ever revive it. Anything else (5xx, network, a bad
+    ``invalid_client`` setup error) is not an invalid grant.
+    """
+    if exc.error == "invalid_grant":
+        return True
+    return exc.status == 400 and "invalid_grant" in str(exc)
 
 
 def _save_private_json(path: str, data: dict) -> bool:
@@ -160,12 +262,26 @@ class GoogleOAuth:
        (``http://127.0.0.1:<port>/`` — loopback redirects need no
        registration for Desktop-app clients).
     3. The authorization code is exchanged for tokens; the
-       refresh token is stored in ``google_token.json`` (mode
-       0600) and the access token is refreshed automatically.
+       refresh token is stored in ``google_token_<service>.json``
+       (mode 0600) and the access token is refreshed automatically.
+       One token file per service (see
+       :func:`default_google_token_path`): a refresh token carries
+       exactly the scopes its own sign-in granted.
 
     Nothing here makes a Google call until the user has completed
     this flow with their own account. ``urlopen`` is injectable
     (tests) — it must behave like ``urllib.request.urlopen``.
+
+    Token lifecycle: :meth:`access_token` returns the stored
+    access token while it is fresh and refreshes it (with a 60 s
+    leeway) once it expires. When Google answers a refresh with
+    ``invalid_grant`` the grant is dead — revoked or expired —
+    so the stored token is deleted and :meth:`reauth_required`
+    reports True: ``available()`` on the providers then flips
+    back to False with a re-sign-in message instead of claiming
+    the service is ready. Any other refresh failure (network,
+    5xx) keeps the stored token: the grant may still be good and
+    the next call retries the refresh.
     """
 
     def __init__(
@@ -174,11 +290,28 @@ class GoogleOAuth:
         client_path: str | None = None,
         token_path: str | None = None,
         urlopen=None,
+        service: str | None = None,
     ) -> None:
         self.scopes = tuple(scopes)
+        self.service = service
         self.client_path = client_path or default_google_client_path()
-        self.token_path = token_path or default_google_token_path()
+        self.token_path = (
+            token_path or default_google_token_path(service))
         self._urlopen = urlopen or urllib.request.urlopen
+        #: True once Google has answered a refresh with
+        #: ``invalid_grant`` — the stored grant is dead and the
+        #: user must sign in again. Cleared by a successful
+        #: exchange / sign-out.
+        self._reauth_required = False
+
+    def reauth_required(self) -> bool:
+        """True when the stored grant was refused as dead.
+
+        The token file is already deleted by then, so this is
+        only the in-process signal for a better message — a fresh
+        provider reports the same state through the missing file.
+        """
+        return self._reauth_required
 
     # -- stored credentials -------------------------------------------------
 
@@ -223,6 +356,7 @@ class GoogleOAuth:
 
     def clear_token(self) -> None:
         """Forget stored tokens (sign out). Best effort."""
+        self._reauth_required = False
         try:
             os.remove(self.token_path)
         except OSError:
@@ -273,15 +407,20 @@ class GoogleOAuth:
                 data = json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             detail = ""
+            error_code = None
             try:
-                detail = json.loads(exc.read().decode("utf-8")).get(
-                    "error_description", "")
+                payload = json.loads(exc.read().decode("utf-8"))
+                if isinstance(payload, dict):
+                    error_code = payload.get("error") or None
+                    detail = str(payload.get("error_description") or "")
             except (OSError, ValueError, AttributeError, TypeError):
                 pass
             raise GoogleApiError(
                 f"Google token endpoint failed ({exc.code})"
+                + (f": {error_code}" if error_code else "")
                 + (f": {detail}" if detail else ""),
                 status=exc.code,
+                error=error_code,
             ) from exc
         except (urllib.error.URLError, OSError, ValueError) as exc:
             raise GoogleApiError(f"Google token endpoint unreachable: {exc}") from exc
@@ -312,7 +451,7 @@ class GoogleOAuth:
         token = {
             "access_token": data["access_token"],
             "refresh_token": data.get("refresh_token") or "",
-            "expires_at": time.time() + float(data.get("expires_in", 3600)),
+            "expires_at": _token_expires_at(data),
             "scope": data.get("scope", ""),
             "token_type": data.get("token_type", "Bearer"),
         }
@@ -321,13 +460,18 @@ class GoogleOAuth:
             token["refresh_token"] = str(previous.get("refresh_token") or "")
         if not self.save_token(token):
             raise OSError(f"could not save Google tokens to {self.token_path}")
+        self._reauth_required = False
         return token
 
     def refresh_access_token(self) -> str | None:
         """Exchange the refresh token for a new access token.
 
         Returns the new access token, or None when there is no
-        refresh token or Google refuses it.
+        refresh token or Google refuses it. A refusal with
+        ``invalid_grant`` means the grant is dead, so the stored
+        token is deleted and :meth:`reauth_required` reports True
+        — the user must sign in again. Any other refusal keeps
+        the stored token: the grant may still be good.
         """
         secrets_ = self.load_client_secrets()
         stored = self.load_token()
@@ -340,19 +484,26 @@ class GoogleOAuth:
                 "client_secret": secrets_["client_secret"],
                 "grant_type": "refresh_token",
             })
-        except GoogleApiError:
-            log.warning("Google token refresh failed.")
+        except GoogleApiError as exc:
+            if _is_invalid_grant(exc):
+                log.warning("Google refresh token refused (invalid_grant) — "
+                            "stored tokens deleted; sign-in needed again.")
+                self.clear_token()
+                self._reauth_required = True
+            else:
+                log.warning("Google token refresh failed.")
             return None
         token = {
             "access_token": data["access_token"],
             "refresh_token": data.get("refresh_token")
             or stored.get("refresh_token", ""),
-            "expires_at": time.time() + float(data.get("expires_in", 3600)),
+            "expires_at": _token_expires_at(data),
             "scope": data.get("scope", stored.get("scope", "")),
             "token_type": data.get("token_type", "Bearer"),
         }
         if not self.save_token(token):
             return None
+        self._reauth_required = False
         return token["access_token"]
 
     def access_token(self) -> str | None:
@@ -544,7 +695,10 @@ def _urllib_json(
     """One JSON request over ``urllib``; parsed dict back.
 
     Raises :class:`GoogleApiError` (with ``status``) on any HTTP
-    error or unparseable answer — never a guessed payload.
+    error or unparseable answer — never a guessed payload. A 429
+    carries the ``Retry-After`` wait in its message so the caller
+    can tell the user when to try again; nothing here retries
+    (see :class:`_GoogleApiClient` — no retry storm).
     """
     request = urllib.request.Request(
         url, data=body, method=method, headers=headers)
@@ -558,6 +712,14 @@ def _urllib_json(
             detail = str(payload.get("error", {}).get("message", "") or payload)
         except (OSError, ValueError, AttributeError, TypeError):
             pass
+        if exc.code == 429:
+            wait = _retry_after_header(exc)
+            detail = (
+                "Google is rate-limiting requests"
+                + (f" — try again in {wait} seconds" if wait is not None
+                   else " — try again in a little while")
+                + (f" ({detail})" if detail else "")
+            )
         raise GoogleApiError(
             f"Google API request failed ({exc.code})"
             + (f": {detail}" if detail else ""),
@@ -570,6 +732,28 @@ def _urllib_json(
     return data
 
 
+def _retry_after_header(exc: urllib.error.HTTPError) -> int | None:
+    """``Retry-After`` seconds from an HTTP error, if Google sent one.
+
+    Capped at :data:`RATE_LIMIT_WAIT_CAP_S` — the value is only
+    ever shown to the user (nothing retries automatically), so an
+    absurd header can never suggest an absurd wait.
+    """
+    try:
+        raw = exc.headers.get("Retry-After") if exc.headers else None
+    except AttributeError:
+        raw = None
+    if raw is None:
+        return None
+    try:
+        value = int(str(raw).strip())
+    except (TypeError, ValueError):
+        return None
+    if value < 0:
+        return None
+    return min(value, RATE_LIMIT_WAIT_CAP_S)
+
+
 class _GoogleApiClient:
     """Bearer-token JSON calls to one Google API.
 
@@ -577,6 +761,11 @@ class _GoogleApiClient:
     ``(method, url, headers, body_bytes) -> parsed JSON dict``.
     A 401 refreshes the token once and retries — a stale access
     token must not fail a call the user already authorized.
+    Anything else (429 rate-limit, 403, 5xx, network failure) is
+    raised as-is after exactly one attempt: retrying a quota or
+    server error inside a voice turn would only queue up more
+    failing calls (a retry storm) and stall the answer. Callers
+    surface the error message to the user and let them retry.
     """
 
     def __init__(self, oauth: GoogleOAuth, http_request=None) -> None:
@@ -701,7 +890,8 @@ class GoogleCalendarProvider:
     ) -> None:
         self.oauth = GoogleOAuth(
             CALENDAR_SCOPES, client_path=client_path,
-            token_path=token_path, urlopen=urlopen)
+            token_path=token_path, urlopen=urlopen,
+            service="calendar")
         self._api = _GoogleApiClient(self.oauth, http_request=http_request)
 
     def available(self, optins: OptInStore | None = None) -> tuple[bool, str]:
@@ -710,6 +900,12 @@ class GoogleCalendarProvider:
             return False, (
                 "Google Calendar is not enabled — opt in first "
                 "(`python main.py phone optin google_calendar on`)."
+            )
+        if self.oauth.reauth_required():
+            return False, (
+                "Google Calendar sign-in was revoked or expired — "
+                "please sign in again with your own Google account; "
+                "the old tokens were deleted, nothing is stored."
             )
         if not self.oauth.client_configured():
             return False, (
@@ -926,7 +1122,8 @@ class GoogleDriveProvider:
     ) -> None:
         self.oauth = GoogleOAuth(
             DRIVE_SCOPES, client_path=client_path,
-            token_path=token_path, urlopen=urlopen)
+            token_path=token_path, urlopen=urlopen,
+            service="drive")
         self._api = _GoogleApiClient(self.oauth, http_request=http_request)
 
     def available(self, optins: OptInStore | None = None) -> tuple[bool, str]:
@@ -935,6 +1132,12 @@ class GoogleDriveProvider:
             return False, (
                 "Google Drive is not enabled — opt in first "
                 "(`python main.py phone optin google_drive on`)."
+            )
+        if self.oauth.reauth_required():
+            return False, (
+                "Google Drive sign-in was revoked or expired — "
+                "please sign in again with your own Google account; "
+                "the old tokens were deleted, nothing is stored."
             )
         if not self.oauth.client_configured():
             return False, (
@@ -1056,6 +1259,177 @@ def drive_read(
     return (drive or LocalDrive()).read_text(relpath)
 
 
+# -- gmail (API) ----------------------------------------------------------------
+
+def _gmail_api_headers(payload: dict) -> dict:
+    """``{lowercase-name: value}`` for a Gmail metadata payload."""
+    headers = {}
+    for header in (payload or {}).get("headers") or []:
+        if not isinstance(header, dict):
+            continue
+        name = str(header.get("name") or "").strip().lower()
+        if name:
+            headers[name] = str(header.get("value") or "")
+    return headers
+
+
+class GoogleGmailProvider:
+    """Gmail over the Gmail API (headers + send).
+
+    The OAuth counterpart to the IMAP client in
+    :mod:`peter.gmail`: same header-only rule (sender / subject /
+    date — never bodies, so the scope is ``gmail.metadata``, not
+    ``gmail.readonly``) and the same send gate in spirit — any
+    voice wiring must go through the nonce confirmation flow
+    (:mod:`peter.confirm`) exactly like
+    :meth:`peter.gmail.GmailClient.send_confirmed`; this provider
+    only performs the low-level send once confirmed.
+    ``available()`` is True only while the ``google_gmail``
+    opt-in is on AND client credentials AND a refresh token are
+    stored. ``http_request`` is injectable (tests).
+    """
+
+    def __init__(
+        self, client_path: str | None = None,
+        token_path: str | None = None, http_request=None,
+        urlopen=None,
+    ) -> None:
+        self.oauth = GoogleOAuth(
+            GMAIL_SCOPES, client_path=client_path,
+            token_path=token_path, urlopen=urlopen,
+            service="gmail")
+        self._api = _GoogleApiClient(self.oauth, http_request=http_request)
+
+    def available(self, optins: OptInStore | None = None) -> tuple[bool, str]:
+        store = optins or OptInStore()
+        if not store.integration_enabled("google_gmail"):
+            return False, (
+                "Gmail (Google API) is not enabled — opt in first "
+                "(`python main.py phone optin google_gmail on`)."
+            )
+        if self.oauth.reauth_required():
+            return False, (
+                "Gmail sign-in was revoked or expired — "
+                "please sign in again with your own Google account; "
+                "the old tokens were deleted, nothing is stored."
+            )
+        if not self.oauth.client_configured():
+            return False, (
+                "Gmail credentials are not set up yet — supply "
+                "your own OAuth credentials first "
+                f"({GOOGLE_CLIENT_FILE} in your profile folder); "
+                "Peter never uses a shared key."
+            )
+        if not self.oauth.token_configured():
+            return False, (
+                "Gmail credentials are not set up yet — "
+                "finish sign-in with your own Google account "
+                "(the OAuth flow stores your tokens locally); "
+                "no credentials are stored until you do."
+            )
+        return True, "Gmail is configured."
+
+    def unread_count(self, optins: OptInStore | None = None) -> int:
+        """Unread count (Google's ``resultSizeEstimate``).
+
+        Raises :class:`IntegrationNotEnabled` without the opt-in
+        and :class:`IntegrationNotConfigured` before OAuth is done.
+        """
+        _require_optin(optins, "google_gmail")
+        params = {"q": "is:unread", "fields": "resultSizeEstimate"}
+        url = (GMAIL_API_BASE + "/users/me/messages?"
+               + urllib.parse.urlencode(params))
+        data = self._api.request("GET", url)
+        try:
+            return int(data.get("resultSizeEstimate") or 0)
+        except (TypeError, ValueError):
+            return 0
+
+    def latest_unread(
+        self, count: int = 3, optins: OptInStore | None = None,
+    ) -> list[dict]:
+        """Sender + subject of the latest unread messages.
+
+        Each dict is ``{"from", "subject", "date",
+        "injection_flagged"}`` — the same shape (and the same
+        quarantine rule) as :meth:`peter.gmail.GmailClient.latest_unread`:
+        a flagged subject/sender is untrusted data, shown
+        quarantined and never acted on. Only headers are fetched
+        (``format=metadata``); bodies are never requested.
+        """
+        _require_optin(optins, "google_gmail")
+        count = max(1, min(count, 10))
+        params = {
+            "q": "is:unread",
+            "maxResults": str(count),
+            "fields": "messages(id)",
+        }
+        url = (GMAIL_API_BASE + "/users/me/messages?"
+               + urllib.parse.urlencode(params))
+        data = self._api.request("GET", url)
+        out = []
+        for item in data.get("messages", []) or []:
+            if not isinstance(item, dict) or not item.get("id"):
+                continue
+            detail_params = {
+                "format": "metadata",
+                "metadataHeaders": ["From", "Subject", "Date"],
+                "fields": "payload/headers",
+            }
+            detail_url = (
+                GMAIL_API_BASE + f"/users/me/messages/{item['id']}?"
+                + urllib.parse.urlencode(detail_params, doseq=True))
+            detail = self._api.request("GET", detail_url)
+            headers = _gmail_api_headers(detail.get("payload") or {})
+            sender = headers.get("from", "")
+            subject = headers.get("subject", "")
+            out.append({
+                "from": sender,
+                "subject": subject,
+                "date": headers.get("date", ""),
+                "injection_flagged": contains_instruction(subject)
+                or contains_instruction(sender),
+            })
+        return out
+
+    def send_message(
+        self, to: str, subject: str, body: str,
+        optins: OptInStore | None = None,
+    ) -> dict:
+        """Send one plain-text email via the Gmail API.
+
+        Returns ``{"id"}`` of the sent message. Raises
+        :class:`ValueError` for a missing/invalid recipient or an
+        empty subject or body — the same gate as the IMAP send —
+        and :class:`IntegrationNotEnabled` /
+        :class:`IntegrationNotConfigured` as usual. The body is
+        never logged. Callers must confirm first (see the class
+        docstring); this method only performs the send.
+        """
+        _require_optin(optins, "google_gmail")
+        recipient = (to or "").strip()
+        subject = (subject or "").strip()
+        body = body or ""
+        if "@" not in recipient or not recipient:
+            raise ValueError(f"not a valid recipient address: {to!r}")
+        if not subject:
+            raise ValueError("an email needs a subject")
+        if not body.strip():
+            raise ValueError("an email needs a body")
+        message = email.message.EmailMessage()
+        message["To"] = recipient
+        message["Subject"] = subject
+        message.set_content(body)
+        raw = base64.urlsafe_b64encode(message.as_bytes()).decode("ascii")
+        url = GMAIL_API_BASE + "/users/me/messages/send"
+        data = self._api.request(
+            "POST", url,
+            body=json.dumps({"raw": raw}).encode("utf-8"),
+            content_type="application/json",
+        )
+        return {"id": data.get("id")}
+
+
 # -- Google providers (gated) --------------------------------------------------
 
 def google_setup_status(
@@ -1063,19 +1437,23 @@ def google_setup_status(
     optins: OptInStore | None = None,
     provider=None,
 ) -> dict:
-    """Setup state for ``google_calendar`` / ``google_drive``.
+    """Setup state for ``google_calendar`` / ``google_drive`` /
+    ``google_gmail``.
 
     ``{"opted_in", "client_configured", "token_configured",
     "available", "next_step"}`` — the next step is the exact
     missing piece, so the user is never left guessing. No network
     is touched: this only reads the opt-in store and local files.
     """
-    if name not in ("google_calendar", "google_drive"):
+    if name not in ("google_calendar", "google_drive", "google_gmail"):
         raise ValueError(f"unknown Google integration: {name!r}")
     store = optins or OptInStore()
     if provider is None:
-        provider = (GoogleCalendarProvider() if name == "google_calendar"
-                    else GoogleDriveProvider())
+        provider = {
+            "google_calendar": GoogleCalendarProvider,
+            "google_drive": GoogleDriveProvider,
+            "google_gmail": GoogleGmailProvider,
+        }[name]()
     opted_in = store.integration_enabled(name)
     client_ok = provider.oauth.client_configured()
     token_ok = provider.oauth.token_configured()
@@ -1132,3 +1510,39 @@ def google_drive_create(
     ``google_drive`` required, OAuth must be complete)."""
     return (provider or GoogleDriveProvider()).create_file(
         name, content, mime_type=mime_type, optins=optins)
+
+
+def google_gmail_unread(
+    optins: OptInStore | None = None,
+    provider: GoogleGmailProvider | None = None,
+) -> int:
+    """Gated unread count over the Gmail API (opt-in
+    ``google_gmail`` required, OAuth must be complete)."""
+    return (provider or GoogleGmailProvider()).unread_count(optins=optins)
+
+
+def google_gmail_latest(
+    count: int = 3,
+    optins: OptInStore | None = None,
+    provider: GoogleGmailProvider | None = None,
+) -> list[dict]:
+    """Gated read of the latest unread Gmail headers (opt-in
+    ``google_gmail`` required, OAuth must be complete)."""
+    return (provider or GoogleGmailProvider()).latest_unread(
+        count=count, optins=optins)
+
+
+def google_gmail_send(
+    to: str, subject: str, body: str,
+    optins: OptInStore | None = None,
+    provider: GoogleGmailProvider | None = None,
+) -> dict:
+    """Gated send of one email via the Gmail API (opt-in
+    ``google_gmail`` required, OAuth must be complete).
+
+    Low-level send only — any voice path must confirm first
+    through the nonce flow (:mod:`peter.confirm`), exactly like
+    the IMAP send.
+    """
+    return (provider or GoogleGmailProvider()).send_message(
+        to, subject, body, optins=optins)

@@ -229,9 +229,15 @@ class Agent:
         to this agent's tools. Returns the :class:`AgentRun`."""
         from .agent import AgentLoop
 
+        # Phase 5.0 item 6.2: pass the context's real PIN gate
+        # through (a plain AgentLoop() would fail closed for every
+        # sensitive tool, even when the user has unlocked). A context
+        # without PIN state keeps the fail-closed default.
         loop = AgentLoop(ctx=self.ctx, store=self.store,
                          tools=[t for t in self._tool_objects()],
-                         auto_confirm=True)
+                         auto_confirm=True,
+                         pin_session=getattr(self.ctx, "pin_session", None),
+                         pin_configured=getattr(self.ctx, "pin_configured", None))
         return loop.run(query)
 
     def _tool_objects(self) -> list:

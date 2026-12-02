@@ -31,9 +31,10 @@ ACCESSIBILITY_ACTIONS = (
     "SCREENSHOT",
 )
 
-#: Per-integration opt-ins. "google_calendar" / "google_drive" need
-#: the user's own credentials on top of the opt-in; they are never
-#: silently enabled and no credentials are stored here.
+#: Per-integration opt-ins. "google_calendar" / "google_drive" /
+#: "google_gmail" need the user's own credentials on top of the
+#: opt-in; they are never silently enabled and no credentials are
+#: stored here.
 INTEGRATIONS = (
     "calendar",
     "contacts",
@@ -41,6 +42,7 @@ INTEGRATIONS = (
     "drive",
     "google_calendar",
     "google_drive",
+    "google_gmail",
 )
 
 OPTINS_FILE = "android_optins.json"

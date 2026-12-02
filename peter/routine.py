@@ -258,6 +258,19 @@ def wipe_data_detailed(project_root: str, profile_dir: str | None = None,
     4. The legacy JSON files in :data:`WIPE_FILES` under
        ``project_root`` (the old wipe's scope, unchanged).
 
+    The device encryption key (item 6.3, ``memory_encryption.key``)
+    IS deleted by a wipe — it is a regular file under the profile
+    dir, and so are its previous generation (``.old``), generation
+    counter and pending-rotation files. That is deliberate: a wipe
+    means "delete everything Peter knows", and the key is part of
+    what makes the encrypted copies readable. Consequence, stated
+    plainly: after a wipe, encrypted memory exports and encrypted
+    backups made with that key are UNRECOVERABLE unless the user
+    kept their own copy of the key file (see
+    ``docs/encrypted-memory-recovery.md``). The pre-wipe backup
+    taken in step 1 stays PLAINTEXT (``create_backup``'s default),
+    so it remains restorable after the key is gone.
+
     Returns ``{"deleted": [names], "backup_path": str | None,
     "backup_error": str | None, "skipped": [names]}``. ``deleted``
     names are basenames for profile files and the legacy names for

@@ -218,7 +218,7 @@ def test_optins_default_everything_off(tmp_path) -> None:
     assert store.status()["integrations"] == {
         name: False for name in (
             "calendar", "contacts", "email", "drive",
-            "google_calendar", "google_drive")
+            "google_calendar", "google_drive", "google_gmail")
     }
 
 

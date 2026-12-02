@@ -145,7 +145,10 @@ def test_screen_control_type_needs_confirm(bridge_ctx) -> None:
 
 
 def test_screen_control_scroll_and_back(bridge_ctx) -> None:
-    ctx, _bridge = bridge_ctx
+    ctx, bridge = bridge_ctx
+    # Scroll drives the foreground app, so it runs on a permitted
+    # app (Phase 6, item 6.1 allow-list) — WhatsApp here.
+    bridge.current = "com.whatsapp"
     get_tool("screen_control").handler(ctx, "scroll down on my phone")
     assert "Done on your phone" in ctx.replies[-1]
     get_tool("screen_control").handler(ctx, "go back on my phone")

@@ -42,6 +42,11 @@ alarms.json
 telegram_token.txt
 youtube_key.txt
 gmail_creds.json
+# v3.4.0 Google OAuth (Phase 5, 1D.3 / Phase 6, 6.4): the user's own
+# OAuth client + per-service tokens live in ~/.peter/profile/ — these
+# entries cover anyone who drops them in the repo by mistake.
+google_client.json
+google_token*.json
 # v3.5.0 local-only files (AI brain: GGUF model + second-brain index +
 # his own files folder; the index lives in ~/.peter/, the models in
 # ~/.peter/models/ — these entries cover anyone who puts them in the

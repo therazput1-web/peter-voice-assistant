@@ -27,6 +27,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
 import secrets
@@ -98,6 +99,39 @@ def _derive_export_keys(passphrase: str, salt: bytes) -> tuple[bytes, bytes]:
 DEVICE_KEY_FILENAME = "memory_encryption.key"
 #: The device key is exactly this many random bytes.
 _DEVICE_KEY_BYTES = 32
+#: Key rotation (PETER 5.0 Phase 6, item 6.3): the previous
+#: generation's key is preserved here (mode 0600) so encrypted
+#: exports/backups made with it stay importable after a rotation.
+#: Only ONE previous generation is kept — a second rotation
+#: overwrites this file, and exports made with generations older
+#: than current-1 become unrecoverable. This file is never backed
+#: up either, and a wipe deletes it together with the current key.
+DEVICE_KEY_OLD_FILENAME = "memory_encryption.key.old"
+#: Key rotation (item 6.3): a plaintext file holding the current
+#: key generation number (``"1"``, ``"2"``, …). It is not secret —
+#: it only says which generation the current key is — but it is
+#: written mode 0600 like the other key files. Absent means
+#: generation 1 (keys written before rotation existed).
+DEVICE_KEY_GENERATION_FILENAME = "memory_encryption.key.generation"
+#: Key rotation (item 6.3): a pending rotation request — the nonce
+#: the user must present back to confirm a rotation, with its
+#: creation time (mode 0600). Never contains key material.
+DEVICE_KEY_ROTATION_FILENAME = "memory_encryption.key.rotation"
+#: Key rotation (item 6.3): the staged new key, written (mode
+#: 0600) before the current key is moved aside, so an interrupted
+#: rotation never loses the only copy of either key. Removed on a
+#: successful rotation; a leftover file means a rotation was
+#: interrupted — see :func:`check_device_key_health`.
+DEVICE_KEY_NEW_FILENAME = "memory_encryption.key.new"
+#: A rotation nonce is valid for this long (seconds). Rotation is a
+#: deliberate, attended act: the user requests a nonce and presents
+#: it back within this window; an expired nonce must be requested
+#: again. Rotation never runs unattended.
+ROTATION_NONCE_TTL_SECONDS = 600
+
+#: Rotation / health-check events are logged here. Key material is
+#: NEVER logged — only generation numbers and file names.
+_logger = logging.getLogger(__name__)
 
 
 def get_or_create_device_key(directory: str | None = None) -> bytes:
@@ -156,6 +190,440 @@ def get_or_create_device_key(directory: str | None = None) -> bytes:
     return key
 
 
+def _read_key_file(path: str) -> bytes | None:
+    """Read a 32-byte key file, or None when it does not exist.
+
+    A malformed file (not 32 bytes) raises ValueError; wider
+    permissions are tightened to 0600. Key bytes are never logged.
+    """
+    try:
+        with open(path, "rb") as handle:
+            key = handle.read()
+    except FileNotFoundError:
+        return None
+    if len(key) != _DEVICE_KEY_BYTES:
+        raise ValueError(
+            f"device key file {os.path.basename(path)} is not 32 "
+            "bytes — delete it to generate a fresh key (exports "
+            "made with the old key become unrecoverable)")
+    try:
+        if stat.S_IMODE(os.stat(path).st_mode) != 0o600:
+            os.chmod(path, 0o600)
+    except OSError:
+        pass
+    return key
+
+
+def load_device_key_if_present(directory: str | None = None) -> bytes | None:
+    """Load the current device key WITHOUT creating one.
+
+    Returns None when no key file exists yet (unlike
+    :func:`get_or_create_device_key`, which generates one). Used by
+    backup verification/restore, where minting a fresh key would be
+    wrong — a fresh key can never decrypt anything made with the
+    lost one. Raises ValueError on a malformed key file.
+    """
+    target_dir = directory or profile_dir()
+    return _read_key_file(os.path.join(target_dir, DEVICE_KEY_FILENAME))
+
+
+def _read_key_generation(directory: str) -> int:
+    """Current key generation (1 when the file is absent or broken).
+
+    Generation 1 is every key written before rotation existed.
+    The file holds plain ASCII digits — it is not secret, it only
+    says which generation the current key is.
+    """
+    path = os.path.join(directory, DEVICE_KEY_GENERATION_FILENAME)
+    try:
+        with open(path, encoding="utf-8") as handle:
+            generation = int(handle.read().strip())
+    except (OSError, ValueError):
+        return 1
+    return generation if generation >= 1 else 1
+
+
+def _write_key_generation(directory: str, generation: int) -> None:
+    path = os.path.join(directory, DEVICE_KEY_GENERATION_FILENAME)
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(str(generation))
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+
+
+def current_key_generation(directory: str | None = None) -> int:
+    """Current device-key generation (1 before any rotation)."""
+    return _read_key_generation(directory or profile_dir())
+
+
+def get_device_key_for_generation(
+        directory: str | None, generation: int, *,
+        create: bool = True) -> bytes:
+    """Device key for one generation (item 6.3).
+
+    ``generation`` == current returns the current key;
+    ``generation`` == current - 1 returns the preserved previous
+    key (``memory_encryption.key.old``). Anything else raises
+    ValueError: a newer generation than this device has, or a
+    generation older than the one previous key kept — exports made
+    with it are unrecoverable on this device. ``create=False``
+    never mints a key: a missing current key raises ValueError
+    ("device key is missing") instead. Key bytes are never logged.
+    """
+    target_dir = directory or profile_dir()
+    current = _read_key_generation(target_dir)
+    if generation == current:
+        if create:
+            return get_or_create_device_key(target_dir)
+        key = load_device_key_if_present(target_dir)
+        if key is None:
+            raise ValueError(
+                "device key is missing — encrypted exports and "
+                "backups made with it cannot be opened until the "
+                "key file is restored (see "
+                "docs/encrypted-memory-recovery.md)")
+        return key
+    if generation == current - 1:
+        old = _read_key_file(
+            os.path.join(target_dir, DEVICE_KEY_OLD_FILENAME))
+        if old is None:
+            raise ValueError(
+                f"no key kept for generation {generation} — the "
+                "previous key was not preserved (exports made "
+                "with it are unrecoverable)")
+        return old
+    if generation > current:
+        raise ValueError(
+            f"this was made with key generation {generation}, "
+            f"newer than this device's generation {current} — it "
+            "belongs to a different (or newer) key")
+    raise ValueError(
+        f"key generation {generation} is no longer kept — only "
+        f"generations {current - 1} and {current} are available "
+        "on this device (only one previous generation is "
+        "preserved across rotations)")
+
+
+def request_key_rotation(directory: str | None = None) -> dict:
+    """Start a key rotation: issue the confirmation nonce (item 6.3).
+
+    Returns ``{"nonce", "generation", "expires_in_seconds",
+    "expires_at"}``. The nonce is stored (mode 0600, with its
+    creation time — never any key material) in
+    ``memory_encryption.key.rotation``; :func:`rotate_device_key`
+    only runs when the caller presents that nonce back within
+    :data:`ROTATION_NONCE_TTL_SECONDS`. Rotation is therefore a
+    deliberate, attended act — it can never run unattended or by
+    accident. Requesting a nonce does not change any key. It
+    raises ValueError when no key exists yet — there is nothing
+    to rotate; a key is generated on first export.
+    """
+    target_dir = directory or profile_dir()
+    os.makedirs(target_dir, exist_ok=True)
+    if _read_key_file(os.path.join(target_dir, DEVICE_KEY_FILENAME)) is None:
+        raise ValueError(
+            "no device key exists yet — nothing to rotate (a key "
+            "is generated on first export)")
+    nonce = secrets.token_hex(16)
+    created_at = time.time()
+    pending = {"nonce": nonce, "created_at": created_at,
+               "generation": _read_key_generation(target_dir)}
+    path = os.path.join(target_dir, DEVICE_KEY_ROTATION_FILENAME)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.write(fd, json.dumps(pending).encode("utf-8"))
+    finally:
+        os.close(fd)
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+    _logger.info("key rotation requested (generation %s)",
+                 pending["generation"])
+    return {"nonce": nonce, "generation": pending["generation"],
+            "expires_in_seconds": ROTATION_NONCE_TTL_SECONDS,
+            "expires_at": time.strftime(
+                "%Y-%m-%d %H:%M:%S",
+                time.localtime(created_at + ROTATION_NONCE_TTL_SECONDS))}
+
+
+def rotate_device_key(directory: str | None = None, *,
+                      nonce: str) -> dict:
+    """Rotate the device key (item 6.3) — confirmation required.
+
+    ``nonce`` must be the one issued by
+    :func:`request_key_rotation` and still within its TTL; a
+    missing, wrong or expired nonce raises ValueError and changes
+    nothing, so rotation can never run unattended. On success:
+
+    1. The new key is staged in ``memory_encryption.key.new``
+       (mode 0600) BEFORE anything is moved, so an interrupted
+       rotation never loses the only copy of either key.
+    2. The current key is moved to ``memory_encryption.key.old``
+       (mode 0600) — the previous generation stays importable.
+    3. The staged key becomes the current key and the generation
+       counter is bumped.
+    4. The pending nonce is dropped.
+
+    Only ONE previous generation is preserved: rotating again
+    overwrites ``.old``, and exports made with generations older
+    than current-1 become unrecoverable. The rotation event is
+    logged (generation numbers only — never key material). Returns
+    ``{"old_generation", "new_generation", "old_key_preserved",
+    "old_key_file", "key_file"}``. Raises ValueError when no key
+    exists yet — there is nothing to rotate; a key is generated
+    on first export.
+    """
+    if not nonce:
+        raise ValueError(
+            "key rotation requires confirmation — call "
+            "request_key_rotation first and pass back its nonce")
+    target_dir = directory or profile_dir()
+    key_path = os.path.join(target_dir, DEVICE_KEY_FILENAME)
+    if _read_key_file(key_path) is None:
+        raise ValueError(
+            "no device key exists yet — nothing to rotate (a key "
+            "is generated on first export)")
+    pending_path = os.path.join(target_dir, DEVICE_KEY_ROTATION_FILENAME)
+    try:
+        with open(pending_path, encoding="utf-8") as handle:
+            pending = json.load(handle)
+    except (OSError, ValueError) as exc:
+        raise ValueError(
+            "no pending key rotation — call request_key_rotation "
+            "first and pass back its nonce") from exc
+    if not isinstance(pending, dict) or pending.get("nonce") != nonce:
+        raise ValueError(
+            "rotation nonce does not match the pending request — "
+            "call request_key_rotation again for a fresh nonce")
+    try:
+        created_at = float(pending.get("created_at", 0))
+    except (TypeError, ValueError):
+        created_at = 0.0
+    if time.time() - created_at > ROTATION_NONCE_TTL_SECONDS:
+        raise ValueError(
+            "rotation nonce has expired — call "
+            "request_key_rotation again for a fresh nonce")
+    generation = _read_key_generation(target_dir)
+    # 1. Stage the new key first (0600, no umask race).
+    new_key = secrets.token_bytes(_DEVICE_KEY_BYTES)
+    staged_path = os.path.join(target_dir, DEVICE_KEY_NEW_FILENAME)
+    fd = os.open(staged_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
+                 0o600)
+    try:
+        os.write(fd, new_key)
+    finally:
+        os.close(fd)
+    # 2. Move the current key aside (previous generation, kept).
+    old_path = os.path.join(target_dir, DEVICE_KEY_OLD_FILENAME)
+    os.replace(key_path, old_path)
+    try:
+        os.chmod(old_path, 0o600)
+    except OSError:
+        pass
+    # 3. Promote the staged key and bump the generation.
+    os.replace(staged_path, key_path)
+    _write_key_generation(target_dir, generation + 1)
+    # 4. Drop the spent nonce.
+    try:
+        os.remove(pending_path)
+    except OSError:
+        pass
+    _logger.info(
+        "device key rotated: generation %s -> %s; previous key "
+        "preserved as %s", generation, generation + 1,
+        DEVICE_KEY_OLD_FILENAME)
+    return {"old_generation": generation,
+            "new_generation": generation + 1,
+            "old_key_preserved": True,
+            "old_key_file": DEVICE_KEY_OLD_FILENAME,
+            "key_file": DEVICE_KEY_FILENAME}
+
+
+def check_device_key_health(directory: str | None = None) -> dict:
+    """Health-check the device key (item 6.3 recovery process).
+
+    Verifies, WITHOUT creating a key and WITHOUT logging key
+    material: the key file exists, is exactly 32 bytes, is mode
+    0600, and round-trips an encrypt/decrypt check (fresh salt, the
+    same HMAC-SHA256 keystream XOR envelope as memory exports —
+    NOT AES). Also reports the current generation, whether a
+    previous-generation key is preserved (and usable), and whether
+    a rotation was interrupted (a leftover staged key file).
+
+    Returns ``{"ok", "exists", "size_bytes", "mode", "mode_ok",
+    "round_trip_ok", "generation", "old_key_present",
+    "old_key_ok", "problems"}``. ``ok`` is True only when
+    ``problems`` is empty. A missing key is reported, never
+    created — a health check must not mint the thing it checks.
+    """
+    target_dir = directory or profile_dir()
+    report: dict = {
+        "ok": True, "exists": False, "size_bytes": None, "mode": None,
+        "mode_ok": False, "round_trip_ok": False, "generation": None,
+        "old_key_present": False, "old_key_ok": None, "problems": [],
+    }
+    problems: list[str] = report["problems"]
+    key_path = os.path.join(target_dir, DEVICE_KEY_FILENAME)
+    if not os.path.exists(key_path):
+        problems.append(
+            "device key file is missing — encrypted memory exports "
+            "and encrypted backups made with it cannot be opened "
+            "until the key file is restored from the user's own "
+            "copy (see docs/encrypted-memory-recovery.md)")
+    else:
+        report["exists"] = True
+        report["size_bytes"] = os.path.getsize(key_path)
+        if report["size_bytes"] != _DEVICE_KEY_BYTES:
+            problems.append(
+                f"device key file is {report['size_bytes']} bytes, "
+                f"not {_DEVICE_KEY_BYTES}")
+        mode = stat.S_IMODE(os.stat(key_path).st_mode)
+        report["mode"] = oct(mode)
+        report["mode_ok"] = mode == 0o600
+        if not report["mode_ok"]:
+            problems.append(
+                f"device key file mode is {oct(mode)}, not 0o600")
+        if report["size_bytes"] == _DEVICE_KEY_BYTES:
+            try:
+                key = _read_key_file(key_path)
+                salt = os.urandom(_EXPORT_SALT_BYTES)
+                enc_key, mac_key = _derive_export_keys_from_bytes(
+                    key, salt)
+                probe = b"peter-device-key-health-check"
+                envelope = _seal_envelope(
+                    probe, enc_key, mac_key, salt, key_source="device")
+                opened = _open_envelope(
+                    envelope, enc_key, mac_key,
+                    format_marker=_ENCRYPTED_EXPORT_FORMAT,
+                    field_error="health-check envelope malformed",
+                    integrity_error="health-check integrity failed")
+                report["round_trip_ok"] = opened == probe
+                if not report["round_trip_ok"]:
+                    problems.append(
+                        "round-trip encrypt/decrypt check failed")
+            except (OSError, ValueError) as exc:
+                problems.append(f"round-trip check failed: {exc}")
+    report["generation"] = _read_key_generation(target_dir)
+    old_path = os.path.join(target_dir, DEVICE_KEY_OLD_FILENAME)
+    if os.path.exists(old_path):
+        report["old_key_present"] = True
+        try:
+            report["old_key_ok"] = _read_key_file(old_path) is not None
+        except ValueError as exc:
+            report["old_key_ok"] = False
+            problems.append(
+                f"previous-generation key file is unusable: {exc}")
+    staged_path = os.path.join(target_dir, DEVICE_KEY_NEW_FILENAME)
+    if os.path.exists(staged_path):
+        problems.append(
+            "interrupted rotation: a staged key file "
+            f"({DEVICE_KEY_NEW_FILENAME}) is present — the "
+            "previous key is preserved as "
+            f"{DEVICE_KEY_OLD_FILENAME}; restore it over "
+            f"{DEVICE_KEY_FILENAME} or run a fresh rotation")
+    report["ok"] = not problems
+    return report
+
+
+def encrypt_bytes_envelope(data: bytes, *, directory: str | None = None,
+                           passphrase: str | None = None,
+                           format_marker: str) -> dict:
+    """Seal arbitrary ``data`` into an encrypted envelope dict.
+
+    Same envelope construction as memory exports (PBKDF2-derived
+    keys, HMAC-SHA256 keystream XOR, HMAC tag — NOT AES). Used by
+    encrypted backups. Key, by default the DEVICE key (generated
+    on first use, generation recorded in the envelope); pass a
+    ``passphrase`` for the opt-in passphrase path instead (never
+    stored, never logged). An explicitly empty passphrase is
+    refused.
+    """
+    if passphrase is not None and not passphrase:
+        raise ValueError(
+            "a passphrase is required — encrypted envelope refuses "
+            "to run without one")
+    salt = os.urandom(_EXPORT_SALT_BYTES)
+    if passphrase is None:
+        key_material = get_or_create_device_key(directory)
+        key_source = "device"
+        key_generation = _read_key_generation(directory or profile_dir())
+    else:
+        key_material = passphrase.encode("utf-8")
+        key_source = "passphrase"
+        key_generation = None
+    enc_key, mac_key = _derive_export_keys_from_bytes(key_material, salt)
+    return _seal_envelope(data, enc_key, mac_key, salt,
+                          key_source=key_source,
+                          key_generation=key_generation,
+                          format_marker=format_marker)
+
+
+def decrypt_bytes_envelope(envelope: dict, *,
+                           directory: str | None = None,
+                           passphrase: str | None = None,
+                           format_marker: str,
+                           format_error: str,
+                           field_error: str,
+                           integrity_error: str) -> bytes:
+    """Open an envelope sealed by :func:`encrypt_bytes_envelope`.
+
+    The envelope's ``key_source`` / ``key_generation`` pick the
+    key: the current or the preserved previous device key, or the
+    passphrase it was sealed with. Envelopes without a generation
+    import as the current generation. This NEVER creates a device
+    key — a missing key raises ValueError ("device key is
+    missing") instead of minting a fresh one that could never
+    decrypt anything. Raises ValueError on a non-envelope file,
+    an unknown key source, a failed integrity check, or a missing
+    key; nothing is returned on failure.
+    """
+    if not isinstance(envelope, dict) or \
+            envelope.get("format") != format_marker:
+        raise ValueError(format_error)
+    key_source = envelope.get("key_source", "passphrase")
+    salt, _, _ = _decode_envelope_fields(envelope,
+                                         field_error=field_error)
+    if key_source == "device":
+        if passphrase is not None:
+            raise ValueError(
+                "this was made with the device key — open it "
+                "without a passphrase")
+        generation = envelope.get("key_generation")
+        if generation is None:
+            key_material = load_device_key_if_present(directory)
+            if key_material is None:
+                raise ValueError(
+                    "device key is missing — this cannot be opened "
+                    "until the key file is restored (see "
+                    "docs/encrypted-memory-recovery.md)")
+        else:
+            try:
+                generation = int(generation)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(
+                    "corrupt encrypted envelope: bad "
+                    "key_generation") from exc
+            key_material = get_device_key_for_generation(
+                directory, generation, create=False)
+    elif key_source == "passphrase":
+        if not passphrase:
+            raise ValueError(
+                "a passphrase is required — this was sealed with "
+                "one")
+        key_material = passphrase.encode("utf-8")
+    else:
+        raise ValueError(
+            "corrupt encrypted envelope: unknown key source")
+    enc_key, mac_key = _derive_export_keys_from_bytes(key_material, salt)
+    return _open_envelope(envelope, enc_key, mac_key,
+                          format_marker=format_marker,
+                          field_error=field_error,
+                          integrity_error=integrity_error)
+
+
 def _xor_keystream(key: bytes, salt: bytes, data: bytes) -> bytes:
     """XOR ``data`` with an HMAC-SHA256 keystream (encrypt = decrypt).
 
@@ -175,6 +643,79 @@ def _xor_keystream(key: bytes, salt: bytes, data: bytes) -> bytes:
         out.extend(block)
         counter += 1
     return bytes(b ^ k for b, k in zip(data, out))
+
+
+def _decode_envelope_fields(envelope: dict, *,
+                            field_error: str) -> tuple[bytes, bytes, bytes]:
+    """Base64-decode an envelope's ``salt`` / ``ciphertext`` / ``mac``.
+
+    Raises ValueError(``field_error``) on missing or malformed
+    fields — the caller supplies the message for its own envelope
+    kind (memory export vs backup), so the error names the file the
+    user actually handed in.
+    """
+    try:
+        return (base64.b64decode(envelope["salt"]),
+                base64.b64decode(envelope["ciphertext"]),
+                base64.b64decode(envelope["mac"]))
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError(field_error) from exc
+
+
+def _seal_envelope(plaintext: bytes, enc_key: bytes, mac_key: bytes,
+                   salt: bytes, *, key_source: str,
+                   key_generation: int | None = None,
+                   format_marker: str = _ENCRYPTED_EXPORT_FORMAT) -> dict:
+    """Seal ``plaintext`` into a JSON-able envelope dict.
+
+    The construction is shared by memory exports and encrypted
+    backups: a fresh random ``salt`` per envelope, caller-supplied
+    PBKDF2-derived encrypt/MAC keys, HMAC-SHA256 keystream XOR for
+    confidentiality, HMAC-SHA256 tag over ``salt + ciphertext`` for
+    integrity. This is NOT AES — stdlib only — and must never be
+    described as such. ``key_generation`` is recorded only for
+    device-key envelopes, so an import/restore can pick the right
+    key generation after a rotation; legacy envelopes without the
+    field import as the current generation.
+    """
+    ciphertext = _xor_keystream(enc_key, salt, plaintext)
+    tag = hmac.new(mac_key, salt + ciphertext, hashlib.sha256).digest()
+    envelope = {
+        "format": format_marker,
+        "kdf": "pbkdf2-hmac-sha256",
+        "iterations": _PBKDF2_ITERATIONS,
+        "key_source": key_source,
+        "salt": base64.b64encode(salt).decode("ascii"),
+        "ciphertext": base64.b64encode(ciphertext).decode("ascii"),
+        "mac": base64.b64encode(tag).decode("ascii"),
+    }
+    if key_generation is not None:
+        envelope["key_generation"] = key_generation
+    return envelope
+
+
+def _open_envelope(envelope: dict, enc_key: bytes, mac_key: bytes, *,
+                   format_marker: str, field_error: str,
+                   integrity_error: str) -> bytes:
+    """Verify the tag and decrypt an envelope sealed by
+    :func:`_seal_envelope`.
+
+    Raises ValueError on an unknown format, malformed fields, or a
+    failed integrity check (wrong key or tampered file) — nothing
+    is returned on failure, so a caller can never decrypt with the
+    wrong key. The caller supplies ``field_error`` /
+    ``integrity_error`` so the failure names its own envelope kind.
+    """
+    if not isinstance(envelope, dict) or \
+            envelope.get("format") != format_marker:
+        raise ValueError(f"not a {format_marker} envelope")
+    salt, ciphertext, tag = _decode_envelope_fields(
+        envelope, field_error=field_error)
+    expected = hmac.new(mac_key, salt + ciphertext,
+                        hashlib.sha256).digest()
+    if not hmac.compare_digest(tag, expected):
+        raise ValueError(integrity_error)
+    return _xor_keystream(enc_key, salt, ciphertext)
 
 #: Audit-log hash chain (item 49, P2): the anchor every chain
 #: starts from. It is a fixed, documented constant — not a secret.
@@ -878,7 +1419,11 @@ class PeterStore:
     # an import with the wrong source fails with a clear error
     # instead of a misleading "wrong passphrase". Envelopes written
     # before this field existed have no ``key_source`` and import
-    # as passphrase exports, as they were.
+    # as passphrase exports, as they were. Device-key envelopes
+    # also record ``"key_generation"`` (item 6.3): after a key
+    # rotation the import picks the current or the preserved
+    # previous key by generation; envelopes without the field
+    # import as the current generation.
     # Item 37 (encrypted memory at rest) is a separate, BLOCKED
     # decision about a user-held key for the live database — this
     # export encryption does NOT pre-empt it: the live store stays
@@ -914,20 +1459,17 @@ class PeterStore:
             enc_key, mac_key = _derive_export_keys_from_bytes(
                 device_key, salt)
             key_source = "device"
+            # Item 6.3: record which key generation sealed this, so
+            # it stays importable after a rotation.
+            key_generation = _read_key_generation(
+                directory or profile_dir())
         else:
             enc_key, mac_key = _derive_export_keys(passphrase, salt)
             key_source = "passphrase"
-        ciphertext = _xor_keystream(enc_key, salt, plaintext)
-        tag = hmac.new(mac_key, salt + ciphertext, hashlib.sha256).digest()
-        envelope = {
-            "format": _ENCRYPTED_EXPORT_FORMAT,
-            "kdf": "pbkdf2-hmac-sha256",
-            "iterations": _PBKDF2_ITERATIONS,
-            "key_source": key_source,
-            "salt": base64.b64encode(salt).decode("ascii"),
-            "ciphertext": base64.b64encode(ciphertext).decode("ascii"),
-            "mac": base64.b64encode(tag).decode("ascii"),
-        }
+            key_generation = None
+        envelope = _seal_envelope(
+            plaintext, enc_key, mac_key, salt, key_source=key_source,
+            key_generation=key_generation)
         with open(path, "w", encoding="utf-8") as handle:
             json.dump(envelope, handle, indent=2)
         try:
@@ -972,9 +1514,13 @@ class PeterStore:
         passphrase export imported without one) fails with a clear
         error instead of a misleading "wrong passphrase". Exports
         written before ``key_source`` existed are treated as
-        passphrase exports and still require one. Raises
+        passphrase exports and still require one. A device-key
+        export's ``key_generation`` (item 6.3) picks the current or
+        the preserved previous key; an export without the field
+        imports as the current generation. Raises
         ValueError on a non-encrypted file, an unknown envelope
-        format or key source, a failed integrity check, or a
+        format or key source, a failed integrity check, a key
+        generation this device no longer keeps, or a
         payload that is not a memory list.
         """
         with open(path, encoding="utf-8") as handle:
@@ -984,21 +1530,34 @@ class PeterStore:
             raise ValueError(
                 "not an encrypted Peter memory export — use "
                 "import_memories for plaintext exports")
-        try:
-            salt = base64.b64decode(envelope["salt"])
-            ciphertext = base64.b64decode(envelope["ciphertext"])
-            tag = base64.b64decode(envelope["mac"])
-        except (KeyError, TypeError, ValueError) as exc:
-            raise ValueError(
-                "corrupt encrypted export: missing or malformed "
-                "envelope fields") from exc
+        field_error = ("corrupt encrypted export: missing or "
+                       "malformed envelope fields")
+        integrity_error = ("wrong passphrase or corrupted export: "
+                           "integrity check failed — nothing was "
+                           "imported")
+        salt, _, _ = _decode_envelope_fields(envelope,
+                                             field_error=field_error)
         key_source = envelope.get("key_source", "passphrase")
         if key_source == "device":
             if passphrase is not None:
                 raise ValueError(
                     "this export was made with the device key — "
                     "import it without a passphrase")
-            device_key = get_or_create_device_key(directory)
+            # Item 6.3: the envelope's generation picks the key.
+            # No generation field (pre-rotation envelope) imports
+            # as the current generation, as before.
+            generation = envelope.get("key_generation")
+            if generation is None:
+                device_key = get_or_create_device_key(directory)
+            else:
+                try:
+                    generation = int(generation)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError(
+                        "corrupt encrypted export: bad "
+                        "key_generation") from exc
+                device_key = get_device_key_for_generation(
+                    directory, generation)
             enc_key, mac_key = _derive_export_keys_from_bytes(
                 device_key, salt)
         elif key_source == "passphrase":
@@ -1010,13 +1569,10 @@ class PeterStore:
         else:
             raise ValueError(
                 "corrupt encrypted export: unknown key source")
-        expected = hmac.new(mac_key, salt + ciphertext,
-                            hashlib.sha256).digest()
-        if not hmac.compare_digest(tag, expected):
-            raise ValueError(
-                "wrong passphrase or corrupted export: integrity "
-                "check failed — nothing was imported")
-        plaintext = _xor_keystream(enc_key, salt, ciphertext)
+        plaintext = _open_envelope(
+            envelope, enc_key, mac_key,
+            format_marker=_ENCRYPTED_EXPORT_FORMAT,
+            field_error=field_error, integrity_error=integrity_error)
         try:
             rows = json.loads(plaintext.decode("utf-8"))
         except (ValueError, UnicodeDecodeError) as exc:

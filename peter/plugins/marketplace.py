@@ -1,4 +1,5 @@
-"""Plugin marketplace (PETER 4.0, Phase 7 — 3H.58 / G24; signing PETER 4.1 P7).
+"""Plugin marketplace (PETER 4.0, Phase 7 — 3H.58 / G24; signing PETER 4.1 P7;
+hardening PETER 5.0 Phase 6, item 6.5).
 
 The marketplace is deliberately local, not a hosted store: a
 *directory* of plugin packages (each a plugin directory or a
@@ -8,8 +9,20 @@ manifest (name, version, description, permissions) *and its
 signature status* before anything is installed, and installs only
 on the user's explicit command. Installation re-runs the full
 loader validation (manifest, Peter version range, static sandbox
-scan, signature verification), exactly like installing from any
-other path — the marketplace never bypasses a check.
+scan of the whole package, signature verification), exactly like
+installing from any other path — the marketplace never bypasses a
+check.
+
+Listing is honest about what cannot be installed: a package whose
+Peter version range excludes the running Peter is listed as
+``incompatible`` (with the reason), a package whose static scan
+finds undeclared capabilities is listed as ``unsafe`` (with the
+findings), and a package declaring dangerous permissions (shell
+access, a network wildcard) is flagged in
+``dangerous_permissions`` — installing it needs an explicit
+``allow_dangerous=True``. Installing a new version over an old one
+keeps the old version until the new one has copied and loaded
+successfully (rollback in :mod:`peter.plugins.loader`).
 
 Signing (see :mod:`peter.plugins.signing`): a signed package whose
 signature verifies is listed as ``verified``; an unsigned package
@@ -17,7 +30,8 @@ is listed as ``unsigned`` and installs with a warning — unsigned
 plugins are installable only from local, user-curated sources. A
 package whose signature does not verify is listed as
 ``tampered`` and can never be installed. A signed package listed
-without trusted keys configured reports ``unverifiable``.
+without trusted keys configured reports ``unverifiable``. With
+``require_signed=True`` only ``verified`` packages install.
 
 No plugin is ever downloaded from the network by this module: a
 marketplace entry's ``source`` is a local path. A remote marketplace
@@ -34,8 +48,11 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-from .loader import PluginInstallError, PluginLoader
-from .manifest import ManifestError, load_manifest
+from peter import __version__ as PETER_VERSION
+
+from .loader import PluginInstallError, PluginLoader, PluginLoadError
+from .manifest import ManifestError, PluginManifest, load_manifest
+from .sandbox import scan_plugin_directory, scan_plugin_zip
 from .signing import (
     STATUS_TAMPERED,
     sign_plugin,
@@ -44,18 +61,68 @@ from .signing import (
 )
 
 
+def dangerous_permissions(manifest: PluginManifest) -> list[str]:
+    """Permissions in *manifest* that need an explicit user decision.
+
+    ``shell: true`` grants arbitrary command execution, and a network
+    wildcard (``*.example.org``) grants a whole domain. Both are
+    legitimate when declared — the sandbox still bounds them — but a
+    marketplace install refuses them unless the installer passes
+    ``allow_dangerous=True``. Returns human-readable descriptions
+    (empty = no dangerous permissions declared).
+    """
+    findings: list[str] = []
+    if manifest.permissions.shell:
+        findings.append(
+            "shell: true — the plugin can run arbitrary shell commands"
+        )
+    for host in manifest.permissions.network:
+        if host.startswith("*."):
+            findings.append(
+                f"network wildcard {host!r} — the plugin can reach any "
+                f"host under that domain"
+            )
+    for scope in manifest.permissions.filesystem:
+        if scope.path in (".", "./") and scope.allows_write:
+            findings.append(
+                "filesystem write to '.' — the plugin can overwrite its "
+                "own code directory"
+            )
+    return findings
+
+
+def _compatibility(manifest: PluginManifest, peter_version: str) -> tuple[bool, str | None]:
+    """(compatible, error) for *manifest* against *peter_version*."""
+    from .loader import check_version_compatibility
+
+    try:
+        check_version_compatibility(manifest, peter_version)
+    except PluginLoadError as exc:
+        return False, str(exc)
+    return True, None
+
+
 def list_available(
     marketplace_dir: str | Path,
     trusted_keys: dict[str, bytes] | None = None,
+    *,
+    peter_version: str = PETER_VERSION,
 ) -> list[dict[str, Any]]:
     """Plugins offered by a marketplace directory.
 
     Each entry reports its manifest fields plus ``source`` (the local
-    path to install from), ``kind`` (``"directory"`` or ``"zip"``)
-    and ``signature_status`` (``"verified"`` / ``"unsigned"`` /
+    path to install from), ``kind`` (``"directory"`` or ``"zip"``),
+    ``signature_status`` (``"verified"`` / ``"unsigned"`` /
     ``"tampered"`` / ``"unknown-key"`` / ``"unverifiable"`` /
-    ``"invalid"``) with ``signature_key_id`` when signed. A package
-    whose manifest cannot be read is listed with ``"status":
+    ``"invalid"``) with ``signature_key_id`` when signed,
+    ``compatible`` (whether the plugin's Peter version range covers
+    the running Peter) with ``compatibility_error`` when it does not,
+    ``scan_findings`` (static-scan findings over every ``.py`` file
+    in the package — empty when clean) and ``dangerous_permissions``
+    (see :func:`dangerous_permissions`). ``status`` is ``"available"``
+    only when the package is installable as listed; otherwise
+    ``"invalid"``, ``"tampered"``, ``"incompatible"`` or ``"unsafe"``.
+    A package whose manifest cannot be read is listed with ``"status":
     "invalid"`` and the error — it is never silently skipped, and
     never installable. A tampered package is listed with ``"status":
     "tampered"`` and is never installable either.
@@ -81,19 +148,39 @@ def list_available(
                                 "source": str(source), "kind": kind,
                                 "signature_status": "invalid",
                                 "signature_key_id": None,
+                                "compatible": False,
+                                "compatibility_error": None,
+                                "scan_findings": [],
+                                "dangerous_permissions": [],
                                 "message": str(exc)})
                 continue
             verification = verify_plugin(source, trusted_keys, check_files=True)
-            entries.append(_entry_from_manifest(manifest, source, kind, verification))
+            findings = scan_plugin_directory(source, manifest)
+            entries.append(_entry_from_manifest(
+                manifest, source, kind, verification,
+                peter_version=peter_version, scan_findings=findings,
+            ))
         else:
-            entries.append(_entry_from_zip(source, trusted_keys))
+            entries.append(_entry_from_zip(source, trusted_keys, peter_version=peter_version))
     return entries
 
 
-def _entry_from_manifest(manifest, source: Path, kind: str, verification=None) -> dict[str, Any]:
+def _entry_from_manifest(manifest, source: Path, kind: str, verification=None,
+                         *, peter_version: str = PETER_VERSION,
+                         scan_findings: list[str] | None = None) -> dict[str, Any]:
     signature_status = verification.status if verification is not None else "unsigned"
     signature_key_id = verification.key_id if verification is not None else None
-    status = "tampered" if signature_status == STATUS_TAMPERED else "available"
+    compatible, compatibility_error = _compatibility(manifest, peter_version)
+    findings = list(scan_findings or [])
+    dangerous = dangerous_permissions(manifest)
+    if signature_status == STATUS_TAMPERED:
+        status = "tampered"
+    elif not compatible:
+        status = "incompatible"
+    elif findings:
+        status = "unsafe"
+    else:
+        status = "available"
     return {
         "name": manifest.name,
         "version": manifest.version,
@@ -109,6 +196,10 @@ def _entry_from_manifest(manifest, source: Path, kind: str, verification=None) -
         "status": status,
         "signature_status": signature_status,
         "signature_key_id": signature_key_id,
+        "compatible": compatible,
+        "compatibility_error": compatibility_error,
+        "scan_findings": findings,
+        "dangerous_permissions": dangerous,
         "source": str(source),
         "kind": kind,
         "message": (
@@ -120,11 +211,14 @@ def _entry_from_manifest(manifest, source: Path, kind: str, verification=None) -
     }
 
 
-def _entry_from_zip(source: Path, trusted_keys: dict[str, bytes] | None = None) -> dict[str, Any]:
+def _entry_from_zip(source: Path, trusted_keys: dict[str, bytes] | None = None,
+                    *, peter_version: str = PETER_VERSION) -> dict[str, Any]:
     def invalid(message: str) -> dict[str, Any]:
         return {"name": source.stem, "status": "invalid",
                 "source": str(source), "kind": "zip",
                 "signature_status": "invalid", "signature_key_id": None,
+                "compatible": False, "compatibility_error": None,
+                "scan_findings": [], "dangerous_permissions": [],
                 "message": message}
 
     try:
@@ -146,25 +240,36 @@ def _entry_from_zip(source: Path, trusted_keys: dict[str, bytes] | None = None) 
     except ManifestError as exc:
         return invalid(str(exc))
     verification = verify_plugin_zip(source, trusted_keys)
-    return _entry_from_manifest(manifest, source, "zip", verification)
+    findings = scan_plugin_zip(source, manifest)
+    return _entry_from_manifest(manifest, source, "zip", verification,
+                                peter_version=peter_version,
+                                scan_findings=findings)
 
 
 def install_from_marketplace(name: str, marketplace_dir: str | Path,
                              loader: PluginLoader | None = None,
                              *, overwrite: bool = False,
-                             trusted_keys: dict[str, bytes] | None = None):
+                             trusted_keys: dict[str, bytes] | None = None,
+                             require_signed: bool = False,
+                             allow_dangerous: bool = False,
+                             peter_version: str = PETER_VERSION):
     """Install plugin *name* from a marketplace directory.
 
     The named package is found by manifest name (not by file name),
     then installed through the normal loader — full validation, no
     shortcut. Raises :class:`PluginInstallError` when the plugin is
-    not offered, is invalid, is tampered, or is already installed
-    (unless ``overwrite=True``). Installing an older version over a
-    newer one is refused (downgrade protection in the loader).
-    An unsigned plugin installs with a warning — marketplace
-    sources are local and user-curated only.
+    not offered, is invalid, is tampered, is incompatible with the
+    running Peter, fails the static scan, or declares dangerous
+    permissions (unless ``allow_dangerous=True``), or is already
+    installed (unless ``overwrite=True``). With
+    ``require_signed=True`` only a package whose signature verifies
+    installs. Installing an older version over a newer one is refused
+    (downgrade protection in the loader); installing a newer version
+    keeps the old one until the new one has copied and loaded, and
+    rolls back to it on failure. An unsigned plugin installs with a
+    warning — marketplace sources are local and user-curated only.
     """
-    entries = list_available(marketplace_dir, trusted_keys)
+    entries = list_available(marketplace_dir, trusted_keys, peter_version=peter_version)
     match = next((e for e in entries if e["name"] == name), None)
     if match is None:
         raise PluginInstallError(
@@ -181,10 +286,29 @@ def install_from_marketplace(name: str, marketplace_dir: str | Path,
             f"signature verification ({match['signature_status']}) — "
             "refusing to install a tampered plugin"
         )
+    if match["status"] == "incompatible":
+        raise PluginInstallError(
+            f"plugin {name!r} in marketplace {marketplace_dir} is "
+            f"incompatible with this Peter: {match['compatibility_error']}"
+        )
+    if match["status"] == "unsafe":
+        raise PluginInstallError(
+            f"plugin {name!r} in marketplace {marketplace_dir} failed "
+            "the static security scan — refusing to install: "
+            + "; ".join(match["scan_findings"])
+        )
+    if match["dangerous_permissions"] and not allow_dangerous:
+        raise PluginInstallError(
+            f"plugin {name!r} in marketplace {marketplace_dir} declares "
+            "dangerous permission(s): "
+            + "; ".join(match["dangerous_permissions"])
+            + " — pass allow_dangerous=True to install it anyway"
+        )
     loader = loader or PluginLoader()
     if trusted_keys is not None and loader.trusted_keys is None:
         loader.trusted_keys = trusted_keys
-    return loader.install(match["source"], overwrite=overwrite)
+    return loader.install(match["source"], overwrite=overwrite,
+                          require_signed=require_signed)
 
 
 def default_package_name(manifest) -> str:

@@ -10,6 +10,22 @@ All notable changes to Peter are documented here.
   The Android Termux component keeps its own version (`3.8.1` in
   `android/peter_android.py`) — separate component versioning, noted in
   `docs/architecture.md`.
+- **Phase 6 — High-value features (2 Dec 2026).** Accessibility
+  allow-list + hardening (30 new tests; real-device testing still
+  BLOCKED); UPI/SMS PIN gate now ACTIVE and fail-closed (26 new
+  tests; device auth not implemented); encrypted backups + key
+  rotation + recovery process (27 new tests; live-DB encryption
+  still BLOCKED, no key backup/export by design); Google OAuth gaps
+  closed + Gmail provider added (24 new tests; activation BLOCKED
+  on user credentials); plugin marketplace — signing dispute
+  reconciled (HMAC-SHA256 shipped in 4.1; `SECURITY.md`/ADR 0010
+  were wrong and are fixed), whole-package scan, version
+  compatibility, install rollback (22 new tests); ecosystem
+  groundwork doc (`docs/ecosystem.md`). D34 probe COMPLETED:
+  96/102 value-exact (94.1%), 31/34 tools at 3/3 — the 90%+
+  per-tool target is NOT met for `take_note`,
+  `create_calendar_event`, `convert_units`. Offline eval 137/140
+  (gate passes). Full detail in `PETER_50_CHANGELOG.md`.
 
 ## 4.1.0 — PETER 4.1 (1 Dec 2026) — Phases P0–P9 complete
 

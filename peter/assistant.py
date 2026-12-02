@@ -203,16 +203,19 @@ class Assistant:
         # it for backwards compatibility (tests + _execute_tool_call).
         self._confirmations = ConfirmationManager()
         self._pending_nonce: str | None = None
-        # Phase 4.1 (P2 item 43): the Argon2id PIN session
-        # (``peter/pin.py`` — reused, not rebuilt). One session per
-        # Assistant, 5-minute unlock as built. The stored hash comes
-        # from ``config.pin_hash`` when a PIN has been set up; until
-        # then ``pin_session`` is None and the PIN gate is inactive
-        # (a check that is not set up does not block — same rule as
-        # the voiceprint gate in :meth:`check_speaker`). The hash is
-        # held in memory only: no persistent PIN storage exists yet
-        # (see :meth:`set_pin`), so a restart locks sensitive tools
-        # again until the PIN is set/unlocked anew.
+        # Phase 4.1 (P2 item 43) / Phase 5.0 (6.2): the Argon2id PIN
+        # session (``peter/pin.py`` — reused, not rebuilt). One
+        # session per Assistant, 5-minute unlock as built. The stored
+        # hash comes from ``config.pin_hash`` when a PIN has been set
+        # up (persisted by :meth:`set_pin` via
+        # ``peter.config.persist_pin_hash`` into the local profile
+        # config — hash only, never a plaintext PIN, file mode
+        # 0600). The gate FAILS CLOSED: ``pin_session`` always
+        # returns the session, and :meth:`pin_gate` refuses sensitive
+        # tools when no PIN is configured or the session is locked —
+        # there is no inactive-gate state any more. A restart locks
+        # sensitive tools again until the PIN is unlocked anew, but
+        # the hash survives the restart.
         self._pin_session = PinSession()
         self._pin_hash: str | None = (
             getattr(config, "pin_hash", None) or None
@@ -625,7 +628,8 @@ class Assistant:
 
         try:
             loop = AgentLoop(ctx=self, store=self.store,
-                             pin_session=self.pin_session)
+                             pin_session=self.pin_session,
+                             pin_configured=self.pin_configured)
             run = loop.run(query)
         except Exception:
             log.exception("Agent loop failed on voice query.")
@@ -640,23 +644,22 @@ class Assistant:
                 "then try again."
             )
         if run.status == "awaiting_confirmation" and run.proposal:
-            # P2 item 43: the loop proposed a sensitive step. Do not
-            # invite a "yes" that cannot execute — the PIN gate would
-            # refuse it at execution time. Challenge for the PIN
-            # first; the user re-asks once unlocked.
+            # P2 item 43 / 6.2: the loop proposed a sensitive step. Do
+            # not invite a "yes" that cannot execute — the PIN gate
+            # would refuse it at execution time. Challenge for the PIN
+            # first; the user re-asks once unlocked. When no PIN is
+            # configured at all, say so and point at the setup wizard
+            # instead of a plain PIN challenge.
             proposed = next(
                 (t for t in loop.tools
                  if t.name == run.proposal.get("tool")),
                 None,
             )
             if (proposed is not None
-                    and "sensitive" in proposed.permissions
-                    and self.pin_session is not None
-                    and not self.pin_session.is_unlocked()):
-                return (
-                    "This needs your PIN first. Unlock with your "
-                    "PIN, then try again."
-                )
+                    and "sensitive" in proposed.permissions):
+                allowed, reason = self.pin_gate()
+                if not allowed:
+                    return reason
         if run.clarification:
             # The agent loop could not place the query (e.g. a Hindi
             # time question the router does not cover yet). Fall back
@@ -774,52 +777,98 @@ class Assistant:
 
     @property
     def pin_session(self):
-        """The active PIN session, or None when no PIN is configured.
+        """The PIN session (always present — the gate is fail-closed).
 
-        The agent loop gates ``sensitive`` tools only when it is
-        given a session; returning None here keeps the gate inactive
-        until a PIN exists, so existing behaviour is unchanged for
-        users who never set one.
+        Phase 5.0 item 6.2: this used to return None when no PIN
+        was configured, which switched the PIN gate off. It now
+        always returns the session; whether the gate lets a
+        sensitive tool through is decided by :meth:`pin_gate`
+        (configured + unlocked), never by the session being None.
         """
-        return self._pin_session if self._pin_hash else None
+        return self._pin_session
+
+    def pin_gate(self) -> tuple[bool, str]:
+        """(allowed, message) for a sensitive action (Phase 5.0, 6.2).
+
+        Fail closed in both refused states. The message names the
+        fix: set a PIN via the setup wizard when none is configured,
+        unlock first when one is configured but locked. A voice
+        match is never consulted here — it cannot authorise a
+        sensitive action (``voice_authorises`` is always False).
+        """
+        if not self._pin_hash:
+            return False, (
+                "No PIN is set. I cannot do that until a PIN is set "
+                "— run the setup wizard (python main.py setup) and "
+                "set a PIN, then unlock with it and try again."
+            )
+        if not self._pin_session.is_unlocked():
+            return False, (
+                "This needs your PIN first. Unlock with your PIN, "
+                "then try again."
+            )
+        return True, ""
 
     @property
     def pin_unlocked(self) -> bool:
         """True when a PIN is configured and the session is unlocked."""
-        session = self.pin_session
-        return session is not None and session.is_unlocked()
+        return bool(self._pin_hash) and self._pin_session.is_unlocked()
+
+    def _persist_pin_hash(self) -> None:
+        """Best-effort persist of the current PIN hash (hash only).
+
+        Never raises and never logs the hash: a failed write just
+        means the PIN stays session-only until it is set again.
+        """
+        if not self._pin_hash:
+            return
+        try:
+            from .config import persist_pin_hash
+
+            persist_pin_hash(self._pin_hash,
+                             project_root=self.project_root)
+        except Exception:
+            pass
+        try:
+            self.config.pin_hash = self._pin_hash
+        except Exception:
+            pass
 
     def set_pin(self, pin: str) -> None:
         """Set (or change) the PIN, hashing it with Argon2id.
 
-        Session-only: the hash is held in memory and is NOT written
-        to disk — there is no persistent PIN storage yet, so a
-        restart forgets the PIN and sensitive tools lock again.
-        The setup wizard / persistent storage is follow-up work;
-        this method is the seam it will call. Setting a PIN locks
-        the session: the user must unlock before sensitive tools run.
+        Phase 5.0 item 6.2: the hash is PERSISTED to the local
+        profile config (``persist_pin_hash`` — hash only, never a
+        plaintext PIN, file mode 0600), so it survives a restart;
+        the session itself still starts locked, and the user must
+        unlock before sensitive tools run. The PIN value itself is
+        never stored or logged anywhere.
         """
         self._pin_hash = hash_pin(pin)
         self._pin_session.lock()
+        self._persist_pin_hash()
 
     def set_pin_hash(self, stored: str) -> None:
         """Install an already-hashed PIN (tests / future setup flow).
 
         ``stored`` is a ``hash_pin`` output (or a legacy SHA-256
         hash, still accepted by ``verify_pin``). Locks the session.
+        The hash is persisted like :meth:`set_pin` does.
         """
         self._pin_hash = stored or None
         self._pin_session.lock()
+        if self._pin_hash:
+            self._persist_pin_hash()
 
     def unlock_pin(self, pin: str) -> bool:
         """Unlock the PIN session with ``pin``; False when wrong.
 
         False also when no PIN is configured — there is nothing to
         verify against. On a successful unlock of a legacy hash the
-        in-memory hash is upgraded to Argon2id (the persisted
-        upgrade still needs the storage follow-up).
-        Never call this with a PIN read from a log or a transcript:
-        the caller supplies the PIN the user just entered.
+        in-memory hash is upgraded to Argon2id and the upgraded
+        hash is persisted. Never call this with a PIN read from a
+        log or a transcript: the caller supplies the PIN the user
+        just entered.
         """
         if not self._pin_hash:
             return False
@@ -827,6 +876,7 @@ class Assistant:
             return False
         if needs_rehash(self._pin_hash):
             self._pin_hash = hash_pin(pin)
+            self._persist_pin_hash()
         return True
 
     def lock_pin(self) -> None:
@@ -1343,22 +1393,20 @@ class Assistant:
         self._last_route_ms = (time.monotonic() - _route_start) * 1000.0
         self._last_route = routed
         if routed.tool is not None and routed.tool.handler is not None:
-            # P2 item 43: a sensitive tool needs an active PIN
-            # session before its handler runs — the direct router
-            # path is the assistant path, not only the agent loop.
-            # A locked or expired session refuses the call outright;
-            # a nonce confirmation elsewhere does not substitute.
-            # When no PIN is configured the gate is inactive.
-            if ("sensitive" in routed.tool.permissions
-                    and self.pin_session is not None
-                    and not self.pin_session.is_unlocked()):
-                self._audit("tool_call.pin_refused", routed.tool.name,
-                            "PIN session locked")
-                self.say(
-                    "This needs your PIN first. Unlock with your "
-                    "PIN, then try again."
-                )
-                return
+            # P2 item 43 / Phase 5.0 item 6.2: a sensitive tool needs
+            # a PIN before its handler runs — the direct router path
+            # is the assistant path, not only the agent loop. The
+            # gate FAILS CLOSED: no PIN configured, or a locked /
+            # expired session, refuses the call outright; a nonce
+            # confirmation elsewhere does not substitute, and a voice
+            # match never satisfies it.
+            if "sensitive" in routed.tool.permissions:
+                allowed, reason = self.pin_gate()
+                if not allowed:
+                    self._audit("tool_call.pin_refused", routed.tool.name,
+                                "PIN gate refused")
+                    self.say(reason)
+                    return
             try:
                 routed.tool.handler(self, query)
             except skills.StopAssistant:
@@ -1657,6 +1705,19 @@ class Assistant:
                     "it again with the right details."
                 )
                 return
+        # Phase 5.0 item 6.2: ``call_contact`` is the only sensitive
+        # action in the function-calling allowlist (``send_sms`` is
+        # deliberately absent — the laptop has no SMS backend). A
+        # nonce confirmation got it here, but a nonce is not a PIN:
+        # the PIN gate applies at execution time, fail closed, and
+        # a voice match never satisfies it.
+        if action == "call_contact":
+            allowed, reason = self.pin_gate()
+            if not allowed:
+                self._audit("tool_call.pin_refused", action,
+                            "PIN gate refused")
+                self.say(reason)
+                return
         self._audit("tool_call.execute", action, str(args))
         if action == "set_timer":
             skills.set_timer(self, f"set a timer for {args['minutes']} minutes")
@@ -1828,6 +1889,15 @@ class Assistant:
                 )
             else:
                 self.say(self.t("reminder_save_failed"))
+        elif action == "call_contact":
+            # Phase 5.0 item 6.2: the function-calling allowlist
+            # offers this, and it is consequential, so it only ever
+            # reaches here after the nonce confirmation — but a nonce
+            # is not a PIN. The gate above already refused it without
+            # a configured + unlocked PIN, and ``skills.call_contact``
+            # enforces the same gate itself; this branch only speaks
+            # the contact's number, it never dials.
+            skills.call_contact(self, f"call {args['name']}")
         elif action == "get_expenses_today":
             skills.expenses_handler(self, "aaj ka kharcha")
         elif action == "network_scan":

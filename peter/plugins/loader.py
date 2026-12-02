@@ -26,8 +26,17 @@ plugins directory. A plugin with an invalid manifest, a version
 mismatch, a failed static scan, or a tampered signature is never
 copied; a zip archive is extracted only after Zip Slip and size
 checks, and installing an older version over a newer one is refused
-(a downgrade must be an explicit remove-then-install). **Remove**
-means: unload the plugin from the registry, then delete its
+(a downgrade must be an explicit remove-then-install). The static
+scan covers **every** ``.py`` file in the package, not just the entry
+point (see :mod:`peter.plugins.sandbox`). **Rollback:** replacing an
+installed plugin first moves the old version aside; if the copy or
+the post-install load of the new version fails, the old version is
+restored, so a failed install never leaves a broken or missing
+plugin behind. **Strict signing:** by default an unsigned plugin
+installs from a local, user-curated source with a warning and a
+tampered one is always refused; with ``require_signed=True`` an
+unsigned, unverifiable or unknown-key plugin is refused too.
+**Remove** means: unload the plugin from the registry, then delete its
 directory. Both operations are functions here (:func:`install_plugin`,
 :func:`remove_plugin`), not just documentation — the tests exercise
 them end to end.
@@ -60,10 +69,12 @@ from .sandbox import (
     PluginAPI,
     PluginSandbox,
     SandboxViolationError,
+    scan_plugin_directory,
     scan_source,
 )
 from .signing import (
     STATUS_UNSIGNED,
+    STATUS_VERIFIED,
     SigningError,
     load_keyring,
     verify_plugin,
@@ -215,6 +226,7 @@ def load_plugin(
     peter_version: str = PETER_VERSION,
     denials: DenialLog | None = None,
     trusted_keys: dict[str, bytes] | None = None,
+    require_signed: bool = False,
 ) -> LoadedPlugin:
     """Load one plugin directory, running every check in order.
 
@@ -229,7 +241,11 @@ def load_plugin(
     runtime. A signature that is present but does not verify
     (``tampered``) refuses the load; an unsigned plugin loads with
     a warning; a signed plugin whose key is not in *trusted_keys*
-    loads with a warning that it could not be verified.
+    loads with a warning that it could not be verified. With
+    ``require_signed=True`` only a plugin whose signature verifies
+    loads — unsigned, unverifiable and unknown-key plugins are
+    refused instead of warned about. The static scan covers every
+    ``.py`` file in the plugin directory, not just the entry point.
     """
     plugin_dir = Path(plugin_dir)
     try:
@@ -241,6 +257,12 @@ def load_plugin(
         raise PluginLoadError(
             f"Plugin {manifest.name!r}: signature verification failed — "
             f"{verification.message}. Refusing to load a tampered plugin."
+        )
+    if require_signed and verification.status != STATUS_VERIFIED:
+        raise PluginLoadError(
+            f"Plugin {manifest.name!r}: strict signing is required but "
+            f"the signature status is {verification.status!r} — "
+            f"{verification.message}"
         )
     if verification.status == STATUS_UNSIGNED:
         logger.warning(
@@ -254,6 +276,13 @@ def load_plugin(
             manifest.name, verification.status, verification.message,
         )
     check_version_compatibility(manifest, peter_version)
+    scan_findings = scan_plugin_directory(plugin_dir, manifest)
+    if scan_findings:
+        raise SandboxViolationError(
+            f"Plugin {manifest.name!r}: static scan of the plugin package "
+            f"found {len(scan_findings)} finding(s): " + "; ".join(scan_findings),
+            scan_findings,
+        )
     module = _load_module(plugin_dir, manifest)
     sandbox = PluginSandbox(manifest, plugin_dir, denials)
     api = PluginAPI(sandbox)
@@ -303,6 +332,11 @@ class PluginLoader:
     loads with an unsigned warning — a signature can only be
     proven tampered when its key is available (or, at install
     time, when the files differ from the signed file list).
+    With *require_signed* True, only plugins whose signature
+    verifies are loaded or installed — unsigned, unverifiable and
+    unknown-key plugins are refused. The default (False) keeps the
+    local, user-curated trust model: unsigned plugins install with
+    a warning, tampered ones are always refused.
     """
 
     def __init__(
@@ -312,6 +346,7 @@ class PluginLoader:
         peter_version: str = PETER_VERSION,
         trusted_keys: dict[str, bytes] | None = None,
         keyring_path: str | Path | None = None,
+        require_signed: bool = False,
     ) -> None:
         self.plugins_dir = Path(plugins_dir) if plugins_dir is not None else DEFAULT_PLUGINS_DIR
         self.peter_version = peter_version
@@ -321,6 +356,7 @@ class PluginLoader:
             except SigningError as exc:
                 raise PluginLoadError(f"Cannot load plugin keyring: {exc}") from exc
         self.trusted_keys = trusted_keys
+        self.require_signed = require_signed
         self.loaded: dict[str, LoadedPlugin] = {}
         self.load_errors: dict[str, str] = {}
         self.denials = DenialLog()
@@ -351,6 +387,7 @@ class PluginLoader:
         plugin = load_plugin(
             plugin_dir, peter_version=self.peter_version, denials=self.denials,
             trusted_keys=self.trusted_keys,
+            require_signed=self.require_signed,
         )
         self.loaded[plugin.name] = plugin
         return plugin
@@ -368,6 +405,7 @@ class PluginLoader:
                 plugin = load_plugin(
                     plugin_dir, peter_version=self.peter_version, denials=self.denials,
                     trusted_keys=self.trusted_keys,
+                    require_signed=self.require_signed,
                 )
             except (ManifestError, PluginLoadError, SandboxViolationError) as exc:
                 self.load_errors[plugin_dir.name] = str(exc)
@@ -427,16 +465,27 @@ class PluginLoader:
     # -- install / remove ---------------------------------------------------
 
     def install(
-        self, source: str | Path, *, overwrite: bool = False
+        self, source: str | Path, *, overwrite: bool = False,
+        require_signed: bool | None = None,
     ) -> LoadedPlugin:
         """Install a plugin from a directory or a ``.zip`` archive.
 
         The candidate is validated (manifest, version range, static
-        scan) *before* anything is copied, so a bad plugin never lands
-        in the plugins directory. Returns the loaded plugin. Raises
+        scan of the whole package, signature verification) *before*
+        anything is copied, so a bad plugin never lands in the plugins
+        directory. Returns the loaded plugin. Raises
         :class:`PluginInstallError` when the source is not a plugin,
         the name is already installed (unless ``overwrite=True``), or
-        validation fails.
+        validation fails. With ``require_signed=True`` (or the
+        loader's ``require_signed`` when this argument is omitted),
+        an unsigned, unverifiable or unknown-key plugin is refused.
+
+        Rollback: when ``overwrite=True`` replaces an installed
+        plugin, the old version is moved aside first. If copying the
+        new version or loading it from its installed location then
+        fails, the new (partial or broken) copy is removed and the
+        old version is restored — a failed install never leaves a
+        broken or missing plugin behind.
         """
         source = Path(source)
         if source.is_dir():
@@ -469,8 +518,9 @@ class PluginLoader:
             raise PluginInstallError(
                 f"{source}: install source must be a plugin directory or a .zip archive"
             )
+        require_signed = self.require_signed if require_signed is None else require_signed
         try:
-            plugin = self._validate_candidate(candidate_dir)
+            plugin = self._validate_candidate(candidate_dir, require_signed=require_signed)
         except PluginInstallError:
             if temp_dir is not None:
                 shutil.rmtree(temp_dir, ignore_errors=True)
@@ -502,32 +552,99 @@ class PluginLoader:
                     f"is older than installed v{installed_version} — refusing "
                     "a downgrade (remove the installed plugin first to roll back)"
                 )
+        # Rollback: move the installed version aside before replacing
+        # it, so a failure below can restore it. The backup lives in
+        # a temp directory outside the plugins dir, never inside it
+        # (a backup left inside would be discovered as a plugin).
+        backup_dir: Path | None = None
+        backup_target: Path | None = None
         try:
             self.plugins_dir.mkdir(parents=True, exist_ok=True)
             if target.exists():
-                shutil.rmtree(target)
-            shutil.copytree(candidate_dir, target)
+                backup_dir = Path(
+                    tempfile.mkdtemp(prefix=f"peter-plugin-backup-{plugin.manifest.name}-")
+                )
+                backup_target = backup_dir / plugin.manifest.name
+                shutil.move(str(target), str(backup_target))
+            try:
+                shutil.copytree(candidate_dir, target)
+            except Exception as exc:
+                self._restore_backup(target, backup_dir, backup_target)
+                raise PluginInstallError(
+                    f"Install of {plugin.manifest.name!r} failed while "
+                    "copying the new version — the previous version was "
+                    "restored"
+                ) from exc
+            # Load from the installed location so the registered plugin
+            # is the copy Peter will actually run.
+            try:
+                loaded = self.load(plugin.manifest.name)
+            except Exception:
+                self.unload(plugin.manifest.name)
+                self._restore_backup(target, backup_dir, backup_target)
+                raise
         finally:
             if temp_dir is not None:
                 shutil.rmtree(temp_dir, ignore_errors=True)
-        # Load from the installed location so the registered plugin is
-        # the copy Peter will actually run.
-        return self.load(plugin.manifest.name)
+            if backup_dir is not None:
+                # Success (backup still present, new version installed)
+                # or a completed restore (backup moved back, dir empty):
+                # drop the backup dir. If the restore itself failed,
+                # the backup stays on disk for manual recovery and the
+                # error is logged, never swallowed.
+                if (
+                    backup_target is not None
+                    and backup_target.exists()
+                    and not target.exists()
+                ):
+                    logger.error(
+                        "Plugin %r: rollback failed — the previous "
+                        "version is preserved in %s; reinstall it "
+                        "manually",
+                        plugin.manifest.name, backup_target,
+                    )
+                else:
+                    shutil.rmtree(backup_dir, ignore_errors=True)
+        return loaded
 
-    def _validate_candidate(self, candidate_dir: Path) -> LoadedPlugin:
+    @staticmethod
+    def _restore_backup(
+        target: Path, backup_dir: Path | None, backup_target: Path | None
+    ) -> None:
+        """Remove a new/partial install and move the backed-up old version back."""
+        if backup_target is None or not backup_target.exists():
+            return
+        if target.exists():
+            shutil.rmtree(target, ignore_errors=True)
+        shutil.move(str(backup_target), str(target))
+
+    def _validate_candidate(
+        self, candidate_dir: Path, *, require_signed: bool = False
+    ) -> LoadedPlugin:
         """Validate + load a candidate from a staging directory (no copy).
 
         Runs the **full** signature check first (manifest HMAC and
         on-disk file hashes): a signed candidate whose files differ
         from the signed list is tampered and is refused before
         anything is copied. An unsigned candidate is allowed with
-        the usual warning — local, user-curated sources only.
+        the usual warning — local, user-curated sources only — unless
+        *require_signed* is True, in which case unsigned,
+        unverifiable and unknown-key candidates are refused too.
+        Then the whole package is statically scanned (every ``.py``
+        file, never executed) before the candidate is loaded: scan
+        findings refuse the install and are reported in the error.
         """
         verification = verify_plugin(candidate_dir, self.trusted_keys, check_files=True)
         if verification.is_tampered or verification.status == "invalid":
             raise PluginInstallError(
                 f"Refusing to install {candidate_dir}: signature "
                 f"verification failed — {verification.message}"
+            )
+        if require_signed and verification.status != STATUS_VERIFIED:
+            raise PluginInstallError(
+                f"Refusing to install {candidate_dir}: strict signing is "
+                f"required but the signature status is "
+                f"{verification.status!r} — {verification.message}"
             )
         if verification.status == "unsigned":
             logger.warning(
@@ -543,9 +660,21 @@ class PluginLoader:
                 candidate_dir, verification.status, verification.message,
             )
         try:
+            manifest = load_manifest(candidate_dir)
+        except ManifestError as exc:
+            raise PluginInstallError(f"Refusing to install {candidate_dir}: {exc}") from exc
+        scan_findings = scan_plugin_directory(candidate_dir, manifest)
+        if scan_findings:
+            raise PluginInstallError(
+                f"Refusing to install {candidate_dir}: static scan of the "
+                f"plugin package found {len(scan_findings)} finding(s): "
+                + "; ".join(scan_findings)
+            )
+        try:
             return load_plugin(
                 candidate_dir, peter_version=self.peter_version, denials=self.denials,
                 trusted_keys=self.trusted_keys,
+                require_signed=require_signed,
             )
         except (ManifestError, PluginLoadError, SandboxViolationError) as exc:
             raise PluginInstallError(f"Refusing to install {candidate_dir}: {exc}") from exc
@@ -585,11 +714,13 @@ def install_plugin(
     peter_version: str = PETER_VERSION,
     trusted_keys: dict[str, bytes] | None = None,
     keyring_path: str | Path | None = None,
+    require_signed: bool = False,
 ) -> LoadedPlugin:
     """Install a plugin into *plugins_dir* (default: Peter's plugins dir)."""
     return PluginLoader(
         plugins_dir, peter_version=peter_version,
         trusted_keys=trusted_keys, keyring_path=keyring_path,
+        require_signed=require_signed,
     ).install(source, overwrite=overwrite)
 
 

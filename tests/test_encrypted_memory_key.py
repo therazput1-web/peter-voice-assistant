@@ -227,3 +227,64 @@ def test_key_file_is_not_included_in_a_backup(
     assert not os.path.exists(os.path.join(backup_dir, DEVICE_KEY_FILENAME))
     # The backup still holds the files it is supposed to hold.
     assert "peter.db" in result["files"]
+
+
+# -- key health check (item 6.3) ---------------------------------
+
+def test_key_health_check_healthy(profile) -> None:
+    from peter.store import check_device_key_health
+
+    get_or_create_device_key()
+    report = check_device_key_health()
+    assert report["ok"] is True
+    assert report["exists"] is True
+    assert report["size_bytes"] == 32
+    assert report["mode"] == "0o600"
+    assert report["mode_ok"] is True
+    assert report["round_trip_ok"] is True
+    assert report["generation"] == 1
+    assert report["old_key_present"] is False
+    assert report["problems"] == []
+
+
+def test_key_health_check_missing_key_reports_and_does_not_create(
+        profile) -> None:
+    from peter.store import check_device_key_health
+
+    report = check_device_key_health()
+    assert report["ok"] is False
+    assert report["exists"] is False
+    assert report["round_trip_ok"] is False
+    assert any("missing" in p for p in report["problems"])
+    # A health check must never mint the thing it checks.
+    assert not (profile / DEVICE_KEY_FILENAME).exists()
+
+
+def test_key_health_check_flags_malformed_key_and_wide_mode(
+        profile) -> None:
+    from peter.store import check_device_key_health
+
+    key_file = profile / DEVICE_KEY_FILENAME
+    key_file.write_bytes(b"too short")
+    report = check_device_key_health()
+    assert report["ok"] is False
+    assert any("not 32" in p for p in report["problems"])
+
+    key_file.write_bytes(os.urandom(32))
+    os.chmod(key_file, 0o644)
+    report = check_device_key_health()
+    assert report["ok"] is False
+    assert any("0o644" in p for p in report["problems"])
+    # The check tightens wide permissions, like a load does.
+    assert stat.S_IMODE(os.stat(key_file).st_mode) == 0o600
+
+
+def test_key_health_check_logs_no_key_material(
+        profile, caplog) -> None:
+    from peter.store import check_device_key_health
+
+    key = get_or_create_device_key()
+    with caplog.at_level(logging.DEBUG):
+        check_device_key_health()
+    assert key.hex() not in caplog.text
+    assert base64.b64encode(key).decode("ascii") not in caplog.text

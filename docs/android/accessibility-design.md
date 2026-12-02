@@ -235,3 +235,46 @@ Still open (nothing here can substitute for it):
    intercepted by the runtime sandbox) and the installed
    Gradle 8.5 fails on daemon IPC (loopback TCP is blocked
    for JVM processes). See `docs/android/phase5.md` §4.
+
+## 10. Phase 6, item 6.1 — laptop-side stability hardening (2 Dec 2026)
+
+The Python app-control path was hardened for stability; all of
+this is loopback/fake-channel tested in
+`tests/test_accessibility_stability.py` (30 tests), not
+device-tested:
+
+- **Per-app allow-list** (`peter/android/policy.py`):
+  `PERMITTED_APPS` — WhatsApp, Google Maps, YouTube only. The
+  gate (`decide(..., allowed_packages=...)`) refuses any other
+  app; GLOBAL_BACK / GLOBAL_HOME stay exempt (leaving an app is
+  always safe). The `screen_control` tool drives every action
+  through the new `AccessibilityController`
+  (`peter/android/app_control.py`), which resolves "Open X" taps
+  to the *destination* app before applying the list.
+- **Service-off is reported as such**: the loopback bridge used
+  to answer "no element 0/0" when the service was off; it now
+  says the service is not connected and how to enable it.
+- **Timeouts are named**: the paired-channel socket already
+  bounds every request (60 s default); the bridge now reports a
+  timeout as "phone did not reply in time" instead of a generic
+  "unreachable".
+- **Malformed UI responses fail closed**:
+  `snapshot_from_payload` rejects a non-boolean `available`,
+  skips id-less / non-dict elements, caps the list at 300 nodes
+  and truncates labels to 200 chars.
+- **Stale trees + bounded retries**: the controller re-resolves
+  every element id from a fresh snapshot per attempt, retries an
+  accepted-but-no-change action at most 3 times, never retries a
+  policy refusal, and gives up with the attempt count in the
+  reason — it never claims success it did not see.
+- **`open_app` verifies the foreground**: tapping "Open X"
+  without the app coming forward is reported as "may not be
+  installed", never as success.
+- **Opt-in unchanged**: everything stays OFF by default; the
+  controller adds no permission of its own.
+
+Still BLOCKED on real-device testing (v41 #31, #115): none of
+the above has run against real WhatsApp / Maps / YouTube on a
+physical phone or any Android version. The Kotlin service side
+(`PeterAccessibilityService`) was not changed in this item — its
+own retry/timeout behaviour on-device is part of that testing.

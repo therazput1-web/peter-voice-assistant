@@ -21,6 +21,7 @@ from __future__ import annotations
 import re
 
 from ..android import policy as _policy
+from ..android.app_control import AccessibilityController
 from ..android.link import get_link
 from ..android.policy import ActionTarget
 from ..confirm import ConfirmationManager
@@ -344,11 +345,16 @@ def _screen_control_handler(ctx, query):
             "(python main.py pairing request) and link it, then ask again."
         )
         return
+    # Phase 6, item 6.1: every action goes through the controller —
+    # per-app allow-list, stale-tree re-resolution, bounded retries,
+    # and honest no-change failures. The controller is bridge-shaped,
+    # so the rest of this handler is unchanged.
+    controller = AccessibilityController(bridge)
     low = (query or "").strip().lower()
     # Sync the phone's enabled-action set first (a fresh describe
     # reports it); without this the laptop-side gate would refuse
     # everything on a newly linked phone.
-    snapshot = bridge.describe()
+    snapshot = controller.describe()
     if not snapshot.available:
         ctx.say(f"Your phone screen is not available: {snapshot.describe()}")
         return
@@ -366,7 +372,7 @@ def _screen_control_handler(ctx, query):
         if element.is_password:
             ctx.say("I never tap password fields on your phone.")
             return
-        result = bridge.perform(
+        result = controller.perform(
             "CLICK",
             target=ActionTarget(
                 package_name=element.package_name,
@@ -381,25 +387,25 @@ def _screen_control_handler(ctx, query):
         _say_result(ctx, result, f"tap on {element.label or target_id!r}")
         return
     if "scroll down" in low or "scroll" in low and "up" not in low:
-        result = bridge.perform(
+        result = controller.perform(
             "SCROLL_FORWARD",
             target=ActionTarget(package_name=snapshot.package_name))
         _say_result(ctx, result, "scroll down")
         return
     if "scroll up" in low:
-        result = bridge.perform(
+        result = controller.perform(
             "SCROLL_BACKWARD",
             target=ActionTarget(package_name=snapshot.package_name))
         _say_result(ctx, result, "scroll up")
         return
     if "go back" in low or low.strip() == "back":
-        result = bridge.perform(
+        result = controller.perform(
             "GLOBAL_BACK",
             target=ActionTarget(package_name=snapshot.package_name))
         _say_result(ctx, result, "go back")
         return
     if "go home" in low or "home screen" in low:
-        result = bridge.perform(
+        result = controller.perform(
             "GLOBAL_HOME",
             target=ActionTarget(package_name=snapshot.package_name))
         _say_result(ctx, result, "go to the home screen")
@@ -427,7 +433,7 @@ def _screen_control_handler(ctx, query):
                 "say it again with 'confirm'."
             )
             return
-        result = bridge.perform(
+        result = controller.perform(
             "TYPE_TEXT",
             target=ActionTarget(
                 package_name=element.package_name,
@@ -469,12 +475,12 @@ def _screen_control_handler(ctx, query):
                 ]) + " Say the same request again with 'confirm' to fill them."
             )
             return
-        session = FormFillSession(bridge, plan)
+        session = FormFillSession(controller, plan)
         outcome = session.fill_all_confirmed()
         ctx.say("Form filled on your phone. " + outcome["report"])
         return
     if "screenshot" in low:
-        shot = bridge.screenshot()
+        shot = controller.screenshot()
         ctx.say(
             "Screenshot taken on your phone."
             if shot.get("ok")

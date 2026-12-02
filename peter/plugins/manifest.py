@@ -67,10 +67,19 @@ Rules enforced by :func:`validate_manifest`:
   plugin directory, each with ``access`` of ``"read"`` or ``"write"``
   (``"write"`` implies read of the same path). Nothing outside the
   plugin directory can ever be declared — the sandbox has no escape
-  hatch for absolute paths.
+  hatch for absolute paths. A path of ``"."`` (the whole plugin
+  directory) is refused — declare the specific subdirectory — and
+  a path declared twice is refused.
 * ``permissions.network`` entries are hostnames (exact, e.g.
   ``api.example.com``, or a wildcard suffix, e.g. ``*.example.org``).
-  No entry means no network access at all.
+  No entry means no network access at all. A wildcard must name a
+  domain (``*.example.org``); a bare top-level wildcard such as
+  ``*.com`` is refused as too broad, and a host declared twice is
+  refused.
+* Permission categories come from the fixed allow-list
+  :data:`ALLOWED_PERMISSION_KEYS` (``filesystem``, ``network``,
+  ``shell``) — any other category is an unknown permission and is
+  rejected.
 * ``permissions.shell`` is a boolean, default ``False``.
 * ``tools`` is a non-empty list of unique, valid Python-identifier
   names with a non-empty description each.
@@ -93,6 +102,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 SUPPORTED_API_VERSION = 1
+
+# The only permission categories a manifest may declare. Anything
+# else is rejected as an unknown permission — a misspelled category
+# must never silently mean "no limit". (PETER 5.0 Phase 6, item 6.5.)
+ALLOWED_PERMISSION_KEYS = frozenset({"filesystem", "network", "shell"})
 
 _NAME_RE = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
 _VERSION_RE = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
@@ -124,7 +138,7 @@ _REQUIRED_FIELDS = {
     "permissions",
     "tools",
 }
-_PERMISSION_FIELDS = {"filesystem", "network", "shell"}
+_PERMISSION_FIELDS = ALLOWED_PERMISSION_KEYS
 _FILESYSTEM_ENTRY_FIELDS = {"path", "access"}
 _TOOL_FIELDS = {"name", "description"}
 _SIGNATURE_FIELDS = {"algorithm", "key_id", "value", "files"}
@@ -367,6 +381,7 @@ def validate_manifest(data: object, *, source: str = "plugin.json") -> PluginMan
         if not isinstance(fs_raw, list):
             errors.append("Field 'permissions.filesystem' must be a list")
         else:
+            seen_fs_paths: set[str] = set()
             for index, entry in enumerate(fs_raw):
                 where = f"permissions.filesystem[{index}]"
                 if not isinstance(entry, dict):
@@ -377,27 +392,45 @@ def validate_manifest(data: object, *, source: str = "plugin.json") -> PluginMan
                     errors.append(f"{where}: unknown field(s): {', '.join(unknown_entry)}")
                 entry_path = entry.get("path")
                 entry_access = entry.get("access")
+                entry_ok = True
                 if not isinstance(entry_path, str) or not entry_path:
                     errors.append(f"{where}.path must be a non-empty string")
+                    entry_ok = False
+                elif entry_path in (".", "./"):
+                    errors.append(
+                        f"{where}.path {entry_path!r} is the whole plugin "
+                        "directory — declare the specific subdirectory "
+                        "instead (e.g. 'data')"
+                    )
+                    entry_ok = False
                 elif not _is_relative_inside(entry_path):
                     errors.append(
                         f"{where}.path {entry_path!r} must stay inside the "
                         "plugin directory (relative path, no '..')"
                     )
+                    entry_ok = False
+                elif entry_path in seen_fs_paths:
+                    errors.append(
+                        f"{where}.path {entry_path!r} is declared more than once"
+                    )
+                    entry_ok = False
+                else:
+                    seen_fs_paths.add(entry_path)
                 if entry_access not in ("read", "write"):
                     errors.append(f"{where}.access must be 'read' or 'write'")
-                if (
-                    isinstance(entry_path, str)
-                    and entry_path
-                    and _is_relative_inside(entry_path)
-                    and entry_access in ("read", "write")
-                ):
-                    fs_entries.append(FilesystemPermission(path=entry_path, access=entry_access))
+                    entry_ok = False
+                if entry_ok:
+                    fs_entries.append(
+                        FilesystemPermission(
+                            path=str(entry_path), access=str(entry_access)
+                        )
+                    )
         network_raw = permissions_raw.get("network", [])
         network_hosts: list[str] = []
         if not isinstance(network_raw, list):
             errors.append("Field 'permissions.network' must be a list")
         else:
+            seen_hosts: set[str] = set()
             for index, host in enumerate(network_raw):
                 where = f"permissions.network[{index}]"
                 if not isinstance(host, str) or not _HOST_RE.match(host):
@@ -405,7 +438,16 @@ def validate_manifest(data: object, *, source: str = "plugin.json") -> PluginMan
                         f"{where} {host!r} is not a valid hostname "
                         "(exact host or '*.domain' wildcard)"
                     )
+                elif host.lower() in seen_hosts:
+                    errors.append(f"{where} {host!r} is declared more than once")
+                elif host.startswith("*.") and "." not in host[2:]:
+                    errors.append(
+                        f"{where} {host!r} is too broad — a wildcard must "
+                        "name a domain such as '*.example.org', not a "
+                        "whole top-level domain"
+                    )
                 else:
+                    seen_hosts.add(host.lower())
                     network_hosts.append(host.lower())
         shell_raw = permissions_raw.get("shell", False)
         if not isinstance(shell_raw, bool):

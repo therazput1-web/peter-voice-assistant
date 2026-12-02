@@ -22,6 +22,21 @@ Rules:
   ``create_backup`` asserts it was not copied. A backup must never
   be a second copy of the key — if the key file is lost, encrypted
   exports made with it are unrecoverable by design.
+
+Encrypted backups (PETER 5.0 Phase 6, item 6.3): ``create_backup``
+takes ``encrypted=True`` to seal every file in the snapshot with
+the device key (same envelope construction as memory exports —
+HMAC-SHA256 keystream XOR + HMAC tag, NOT AES), each file marked
+by its ``peter-backup-encrypted-v1`` format and the manifest by
+``"encrypted": true``. PLAINTEXT stays the default, deliberately:
+changing it would break existing restores — the wipe takes a
+backup and then deletes the key, so an encrypted pre-wipe backup
+would be unrecoverable, and any restore after a key loss would
+fail the same way. Encrypted backups are verified (hashes AND
+integrity tags) and restored (decrypted) by the same functions,
+which pick the current or the preserved previous key generation
+from each file's envelope. A passphrase-encrypted backup needs
+its passphrase at verify/restore time.
 """
 
 from __future__ import annotations
@@ -32,13 +47,25 @@ import os
 import shutil
 import time
 
-from .store import DEVICE_KEY_FILENAME
+from .store import (
+    DEVICE_KEY_FILENAME,
+    current_key_generation,
+    decrypt_bytes_envelope,
+    encrypt_bytes_envelope,
+    load_device_key_if_present,
+)
 
 #: Profile files that are part of a backup (only when present).
 #: DECISION 1: the device encryption key file is deliberately NOT
 #: in this allow-list — it is never backed up, never synced, and
 #: never leaves the device (see the module docstring).
 PROFILE_FILES = ("config.json", "knowledge.json")
+
+#: Encrypted-backup envelope format marker (item 6.3). Every file
+#: of an encrypted backup is a JSON envelope with this format; the
+#: manifest carries ``"encrypted": true``. A plaintext backup has
+#: neither, so the two are always distinguishable.
+_ENCRYPTED_BACKUP_FORMAT = "peter-backup-encrypted-v1"
 
 #: Database sidecar files copied alongside peter.db when present.
 DB_SIDECARS = ("-wal", "-shm")
@@ -57,11 +84,28 @@ def _stamp() -> str:
 
 
 def create_backup(db_path: str, dest_root: str,
-                  profile_dir: str | None = None) -> dict:
+                  profile_dir: str | None = None, *,
+                  encrypted: bool = False,
+                  directory: str | None = None,
+                  passphrase: str | None = None) -> dict:
     """Snapshot the store (+ profile files) into a new directory.
 
-    Returns ``{"path", "files": [relative names], "manifest": ...}``.
-    Raises FileNotFoundError when the database does not exist.
+    Returns ``{"path", "files": [relative names], "manifest": ...,
+    "encrypted": bool}``. Raises FileNotFoundError when the
+    database does not exist.
+
+    ``encrypted`` (item 6.3) seals every file in the snapshot with
+    the device key (``directory`` overrides the profile dir the
+    key is loaded from, mainly for tests) — same envelope
+    construction as memory exports, each file marked
+    ``peter-backup-encrypted-v1`` and the manifest marked
+    ``"encrypted": true``. Pass a ``passphrase`` to seal with that
+    instead (never stored, never logged); the restore then needs
+    the same passphrase. PLAINTEXT is the default, deliberately:
+    the wipe takes a backup and then deletes the key, so an
+    encrypted pre-wipe backup would be unrecoverable — and any
+    restore after a key loss would fail the same way. The key
+    file itself is never included (see the assert below).
     """
     if not os.path.exists(db_path):
         raise FileNotFoundError(f"database not found: {db_path}")
@@ -97,26 +141,72 @@ def create_backup(db_path: str, dest_root: str,
     manifest = {
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "files": files,
+        "encrypted": False,
         "note": "Peter backup. Restore only with `main.py backup restore`.",
     }
+    if encrypted:
+        # Seal every snapshotted file in place; the manifest then
+        # hashes the SEALED bytes, so verify_backup works unchanged
+        # on the stored files, and the marker is unambiguous.
+        key_directory = directory or profile_dir
+        for name in list(files):
+            path = os.path.join(dest, name)
+            with open(path, "rb") as handle:
+                data = handle.read()
+            envelope = encrypt_bytes_envelope(
+                data, directory=key_directory, passphrase=passphrase,
+                format_marker=_ENCRYPTED_BACKUP_FORMAT)
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump(envelope, handle, indent=2)
+            try:
+                os.chmod(path, 0o600)
+            except OSError:
+                pass
+            files[name] = _sha256(path)
+        manifest["encrypted"] = True
+        manifest["key_source"] = (
+            "passphrase" if passphrase is not None else "device")
+        if passphrase is None:
+            manifest["key_generation"] = current_key_generation(
+                key_directory)
+        manifest["note"] = (
+            "Peter backup (encrypted). Restore only with "
+            "`main.py backup restore` — it needs the device key "
+            "(or the passphrase) that sealed it.")
     with open(os.path.join(dest, "manifest.json"), "w",
               encoding="utf-8") as handle:
         json.dump(manifest, handle, indent=2)
-    return {"path": dest, "files": sorted(files), "manifest": manifest}
+    return {"path": dest, "files": sorted(files), "manifest": manifest,
+            "encrypted": encrypted}
 
 
-def verify_backup(backup_dir: str) -> dict:
+def verify_backup(backup_dir: str, *, directory: str | None = None,
+                  passphrase: str | None = None) -> dict:
     """Recompute every hash in the manifest. Returns
-    ``{"ok": bool, "problems": [...], "files": [...]}``."""
+    ``{"ok": bool, "problems": [...], "files": [...],
+    "encrypted": bool}``.
+
+    For an encrypted backup the integrity tag of every file is
+    ALSO verified (the envelope's key generation picks the current
+    or the preserved previous device key), so a backup sealed
+    with a key this device no longer has fails verification
+    instead of failing at restore time. ``directory`` overrides
+    the profile dir the device key is loaded from (mainly for
+    tests); a passphrase-sealed backup needs its ``passphrase``.
+    Verification NEVER creates a device key — a missing key is
+    reported as a problem. A hash mismatch already fails the
+    backup before any tag is checked.
+    """
     manifest_path = os.path.join(backup_dir, "manifest.json")
     try:
         with open(manifest_path, encoding="utf-8") as handle:
             manifest = json.load(handle)
     except (OSError, ValueError) as exc:
         return {"ok": False, "problems": [f"cannot read manifest: {exc}"],
-                "files": []}
+                "files": [], "encrypted": False}
     problems: list[str] = []
     files = manifest.get("files") or {}
+    encrypted = bool(manifest.get("encrypted"))
     if "peter.db" not in files:
         problems.append("manifest has no peter.db entry")
     for name, expected in files.items():
@@ -126,39 +216,128 @@ def verify_backup(backup_dir: str) -> dict:
             continue
         if _sha256(path) != expected:
             problems.append(f"hash mismatch: {name}")
+    if encrypted and not problems:
+        # One pre-check, so a missing key is one problem, not one
+        # per file — and so the per-file loop never mints a key.
+        key_source = manifest.get("key_source", "device")
+        blocked: str | None = None
+        if key_source == "passphrase" and not passphrase:
+            blocked = ("cannot verify encrypted contents: this "
+                       "backup was sealed with a passphrase")
+        elif key_source == "device" and passphrase is not None:
+            blocked = ("cannot verify encrypted contents: this "
+                       "backup was sealed with the device key — "
+                       "verify it without a passphrase")
+        elif key_source == "device":
+            try:
+                if load_device_key_if_present(
+                        directory) is None:
+                    blocked = ("cannot verify encrypted contents: "
+                               "device key is missing")
+            except ValueError as exc:
+                blocked = ("cannot verify encrypted contents: "
+                           f"{exc}")
+        if blocked is not None:
+            problems.append(blocked)
+        else:
+            for name in files:
+                path = os.path.join(backup_dir, name)
+                try:
+                    with open(path, encoding="utf-8") as handle:
+                        envelope = json.load(handle)
+                except (OSError, ValueError):
+                    problems.append(
+                        f"not a readable encrypted file: {name}")
+                    continue
+                try:
+                    decrypt_bytes_envelope(
+                        envelope, directory=directory,
+                        passphrase=passphrase,
+                        format_marker=_ENCRYPTED_BACKUP_FORMAT,
+                        format_error=(
+                            f"not an encrypted Peter backup file: {name}"),
+                        field_error=(
+                            "corrupt encrypted backup: missing or "
+                            f"malformed envelope fields ({name})"),
+                        integrity_error=(
+                            "wrong key or corrupted backup: "
+                            "integrity check failed — nothing was "
+                            f"restored ({name})"))
+                except ValueError as exc:
+                    problems.append(str(exc))
     return {"ok": not problems, "problems": problems,
-            "files": sorted(files)}
+            "files": sorted(files), "encrypted": encrypted}
 
 
 def restore_backup(backup_dir: str, db_path: str,
-                   profile_dir: str | None = None) -> dict:
+                   profile_dir: str | None = None, *,
+                   directory: str | None = None,
+                   passphrase: str | None = None) -> dict:
     """Restore a verified backup over the live store + profile.
 
     Verification runs first and a failed verification refuses the
     restore — nothing is copied. On success the live files are
-    replaced and ``{"restored": [...]}`` is returned.
+    replaced and ``{"restored": [...], "encrypted": bool}`` is
+    returned. An encrypted backup is decrypted file by file (the
+    envelope's key generation picks the current or the preserved
+    previous device key); a passphrase-sealed backup needs its
+    ``passphrase``. ``directory`` overrides the profile dir the
+    device key is loaded from (mainly for tests); by default the
+    key comes from the standard profile dir — NOT from
+    ``profile_dir``, which is only where the restored profile
+    files land. Restoring never creates a device key.
     """
-    check = verify_backup(backup_dir)
+    # The key lives in the profile dir — NOT in the restore target
+    # (``profile_dir`` is where the restored profile files LAND,
+    # which in tests is a fresh directory with no key). So the key
+    # directory is only the caller's explicit ``directory``; when
+    # it is None the standard profile dir applies, and verification
+    # must look in the same place the decryption does.
+    check = verify_backup(backup_dir, directory=directory,
+                          passphrase=passphrase)
     if not check["ok"]:
         raise ValueError(
             "backup verification failed: " + "; ".join(check["problems"]))
+    encrypted = check["encrypted"]
     restored: list[str] = []
     parent = os.path.dirname(db_path)
     if parent:
         os.makedirs(parent, exist_ok=True)
+
+    def _restore_file(name: str, dest: str) -> None:
+        src = os.path.join(backup_dir, name)
+        if encrypted:
+            with open(src, encoding="utf-8") as handle:
+                envelope = json.load(handle)
+            data = decrypt_bytes_envelope(
+                envelope, directory=directory,
+                passphrase=passphrase,
+                format_marker=_ENCRYPTED_BACKUP_FORMAT,
+                format_error=f"not an encrypted Peter backup file: {name}",
+                field_error=("corrupt encrypted backup: missing or "
+                             f"malformed envelope fields ({name})"),
+                integrity_error=("wrong key or corrupted backup: "
+                                 "integrity check failed — nothing "
+                                 f"was restored ({name})"))
+            with open(dest, "wb") as handle:
+                handle.write(data)
+        else:
+            shutil.copy2(src, dest)
+
     for suffix in ("",) + DB_SIDECARS:
         src = os.path.join(backup_dir, "peter.db" + suffix)
         if os.path.exists(src):
-            shutil.copy2(src, db_path + suffix)
+            _restore_file("peter.db" + suffix, db_path + suffix)
             restored.append("peter.db" + suffix)
     if profile_dir:
         os.makedirs(profile_dir, exist_ok=True)
         for name in PROFILE_FILES:
             src = os.path.join(backup_dir, name)
             if os.path.exists(src):
-                shutil.copy2(src, os.path.join(profile_dir, name))
+                _restore_file(name, os.path.join(profile_dir, name))
                 restored.append(name)
-    return {"restored": restored, "path": backup_dir}
+    return {"restored": restored, "path": backup_dir,
+            "encrypted": encrypted}
 
 
 def list_backups(dest_root: str) -> list[dict]:
@@ -174,6 +353,7 @@ def list_backups(dest_root: str) -> list[dict]:
         check = verify_backup(path)
         found.append({"path": path, "name": name,
                       "ok": check["ok"], "files": check["files"],
+                      "encrypted": check["encrypted"],
                       "problems": check["problems"]})
     return sorted(found, key=lambda row: row["name"], reverse=True)
 
@@ -198,10 +378,15 @@ def load_backup_schedule(config: dict | None) -> dict:
     ``{"enabled": True, "interval_hours": 24}`` by default: scheduled
     backups are on, once a day. ``interval_hours`` must be a positive
     number (int or float); anything else falls back to 24. Unknown
-    keys are ignored.
+    keys are ignored. ``"encrypted"`` (item 6.3) opts scheduled
+    backups into device-key encryption — False by default, for the
+    same reason plaintext is the default for manual backups (the
+    wipe's pre-wipe backup and restores after a key loss must stay
+    possible).
     """
     schedule = {"enabled": True,
-                "interval_hours": DEFAULT_BACKUP_INTERVAL_HOURS}
+                "interval_hours": DEFAULT_BACKUP_INTERVAL_HOURS,
+                "encrypted": False}
     if not isinstance(config, dict):
         return schedule
     raw = config.get("backup", config) if isinstance(config, dict) else {}
@@ -213,6 +398,8 @@ def load_backup_schedule(config: dict | None) -> dict:
     if isinstance(interval, (int, float)) and not isinstance(interval, bool) \
             and interval > 0:
         schedule["interval_hours"] = interval
+    if isinstance(raw.get("encrypted"), bool):
+        schedule["encrypted"] = raw["encrypted"]
     return schedule
 
 
@@ -239,6 +426,7 @@ def _next_run_at(now_s: str, interval_hours: float) -> str:
 
 def schedule_backup_job(store, interval_hours: float = DEFAULT_BACKUP_INTERVAL_HOURS,
                         backup_root: str | None = None,
+                        encrypted: bool = False,
                         now: str | None = None) -> dict:
     """Register the recurring backup as a DurableScheduler job.
 
@@ -247,8 +435,11 @@ def schedule_backup_job(store, interval_hours: float = DEFAULT_BACKUP_INTERVAL_H
     runs are ``interval_hours`` apart (see
     :func:`peter.reliability.run_due_maintenance_jobs`). Idempotent:
     when a pending ``"backup"`` job already exists, it is returned
-    unchanged instead of stacking up a second one. Returns
-    ``{"job_id", "name", "run_at", "interval_hours", "backup_root"}``.
+    unchanged instead of stacking up a second one. ``encrypted``
+    (item 6.3) seals scheduled backups with the device key; it is
+    carried in the job payload so the maintenance runner applies
+    it. Returns ``{"job_id", "name", "run_at", "interval_hours",
+    "backup_root", "encrypted"}``.
     """
     from .scheduler import DurableScheduler
 
@@ -260,28 +451,36 @@ def schedule_backup_job(store, interval_hours: float = DEFAULT_BACKUP_INTERVAL_H
                     "run_at": job["run_at"],
                     "interval_hours": payload.get(
                         "interval_hours", interval_hours),
-                    "backup_root": payload.get("backup_root", backup_root)}
+                    "backup_root": payload.get("backup_root", backup_root),
+                    "encrypted": payload.get("encrypted", encrypted)}
     job_id = DurableScheduler(store).schedule(
         BACKUP_JOB_NAME, now_s,
         {"kind": BACKUP_JOB_NAME, "interval_hours": interval_hours,
-         "backup_root": backup_root})
+         "backup_root": backup_root, "encrypted": bool(encrypted)})
     return {"job_id": job_id, "name": BACKUP_JOB_NAME, "run_at": now_s,
-            "interval_hours": interval_hours, "backup_root": backup_root}
+            "interval_hours": interval_hours, "backup_root": backup_root,
+            "encrypted": bool(encrypted)}
 
 
-def run_backup_job(store, backup_root: str | None = None) -> dict:
+def run_backup_job(store, backup_root: str | None = None,
+                   *, encrypted: bool = False) -> dict:
     """Run one scheduled backup now; returns the ``create_backup``
     result. The WAL is checkpointed first so the ``.db`` file alone
-    is a complete copy. Raises FileNotFoundError when there is no
-    database yet and OSError when the destination cannot be written
-    — the maintenance runner marks the job failed on those.
+    is a complete copy. ``encrypted`` (item 6.3) seals the backup
+    with the device key (False by default — see
+    :func:`create_backup` for why plaintext stays the default).
+    Raises FileNotFoundError when there is no database yet and
+    OSError when the destination cannot be written — the
+    maintenance runner marks the job failed on those.
     """
     from .knowledge import profile_dir as _profile_dir
 
     root = backup_root or default_backup_root()
+    profile = _profile_dir()
     try:
         store.checkpoint("TRUNCATE")
     except Exception:
         pass  # a checkpoint failure must not block the backup itself
     return create_backup(store.db_path, root,
-                         profile_dir=_profile_dir())
+                         profile_dir=profile, encrypted=encrypted,
+                         directory=profile)

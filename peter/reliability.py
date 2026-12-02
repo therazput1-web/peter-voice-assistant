@@ -676,7 +676,8 @@ def run_due_maintenance_jobs(store, now: str | None = None,
         try:
             if name == BACKUP_JOB_NAME:
                 result = run_backup_job(
-                    store, backup_root=payload.get("backup_root") or backup_root)
+                    store, backup_root=payload.get("backup_root") or backup_root,
+                    encrypted=bool(payload.get("encrypted", False)))
                 outcome: dict = {"backup": result}
             elif name == INTEGRITY_JOB_NAME:
                 integrity = store.integrity_check()
@@ -747,7 +748,8 @@ def run_startup_checks(profile_dir: str | None = None) -> dict:
         schedule = backup_schedule_for_profile(profile)
         if schedule.get("enabled"):
             jobs["backup"] = schedule_backup_job(
-                store, interval_hours=schedule["interval_hours"])
+                store, interval_hours=schedule["interval_hours"],
+                encrypted=bool(schedule.get("encrypted", False)))
         jobs["db-integrity-check"] = schedule_integrity_check(store)
         policy = retention_policy_for_profile(profile)
         jobs["retention-purge"] = schedule_retention_purge(store, policy=policy)

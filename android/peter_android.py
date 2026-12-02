@@ -954,6 +954,7 @@ def find_phone_file(name: str, search_roots: list[str] | None = None) -> str | N
 # --------------------------------------------------------------------------
 
 from pa_core.upi import (
+    MAX_UPI_AMOUNT,
     build_upi_link,
     confirmations_needed,
     is_valid_upi_id,
@@ -4249,15 +4250,20 @@ class AndroidAssistant:
     def check_pin(self) -> bool:
         """Ask for the PIN before a sensitive action. True when allowed.
 
-        No PIN is configured by default (peter_config.json absent) — then
-        this always allows. The PIN is never logged: ask() reads it
-        directly, not through handle(). A successful unlock stays valid
-        for 5 minutes (PinSession); a legacy SHA-256 hash is re-hashed
-        to salted scrypt/Argon2id on the next successful unlock.
+        Phase 5.0 item 6.2 — FAIL CLOSED: when no PIN is configured
+        (no ``pin_hash`` / ``pin_sha256`` in peter_config.json) this
+        REFUSES and tells the user to set a PIN in setup. It used to
+        return True in that case, which let UPI payments, SMS and
+        calls through with no authentication at all. The PIN is
+        never logged: ask() reads it directly, not through
+        handle(). A successful unlock stays valid for 5 minutes
+        (PinSession); a legacy SHA-256 hash is re-hashed to salted
+        scrypt/Argon2id on the next successful unlock.
         """
         expected = load_pin_hash()
         if not expected:
-            return True
+            self.say(self._msg("pin_not_set"))
+            return False
         session = getattr(self, "_pin_session", None)
         if session is None:
             session = PinSession(timeout_s=300)
@@ -6356,6 +6362,13 @@ def upi_pay(ctx, query):
     amount, recipient = parse_payment_command(query)
     if amount is None or not recipient:
         ctx.say(ctx._msg("upi_how"))
+        return
+    # Phase 5.0 item 6.2: refuse a zero / negative / over-cap amount
+    # before resolving the payee or asking anything — a misheard
+    # amount must never open a payment link, and the confirmation
+    # that follows always shows the exact amount + payee + UPI ID.
+    if amount <= 0 or amount > MAX_UPI_AMOUNT:
+        ctx.say(ctx._msg("upi_bad_amount"))
         return
     upi_id = resolve_payee(recipient, load_payees())
     if not upi_id:

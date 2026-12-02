@@ -3,10 +3,10 @@
 Reuses the existing Argon2id PIN session (``peter.pin.PinSession``,
 5-minute unlock) — nothing about PIN hashing or verification is
 rebuilt here. A sensitive tool call from the assistant/agent path
-requires an active PIN session: locked or expired means the step
-never runs. The gate is active only when a PIN is configured; when
-no PIN is set up the nonce confirmation remains the gate (same rule
-as the voiceprint gate: a check that is not set up does not block).
+requires a configured PIN and an active PIN session: locked,
+expired, or not configured at all means the step never runs
+(Phase 5.0 item 6.2 — fail closed; the old "no PIN configured
+means the gate is inactive" behaviour is gone).
 
 All fixtures use fictional data (PIN "1234", contact "Alex").
 """
@@ -75,15 +75,18 @@ def test_sensitive_tool_with_valid_session_proceeds() -> None:
     assert ctx.said
 
 
-def test_sensitive_tool_without_any_pin_configured_keeps_old_behaviour() -> None:
-    # No session supplied = no PIN configured: the nonce
-    # confirmation remains the gate, sensitive tools are not bricked
-    # for users who never set a PIN.
+def test_sensitive_tool_without_any_pin_configured_fails_closed() -> None:
+    # Phase 5.0 item 6.2: no session supplied = no PIN configured =
+    # FAIL CLOSED. The nonce confirmation alone never authorises a
+    # sensitive step, and the run must say a PIN has to be set.
     ctx = FakeCtx()
     loop = AgentLoop(ctx=ctx, tools=[_sensitive_tool()],
                      auto_confirm=True)
     run = loop.run("call Alex")
-    assert run.status == "done"
+    assert run.status == "awaiting_pin"
+    assert "No PIN is set" in (run.clarification or "")
+    assert "setup wizard" in (run.clarification or "")
+    assert ctx.said == []  # the step never ran
 
 
 def test_pin_challenge_comes_after_confirmation_not_instead() -> None:
@@ -159,10 +162,17 @@ def _assistant(monkeypatch, tmp_path):
 
 
 def test_assistant_pin_session_inactive_until_pin_set(monkeypatch, tmp_path) -> None:
+    # Phase 5.0 item 6.2: the session object always exists now, but
+    # the gate is fail-closed until a PIN is configured: nothing
+    # sensitive runs, and unlock has nothing to verify against.
     assistant = _assistant(monkeypatch, tmp_path)
     assert assistant.pin_configured is False
-    assert assistant.pin_session is None
+    assert assistant.pin_session is not None
     assert assistant.pin_unlocked is False
+    allowed, reason = assistant.pin_gate()
+    assert allowed is False
+    assert "No PIN is set" in reason
+    assert "setup wizard" in reason
     assert assistant.unlock_pin("1234") is False
 
 

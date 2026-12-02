@@ -54,24 +54,27 @@ class _Ctx:
         self.replies.append(str(text))
 
 
-def _form_screen():
+def _form_screen(package="com.example.form"):
+    """Synthetic form screen. The handler-level tests pass a
+    permitted package (Phase 6, item 6.1 allow-list); the pure
+    plan/session tests keep the default example package."""
     return ScreenSnapshot(
         available=True,
-        package_name="com.example.form",
+        package_name=package,
         elements=[
-            ScreenElement(id="0/0", package_name="com.example.form",
+            ScreenElement(id="0/0", package_name=package,
                           class_name="android.widget.EditText",
                           label="Name", editable=True),
-            ScreenElement(id="0/1", package_name="com.example.form",
+            ScreenElement(id="0/1", package_name=package,
                           class_name="android.widget.EditText",
                           label="Email", editable=True),
-            ScreenElement(id="0/2", package_name="com.example.form",
+            ScreenElement(id="0/2", package_name=package,
                           class_name="android.widget.EditText",
                           label="Password", editable=True, is_password=True),
-            ScreenElement(id="0/3", package_name="com.example.form",
+            ScreenElement(id="0/3", package_name=package,
                           class_name="android.widget.TextView",
                           label="City", editable=False),
-            ScreenElement(id="0/4", package_name="com.example.form",
+            ScreenElement(id="0/4", package_name=package,
                           class_name="android.widget.Button",
                           label="Submit", clickable=True),
         ],
@@ -342,8 +345,8 @@ def test_fill_report_text() -> None:
 
 def test_tool_form_fill_without_confirm_types_nothing() -> None:
     bridge = _RecordingBridge(
-        screens={"com.example.form": _form_screen().elements},
-        current="com.example.form",
+        screens={"com.whatsapp": _form_screen("com.whatsapp").elements},
+        current="com.whatsapp",
         enabled_actions={"TYPE_TEXT"},
     )
     ctx = _Ctx()
@@ -357,8 +360,8 @@ def test_tool_form_fill_without_confirm_types_nothing() -> None:
 
 def test_tool_form_fill_with_confirm_fills_and_reports() -> None:
     bridge = _RecordingBridge(
-        screens={"com.example.form": _form_screen().elements},
-        current="com.example.form",
+        screens={"com.whatsapp": _form_screen("com.whatsapp").elements},
+        current="com.whatsapp",
         enabled_actions={"TYPE_TEXT"},
     )
     ctx = _Ctx()
@@ -374,8 +377,8 @@ def test_tool_form_fill_with_confirm_fills_and_reports() -> None:
 
 def test_tool_form_fill_refuses_password_even_with_confirm() -> None:
     bridge = _RecordingBridge(
-        screens={"com.example.form": _form_screen().elements},
-        current="com.example.form",
+        screens={"com.whatsapp": _form_screen("com.whatsapp").elements},
+        current="com.whatsapp",
         enabled_actions={"TYPE_TEXT"},
     )
     ctx = _Ctx()

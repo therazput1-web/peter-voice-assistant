@@ -341,12 +341,17 @@ def test_live_clipboard_and_notify_over_channel(live_pair) -> None:
     link = live_pair
     link.clipboard.send_text("https://example.com/shared")
     deadline = time.time() + 5
+    # The server thread populates _phone_state["clipboard"] when its
+    # dispatcher starts; wait for it instead of assuming it is there
+    # on first access (thread-scheduling race under load).
+    clipboard = None
     while time.time() < deadline:
-        if link._phone_state["clipboard"].current_text:  # noqa: SLF001
+        clipboard = link._phone_state.get("clipboard")  # noqa: SLF001
+        if clipboard is not None and clipboard.current_text:
             break
         time.sleep(0.05)
-    assert link._phone_state["clipboard"].current_text == (  # noqa: SLF001
-        "https://example.com/shared")
+    assert clipboard is not None  # noqa: SLF001
+    assert clipboard.current_text == "https://example.com/shared"
     link.notifications.send("info", "Dinner is ready")
     deadline = time.time() + 5
     while time.time() < deadline:

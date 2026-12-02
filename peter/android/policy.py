@@ -73,6 +73,36 @@ LIMITS = (
 MAX_LABEL_LENGTH = 200
 MAX_SNAPSHOT_NODES = 300
 
+#: Apps Peter may drive through Accessibility, once the user has
+#: enabled the service AND opted in to the action. Anything else is
+#: refused — the agent loop must never drive an arbitrary app.
+#: Phase 6, item 6.1: this is the allow-list the app-control path
+#: enforces; add an app here only after it has been device-tested.
+PERMITTED_APPS: dict[str, str] = {
+    "com.whatsapp": "WhatsApp",
+    "com.google.android.apps.maps": "Google Maps",
+    "com.google.android.youtube": "YouTube",
+}
+
+#: Package names of :data:`PERMITTED_APPS`, for gate checks.
+PERMITTED_PACKAGES = frozenset(PERMITTED_APPS)
+
+
+def is_permitted_package(package_name: str | None) -> bool:
+    """True when ``package_name`` is an app Peter may drive."""
+    return bool(package_name) and package_name in PERMITTED_APPS
+
+
+def describe_permitted_apps(
+    allowed_packages: set[str] | frozenset[str] | None = None,
+) -> str:
+    """Human-readable permitted-app list for refusal messages."""
+    allowed = PERMITTED_PACKAGES if allowed_packages is None else allowed_packages
+    named = [f"{PERMITTED_APPS[p]} ({p})" for p in sorted(allowed)
+             if p in PERMITTED_APPS]
+    named.extend(p for p in sorted(allowed) if p not in PERMITTED_APPS)
+    return ", ".join(named) if named else "no apps"
+
 
 def looks_like_payment(label: str | None) -> bool:
     """Case-insensitive substring match on a UI label. Null/blank never matches."""
@@ -105,12 +135,33 @@ def decide(
     target: ActionTarget,
     enabled_actions: set[str] | frozenset[str],
     service_connected: bool,
+    allowed_packages: set[str] | frozenset[str] | None = None,
 ) -> PolicyDecision:
-    """The single gate for every accessibility action (fail closed)."""
+    """The single gate for every accessibility action (fail closed).
+
+    ``allowed_packages`` is the per-app allow-list (Phase 6, item
+    6.1). When it is None no app check is done (the historical
+    behaviour — the bridge/controller that owns the allow-list
+    passes it); when given, only those packages may be driven.
+    GLOBAL_BACK / GLOBAL_HOME are exempt: leaving an app is always
+    safe, including leaving one Peter would not drive.
+    """
     if action not in ACTIONS:
         return PolicyDecision(False, f"Unknown action {action!r} — refused")
     if not service_connected:
         return PolicyDecision(False, "Accessibility service is not connected")
+    if (
+        allowed_packages is not None
+        and action not in ("GLOBAL_BACK", "GLOBAL_HOME")
+        and target.package_name not in allowed_packages
+    ):
+        return PolicyDecision(
+            False,
+            "Refused: "
+            f"{target.package_name or 'unknown app'} is not a permitted "
+            "app for Accessibility control — Peter only drives "
+            f"{describe_permitted_apps(allowed_packages)}",
+        )
     if action not in enabled_actions:
         return PolicyDecision(
             False,

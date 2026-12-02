@@ -29,6 +29,15 @@ def _tool(name, keywords, permissions=("read",), handler=None):
                 permissions=permissions, handler=handler or _default)
 
 
+def _unlocked_pin_session(pin: str = "1234"):
+    """A PIN session unlocked with ``pin`` (fictional test PIN)."""
+    from peter.pin import PinSession, hash_pin
+
+    session = PinSession()
+    assert session.unlock(pin, hash_pin(pin))
+    return session
+
+
 def test_read_only_tool_executes() -> None:
     ctx = FakeCtx()
     loop = AgentLoop(ctx=ctx, tools=[_tool("time", ("time",))],
@@ -189,7 +198,10 @@ def test_reference_plans_call_step(tmp_path) -> None:
     loop = AgentLoop(ctx=ctx, store=store, tools=[
         _tool("call", ("call",), permissions=("read", "sensitive"),
               handler=_call),
-    ], auto_confirm=True)
+    ], auto_confirm=True,
+        # Phase 5.0 item 6.2: a sensitive step needs a configured +
+        # unlocked PIN — the loop fails closed without one.
+        pin_session=_unlocked_pin_session(), pin_configured=True)
     run = loop.run("usko call karo")
     assert run.status == "done"
     assert run.steps[0].tool == "call"
