@@ -713,7 +713,7 @@ Want reminders that work even when Peter is closed? That needs Termux:Boot (from
 
 | File | What it is |
 |---|---|
-| `peter_android.py` | The whole assistant — one self-contained script (v3.5.0) |
+| `peter_android.py` | Entry-point shim — re-exports the split `pa_*` modules and `pa_core/` (Phase 7.1 split, 2 Dec 2026; no longer one self-contained script) |
 | `boot/peter-boot.sh` | Termux:Boot auto-start script (copy to `~/.termux/boot/`, see above) |
 | `scripts/record_hotword_samples.sh` | Records ~10 "Hey Peter" samples to train your own hotword model |
 | `requirements.txt` | Python libraries it needs |

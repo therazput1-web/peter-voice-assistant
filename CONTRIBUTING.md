@@ -48,7 +48,7 @@ who wants to contribute a fix or a feature.
    pip install pipwin
    pipwin install pyaudio
    ```
-3. For development, also install the dev tools (pytest 8.3.4,
+3. For development, also install the dev tools (pytest 9.0.3,
    ruff 0.6.9):
    ```
    pip install -r requirements-dev.txt
@@ -60,12 +60,17 @@ who wants to contribute a fix or a feature.
 
 **Phone (Termux, Android):** see `android/README.md` — Termux +
 Termux:API from F-Droid, `pkg install python termux-api flac`,
-`pip install -r android/requirements.txt`. The phone script is a
-single self-contained file, `android/peter_android.py`, that
-duplicates much of the laptop logic by hand: a laptop improvement
-usually needs the matching phone change (and vice versa) until that
-duplication is removed. Say so in the PR if you only changed one
-side.
+`pip install -r android/requirements.txt`. The phone code lives in
+`android/`: `peter_android.py` is the entry-point shim (it re-exports
+the split modules and still holds `AndroidAssistant` itself) and the
+real code is in the `pa_*` modules (`pa_config`, `pa_data`,
+`pa_utils`, `pa_parsers`, `pa_stt`, `pa_voice`, `pa_memory`,
+`pa_security`, `pa_notify`, `pa_services`, `pa_commands`,
+`pa_registry`, `pa_extra`) plus the `android/pa_core/` package — the
+Phase 7.1 split (2 Dec 2026); it is no longer one self-contained
+file. The phone side duplicates much of the laptop logic by hand: a
+laptop improvement usually needs the matching phone change (and vice
+versa). Say so in the PR if you only changed one side.
 
 **Android app (Kotlin):** see `android-app/README.md`. Gradle build
 (`./gradlew assembleDebug`, JDK 17, Android SDK API 34) or the
@@ -156,9 +161,10 @@ lists subjects from the files in `quiz/`, so a new file just works
 — no code change. Keep questions factual and checkable; do not
 invent syllabus facts.
 
-## Adding to the phone script or the APK
+## Adding to the phone code or the APK
 
-- **Phone (`android/peter_android.py`):** stdlib-only at import time
+- **Phone (`android/peter_android.py` + the `pa_*` modules):**
+  stdlib-only at import time
   where possible (startup stays fast); Termux:API calls go through
   the existing helpers; SMS bodies are never written to the log or
   history; sensitive actions stay PIN-gated. Test in
@@ -187,12 +193,23 @@ invent syllabus facts.
    enable it, honest limits, what is *not* verified).
 4. **No version bumps, no CHANGELOG entry.** The maintainer updates
    `peter/__init__.py`, `pyproject.toml`, the README badges and
-   `CHANGELOG.md` when a release is cut. Describe user-visible
+   `docs/CHANGELOG.md` when a release is cut. Describe user-visible
    changes in the PR text instead, with the measured numbers
    (test counts, benchmark results) so the changelog can quote them.
 5. **No secrets, no personal data** — see Ground rules. If your
    change touches a local-only file, confirm in the PR that the
    file is still gitignored and still 0600 where it was.
+
+## Good first issues
+
+Issues labelled `good first issue` are small, scoped,
+beginner-friendly tasks. What every label means, and the rules for
+using them, are in
+[`docs/good-first-issue-labels.md`](docs/good-first-issue-labels.md).
+The short version: the label is only ever applied to a real issue
+that already exists and is genuinely small and scoped — never invent
+an issue to fit the label, and never label an issue that needs a
+device, an account, a key, or the maintainer's decision.
 
 ## Project layout (for orientation)
 
@@ -203,11 +220,16 @@ peter-voice-assistant/
 │   │                       #   config, llm, secondbrain, dashboard, quiz, ...
 │   └── skills.py           # All command handlers (the @command registry)
 ├── android/
-│   └── peter_android.py    # The whole phone assistant (one script)
+│   ├── peter_android.py    # Entry-point shim (re-exports pa_* modules)
+│   │                       #   + AndroidAssistant (still lives in the shim)
+│   ├── pa_*.py             # Split phone modules (config, data, voice,
+│   │                       #   STT, memory, security, notify, services, ...)
+│   └── pa_core/            # Shared phone core (strings, knowledge, PIN, ...)
 ├── android-app/            # Native Kotlin APK (com.peter.voiceassistant)
 ├── quiz/                   # Quiz question banks (one JSON per subject)
 ├── scripts/                # VM-only helpers: bench_llm, eval_llm, probe_json,
-│                           #   train_hotword, run_kotlin_tests, apk_smoke
+│                           #   train_hotword, run_kotlin_tests, apk_smoke,
+│                           #   soak, leak_check, verify_fresh_install, ...
 ├── tests/                  # pytest suite (+ tests/kotlin/ JVM tests)
 ├── docs/                   # User guides + studies (v36-study, phone-test,
 │                           #   hotword-retrain-checklist, v38-new-features)

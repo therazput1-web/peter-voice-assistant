@@ -22,6 +22,18 @@ def isolated_store(tmp_path, monkeypatch):
     return tmp_path
 
 
+def test_cli_beta_list_rejects_unknown_category(isolated_store, capsys) -> None:
+    # Regression: `beta list <bogus>` used to print "No beta feedback
+    # yet." — misleading when the filter itself is invalid.
+    assert main(["beta", "list", "nonsense"]) == 2
+    out = capsys.readouterr().out
+    assert "Unknown category 'nonsense'" in out
+    assert "No beta feedback yet" not in out
+    # A valid filter still works, and the empty store stays honest.
+    assert main(["beta", "list", "bug"]) == 0
+    assert "No beta feedback yet." in capsys.readouterr().out
+
+
 def test_cli_beta_submit_list_summary(isolated_store, capsys) -> None:
     assert main(["beta", "submit", "bug", "Timer voice too quiet"]) == 0
     assert "Feedback #1 recorded" in capsys.readouterr().out

@@ -169,7 +169,7 @@ Phase 2 milestone.
 | Smart home / wearable / car | Absent | Out of scope — no devices exist; groundwork only | Out of scope | 1G.2, N5 |
 | Good UI + onboarding | Local dashboard (status page) + setup wizard | Premium desktop dashboard planned (Phase 7) | In progress (wizard done) | 1G.3, 3H.56 |
 | English docs, demo video, website | README + guides (English/Hindi mix) | This document set: `docs/website.md`, `docs/demo-video-script.md`, `docs/getting-started.md` | In progress | 1G.4 |
-| Open-source community (contributors, issues, roadmap) | `CONTRIBUTING.md` exists; roadmap public | Issue templates + good-first-issue labels, code of conduct, security policy, PR templates still to add | In progress | 1G.5, 2G.38, AD.6 |
+| Open-source community (contributors, issues, roadmap) | `CONTRIBUTING.md` exists; roadmap public; `good first issue` + standard labels live on the repo (see `docs/good-first-issue-labels.md`); code of conduct, security policy, issue + PR templates in place | No external contributors yet — needs real people | In progress | 1G.5, 2G.38, AD.6 |
 
 ## What did NOT change in 4.0.0 (Phase 1 + Phase 2)
 

@@ -183,6 +183,110 @@ themselves are the result.)
   `evals/benchmarks/prompts.json` or the scoring was modified; the
   harness uses its own fixed probe prompts.
 
+## Phase 4 addendum (2 Dec 2026, item 4.3) — what was measured, what was not, and how to measure it on a device
+
+### Verified numbers (checked against the raw report, not copied from memory)
+
+Every figure in the table below was re-checked on 2 Dec 2026 against
+`evals/latency/reports/latency-2026-12-01-182405.json`. The doc above
+matches the raw report exactly.
+
+| Component | n | Median (p50) | p95 | Notes |
+|---|---|---|---|---|
+| STT decode (real Vosk small Hindi, 16 kHz, synthesised Hindi speech) | 20 | **127.4 ms** | 613.9 ms (cold first decode) | Real-time factor 0.08–0.38 warmed up |
+| Inference (real GGUF Qwen2.5-1.5B Q4_K_M, `max_tokens=32`, temp 0.0) | 20 | **2,900.4 ms** | 5,205.3 ms | Model load 1,930.0 ms, one-off, excluded |
+| TTS total synthesis (real Piper `hi_IN-pratham-medium`) | 20 | **449.9 ms** | 724.8 ms | — |
+| TTS time to first chunk | 20 | **447.5 ms** | 612.2 ms | First chunk ≈ total on short sentences |
+| Total, local path (text-mode `Assistant.handle`, LLM disabled) | 30 | **1.0 ms** | 11.5 ms | 0/30 over the 2,000 ms budget |
+| Total, LLM path (text-mode, verified `_last_llm_ms > 0`) | 3 | **18,377.7 ms** | 66,052.9 ms (n=3, so p95 = max) | Samples 6,615.5 / 18,377.7 / 66,052.9 ms |
+
+How they were measured: wall-clock (`time.monotonic`) on the shared-CPU
+Linux VM described in "Hardware context" above, via
+`evals/latency/measure_latency.py` (20 samples per component, 30 local
+totals, 3 LLM totals after one warm-up). The STT audio was real
+Piper-synthesised Hindi speech decoded through the production
+recogniser — clean synthetic speech, not noisy human speech. The
+local-skill voice-turn figure (~0.6 s) is arithmetic on stage medians,
+not one measured voice turn: no end-to-end voice turn (mic → reply →
+speaker) was measured in the VM.
+
+### Exactly what is NOT measured (no number exists — do not quote one)
+
+| Dimension | State | Why it is unmeasured |
+|---|---|---|
+| Battery drain (per session / per turn) | **Not measured** | No battery sensor on the VM; every benchmark report records `battery: {available: false}`. |
+| RAM usage on device (peak / steady-state) | **Not measured** | No device run exists. VM memory (~8 GB) is not a phone figure. |
+| CPU / GPU utilisation on device | **Not measured** | No device run exists; the VM has no GPU and a shared 1.5 vCPU slice. |
+| Offline success rate (no-network task completion) | **Not measured as a rate** | The benchmark has an `offline` category (30 prompts, text mode, VM), but no on-device run with the network actually off has been done, so no offline success rate on a device exists. |
+| Crash-free rate / stability on device | **Not measured** | No device run exists; no crash log from a real phone exists. Any "crash-free %" would be invented. |
+| Voice first-audio / P95 total on a real device | **Not measured** | No microphone, speaker, or real device in the VM (see "What was NOT measured" above). |
+| Wake-word detection / false-trigger rate on device | **Not measured** | Needs a real device in a real room; the hotword model is TTS-trained and known to false-trigger (see known limits). |
+| STT accuracy on real human speech (WER) | **Not measured** | STT was timed on clean synthesised speech only; accuracy on noisy real speech is unknown. |
+| Time-to-first-token (streaming inference) | **Not measured** | Inference was measured as whole replies only. |
+
+### Device measurement protocol (for when a device exists)
+
+Blocked until the user provides a real device (Android phone; see
+`docs/device-testing.md` and `docs/benchmarks/comparison-protocol.md`
+§5). No step below may be run in the VM and reported as a device result.
+
+**Setup (record everything; a device result without its setup is not
+publishable):**
+
+1. Device model, Android version, Peter version (5.0.0) and install
+   source (APK build / Termux), model file present
+   (`qwen2.5-1.5b-instruct-q4_k_m.gguf`, 1,065.6 MB) and its location.
+2. Battery: start at a known charge (ideally 100% or a recorded level),
+   charger unplugged, battery-saver off, screen brightness fixed and
+   recorded.
+3. Network: record Wi-Fi/mobile, and run the offline leg with the
+   network actually off (airplane mode), not merely "no network
+   expected".
+4. Close other apps; record what was running. Note ambient temperature
+   if the phone feels warm — thermal throttling changes every number.
+
+**Tools (Android, no root assumed):**
+
+- Battery: Android Settings → Battery → per-app usage, or
+  `adb shell dumpsys batterystats` before and after a session; record
+  whole-device drain for the session, never attribute a sub-percent
+  to Peter without instrumentation (comparison-protocol §4).
+- RAM/CPU: `adb shell dumpsys meminfo <peter-package>` for PSS at
+  start, mid-session, and end; `adb shell top -n 1 -p <pid>` or
+  Android Studio Profiler for CPU % during a voice turn. Record peak
+  PSS and median CPU during inference.
+- Latency: same stage timers as the VM harness (`peter/latency.py`
+  budgets and `StageTimer`), plus a stopwatch for the human-observable
+  turn: end of spoken prompt → first audible reply (first audio),
+  and end of spoken prompt → reply complete (total). Use the same
+  prompts as the text benchmark where possible, voice mode, 3 runs
+  per prompt, median reported.
+- Offline success: run the 30 `offline`-category prompts with airplane
+  mode on; pass/fail under the same scoring modes as the benchmark.
+  Report the rate (x/30) and the failures verbatim.
+- Crash-free: run a fixed session script (e.g. the 205-prompt set in
+  voice mode, or a 1-hour mixed-use session) and record every crash,
+  freeze (>10 s without a reply), and forced restart with its prompt
+  and log. Crash-free rate = sessions completed without a crash /
+  sessions run; with fewer than 10 sessions, report the raw counts,
+  not a percentage.
+
+**What to record per run:** the setup block above, per-prompt stage
+latencies and pass/fail, battery % before/after with elapsed time,
+peak/median PSS, median CPU during inference, offline rate, crash log.
+File the raw report under `evals/latency/reports/` with the same
+environment-block convention as the VM reports, and summarise it here
+with the device named — never merge VM and device numbers into one
+figure.
+
+### Status verdict
+
+**4.3 — PARTIAL.** Text-mode per-component latency is measured honestly
+on the VM and verified against the raw report (table above). Battery,
+RAM, CPU/GPU, offline success, and crash-free on a device are NOT
+measured, and no device number is claimed. The protocol above is ready;
+measurement itself is blocked on a real device.
+
 ## Code changes (this work)
 
 - `peter/latency.py`: added `summarize_latencies` (n/min/median/mean/

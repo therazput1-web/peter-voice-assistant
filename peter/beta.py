@@ -279,8 +279,22 @@ def _is_real_device_failure(row: dict) -> bool:
     seeded rows name tracker/roadmap sections only, so they never
     count here: a VM failure is a real failure, but it is not a
     real-device failure.
+
+    A NEGATED mention does not count: a row that says the failure
+    was "not a real device" failure (e.g. a VM run) must never
+    inflate the real-device count.
     """
     text = f"{row.get('source', '')} {row.get('detail', '')}".lower()
+    negated = (
+        "not a real device",
+        "no real device",
+        "not from a real device",
+        "never on a real device",
+        "not a phone-test",
+        "no phone-test",
+    )
+    if any(phrase in text for phrase in negated):
+        return False
     return "real device" in text or "phone-test" in text
 
 
@@ -391,15 +405,25 @@ def render_failure_report(store, generated_on: str | None = None,
     if real_device == 0:
         lines.append("**Zero real-device failures have ever been recorded.**")
         lines.append("")
-        lines.append("That zero is honest, not a clean bill of health: "
-                     "the APK has never been installed or run on a real "
-                     "device (P1 item 19 never happened), so no failure "
-                     "could have been observed on one. The "
-                     f"{summary['total']} failure(s) in the tracker above "
-                     "were recorded in the VM / from project documents, "
-                     "not from a phone. This section only stops reading "
-                     "0 when a failure row names a real-device run in "
-                     "its source.")
+        if summary["total"] == 0:
+            lines.append("The tracker is empty, so there is nothing to "
+                         "attribute to the VM or to a phone: no failure "
+                         "has been recorded anywhere yet. The APK has "
+                         "never been installed or run on a real device "
+                         "(P1 item 19 never happened), so no failure "
+                         "could have been observed on one. This section "
+                         "only stops reading 0 when a failure row names "
+                         "a real-device run in its source.")
+        else:
+            lines.append("That zero is honest, not a clean bill of health: "
+                         "the APK has never been installed or run on a real "
+                         "device (P1 item 19 never happened), so no failure "
+                         "could have been observed on one. The "
+                         f"{summary['total']} failure(s) in the tracker above "
+                         "were recorded in the VM / from project documents, "
+                         "not from a phone. This section only stops reading "
+                         "0 when a failure row names a real-device run in "
+                         "its source.")
     else:
         lines.append(f"{real_device} failure(s) in the tracker came from "
                      "a real device. See the rows in section 2 whose "

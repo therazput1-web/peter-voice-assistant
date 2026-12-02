@@ -107,6 +107,44 @@ def test_render_accepts_device_and_build_details(tmp_path) -> None:
     assert "Wi-Fi" in report
 
 
+def test_empty_report_never_claims_vm_recorded_failures(tmp_path) -> None:
+    # Regression: the empty tracker used to render "The 0 failure(s)
+    # in the tracker above were recorded in the VM / from project
+    # documents" — false when nothing was recorded anywhere.
+    store = _store(tmp_path)
+    report = render_failure_report(store, generated_on="2026-12-01")
+    store.close()
+    assert "were recorded in the VM" not in report
+    assert "The tracker is empty" in report
+    assert "Real-device failures recorded: 0" in report
+
+
+def test_negated_real_device_phrasing_does_not_count(tmp_path) -> None:
+    # Regression: a row whose source says the failure was "not a real
+    # device" failure used to count as a real-device failure.
+    store = _store(tmp_path)
+    record_failure(store, "VM-only flake (fictional fixture)",
+                   area="tests", source="VM run — not a real device test")
+    record_failure(store, "VM-only crash (fictional fixture)",
+                   area="tests",
+                   detail="Seen on the VM; no real device involved.")
+    assert real_device_failure_count(store) == 0
+    report = render_failure_report(store, generated_on="2026-12-01")
+    store.close()
+    assert "Real-device failures recorded: 0" in report
+    assert "were recorded in the VM" in report
+
+
+def test_seeded_failures_never_count_as_real_device(tmp_path) -> None:
+    from peter.beta import KNOWN_FAILURES, seed_failures
+
+    store = _store(tmp_path)
+    result = seed_failures(store)
+    assert result["inserted"] == len(KNOWN_FAILURES)
+    assert real_device_failure_count(store) == 0
+    store.close()
+
+
 def test_cli_failure_report_outputs_empty_report(isolated_store, capsys) -> None:
     assert main(["failure-report"]) == 0
     out = capsys.readouterr().out

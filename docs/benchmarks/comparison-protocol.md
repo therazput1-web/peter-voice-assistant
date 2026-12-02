@@ -95,8 +95,9 @@ the session notes.
 1. Confirm all devices, accounts, and the operator are ready; record
    device models, app versions, network type, and time in the run
    sheet.
-2. Run Peter's benchmark first (same prompt set, same order) on the
-   phone, voice mode, 3 runs per prompt.
+2. Run the four assistants in the rotated order fixed for this run
+   (§9.1), each the same way (same prompt set, same order, voice mode,
+   3 runs per prompt).
 3. Run each other assistant the same way, in the same session window.
 4. For every prompt and every assistant, record: the reply verbatim
    (or "no reply"), the latency, and the pass/fail under the shared
@@ -120,14 +121,17 @@ the session notes.
   counts only if it survives the 3-run majority rule and is visible
   in the raw replies.
 
-## 8. Status (Phase 8, 1 Dec 2026) — blocked on measurement
+## 8. Status (updated 2 Dec 2026, Phase 4) — blocked on measurement
 
-The protocol above is complete and Peter's own numbers exist
-(Peter-only benchmark 24/24 = 1.0 on the local-skill set with
-`--skip-llm-fallback`, 1 Dec 2026 — see
-`evals/reports/benchmark-phase8-2026-11-30.json`; quality report
-`evals/reports/quality-2026-11-30.json`). **No comparison run has
-been done, and no comparison number exists.** The comparison is
+The protocol above is complete and Peter's own numbers exist. The
+current Peter-only results are: original 205 prompts **205/205 (100%)**
+on 2 Dec 2026 (report
+`evals/benchmarks/reports/benchmark-2026-12-02-032551.json`) and the
+expanded tuning set **694/853 (81.4%)** (report
+`evals/benchmarks/reports/benchmark-2026-12-02-042245.json`); the 176
+held-out prompts have not been run. See
+`docs/open-benchmark-package.md` for the full inventory. **No comparison
+run has been done, and no comparison number exists.** The comparison is
 blocked on measurement, not on the protocol: it needs the devices,
 accounts, and human operator listed in §5, none of which this VM
 has, plus the user's explicit go-ahead. This item (tracker 1F.2 /
@@ -136,3 +140,70 @@ blocked-on-measurement, and it stays that way until a real run
 produces a real table. Any claim of superiority over Google
 Assistant, Siri, or ChatGPT Voice before that run would violate
 §1 and must not be published.
+
+(The previous version of this section cited an older 24/24 local-skill
+result and a Phase 8 report; that figure is superseded by the full-set
+numbers above and is kept only in the report history, not as a current
+result.)
+
+## 9. Amendments (2 Dec 2026, Phase 4 review)
+
+Gaps found on a full re-read of this protocol, fixed here so the first
+real run does not have to improvise them:
+
+1. **Order / counterbalancing.** §6 used to run Peter first, always.
+   That confounds assistant with session order (network, operator
+   fatigue, time of day). The run order of the four assistants must be
+   rotated across the 3 runs (e.g. run 1: Peter, Google, Siri, ChatGPT;
+   run 2: Google, Siri, ChatGPT, Peter; run 3: Siri, ChatGPT, Peter,
+   Google), and the order used must be recorded in the run sheet.
+   The 3-run majority rule (§2) applies per prompt per assistant
+   regardless of order.
+2. **Profile-dependent prompts are not portable.** Prompts in the
+   `memory_recall`, `reference_resolution`, and `multi_turn` categories
+   depend on Peter's fictional "Alex" profile and on turns that only
+   happened inside Peter's session. Another assistant has no such
+   profile and no such history, so running those prompts verbatim on
+   it measures the absence of a profile, not the assistant. Before
+   the run, the operator must pre-register the exclusion list:
+   either seed the equivalent facts on each assistant where its
+   account allows it (and record exactly what was seeded), or exclude
+   those categories from the comparison table and say so. The
+   exclusion is decided **before** the run, never after seeing scores.
+3. **Text-proxy categories cannot go voice-to-voice as-is.**
+   `noisy_speech` and `mispronunciation` prompts are text proxies for
+   ASR-shaped text (methodology §2); spoken aloud they are just odd
+   phrasings, and their text-mode meaning does not transfer to voice.
+   In a voice comparison they are either excluded (pre-registered,
+   §9.2) or reported in a separate text-mode table — never mixed into
+   the voice headline number without a label.
+4. **Timeout and clarification rules.** A prompt that gets no reply
+   within 60 seconds counts as a failure ("no reply"), not as a
+   skipped prompt. If an assistant asks a clarifying question, the
+   operator answers only "do what you think is best" once, records the
+   exchange verbatim, and scores the final reply. The operator never
+   rephrases, never gives a hint, and never answers a clarification
+   with the expected value.
+5. **Version pinning.** The run sheet must record, per assistant:
+   device model, OS version, app version (Google Assistant / ChatGPT
+   app), Peter version (5.0.0) and model file, network type, room,
+   operator name, date and time window. A comparison is only valid for
+   the versions recorded; an app update between runs invalidates the
+   affected run, which must be re-run, not patched up.
+6. **What counts as a difference.** With 3 runs per prompt, a
+   per-category gap smaller than 5 percentage points, or a headline
+   gap resting on fewer than 5 prompts, is reported as "no meaningful
+   difference on this run" — not as a win for either side. No
+   significance is claimed beyond what the raw replies show.
+7. **Consent and recording.** The operator's voice is recorded in the
+   session notes only with their written consent, and the consent
+   record is kept with the run sheet. Replies from the assistants are
+   transcribed verbatim by the operator; audio recording of the
+   session, if any, needs the same consent and is stored locally,
+   never uploaded.
+8. **Run sheet (required fields).** One run sheet per comparison run:
+   date, session window, run order (§9.1), per-assistant device / OS /
+   app versions (§9.5), network, room, operator, consent record,
+   pre-registered exclusion list (§9.2–9.3), and per prompt per
+   assistant: verbatim reply (or "no reply"), latency, pass/fail.
+   A comparison table without its run sheet is not publishable.
