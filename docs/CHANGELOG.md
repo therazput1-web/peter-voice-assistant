@@ -2,6 +2,29 @@
 
 All notable changes to Peter are documented here.
 
+## 6.0 Phase 1 — 2 Dec 2026
+
+- **G3 PIN brute-force protection — CLOSED.** 5 failures → lockout
+  (60 s / 5 min / 15 min cap), state persisted in `pin_attempts.json`
+  (0600) so lockouts survive restarts; correct PIN refused while locked;
+  lockouts expire; success resets. 15 new tests.
+- **Held-out 176-prompt final evaluation — DONE: 150/176 = 85.23%**
+  (vs tuning 694/853 = 81.36%). Report
+  `evals/reports/held-out-2026-12-02.json`. Weakest: reasoning 6/12.
+  11 findings noted, not fixed; nothing tuned against the set.
+- **G8 SecondBrain prompt-safety wiring — CLOSED.** **G6 wipe plaintext
+  backup — CLOSED** (warns naming the backup path; `delete_backup=True`
+  removes the just-taken backup on explicit request).
+- **Bhojpuri TTS — re-verified, still MISSING** (Piper: zero "bho"
+  voices; MMS-TTS bho HTTP 401).
+- **24 h soak — STARTED** 2 Dec 2026 ~15:16 UTC (PID 38197; report
+  `evals/reports/soak-2026-12-02-24h.json`). "Soak-tested" not claimed
+  until a full 24 h completes with 0 crashes and no memory growth.
+- **Tests: 4,248 passed, 2 failed (Vosk), 14 skipped** (+30 vs 5.0
+  close, zero regressions). Ruff clean; mypy 0 errors / 267 files;
+  registry 77 tools; function-calling 34. Version stays 5.0.0.
+  Details in `PETER_60_CHANGELOG.md` and `PETER_60_ROADMAP.md` §5.
+
 ## 5.0.0 — Unreleased
 
 - PETER 5.0 work in progress — see `PETER_50_IMPLEMENTATION_ROADMAP.md`.

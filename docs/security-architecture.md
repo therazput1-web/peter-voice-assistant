@@ -23,7 +23,7 @@ strong as its enforcement point.
 | **Fail closed** | The dashboard refuses unauthenticated commands when no token is configured; the paired channel refuses revoked sessions; the LLM step is skipped (never faked) when no model is present; the update check reports "offline" instead of guessing. | `peter/dashboard.py`, `peter/android/sync.py`, `peter/brain.py`, `peter/update.py` | `tests/test_dashboard_status.py`, `tests/test_android_sync.py` |
 | **Plugin code is scanned, not trusted** | Every plugin install/load re-runs the AST sandbox scan; plugins declare their tools and run only those. | `peter/plugins/` | `tests/test_plugins.py`, `tests/test_phase7_plugins.py` |
 | **Idempotency: no double execution on retry** | Nonce-keyed claims; a replayed confirmation cannot double-execute; the same workflow `run_id` never re-runs. | `peter/store.py: claim_idempotency_key`, `peter/workflows.py` | `tests/test_phase7_workflows.py` |
-| **PIN is hashed, never plaintext** | Argon2id (scrypt fallback), 5-minute unlock session, legacy hashes re-hashed on unlock. | `peter/pin.py` | `tests/test_security.py` |
+| **PIN is hashed, never plaintext** | Argon2id (scrypt fallback), 5-minute unlock session, legacy hashes re-hashed on unlock. Brute-force protection (PETER 6.0, G3): 5 failed unlocks lock the PIN out — 60 s, then 5 min, then 15 min (cap) — persisted to `pin_attempts.json` (0600, counts/timestamps only) so a restart does not clear it; even the correct PIN is refused while locked out, and a successful unlock resets the counter. | `peter/pin.py` | `tests/test_security.py`, `tests/test_pin_lockout.py` |
 
 ## The `execute` permission (P2 item 42) — why it is separate
 
@@ -100,6 +100,27 @@ confirmable again. Tests: `tests/test_confirm_window.py`.
   optional 4–6 digit PIN step (enter twice, never echoed) and
   keeps an already-set PIN when re-run. A restart keeps the hash
   but locks the session again until the PIN is unlocked anew.
+- **Brute-force protection (PETER 6.0, G3).** A `PinSession`
+  counts consecutive failed unlocks and locks the PIN out after
+  5 of them, with escalating lockouts: 60 seconds, then 5 minutes,
+  then 15 minutes (the cap). While locked out even the correct
+  PIN is refused, and attempts made while locked out do not extend
+  the lockout (so it can never be stretched into a permanent
+  lockout). The counter and the lockout persist to
+  `pin_attempts.json` in the profile dir on the laptop (next to
+  `peter_config.json` on the phone), mode 0600, holding counts
+  and timestamps only — never the PIN, never its hash — so a
+  restart does not clear them. Recovery is time-based, by design:
+  a lockout expiry resets the counter for a fresh window but
+  keeps the escalation level, a successful unlock resets both,
+  and a PIN (re)set clears the counter. The laptop gate
+  (`Assistant.pin_gate`, `AgentLoop.pin_gate`) and the phone gate
+  (`AndroidAssistant.check_pin`) all refuse with a message naming
+  the remaining wait, and every failed unlock is still audited
+  (`audit.py: record_pin_attempt`, outcome only). Tests:
+  `tests/test_pin_lockout.py` (15 tests: lockout, escalation,
+  expiry, restart persistence, 0600/no-PIN state file, corrupt
+  state, assistant + agent + phone wiring).
   On the phone the hash already lived in `peter_config.json`
   (`android/peter_android.py: load_pin_hash`); the phone gate
   (`check_pin`) now FAILS CLOSED when no hash is configured

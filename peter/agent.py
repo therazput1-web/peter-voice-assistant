@@ -586,6 +586,16 @@ class AgentLoop:
                 "refused — set a PIN via the setup wizard "
                 "(python main.py setup) and try again."
             )
+        # PETER 6.0 (G3): a brute-force lockout refuses the step
+        # even for the correct PIN, until it expires. The getattr
+        # guard is for test doubles that predate the lockout API.
+        is_locked_out = getattr(self.pin_session, "is_locked_out", None)
+        if callable(is_locked_out) and is_locked_out():
+            remaining = int(self.pin_session.lockout_remaining_s())
+            return False, (
+                "Too many wrong PIN attempts. The PIN is locked for "
+                f"{remaining} more seconds — try again after that."
+            )
         if not self.pin_session.is_unlocked():
             return False, (
                 "This needs your PIN first. Unlock with your PIN, "

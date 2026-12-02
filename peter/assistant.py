@@ -40,10 +40,10 @@ from .features import (
 )
 from .gemini import ask_gemini, load_api_key
 from .grounding import facts_text, is_personal_question
-from .knowledge import load_knowledge, load_private_info
+from .knowledge import load_knowledge, load_private_info, profile_dir
 from .nudges import due_nudges
 from .offline import OfflineRecognizer
-from .pin import PinSession, hash_pin, needs_rehash
+from .pin import PIN_ATTEMPTS_FILENAME, PinSession, hash_pin, needs_rehash
 from .privacy import scrub_log_text
 from .speech import Listener, Speaker
 from .suggest import suggest_command
@@ -201,6 +201,10 @@ class Assistant:
         # me", cleared by any other command; the wipe needs a second
         # "yes, delete everything" while armed.
         self._pending_wipe = False
+        # PETER 6.0 Phase 1, G6: armed only by "delete everything
+        # including the backup" — the full wipe that also deletes
+        # the pre-wipe backup. Cleared with _pending_wipe.
+        self._pending_wipe_delete_backup = False
         # v3.7.0: a validated tool call waiting for the user's "yes"
         # (action, args) or None. Consequential tools never run
         # without this confirmation; anything else clears it.
@@ -222,8 +226,13 @@ class Assistant:
         # tools when no PIN is configured or the session is locked —
         # there is no inactive-gate state any more. A restart locks
         # sensitive tools again until the PIN is unlocked anew, but
-        # the hash survives the restart.
-        self._pin_session = PinSession()
+        # the hash survives the restart. PETER 6.0 (G3): the session
+        # is wired to a persisted brute-force state file
+        # (``pin_attempts.json`` in the profile dir) so five wrong
+        # unlocks in a row lock the PIN out — and a restart does not
+        # clear that lockout (see ``peter/pin.py`` for the policy).
+        self._pin_session = PinSession(
+            state_path=os.path.join(profile_dir(), PIN_ATTEMPTS_FILENAME))
         self._pin_hash: str | None = (
             getattr(config, "pin_hash", None) or None
         )
@@ -815,6 +824,16 @@ class Assistant:
                 "— run the setup wizard (python main.py setup) and "
                 "set a PIN, then unlock with it and try again."
             )
+        if self._pin_session.is_locked_out():
+            # PETER 6.0 (G3): too many wrong unlocks — the PIN stays
+            # refused (even for the correct PIN) until the lockout
+            # expires. The message names the wait so the user is not
+            # left guessing why the right PIN is refused.
+            remaining = int(self._pin_session.lockout_remaining_s())
+            return False, (
+                "Too many wrong PIN attempts. The PIN is locked for "
+                f"{remaining} more seconds — try again after that."
+            )
         if not self._pin_session.is_unlocked():
             return False, (
                 "This needs your PIN first. Unlock with your PIN, "
@@ -860,6 +879,9 @@ class Assistant:
         """
         self._pin_hash = hash_pin(pin)
         self._pin_session.lock()
+        # PETER 6.0 (G3): a PIN (re)set is an owner action — the new
+        # PIN starts with a clean brute-force counter.
+        self._pin_session.reset_attempts()
         self._persist_pin_hash()
 
     def set_pin_hash(self, stored: str) -> None:
@@ -871,6 +893,9 @@ class Assistant:
         """
         self._pin_hash = stored or None
         self._pin_session.lock()
+        # PETER 6.0 (G3): installing a hash is an owner action — the
+        # new PIN starts with a clean brute-force counter.
+        self._pin_session.reset_attempts()
         if self._pin_hash:
             self._persist_pin_hash()
 
@@ -1258,6 +1283,7 @@ class Assistant:
         # that is not part of the delete-everything confirmation.
         if "delete everything" not in query:
             self._pending_wipe = False
+            self._pending_wipe_delete_backup = False
         # v3.7.0: a proposed tool call waits for a yes/no on this
         # turn. "yes" runs it, "no" cancels it, anything else drops
         # the proposal and is handled normally.

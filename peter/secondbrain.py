@@ -460,9 +460,18 @@ class SecondBrain:
             except (OSError, RuntimeError, ValueError, AttributeError, TypeError):
                 available = False
             if available:
-                context = "\n---\n".join(
-                    f"[{h['source']}] {h['text']}" for h in hits
-                )
+                # PETER 6.0 Phase 1, G8: the LLM prompt goes through
+                # the same prompt-safety consumer as the assistant
+                # (peter/prompt_safety.py, grounding_from_results).
+                # Clean hits format byte-identically to the old manual
+                # join ("[source] text" joined with "\n---\n"); a hit
+                # flagged as an injected instruction contributes its
+                # safe variant (or the stripped text), never the raw
+                # instruction. The notes are the grounding, so the
+                # same consumer output is passed as ``grounding=``.
+                from .prompt_safety import grounding_from_results
+
+                context = grounding_from_results(hits)
                 reply = llm.ask(
                     f"Answer this question using ONLY the notes below. "
                     f"If the notes do not contain the answer, say so.\n\n"

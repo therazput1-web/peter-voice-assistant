@@ -6,7 +6,9 @@ of PETER 5.0 Section 11.
 
 **Status of this document:** a plan, not a promise. No dates are given
 below because none can be justified — every item depends on the user's
-decisions, his devices, or third parties. No item here is started.
+decisions, his devices, or third parties. **Phase 1 (2 Dec 2026) is
+done for the items doable in this VM — see §5.** No item in §5 is
+started beyond what §5 records.
 
 ---
 
@@ -49,16 +51,16 @@ decisions, his devices, or third parties. No item here is started.
 | 14.13 SHA-256 checksums / 14.14 release notes | No release artifacts yet | Release step |
 | 1.15 screenshots | Zero real-device screenshots exist | User (real device) |
 | G1 live-DB encryption at rest | User-held key decision + key-loss story | User (decision) |
-| G3 PIN brute-force protection | Not yet implemented | Maintainer |
+| G3 PIN brute-force protection | **DONE in Phase 1 (2 Dec 2026)** — see §5 | Maintainer (closed) |
 | G5 key backup/export | By design absent; policy decision | User (policy) |
-| G6 wipe leaves plaintext backup | By design; wipe should delete/warn | Maintainer + user |
+| G6 wipe leaves plaintext backup | **DONE in Phase 1 (2 Dec 2026)** — wipe warns naming the backup path; `delete_backup=True` removes the just-taken backup on explicit request — see §5 | Maintainer (closed) |
 | G7 plaintext backup default | Deliberate; follows G1 | Maintainer (follows G1) |
-| G8 SecondBrain prompt-safety wiring | Not yet wired | Maintainer |
+| G8 SecondBrain prompt-safety wiring | **DONE in Phase 1 (2 Dec 2026)** — `SecondBrain.answer()` now uses the prompt-safety consumer — see §5 | Maintainer (closed) |
 | Beta users | 0 recruited | User (recruits) |
 | Crash-free rate | Unmeasured — needs real opted-in sessions | User (beta users) |
-| Bhojpuri TTS (v41 #95) | MISSING — no Piper `bho` voice; MMS-TTS HTTP 401; leads unverified | Maintainer + fluent-speaker tester |
+| Bhojpuri TTS (v41 #95) | **Re-verified 2 Dec 2026 (evening, Phase 1) — still MISSING.** Piper voice list: zero "bho" matches; MMS-TTS bho HTTP 401 (control hin HTTP 200); one unverified lead left (`Harshil748/VoiceAPI-Models`) | Maintainer + fluent-speaker tester |
 | Wake-word retraining | Needs 20+ speaker recordings | User (recruits) |
-| 24–72 h soak | Needs a long uninterrupted run | Environment / maintainer |
+| 24–72 h soak | **STARTED in Phase 1 (2 Dec 2026) — 24 h run in progress, see §5.** A full 24 h with 0 crashes and no memory growth is still needed before "soak-tested" may be claimed | Environment / maintainer |
 
 ### PARTIAL — the one that looks done but is not
 
@@ -229,9 +231,7 @@ exercised live; it is verified only by unit tests. Report:
 
 - **G5 key backup/export:** absent by design. A backup/export mechanism
   is a policy decision for the user, not a default to add silently.
-- **G6 wipe leaves a plaintext backup:** by design (backup-first). The
-  next-version work is to make wipe delete or warn about backups — the
-  behaviour change belongs with item (e), not as a silent fix.
+- **G6 wipe leaves a plaintext backup:** **DONE in Phase 1 (2 Dec 2026)** — the wipe now warns naming the surviving backup path, and `delete_backup=True` deletes the backup just taken on explicit request. The default stays backup-first.
 - **Bhojpuri TTS (v41 #95):** not listed as a priority above because it
   is blocked on a voice path that does not exist yet (no Piper `bho`
   voice; MMS-TTS HTTP 401; unverified leads only). It becomes a priority
@@ -259,3 +259,70 @@ exercised live; it is verified only by unit tests. Report:
 - Numbers quoted anywhere must be measured and traceable to a report file
   in `evals/reports/` or `PETER_50_TEST_REPORT.md` (and its successor).
   Unmeasured things are stated as unmeasured.
+
+---
+
+## 5. Phase 1 status (2 Dec 2026)
+
+Worked by the Phase 1 coordinator with three workers; verified centrally
+(ruff clean, mypy 0 errors / 267 files, registry 77 tools, function-calling
+tools 34, full suite re-run by the coordinator). Version stays 5.0.0
+(no bump in this phase). Nothing was pushed; the push manifest is under
+`~/workspace/peter-phase60-1/`.
+
+### DONE
+
+| Priority | Result (measured) |
+|---|---|
+| (a) G3 PIN brute-force protection | **CLOSED.** `PinSession` counts failed unlocks: 5 → lockout, escalating 60 s / 5 min / 15 min (cap). State in `pin_attempts.json` (profile dir, mode 0600, atomic write), so lockouts survive restarts. Correct PIN refused while locked; attempts while locked do not extend the lockout; lockouts expire on their own; success resets counter + escalation. Wired into `peter/assistant.py`, `peter/agent.py`, `android/peter_android.py`; Android copy byte-identical via `scripts/sync_android_core.py`. 15 new tests (`tests/test_pin_lockout.py`), including a fail-without-fix check. Phone lockout tested on a bare instance only — not on a real phone. |
+| (c) Held-out 176-prompt final evaluation | **DONE — 150/176 = 85.23%.** Run once (`evals/benchmarks/run_benchmark.py --prompts /tmp/held_out_prompts_20261202.json --runs 3`, 658.7 s). Report `evals/reports/held-out-2026-12-02.json`. **Held-out 85.23% vs tuning 694/853 (81.36%) — +3.87 points, no overfitting signal.** Weakest category: reasoning 6/12 (50%). Bhojpuri 6/10 (60%). 11 findings noted for later, NOT fixed (biggest: "Did you mean?" intercepts legitimate commands, 7/26 failures). The set was never tuned against afterwards. The held-out 85.23% is the headline "final, untuned" figure; tuning 81.36% is quoted alongside it. |
+| G8 SecondBrain prompt-safety wiring | **CLOSED.** `SecondBrain.answer()` now builds its LLM prompt via `grounding_from_results()` from `peter/prompt_safety.py`; clean hits byte-identical; flagged hits use their safe variant/stripped text. |
+| G6 wipe plaintext backup | **CLOSED (both halves).** Default wipe warns naming the exact surviving backup path; `delete_backup=True` removes the backup just taken (fail-closed containment check); new voice command "delete everything including the backup" arms it. Default stays backup-first. Strings in English, Hindi, Bhojpuri. |
+| Bhojpuri TTS leads (v41 #95) | **Re-verified, still MISSING.** Piper `VOICES.md` (fetched 2 Dec 2026, HTTP 200): zero "bho" matches; MMS-TTS bho HTTP 401 (control hin HTTP 200); `Harshil748/VoiceAPI-Models` live but unverified (~998 MB/checkpoint, not downloaded). Documented in `docs/multilingual.md` §5. |
+
+### STARTED (live)
+
+| Priority | Live status |
+|---|---|
+| (d) 24–72 h soak | **24 h run STARTED 2 Dec 2026 ~15:16 UTC (20:46 IST).** `scripts/soak.py --duration 86400 --interval 60 --label SOAK-24H`, PID 38197 (setsid/nohup, detached), progress log `/tmp/soak-24h.log`, report `evals/reports/soak-2026-12-02-24h.json` + samples `evals/reports/soak-2026-12-02-24h.jsonl`. Harness validated beforehand (90 s / 3 turns, 0 crashes, peak RSS 35.65 MiB). **"Soak-tested" must NOT be claimed unless a full 24 h completes with 0 crashes and no memory growth.** If the run is interrupted by a VM restart/replacement, record exactly how far it got (turns, duration, crashes, last sample) — a full run then needs an uninterrupted host. |
+
+### Still BLOCKED (unchanged — not attempted in Phase 1)
+
+(b) beta-user recruitment (needs him); (e) G1 live-DB encryption (needs his
+3-question decision); (f) real AgentDojo score (needs a bigger machine or a
+paid API key); (g) GAIA (needs his HF token); (h) signed APK / Windows
+installer (needs a Gradle/Windows host); (i) independent audit (needs a
+third-party auditor); (j) competitor comparison (needs his devices +
+operator + go-ahead); launch/media/posts (needs his accounts + go-ahead).
+
+### Test counts (coordinator-verified)
+
+Full suite: **4,248 passed, 2 failed, 14 skipped** (was 4,218 passed at the
+5.0 close: **+30 passed, zero regressions**; the 2 failures are the same
+pre-existing Vosk environment failures). 28 new tests in two new files
+(15 G3 + 13 G6/G8); the remaining +2 is test-count drift the coordinator
+could not attribute to a specific file after checking. Central-verification
+catch: the first full-suite run showed 3 extra string-parity failures
+(Worker C added the three new wipe strings in English and Hindi only,
+missing Bhojpuri) — fixed by the coordinator by adding the three keys to
+the Bhojpuri section with matching placeholders; re-run confirms the
+final count. Offline eval not re-run in Phase 1 (no routing/model changes);
+still 138/140 from the 5.0 close.
+
+### Notes for the next phase
+
+- Test runs that wipe with the default backup root leave synthetic-data
+  backups under `~/.peter/backups/` (from this phase's and earlier phases'
+  test runs) — test artifacts only, no real user data; harmless, but
+  worth cleaning before a real-device wipe test.
+- A pre-existing routing quirk (not introduced here, not fixed here):
+  `skills.find_handler("delete everything you know about me")` returns
+  `about_user` (its "about me" keyword is registered earlier and is a
+  substring of the wipe phrase). The new backup phrase routes correctly.
+- Unexplained working-copy change (not this phase's work, not in the push
+  manifest): `peter/model_selector.py` + `tests/test_model_selector_hardware.py`
+  were modified 2 Dec 2026 14:15 UTC — after the 5.0 baseline measurement
+  (~13:54 UTC) and before Phase 1 started (~14:55 UTC) — and were not in
+  any of the four 5.0 push manifests. The coordinator did not touch them
+  and did not include them in the Phase 1 manifest; the parent should
+  establish what changed them and whether they need a push of their own.

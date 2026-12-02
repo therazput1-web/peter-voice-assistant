@@ -940,7 +940,24 @@ def data_kept(ctx, query):
 def delete_everything(ctx, query):
     """First half of the double-confirmed wipe: arm it, do not delete."""
     ctx._pending_wipe = True  # noqa: SLF001 - the confirm step reads it
+    ctx._pending_wipe_delete_backup = False  # noqa: SLF001
     ctx.say(ctx.t("wipe_confirm"))
+
+
+@command(
+    ["delete everything including the backup",
+     "delete everything and the backup"],
+    "Delete everything Peter knows about you, backup included (asks twice)",
+)
+def delete_everything_with_backup(ctx, query):
+    """First half of the full wipe: arm it WITH backup deletion.
+
+    PETER 6.0 Phase 1, G6: the only way the backup is deleted is
+    this explicit user choice — the default wipe keeps it.
+    """
+    ctx._pending_wipe = True  # noqa: SLF001 - the confirm step reads it
+    ctx._pending_wipe_delete_backup = True  # noqa: SLF001
+    ctx.say(ctx.t("wipe_confirm_backup"))
 
 
 @command(
@@ -956,7 +973,7 @@ def confirm_delete_everything(ctx, query):
         ctx._pending_wipe = True  # noqa: SLF001 - arming for the next yes
         return
     from .audit import record_wipe
-    from .routine import wipe_data
+    from .routine import wipe_data_detailed
 
     # PETER 5.0 Section 10, item 10.25: audit the wipe BEFORE it
     # runs — the wipe deletes ``peter.db``, so a row written after
@@ -965,12 +982,24 @@ def confirm_delete_everything(ctx, query):
     # the record survives in the backup. A fake context (tests)
     # has no store, so this is a no-op there.
     record_wipe(getattr(ctx, "store", None))
+    delete_backup = bool(getattr(ctx, "_pending_wipe_delete_backup", False))
     ctx._pending_wipe = False  # noqa: SLF001
-    deleted = wipe_data(ctx.project_root)
+    ctx._pending_wipe_delete_backup = False  # noqa: SLF001
+    # PETER 6.0 Phase 1, G6: use the detailed wipe so the user is
+    # WARNED when a plaintext backup survives (naming its path),
+    # or told the backup is gone when they asked for a full wipe.
+    # There is no wipe CLI; this voice surface is the wipe surface.
+    result = wipe_data_detailed(ctx.project_root,
+                                delete_backup=delete_backup)
+    deleted = result["deleted"]
     if not deleted:
         ctx.say(ctx.t("wipe_nothing"))
         return
     ctx.say(ctx.t("wipe_done", deleted=", ".join(deleted)))
+    if result.get("backup_deleted"):
+        ctx.say(ctx.t("wipe_backup_deleted"))
+    elif result.get("warning"):
+        ctx.say(ctx.t("wipe_backup_warning", path=result["backup_path"]))
 
 
 @command(["stop talking", "be quiet", "quiet"], "Stop Peter mid-sentence")

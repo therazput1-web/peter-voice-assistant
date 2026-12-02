@@ -263,7 +263,7 @@ from pa_core.security import (
 # re-hashed on the next successful unlock (see peter/pin.py).
 # --------------------------------------------------------------------------
 
-from pa_core.pin import PinSession, hash_pin, needs_rehash
+from pa_core.pin import PIN_ATTEMPTS_FILENAME, PinSession, hash_pin, needs_rehash
 from pa_core.pin import verify_pin as _verify_pin_new
 
 
@@ -2038,10 +2038,26 @@ class AndroidAssistant:
             return False
         session = getattr(self, "_pin_session", None)
         if session is None:
-            session = PinSession(timeout_s=300)
+            # PETER 6.0 (G3): brute-force state persists next to the
+            # PIN config, so a restart does not clear a lockout.
+            # The state file holds counts/timestamps only — never
+            # the PIN or its hash (see pa_core/pin.py).
+            session = PinSession(
+                timeout_s=300,
+                state_path=os.path.join(
+                    os.path.dirname(PIN_CONFIG_PATH),
+                    PIN_ATTEMPTS_FILENAME),
+            )
             self._pin_session = session
         if session.is_unlocked():
             return True
+        if session.is_locked_out():
+            # Even the correct PIN is refused until the lockout
+            # expires; the message names the wait.
+            self.say(self._msg(
+                "pin_locked_out",
+                seconds=int(session.lockout_remaining_s())))
+            return False
         for attempt in range(3):
             pin = self.ask(self._msg("pin_ask")).strip()
             if session.unlock(pin, expected):

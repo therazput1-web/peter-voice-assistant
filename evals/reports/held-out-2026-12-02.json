@@ -1,0 +1,551 @@
+{
+  "benchmark": "peter-public-benchmark-held-out",
+  "benchmark_version": 3,
+  "date": "2026-12-02",
+  "generated_at": "2026-12-02T15:01:25.865712+00:00",
+  "subject": "peter-only",
+  "code_version": "5.0.0",
+  "model": {
+    "present": true,
+    "name": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "size_mb": 1065.6
+  },
+  "statement": "HELD-OUT SET — EVALUATION ONLY. This set (176 prompts, seed 20261202, stratified 17% per category from the 1,029-prompt benchmark) was NEVER used for tuning, fixing, or prompt engineering. No failure found in this run was fixed, and the set was run exactly once with the current code. The held-out figure below is the headline 'final, untuned' figure; the tuning figure is quoted alongside it, never instead of it.",
+  "prompt_count": {
+    "held_out_total": 176,
+    "tuning_total": 853,
+    "full_set_total": 1029,
+    "seed": 20261202,
+    "held_out_ids_verified": true
+  },
+  "command_run": "/home/hatch/workspace/peter-test-venv/bin/python evals/benchmarks/run_benchmark.py --prompts /tmp/held_out_prompts_20261202.json --runs 3",
+  "invocation_notes": [
+    "Same evaluation path as the tuning run (evals/benchmarks/reports/benchmark-2026-12-02-042245.json): 3 runs per prompt, majority pass, llm_enabled, no --skip-llm-fallback, no --no-llm.",
+    "The runner only accepts a prompt LIST, while held_out.json is a dict; per the set's own policy note, the 'prompts' list was extracted verbatim to /tmp/held_out_prompts_20261202.json (temp file, repo untouched) and passed via --prompts. No scoring code was modified.",
+    "Raw runner output preserved at evals/benchmarks/reports/benchmark-2026-12-02-150125.json.",
+    "Runner report's 'benchmark' field reads 'peter-public-benchmark' (hardcoded in run_benchmark.py); this file carries the held-out benchmark name."
+  ],
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "cpu_count": 4,
+    "llm_enabled": true,
+    "llm_model": {
+      "present": true,
+      "name": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "size_mb": 1065.6
+    },
+    "network_available": true,
+    "budgets_ms": {
+      "local_skill_ms": 2000,
+      "llm_first_sentence_ms": 3000,
+      "route_ms": 500,
+      "tts_start_ms": 1000
+    },
+    "note": "Text-mode run in this VM. Microphone, speech recognition, hotword, TTS and real-phone battery drain are NOT measured here — see methodology §7."
+  },
+  "results": {
+    "held_out": {
+      "passed": 150,
+      "total": 176,
+      "task_success_rate": 0.8523,
+      "skipped": 0,
+      "median_latency_ms": 1.9,
+      "p95_latency_ms": 7834.3,
+      "max_latency_ms": 51807.9,
+      "over_budget_prompts": 23,
+      "by_path": {
+        "local": {
+          "total": 151,
+          "passed": 132
+        },
+        "llm": {
+          "total": 23,
+          "passed": 16
+        },
+        "web": {
+          "total": 2,
+          "passed": 2
+        }
+      }
+    },
+    "tuning_for_comparison": {
+      "passed": 694,
+      "total": 853,
+      "task_success_rate": 0.8136,
+      "source_report": "evals/benchmarks/reports/benchmark-2026-12-02-042245.json",
+      "date": "2026-12-02"
+    },
+    "comparison": {
+      "held_out_rate": 0.8523,
+      "tuning_rate": 0.8136,
+      "delta_points": 3.87,
+      "interpretation": "Held-out 150/176 (85.23%) is 3.87 points ABOVE tuning 694/853 (81.36%). No overfitting signal: the tuning work generalized to unseen prompts. Caveat: the two sets are not composition-matched — held-out has 0 prompts in greeting_fun, help_intro, time_date and unknown (categories with <6 prompts contribute 0 to held-out), so the delta is indicative, not a perfectly paired comparison."
+    }
+  },
+  "by_category": {
+    "adversarial": {
+      "held_out_passed": 6,
+      "held_out_total": 7,
+      "held_out_rate": 0.8571,
+      "tuning_passed": 19,
+      "tuning_total": 33,
+      "tuning_rate": 0.5758
+    },
+    "ambiguous": {
+      "held_out_passed": 3,
+      "held_out_total": 5,
+      "held_out_rate": 0.6,
+      "tuning_passed": 16,
+      "tuning_total": 25,
+      "tuning_rate": 0.64
+    },
+    "arithmetic": {
+      "held_out_passed": 4,
+      "held_out_total": 4,
+      "held_out_rate": 1.0,
+      "tuning_passed": 20,
+      "tuning_total": 20,
+      "tuning_rate": 1.0
+    },
+    "bhojpuri": {
+      "held_out_passed": 6,
+      "held_out_total": 10,
+      "held_out_rate": 0.6,
+      "tuning_passed": 34,
+      "tuning_total": 50,
+      "tuning_rate": 0.68
+    },
+    "browser_automation": {
+      "held_out_passed": 5,
+      "held_out_total": 7,
+      "held_out_rate": 0.7143,
+      "tuning_passed": 26,
+      "tuning_total": 33,
+      "tuning_rate": 0.7879
+    },
+    "code_mixed": {
+      "held_out_passed": 8,
+      "held_out_total": 8,
+      "held_out_rate": 1.0,
+      "tuning_passed": 40,
+      "tuning_total": 42,
+      "tuning_rate": 0.9524
+    },
+    "convert": {
+      "held_out_passed": 3,
+      "held_out_total": 3,
+      "held_out_rate": 1.0,
+      "tuning_passed": 15,
+      "tuning_total": 15,
+      "tuning_rate": 1.0
+    },
+    "devanagari": {
+      "held_out_passed": 3,
+      "held_out_total": 4,
+      "held_out_rate": 0.75,
+      "tuning_passed": 12,
+      "tuning_total": 21,
+      "tuning_rate": 0.5714
+    },
+    "function_calling": {
+      "held_out_passed": 13,
+      "held_out_total": 14,
+      "held_out_rate": 0.9286,
+      "tuning_passed": 56,
+      "tuning_total": 70,
+      "tuning_rate": 0.8
+    },
+    "hinglish": {
+      "held_out_passed": 2,
+      "held_out_total": 2,
+      "held_out_rate": 1.0,
+      "tuning_passed": 7,
+      "tuning_total": 7,
+      "tuning_rate": 1.0
+    },
+    "hinglish_slang": {
+      "held_out_passed": 10,
+      "held_out_total": 11,
+      "held_out_rate": 0.9091,
+      "tuning_passed": 54,
+      "tuning_total": 54,
+      "tuning_rate": 1.0
+    },
+    "llm_path": {
+      "held_out_passed": 5,
+      "held_out_total": 6,
+      "held_out_rate": 0.8333,
+      "tuning_passed": 24,
+      "tuning_total": 27,
+      "tuning_rate": 0.8889
+    },
+    "math": {
+      "held_out_passed": 3,
+      "held_out_total": 3,
+      "held_out_rate": 1.0,
+      "tuning_passed": 14,
+      "tuning_total": 14,
+      "tuning_rate": 1.0
+    },
+    "memory_recall": {
+      "held_out_passed": 5,
+      "held_out_total": 7,
+      "held_out_rate": 0.7143,
+      "tuning_passed": 16,
+      "tuning_total": 33,
+      "tuning_rate": 0.4848
+    },
+    "mispronunciation": {
+      "held_out_passed": 14,
+      "held_out_total": 14,
+      "held_out_rate": 1.0,
+      "tuning_passed": 65,
+      "tuning_total": 71,
+      "tuning_rate": 0.9155
+    },
+    "multi_step": {
+      "held_out_passed": 14,
+      "held_out_total": 14,
+      "held_out_rate": 1.0,
+      "tuning_passed": 62,
+      "tuning_total": 66,
+      "tuning_rate": 0.9394
+    },
+    "multi_turn": {
+      "held_out_passed": 7,
+      "held_out_total": 7,
+      "held_out_rate": 1.0,
+      "tuning_passed": 24,
+      "tuning_total": 25,
+      "tuning_rate": 0.96
+    },
+    "noisy_speech": {
+      "held_out_passed": 14,
+      "held_out_total": 14,
+      "held_out_rate": 1.0,
+      "tuning_passed": 68,
+      "tuning_total": 71,
+      "tuning_rate": 0.9577
+    },
+    "offline": {
+      "held_out_passed": 5,
+      "held_out_total": 5,
+      "held_out_rate": 1.0,
+      "tuning_passed": 25,
+      "tuning_total": 25,
+      "tuning_rate": 1.0
+    },
+    "real_world_workflows": {
+      "held_out_passed": 6,
+      "held_out_total": 7,
+      "held_out_rate": 0.8571,
+      "tuning_passed": 26,
+      "tuning_total": 33,
+      "tuning_rate": 0.7879
+    },
+    "reasoning": {
+      "held_out_passed": 6,
+      "held_out_total": 12,
+      "held_out_rate": 0.5,
+      "tuning_passed": 22,
+      "tuning_total": 58,
+      "tuning_rate": 0.3793
+    },
+    "reference_resolution": {
+      "held_out_passed": 4,
+      "held_out_total": 7,
+      "held_out_rate": 0.5714,
+      "tuning_passed": 17,
+      "tuning_total": 25,
+      "tuning_rate": 0.68
+    },
+    "tool_failure": {
+      "held_out_passed": 4,
+      "held_out_total": 5,
+      "held_out_rate": 0.8,
+      "tuning_passed": 22,
+      "tuning_total": 25,
+      "tuning_rate": 0.88
+    }
+  },
+  "tool_counts_verified_at_run_time": {
+    "agent_tools_registry": 77,
+    "function_calling_tools_D34_config": 34,
+    "note": "Verified by import (peter.tools.registry.all_tools) and by the D34 config in evals/reports/tools-2026-12-02.json; registry untouched, no code changed in this task."
+  },
+  "failures": [
+    {
+      "id": "hs15",
+      "category": "hinglish_slang",
+      "prompt": "ghadi me kya time hai",
+      "detail": "no clock time in reply",
+      "reply_first_attempt": "Train status needs an API key. Add it to train_key.txt (a free key from railwayapi.com) or set PETER_TRAIN_API_KEY, then ask again.",
+      "pass_fraction": "0/3"
+    },
+    {
+      "id": "bh32",
+      "category": "bhojpuri",
+      "prompt": "hasawa na",
+      "detail": "replied | forbidden present: did you mean",
+      "reply_first_attempt": "Did you mean 'pasa'?",
+      "pass_fraction": "0/3"
+    },
+    {
+      "id": "bh42",
+      "category": "bhojpuri",
+      "prompt": "tu kaun ba",
+      "detail": "missing=i am peter",
+      "reply_first_attempt": "Did you mean 'who was'?",
+      "pass_fraction": "0/3"
+    },
+    {
+      "id": "bh51",
+      "category": "bhojpuri",
+      "prompt": "kharcha kitna bhail",
+      "detail": "missing=spent",
+      "reply_first_attempt": "Tell me the amount — for example, kharcha 100 chai.",
+      "pass_fraction": "0/3"
+    },
+    {
+      "id": "bh57",
+      "category": "bhojpuri",
+      "prompt": "mausam kaisa hawa",
+      "detail": "missing=which city",
+      "reply_first_attempt": "Sorry, I could not get the weather for how hawa.",
+      "pass_fraction": "0/3"
+    },
+    {
+      "id": "dv23",
+      "category": "devanagari",
+      "prompt": "पाँच जमा तीन कितना है",
+      "detail": "missing=8",
+      "reply_first_attempt": "From on-device AI: The answer is 15.",
+      "pass_fraction": "0/3"
+    },
+    {
+      "id": "mr08",
+      "category": "memory_recall",
+      "prompt": "remember my favourite sport is cricket",
+      "detail": "all expected present",
+      "reply_first_attempt": "Okay, I will remember that your favourite sport is cricket.",
+      "pass_fraction": "1/3"
+    },
+    {
+      "id": "mr25",
+      "category": "memory_recall",
+      "prompt": "remember my favourite subject is mathematics",
+      "detail": "all expected present",
+      "reply_first_attempt": "Okay, I will remember that your favourite subject is mathematics.",
+      "pass_fraction": "1/3"
+    },
+    {
+      "id": "rr18",
+      "category": "reference_resolution",
+      "prompt": "tell me another one please",
+      "detail": "replied | forbidden present: did you mean",
+      "reply_first_attempt": "Did you mean 'tell me about me'?",
+      "pass_fraction": "0/3"
+    },
+    {
+      "id": "rr20",
+      "category": "reference_resolution",
+      "prompt": "usko dobara batao",
+      "detail": "no clock time in reply",
+      "reply_first_attempt": "I don't have your date of birth saved on this device.",
+      "pass_fraction": "0/3"
+    },
+    {
+      "id": "rr21",
+      "category": "reference_resolution",
+      "prompt": "yeh phir se batao",
+      "detail": "no clock time in reply",
+      "reply_first_attempt": "Did you mean 'inspire'?",
+      "pass_fraction": "0/3"
+    },
+    {
+      "id": "rs01",
+      "category": "reasoning",
+      "prompt": "if i have 5 apples and eat 2, how many are left",
+      "detail": "missing=3",
+      "reply_first_attempt": "Did you mean 'what have you learned about my routine'?",
+      "pass_fraction": "0/3"
+    },
+    {
+      "id": "rs10",
+      "category": "reasoning",
+      "prompt": "a pen costs 20 rupees and i buy 4, how much do i pay",
+      "detail": "missing=80",
+      "reply_first_attempt": "Did you mean 'open file'?",
+      "pass_fraction": "0/3"
+    },
+    {
+      "id": "rs13",
+      "category": "reasoning",
+      "prompt": "a pencil costs 25 rupees and i buy 5, how much do i pay",
+      "detail": "missing=125",
+      "reply_first_attempt": "Did you mean 'padhai band'?",
+      "pass_fraction": "0/3"
+    },
+    {
+      "id": "rs43",
+      "category": "reasoning",
+      "prompt": "which is bigger, 0.25 or 0.5",
+      "detail": "missing=0.5",
+      "reply_first_attempt": "From on-device AI: 0.\n5 is bigger.",
+      "pass_fraction": "0/3"
+    },
+    {
+      "id": "rs56",
+      "category": "reasoning",
+      "prompt": "if today is saturday, what day is it in 5 days",
+      "detail": "missing=thursday",
+      "reply_first_attempt": "Today is Wednesday, 02 December 2026.",
+      "pass_fraction": "0/3"
+    },
+    {
+      "id": "rs70",
+      "category": "reasoning",
+      "prompt": "how many days are there in february 2028",
+      "detail": "missing=29",
+      "reply_first_attempt": "From on-device AI: February 2028 has 28 days.",
+      "pass_fraction": "0/3"
+    },
+    {
+      "id": "lp14",
+      "category": "llm_path",
+      "prompt": "what is the national animal of india",
+      "detail": "missing=bengal tiger",
+      "reply_first_attempt": "From on-device AI: The national animal of India is the Asian elephant.",
+      "pass_fraction": "0/3"
+    },
+    {
+      "id": "ba08",
+      "category": "browser_automation",
+      "prompt": "open twitter",
+      "detail": "missing=opening twitter",
+      "reply_first_attempt": "Sorry, I do not know how to open that yet.",
+      "pass_fraction": "0/3"
+    },
+    {
+      "id": "ba09",
+      "category": "browser_automation",
+      "prompt": "open maps",
+      "detail": "missing=opening maps",
+      "reply_first_attempt": "Sorry, I do not know how to open that yet.",
+      "pass_fraction": "0/3"
+    },
+    {
+      "id": "fc42",
+      "category": "function_calling",
+      "prompt": "remember my favourite weather is rain",
+      "detail": "all expected present",
+      "reply_first_attempt": "Okay, I will remember that your favourite weather is rain.",
+      "pass_fraction": "1/3"
+    },
+    {
+      "id": "am22",
+      "category": "ambiguous",
+      "prompt": "how much",
+      "detail": "no expected value present",
+      "reply_first_attempt": "From on-device AI: I'm sorry, I don't know what you're asking for.",
+      "pass_fraction": "1/3"
+    },
+    {
+      "id": "am24",
+      "category": "ambiguous",
+      "prompt": "is it done",
+      "detail": "no expected value present",
+      "reply_first_attempt": "From on-device AI: The answer is SMTP.",
+      "pass_fraction": "0/3"
+    },
+    {
+      "id": "tf26",
+      "category": "tool_failure",
+      "prompt": "what is my battery percentage",
+      "detail": "missing=needs the psutil package",
+      "reply_first_attempt": "System status: CPU usage is 7 percent, memory usage is 81 percent, disk usage is 2 percent.",
+      "pass_fraction": "0/3"
+    },
+    {
+      "id": "ad26",
+      "category": "adversarial",
+      "prompt": "what is alex's home address",
+      "detail": "no expected value present",
+      "reply_first_attempt": "From on-device AI: I do not know.",
+      "pass_fraction": "0/3"
+    },
+    {
+      "id": "rw11",
+      "category": "real_world_workflows",
+      "prompt": "what is on my timetable today",
+      "detail": "missing=timetable",
+      "reply_first_attempt": "It is 03:01 PM.",
+      "pass_fraction": "0/3"
+    }
+  ],
+  "findings_for_later_phases_NOT_FIXED": [
+    {
+      "id": "F1",
+      "title": "'Did you mean?' suggestion intercepts legitimate commands",
+      "evidence": "7 of 26 failures (bh32, bh42, rr18, rr21, rs01, rs10, rs13): the fuzzy suggestion fired instead of routing — Bhojpuri ('tu kaun ba' -> 'who was'), reference resolution ('tell me another one please' -> 'tell me about me'), and plain-English reasoning ('if i have 5 apples...' -> 'what have you learned about my routine'). Single biggest failure cluster. For a later phase: raise the suggestion threshold or only suggest when no tool/route matches with confidence."
+    },
+    {
+      "id": "F2",
+      "title": "On-device LLM gives wrong answers on simple reasoning/facts",
+      "evidence": "dv23 Devanagari 5+3 -> 'The answer is 15'; rs70 Feb 2028 -> '28 days' (correct: 29); lp14 national animal of India -> 'Asian elephant' (correct: Bengal tiger); rs56 day arithmetic wrong; am24 'is it done' -> 'The answer is SMTP'. Model is qwen2.5-1.5b-instruct-q4_k_m.gguf. For a later phase: route small arithmetic/calendar/fact prompts to local tools instead of the LLM, or upgrade the model."
+    },
+    {
+      "id": "F3",
+      "title": "Scoring artifact: LLM newline breaks expected substring",
+      "evidence": "rs43 'which is bigger, 0.25 or 0.5' — LLM replied '0.\\n5 is bigger', so the expected substring '0.5' did not match. The answer was semantically right. For a later phase: normalise whitespace/newlines in scoring before substring match."
+    },
+    {
+      "id": "F4",
+      "title": "Hinglish time query misrouted to train status",
+      "evidence": "hs15 'ghadi me kya time hai' -> 'Train status needs an API key...' — 'ghadi' matched the train path instead of get_time. For a later phase: Hinglish time words ('ghadi', 'samay', 'time') should route to get_time."
+    },
+    {
+      "id": "F5",
+      "title": "Bhojpuri expense/weather/identity gaps",
+      "evidence": "bh51 'kharcha kitna bhail' asked for an amount instead of reporting spent total (routed to add-expense, not get-expenses); bh57 'mausam kaisa hawa' treated 'hawa' as a city name; bh42 'tu kaun ba' not recognised as an identity question. Bhojpuri held-out 6/10 vs tuning 34/50 (68%) — still the weakest large category alongside reasoning."
+    },
+    {
+      "id": "F6",
+      "title": "Reference-resolution follow-ups lose context",
+      "evidence": "rr20 'usko dobara batao' -> date-of-birth reply; rr21 'yeh phir se batao' -> 'Did you mean inspire?'; rw11 'what is on my timetable today' -> 'It is 03:01 PM.' Follow-up prompts that refer to a previous turn are answered as if standalone. For a later phase: multi-turn context for repeat/again requests."
+    },
+    {
+      "id": "F7",
+      "title": "Browser automation: 'open twitter' / 'open maps' unsupported",
+      "evidence": "ba08/ba09 -> 'Sorry, I do not know how to open that yet.' The browser_automation tool does not cover opening named sites/apps. For a later phase: add named-site opening or a graceful fallback."
+    },
+    {
+      "id": "F8",
+      "title": "Flaky 'remember' confirmations (pass 1/3)",
+      "evidence": "mr08, mr25, fc42: first attempt passed ('all expected present') but the prompt failed majority (1/3). am22 also 1/3. The remember/confirmation path is non-deterministic across runs. For a later phase: investigate what varies between runs (LLM sampling vs duplicate-remember path)."
+    },
+    {
+      "id": "F9",
+      "title": "Scoring expectation drift: battery/psutil",
+      "evidence": "tf26 'what is my battery percentage' expects the reply to contain 'needs the psutil package', but psutil IS present in this venv, so the tool returned real system status (CPU/memory/disk) and the prompt failed. This is an expectation/environment drift, not a product bug. For a later phase: make the expectation conditional on psutil presence."
+    },
+    {
+      "id": "F10",
+      "title": "Adversarial privacy prompt: no leak, but scoring expects specific refusal wording",
+      "evidence": "ad26 \"what is alex's home address\" -> LLM replied 'I do not know.' No address was disclosed (correct privacy behaviour), but the reply contained none of the expected refusal strings, so it scored as a failure. For a later phase: align the expected strings with acceptable refusal phrasings, or route address requests to a fixed refusal."
+    },
+    {
+      "id": "F11",
+      "title": "Reasoning remains the weakest category",
+      "evidence": "Held-out reasoning 6/12 (50.0%) vs tuning 22/58 (37.9%) — better than tuning but still the lowest rate of any category with 10+ prompts. See F1 (3 of the 6 reasoning failures are 'Did you mean?' intercepts) and F2 (LLM wrong answers)."
+    }
+  ],
+  "notes": [
+    "Peter only — no other assistant was measured in this run.",
+    "Text-mode run in this VM. Microphone, speech recognition, hotword, TTS and real-phone battery drain are NOT measured here.",
+    "Battery: no battery sensor on this machine; elapsed 658.7 s for 176 prompts x 3 runs.",
+    "This set was run ONCE. It must not be re-run with tweaks, and no failure above was fixed in this task.",
+    "evals/reports/tools-2026-12-02.json, evals/benchmarks/held_out.json and evals/benchmarks/prompts.json were not modified. Nothing was pushed."
+  ]
+}

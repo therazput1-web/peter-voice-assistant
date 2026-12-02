@@ -141,33 +141,43 @@ Run: `evals/voice/measure_stt_vosk.py --sets bhojpuri`
 
 ## 5. Bhojpuri TTS — verdict: NOT AVAILABLE
 
-Re-verified 2 Dec 2026. No real (verified) Bhojpuri TTS voice
-exists for Peter. Evidence, checked today:
+Re-verified 2 Dec 2026 (evening, PETER 6.0 Phase 1). No real
+(verified) Bhojpuri TTS voice exists for Peter. Evidence,
+checked today:
 
-* **Piper: no Bhojpuri voice.** Piper's voice catalogue (177
-  voices, 59 languages) contains no `bho` voice; the Indic
-  coverage is hi/ml/te/ur/mr/bn/ne (+ community Tamil). The
-  canonical `rhasspy/piper-voices` dataset repo itself now
-  returns HTTP 401 from the Hugging Face API (it was public on
-  1 Dec), so the voice list could not be re-enumerated from the
-  source today — the catalogue evidence above is from the
-  published voice lists, and the two Piper voices downloaded for
-  this task (mr, bn) came from a mirror. No `bho` file exists in
-  any of them.
+* **Piper: no Bhojpuri voice.** Piper's official voice list
+  (`rhasspy/piper` `VOICES.md`, fetched 2 Dec 2026, HTTP 200,
+  309 lines) contains no `bho` entry at all — zero matches for
+  "bho"; the Indic coverage there is hi_IN / ml_IN / ne_NP
+  only. The only Piper voice installed locally
+  (`~/.peter/piper/`) is `hi_IN-pratham-medium.onnx` (Hindi) —
+  no `bho` voice file exists on the device. The canonical
+  `rhasspy/piper-voices` dataset repo itself still returns
+  HTTP 401 from the Hugging Face API (same as 2 Dec morning),
+  and its file endpoint `.../resolve/main/voices.json` is
+  HTTP 401 too, so the voice list could not be re-enumerated
+  from the source — the catalogue evidence above is from the
+  published voice list (which is the same source the voices
+  resolve from).
 * **eSpeak NG: no Bhojpuri.** No `bho` language/voice data in
   espeak-ng's data (checked against the published data listing).
 * **Meta MMS-TTS `facebook/mms-tts-bho`: HTTP 401 again today**
-  (2 Dec 2026), while the sibling `facebook/mms-tts-hin`
+  (2 Dec 2026 evening), while the sibling `facebook/mms-tts-hin`
   returns HTTP 200. Still gated / removed / never published
-  under that name — same as 30 Nov and 1 Dec.
+  under that name — same as 30 Nov, 1 Dec and 2 Dec morning.
 * **Best remaining lead, still unverified:**
-  `Harshil748/VoiceAPI-Models` (MIT, public, HTTP 200) holds
-  `bho_male/checkpoint_200000.pth` and
+  `Harshil748/VoiceAPI-Models` (MIT, public, HTTP 200 — still
+  live today) holds `bho_male/checkpoint_200000.pth` and
   `bho_female/checkpoint_340000.pth` (+ config.json each) —
   **~998 MB per checkpoint**, 0 downloads last month, repo
   flagged "files scanned as suspicious" (18 files, as reported
   1 Dec). It was NOT downloaded and NOT listened to. A 1 GB
   VITS checkpoint with no listening test is not a verified voice.
+
+Item stays MISSING. The unblock path is unchanged: a
+downloadable Bhojpuri checkpoint that a fluent Bhojpuri
+speaker has judged on real sentences — and that last part
+cannot be verified by an agent, so it must be a human check.
 
 **Fallback (implemented, honest).** Bhojpuri replies are spoken
 with the Hindi Piper voice, labelled as a fallback everywhere it

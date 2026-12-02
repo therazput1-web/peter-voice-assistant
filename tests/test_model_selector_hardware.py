@@ -9,6 +9,8 @@ touches the network; hardware is always injected.
 """
 
 import json
+import os
+import shutil
 
 import pytest
 
@@ -166,11 +168,60 @@ def test_detect_hardware_fake_reader_is_normalised() -> None:
     assert hw["throttled"] is False
 
 
-def test_detect_hardware_on_this_vm_has_no_gpu() -> None:
+def test_detect_hardware_no_gpu_path_with_fake_probes(monkeypatch) -> None:
+    # The "no GPU detected" path, pinned with fake probes so it does
+    # not depend on the machine running the suite: GitHub's
+    # ubuntu-latest runners expose /dev/dri (a virtual display
+    # device), so asserting "no GPU" about the real runner is wrong
+    # — CI run 46831519104 failed on exactly that assumption, even
+    # though the detector behaved as documented.
+    monkeypatch.setattr(shutil, "which", lambda *args, **kwargs: None)
+    real_exists = os.path.exists
+    monkeypatch.setattr(
+        os.path, "exists",
+        lambda p: False if p == "/dev/dri" else real_exists(p))
     hw = ms.detect_hardware()
     assert hw["gpu"]["available"] is False
     assert hw["gpu"]["offload_usable"] is False
     assert "no GPU detected" in hw["gpu"]["reason"]
+
+
+def test_detect_hardware_dri_device_never_counts_as_offload(monkeypatch) -> None:
+    # The DRI-only path, pinned with fake probes: a bare DRM device
+    # counts as a GPU being present, but never as offload-usable,
+    # and VRAM stays unknown. This is the branch a GitHub runner
+    # actually takes (its /dev/dri is a virtual display device).
+    monkeypatch.setattr(shutil, "which", lambda *args, **kwargs: None)
+    real_exists = os.path.exists
+    monkeypatch.setattr(
+        os.path, "exists",
+        lambda p: True if p == "/dev/dri" else real_exists(p))
+    hw = ms.detect_hardware()
+    gpu = hw["gpu"]
+    assert gpu["available"] is True
+    assert gpu["offload_usable"] is False
+    assert gpu["backend"] == "dri"
+    assert gpu["vram_bytes"] is None
+    assert "DRM device present" in gpu["reason"]
+
+
+def test_detect_hardware_gpu_report_is_consistent_on_this_machine() -> None:
+    # Whatever this machine has, the report must be self-consistent:
+    # a DRI-only device never counts as offload-usable, and the
+    # probes that ran are always named in the reason. No absolute
+    # claim about the machine's hardware is made here — the runner
+    # may legitimately have a virtual DRM device.
+    hw = ms.detect_hardware()
+    gpu = hw["gpu"]
+    assert isinstance(gpu["available"], bool)
+    assert isinstance(gpu["offload_usable"], bool)
+    assert gpu["reason"]
+    if gpu["backend"] == "dri":
+        assert gpu["available"] is True
+        assert gpu["offload_usable"] is False
+        assert gpu["vram_bytes"] is None
+    if gpu["available"] is False:
+        assert "no GPU detected" in gpu["reason"]
 
 
 def test_hardware_summary_shape() -> None:

@@ -23,6 +23,7 @@ import collections
 import datetime
 import json
 import os
+import shutil
 
 ROUTINE_PATTERNS_FILE = "routine_patterns.json"
 ROUTINE_LEARNING_FILE = "routine_learning.json"
@@ -239,7 +240,8 @@ def _default_backup_root_for(profile_dir: str) -> str:
 
 def wipe_data_detailed(project_root: str, profile_dir: str | None = None,
                        *, backup: bool = True,
-                       backup_root: str | None = None) -> dict:
+                       backup_root: str | None = None,
+                       delete_backup: bool = False) -> dict:
     """Delete everything Peter knows about the user (item 189).
 
     Deletes, in order:
@@ -258,6 +260,23 @@ def wipe_data_detailed(project_root: str, profile_dir: str | None = None,
     4. The legacy JSON files in :data:`WIPE_FILES` under
        ``project_root`` (the old wipe's scope, unchanged).
 
+    PETER 6.0 Phase 1, G6: the pre-wipe backup is PLAINTEXT and
+    lives OUTSIDE the profile dir, so after a wipe a full copy of
+    everything just deleted still survives — the wipe alone does
+    NOT make the data gone. Two halves, both implemented here:
+
+    (a) WARNING: whenever a backup survives the wipe, the result
+        carries ``"warning"`` naming its exact path, so every
+        surface that reports the wipe can (and must) tell the user
+        the data is NOT fully gone until that backup is deleted.
+    (b) ``delete_backup=True`` deletes the backup just taken —
+        ONLY when the caller explicitly asks for a full wipe with
+        no recovery copy. The default stays backup-first: the
+        safety-net backup is never silently deleted. The backup
+        dir is removed only when it is a ``peter-backup-*`` dir
+        inside the backup root used for this wipe; anything else
+        is left alone and reported in ``backup_delete_error``.
+
     The device encryption key (item 6.3, ``memory_encryption.key``)
     IS deleted by a wipe — it is a regular file under the profile
     dir, and so are its previous generation (``.old``), generation
@@ -272,7 +291,9 @@ def wipe_data_detailed(project_root: str, profile_dir: str | None = None,
     so it remains restorable after the key is gone.
 
     Returns ``{"deleted": [names], "backup_path": str | None,
-    "backup_error": str | None, "skipped": [names]}``. ``deleted``
+    "backup_error": str | None, "skipped": [names],
+    "backup_deleted": bool, "backup_delete_error": str | None,
+    "warning": str | None}``. ``deleted``
     names are basenames for profile files and the legacy names for
     project files. Nothing outside ``project_root`` / the profile
     dir is ever removed: every candidate is checked with
@@ -292,10 +313,14 @@ def wipe_data_detailed(project_root: str, profile_dir: str | None = None,
     skipped: list[str] = []
     backup_path: str | None = None
     backup_error: str | None = None
+    backup_root_used: str | None = None
+    backup_deleted = False
+    backup_delete_error: str | None = None
 
     # 1. Backup before wiping (best-effort, never fatal).
     if backup:
         root = backup_root or _default_backup_root_for(profile)
+        backup_root_used = root
         db_path = os.path.join(profile, "peter.db")
         if os.path.isfile(db_path):
             try:
@@ -348,13 +373,58 @@ def wipe_data_detailed(project_root: str, profile_dir: str | None = None,
     for name in WIPE_FILES:
         _remove(os.path.join(project_root, name), project_root, name)
 
+    # 5. G6: delete the backup just taken — ONLY on an explicit
+    # full wipe with no recovery copy (``delete_backup=True``).
+    # The default (False) leaves the safety-net backup alone.
+    # Fail-closed: the backup dir is removed only when it is a
+    # ``peter-backup-*`` directory inside the backup root used
+    # for this wipe; anything else is left alone and reported.
+    if delete_backup and backup_path:
+        real_backup = os.path.realpath(backup_path)
+        real_root = (
+            os.path.realpath(backup_root_used)
+            if backup_root_used
+            else None
+        )
+        name = os.path.basename(real_backup)
+        if (
+            real_root is not None
+            and _is_within(real_backup, real_root)
+            and name.startswith("peter-backup-")
+            and os.path.isdir(real_backup)
+            and not os.path.islink(backup_path)
+        ):
+            try:
+                shutil.rmtree(real_backup)
+                backup_deleted = True
+            except OSError as exc:
+                backup_delete_error = str(exc)
+        else:
+            backup_delete_error = (
+                f"refusing to delete backup outside the backup root: "
+                f"{backup_path}"
+            )
+
+    # G6 (a): warn whenever a plaintext backup survives the wipe.
+    warning: str | None = None
+    if backup_path and not backup_deleted:
+        warning = (
+            "WARNING: a plaintext backup of everything just deleted "
+            f"still exists at {backup_path}. Your data is NOT fully "
+            "gone until that backup is deleted too."
+        )
+
     return {"deleted": deleted, "backup_path": backup_path,
-            "backup_error": backup_error, "skipped": skipped}
+            "backup_error": backup_error, "skipped": skipped,
+            "backup_deleted": backup_deleted,
+            "backup_delete_error": backup_delete_error,
+            "warning": warning}
 
 
 def wipe_data(project_root: str, profile_dir: str | None = None, *,
               backup: bool = True,
-              backup_root: str | None = None) -> list[str]:
+              backup_root: str | None = None,
+              delete_backup: bool = False) -> list[str]:
     """Delete the local data files in :data:`WIPE_FILES` — plus the
     authoritative store (item 189).
 
@@ -366,6 +436,14 @@ def wipe_data(project_root: str, profile_dir: str | None = None, *,
     (see :func:`wipe_data_detailed` for the full contract, including
     the backup-before-wipe and the path-containment guards).
 
+    ``delete_backup=True`` also deletes the backup just taken
+    (explicit full wipe, no recovery copy — see
+    :func:`wipe_data_detailed`). The default keeps the backup.
+    NOTE: this shorthand returns only the deleted names — it
+    cannot carry the G6 plaintext-backup warning. Callers that
+    report a wipe to the user must use :func:`wipe_data_detailed`
+    and surface its ``"warning"``.
+
     Returns the names that were actually deleted. Never deletes code
     (only data files, only inside ``project_root`` / the profile
     dir). ``notes.txt`` and ``timetable.json`` survive: they are
@@ -374,4 +452,5 @@ def wipe_data(project_root: str, profile_dir: str | None = None, *,
     """
     return wipe_data_detailed(project_root, profile_dir,
                               backup=backup,
-                              backup_root=backup_root)["deleted"]
+                              backup_root=backup_root,
+                              delete_backup=delete_backup)["deleted"]

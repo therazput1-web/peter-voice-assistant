@@ -1148,8 +1148,11 @@ def detect_hardware(reader=None, directory: str | Path | None = None
 
     RAM/CPU/battery come from :func:`read_resources` (psutil, else
     the stdlib readers); CPU model/SIMD from ``/proc/cpuinfo``;
-    GPU from :func:`_detect_gpu`; disk free space in the models
-    directory; thermal state from sysfs. ``reader`` (tests only) is
+    GPU from :func:`_detect_gpu`; disk free space where models live
+    (the models directory, or its nearest existing ancestor when
+    it does not exist yet — a fresh checkout has no models dir, and
+    the value must still answer "how much room is there for
+    models"); thermal state from sysfs. ``reader`` (tests only) is
     a ``() -> dict`` returning the same shape — it replaces the
     live readings, and the result is still normalised, so tests
     can fake a phone or a laptop and get a complete dict back.
@@ -1161,7 +1164,18 @@ def detect_hardware(reader=None, directory: str | Path | None = None
     gpu = _detect_gpu()
     thermal = _read_thermal()
     try:
-        disk_free = shutil.disk_usage(models_dir(directory)).free
+        # The models directory may not exist yet (fresh checkout,
+        # first run on a new machine): use the nearest existing
+        # ancestor, so the value is the free space of the filesystem
+        # the models would be downloaded to — never None just
+        # because the directory has not been created yet.
+        target = models_dir(directory)
+        while not target.exists():
+            parent = target.parent
+            if parent == target:  # filesystem root
+                break
+            target = parent
+        disk_free = shutil.disk_usage(target).free
     except OSError:
         disk_free = None
     merged = dict(base)
