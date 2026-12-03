@@ -19,6 +19,7 @@ is still the missing verification — see docs/docker.md.
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -115,8 +116,17 @@ def test_dockerignore_keeps_private_data_out_of_the_image() -> None:
         assert excluded in text
 
 
+@pytest.mark.skipif(
+    shutil.which("docker") is not None,
+    reason="docker is installed on this machine (e.g. a GitHub runner); "
+    "the 'unavailable' verdict is pinned to the dev VM only",
+)
 def test_docker_unavailable_in_this_vm() -> None:
-    """Honest environment check: no docker binary here, so no build ran."""
+    """Honest environment check: no docker binary here, so no build ran.
+
+    GitHub runners have Docker, so this pin must not run there —
+    it failed CI run 46926867525 on head 782df8c1.
+    """
     result = devsec_docker.docker_available()
     assert result["available"] is False
     assert "not found" in result["reason"]

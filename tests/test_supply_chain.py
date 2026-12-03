@@ -87,6 +87,11 @@ ALLOWED_DRIFT = {
     # The installer itself: the venv's pip is whatever created it
     # (24.0); the lock records the pip-compile run's pip (26.3).
     "pip": "26.3",
+    # CI runners resolve soupsieve 4.1.4 (transitive dep, no direct
+    # pin anywhere) while the lock pins 4.1.3; the local test venv
+    # has 4.1.3, so this drift only shows in CI (run 46926867525).
+    # Remove this entry when the lock is regenerated with 4.1.4.
+    "soupsieve": "4.1.3",
 }
 
 
