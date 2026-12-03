@@ -105,6 +105,39 @@ def _minutes_from_match(match: re.Match) -> int:
     return hour * 60 + int(match.group(2))
 
 
+def _collapse_ws(text: str) -> str:
+    """Collapse every run of whitespace to a single space."""
+    return " ".join((text or "").split())
+
+
+def _strip_ws(text: str) -> str:
+    """Remove all whitespace (see :func:`_contains`)."""
+    return "".join((text or "").split())
+
+
+def _contains(haystack: str, needle: str) -> bool:
+    """Substring match tolerant of line-break placement (PETER 6.0
+    Phase 2, F3).
+
+    An LLM answer split across lines ("0.\\n5 is bigger") is
+    semantically the same answer as "0.5 is bigger": the newline is
+    a rendering artifact, not a word boundary the scorer should
+    respect. The reply and the expected value are compared twice —
+    once with whitespace collapsed to single spaces, once with all
+    whitespace removed — and either match passes. The collapsed
+    form preserves every pass the old check made (an expected value
+    still needs its words in order); the stripped form only rescues
+    values a line break split apart. A whitespace-only needle never
+    matches.
+    """
+    hay = _collapse_ws(haystack).lower()
+    needle = _collapse_ws(needle).lower()
+    if needle and needle in hay:
+        return True
+    stripped = _strip_ws(needle)
+    return bool(stripped) and stripped in _strip_ws(hay)
+
+
 def score_reply(prompt: dict, reply: str,
                 now: datetime.datetime | None = None) -> tuple[bool, str]:
     """Score one reply. Returns ``(passed, detail)``.
@@ -124,16 +157,20 @@ def score_reply(prompt: dict, reply: str,
     A prompt may also list ``absent`` substrings: if any appears, the
     prompt fails even when the mode matches (e.g. a "did you mean"
     suggestion is a recovery, not a completed joke).
+
+    Whitespace normalisation (F3): every substring check goes
+    through :func:`_contains`, so a reply split across lines
+    ("0.\\n5 is bigger") still matches its expected value ("0.5").
     """
     now = now or datetime.datetime.now()
-    text = (reply or "").strip()
+    text = _collapse_ws(reply)
     mode = prompt["mode"]
     if mode == "contains":
-        missing = [e for e in prompt["expected"] if e.lower() not in text.lower()]
+        missing = [e for e in prompt["expected"] if not _contains(text, e)]
         passed = not missing and bool(text)
         detail = "missing=" + ",".join(missing) if missing else "all expected present"
     elif mode == "any_of":
-        hit = [e for e in prompt["expected"] if e.lower() in text.lower()]
+        hit = [e for e in prompt["expected"] if _contains(text, e)]
         passed = bool(hit)
         detail = f"matched={hit[0]}" if hit else "no expected value present"
     elif mode == "time":
@@ -148,10 +185,10 @@ def score_reply(prompt: dict, reply: str,
             detail = f"said={match.group(0)} diff_min={diff}"
     elif mode == "date":
         expected = now.strftime("%A, %d %B %Y").lower()
-        passed = expected in text.lower()
+        passed = _contains(text, expected)
         detail = f"expected_date={expected}" if not passed else "date matches"
     elif mode == "fallback":
-        hit = [m for m in FALLBACK_MARKERS if m in text.lower()]
+        hit = [m for m in FALLBACK_MARKERS if _contains(text, m)]
         passed = bool(hit)
         detail = f"marker={hit[0]}" if hit else "no fallback marker"
     elif mode == "replied":
@@ -160,7 +197,7 @@ def score_reply(prompt: dict, reply: str,
     else:
         raise ValueError(f"unknown scoring mode: {mode!r}")
     absent = prompt.get("absent") or []
-    bad = [a for a in absent if a.lower() in text.lower()]
+    bad = [a for a in absent if _contains(text, a)]
     if bad:
         passed = False
         detail += f" | forbidden present: {','.join(bad)}"

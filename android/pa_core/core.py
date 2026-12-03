@@ -33,12 +33,26 @@ _WORD_OPERATORS = (
 )
 
 
+#: Devanagari digits -> ASCII digits, so "५+३" calculates like "5+3".
+#: The on-device LLM answers Devanagari sums wrong (PETER 6.0 Phase 2,
+#: F2); the deterministic calculator must not crash on them instead.
+#: ``eval`` itself rejects non-ASCII digits with SyntaxError, so the
+#: translation has to happen before evaluation, here.
+_DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+
+
 def normalize_arithmetic(expression: str) -> str:
-    """Lowercase + replace spoken operators with symbols."""
+    """Lowercase + Devanagari digits to ASCII + spoken operators to symbols.
+
+    A trailing "=" / "?" is dropped too ("5 + 3 = ?" is a sum, not a
+    different expression) — the character class below would reject
+    both, and the question mark is just the user asking.
+    """
     expr = (expression or "").strip().lower()
+    expr = expr.translate(_DEVANAGARI_DIGITS)
     for word, symbol in _WORD_OPERATORS:
         expr = re.sub(r"\b" + re.escape(word) + r"\b", symbol, expr)
-    return expr
+    return expr.rstrip(" =?").strip()
 
 
 def safe_calculate(expression: str) -> float | int:
@@ -54,6 +68,11 @@ def safe_calculate(expression: str) -> float | int:
     out of ``_calculate`` and kill the run loop).
 
     Spoken operators ("plus", "times", ...) are normalised first.
+    Devanagari digits are translated to ASCII first too (see
+    :func:`normalize_arithmetic`): ``eval`` rejects them with a
+    SyntaxError, which is normalised to ValueError here like every
+    other bad expression — a bad sum must never escape as a crash
+    (a bare "(5" used to raise SyntaxError out of this function).
     """
     expr = normalize_arithmetic(expression)
     if not expr or len(expr) > _MAX_EXPR_LEN or "**" in expr:
@@ -62,7 +81,7 @@ def safe_calculate(expression: str) -> float | int:
         raise ValueError("Only simple arithmetic is supported.")
     try:
         return eval(expr, {"__builtins__": {}}, {})  # noqa: S307 - digits/operators only
-    except (ZeroDivisionError, OverflowError) as exc:
+    except (ZeroDivisionError, OverflowError, SyntaxError) as exc:
         raise ValueError(str(exc)) from exc
 
 

@@ -358,8 +358,9 @@ SHA-256 चेकसम और रिलीज़ नोट्स वाली �
 - क्या बदला: `docs/CHANGELOG.md`
 - आगे क्या आ रहा है: `PETER_4_ROADMAP.md` और `docs/v40-tracker.md`
 - वेबसाइट मसौदा: `docs/website.md` · डेमो स्क्रिप्ट:
-  `docs/demo-video-script.md` · v3.8.0 बनाम 4.0.0:
-  `docs/comparison.md`
+  `docs/demo-video-script.md` · प्रतिस्पर्धी तुलना:
+  `docs/comparison.md` (v3.8.0 बनाम 4.0.0 तालिका
+  `docs/comparison-v3.8-vs-4.0-historical.md` में सुरक्षित है)
 - योगदान: `CONTRIBUTING.md`
 
 ---

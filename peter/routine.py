@@ -251,8 +251,12 @@ def wipe_data_detailed(project_root: str, profile_dir: str | None = None,
        (default: the sibling ``backups`` dir — OUTSIDE the profile
        dir, so the wipe can never destroy it). A backup that cannot
        be taken (no database yet) is recorded, not fatal.
-    2. The authoritative store: ``peter.db`` + its ``-wal`` / ``-shm``
-       sidecars, resolved from the profile dir.
+    2. The authoritative store: the sealed ``peter.db`` plus its
+       working file (``peter.db.live``) and WAL sidecars,
+       resolved from the profile dir. Step 3 below deletes every
+       file under the profile dir, so the working file is covered
+       there too; it is named here so the store's deletion is
+       explicit, not incidental.
     3. Every other regular file directly under the profile dir
        (``knowledge.json``, ``config.json``, ``my_info_private.json``,
        any other ``*.db`` store, …) — except ``notes.txt`` and
@@ -277,6 +281,16 @@ def wipe_data_detailed(project_root: str, profile_dir: str | None = None,
         inside the backup root used for this wipe; anything else
         is left alone and reported in ``backup_delete_error``.
 
+    PETER 6.0 Phase 2, G1/G7: backups are ENCRYPTED by default
+    now — but the pre-wipe backup is the ONE deliberate
+    exception, taken with ``encrypted=False`` on purpose. The
+    wipe deletes the device key (see below), so an encrypted
+    pre-wipe backup would be unrecoverable and the safety net
+    would be no safety net at all. The backup holds the
+    DECRYPTED live-store bytes (``create_backup`` decrypts the
+    sealed store first), so it stays restorable after the key is
+    gone — that is what the G6 warning is warning about.
+
     The device encryption key (item 6.3, ``memory_encryption.key``)
     IS deleted by a wipe — it is a regular file under the profile
     dir, and so are its previous generation (``.old``), generation
@@ -287,8 +301,14 @@ def wipe_data_detailed(project_root: str, profile_dir: str | None = None,
     backups made with that key are UNRECOVERABLE unless the user
     kept their own copy of the key file (see
     ``docs/encrypted-memory-recovery.md``). The pre-wipe backup
-    taken in step 1 stays PLAINTEXT (``create_backup``'s default),
-    so it remains restorable after the key is gone.
+    taken in step 1 stays PLAINTEXT (explicit ``encrypted=False``
+    — the Phase 2 exception above), so it remains restorable
+    after the key is gone. Restoring it brings the data back; it
+    does not bring the key back — a fresh key is generated on
+    the next seal, and anything sealed with the wiped key stays
+    unrecoverable. The working file (``peter.db.live``) is
+    deleted with every other file under the profile dir in
+    step 3, together with the sealed store itself.
 
     Returns ``{"deleted": [names], "backup_path": str | None,
     "backup_error": str | None, "skipped": [names],
@@ -326,7 +346,16 @@ def wipe_data_detailed(project_root: str, profile_dir: str | None = None,
             try:
                 from .backup import create_backup
 
-                result = create_backup(db_path, root, profile_dir=profile)
+                # PETER 6.0 Phase 2 (G1/G7): backups are encrypted
+                # by default — EXCEPT this one, deliberately. The
+                # wipe deletes the device key below, so an
+                # encrypted pre-wipe backup would be
+                # unrecoverable; the safety net must stay
+                # restorable after the key is gone. The backup
+                # holds the decrypted live-store bytes.
+                result = create_backup(db_path, root,
+                                       profile_dir=profile,
+                                       encrypted=False)
                 backup_path = result["path"]
             except (OSError, ValueError) as exc:
                 backup_error = str(exc)
@@ -431,10 +460,11 @@ def wipe_data(project_root: str, profile_dir: str | None = None, *,
     The old wipe only removed legacy JSON files under ``project_root``
     and left ``peter.db`` (the authoritative SQLite store) untouched,
     so a user who wiped could believe their data was gone when the
-    real copy survived. This now deletes ``peter.db`` + its ``-wal`` /
-    ``-shm`` sidecars and every store under the profile dir as well
-    (see :func:`wipe_data_detailed` for the full contract, including
-    the backup-before-wipe and the path-containment guards).
+    real copy survived. This now deletes the sealed ``peter.db`` +
+    its working file (``peter.db.live``) and WAL sidecars and every
+    store under the profile dir as well (see :func:`wipe_data_detailed`
+    for the full contract, including the backup-before-wipe and the
+    path-containment guards).
 
     ``delete_backup=True`` also deletes the backup just taken
     (explicit full wipe, no recovery copy — see

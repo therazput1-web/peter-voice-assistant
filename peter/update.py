@@ -692,7 +692,9 @@ def _resolve_db_path() -> str | None:
         path = store.db_path
         store.close()
         return path
-    except (OSError, sqlite3.Error):
+    except (OSError, sqlite3.Error, ValueError):
+        # A sealed store whose key is gone (ValueError) also lands
+        # here: the CLI snapshots/restores app files only.
         return None
 
 

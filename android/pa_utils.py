@@ -268,13 +268,40 @@ def _suggest_normalise(text: str) -> str:
     return " ".join(text.strip().lower().split())
 
 
+#: Function words the word-level matcher must not "correct" on (F1
+#: mirror of :mod:`peter.suggest`). A lone generic word exactly
+#: matches a token in half the command phrases, so an unrouted query
+#: gets a confident wrong suggestion instead of falling through
+#: honestly. Typo correction only needs content words.
+_WORD_STOPWORDS = frozenset({
+    "tell", "how", "what", "is", "are", "was", "were", "me", "my",
+    "the", "a", "an", "do", "you", "your", "to", "in", "on", "for",
+    "please", "it", "its", "this", "that",
+})
+
+
+def _phrase_words_contained(phrase_words: list[str],
+                            query_words: list[str]) -> bool:
+    """True when every word of the phrase appears, in order, in the
+    query. The user then already said the whole suggested command
+    (plus more) — they did not mistype it."""
+    idx = 0
+    for word in query_words:
+        if idx < len(phrase_words) and word == phrase_words[idx]:
+            idx += 1
+    return idx == len(phrase_words)
+
+
 def suggest_command(query: str, commands) -> str | None:
     """Closest known command phrase for ``query``, or None.
 
     ``commands`` is an iterable of (keywords, description) pairs like
     :data:`COMMANDS` holds, or a plain iterable of trigger phrases.
     Matching is done per phrase and per word, so both "wether" (a typo
-    of "weather") and "tine" (a typo of "time") find their command.
+    of "weather") and "tine" (a typo of "time") find their command —
+    while a legitimate command, a longer sentence, or a word that is
+    already a real word / command token never gets a suggestion
+    (PETER 6.0 Phase 2, F1 — mirrors :mod:`peter.suggest`).
     """
     query = _suggest_normalise(query)
     if not query:
@@ -293,15 +320,39 @@ def suggest_command(query: str, commands) -> str | None:
             phrases.extend(_suggest_normalise(word) for word in entry if isinstance(word, str))
     if not phrases:
         return None
-    close = difflib.get_close_matches(query, phrases, n=1, cutoff=SUGGEST_MIN_RATIO)
-    if close:
-        return close[0]
+    query_words = query.split()
+    # Whole-phrase match first. The ratio is computed query-first on
+    # purpose: difflib's get_close_matches scores phrase-first, which
+    # inflates containment. Candidates are ranked by that ratio; a
+    # candidate is skipped when the query already contains its words
+    # in order and says more.
+    ranked = sorted(
+        ((difflib.SequenceMatcher(None, query, phrase).ratio(), phrase)
+         for phrase in phrases),
+        key=lambda item: item[0],
+        reverse=True,
+    )
+    for ratio, phrase in ranked:
+        if ratio < SUGGEST_MIN_RATIO:
+            break
+        phrase_words = phrase.split()
+        if (len(query_words) > len(phrase_words)
+                and _phrase_words_contained(phrase_words, query_words)):
+            continue
+        return phrase
+    # Word-level match (near-misses only): a word that exactly equals
+    # a token is a real word (or already a command word), not a typo,
+    # so exact matches are skipped outright.
     best: tuple[float, str] | None = None
-    for word in query.split():
+    for word in query_words:
         if len(word) < 3:
+            continue
+        if word in _WORD_STOPWORDS:
             continue
         for phrase in phrases:
             for token in phrase.split():
+                if word == token:
+                    continue
                 if abs(len(word) - len(token)) > SUGGEST_MAX_WORD_LEN_DIFF:
                     continue
                 ratio = difflib.SequenceMatcher(None, word, token).ratio()

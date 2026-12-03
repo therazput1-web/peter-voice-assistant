@@ -2,16 +2,16 @@
 
 Covers: encrypted backups are sealed with the device key (same
 envelope construction as memory exports — NOT AES), carry a clear
-marker, verify (hashes AND integrity tags) and restore; plaintext
-stays the default; a tampered sealed file fails verification even
-when its manifest hash is fixed; a backup sealed with one key
-does not open under another; rotation keeps old-generation
-backups restorable and a second rotation orphans the oldest;
-passphrase-sealed backups need their passphrase; a missing key
-makes an encrypted backup unverifiable; scheduled backups honour
-the ``encrypted`` flag; a wipe deletes the key while its
-(plaintext) pre-wipe backup stays restorable. All data is
-fictional.
+marker, verify (hashes AND integrity tags) and restore; encrypted
+is the DEFAULT (PETER 6.0 Phase 2, G7) with a plaintext opt-out;
+a tampered sealed file fails verification even when its manifest
+hash is fixed; a backup sealed with one key does not open under
+another; rotation keeps old-generation backups restorable and a
+second rotation orphans the oldest; passphrase-sealed backups
+need their passphrase; a missing key makes an encrypted backup
+unverifiable; scheduled backups honour the ``encrypted`` flag;
+a wipe deletes the key while its (plaintext) pre-wipe backup
+stays restorable. All data is fictional.
 """
 
 import json
@@ -110,12 +110,42 @@ def test_encrypted_backup_create_verify_restore_round_trip(
     assert rows[0]["ok"] is True
 
 
-def test_plaintext_remains_the_default(tmp_path, profile, store) -> None:
+def test_encrypted_is_the_default(tmp_path, profile, store) -> None:
+    # PETER 6.0 Phase 2 (G7): backups follow the live store —
+    # encrypted unless explicitly opted out.
     result = create_backup(store.db_path, str(tmp_path / "backups"),
                            profile_dir=str(profile))
+    assert result["encrypted"] is True
+    assert result["manifest"]["encrypted"] is True
+    # The stored database is a sealed envelope, not plaintext SQLite.
+    raw = (tmp_path / "backups"
+           / os.path.basename(result["path"]) / "peter.db").read_bytes()
+    assert raw[:6] != b"SQLite"
+    envelope = json.loads(raw)
+    assert envelope["format"] == "peter-backup-encrypted-v1"
+    assert verify_backup(result["path"])["ok"] is True
+    restored_db = str(tmp_path / "restored.db")
+    out = restore_backup(result["path"], restored_db)
+    assert out["encrypted"] is True
+    assert "peter.db" in out["restored"]
+    fresh = PeterStore(restored_db)
+    try:
+        assert len(fresh.list_memories()) == 1
+        assert fresh.list_memories()[0]["text"] == \
+            "fictional favourite colour is teal"
+    finally:
+        fresh.close()
+
+
+def test_plaintext_backup_opt_out_still_works(
+        tmp_path, profile, store) -> None:
+    # Explicit plaintext: the stored database is a plain SQLite
+    # file (the decrypted live-store bytes), restorable without
+    # the key — the wipe's safety net depends on this.
+    result = create_backup(store.db_path, str(tmp_path / "backups"),
+                           profile_dir=str(profile), encrypted=False)
     assert result["encrypted"] is False
     assert result["manifest"]["encrypted"] is False
-    # The stored database is a plain SQLite file, not an envelope.
     raw = (tmp_path / "backups"
            / os.path.basename(result["path"]) / "peter.db").read_bytes()
     assert raw[:6] == b"SQLite"
@@ -124,6 +154,11 @@ def test_plaintext_remains_the_default(tmp_path, profile, store) -> None:
     out = restore_backup(result["path"], restored_db)
     assert out["encrypted"] is False
     assert "peter.db" in out["restored"]
+    fresh = PeterStore(restored_db)
+    try:
+        assert len(fresh.list_memories()) == 1
+    finally:
+        fresh.close()
 
 
 def test_key_file_never_in_an_encrypted_backup(
@@ -262,9 +297,12 @@ def test_encrypted_backup_unverifiable_when_key_is_missing(
 def test_scheduled_backup_encrypted_flag(tmp_path, profile, store) -> None:
     schedule = load_backup_schedule({"backup": {"encrypted": True}})
     assert schedule["encrypted"] is True
-    assert load_backup_schedule(None)["encrypted"] is False
+    # Encrypted is the default now (PETER 6.0 Phase 2, G7).
+    assert load_backup_schedule(None)["encrypted"] is True
     assert load_backup_schedule({"backup": {"encrypted": "yes"}})[
-        "encrypted"] is False  # only a real bool opts in
+        "encrypted"] is True  # only a real bool changes the default
+    assert load_backup_schedule({"backup": {"encrypted": False}})[
+        "encrypted"] is False  # explicit opt-out still works
     job = schedule_backup_job(store, interval_hours=24,
                               backup_root=str(tmp_path / "backups"),
                               encrypted=True, now="2026-12-01 12:00:00")

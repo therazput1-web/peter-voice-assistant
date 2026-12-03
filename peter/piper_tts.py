@@ -719,12 +719,25 @@ class PiperSpeaker:
         return self._voice.config.sample_rate if self._voice else None
 
     def _synth_config(self, speech_rate: float | None = None):
-        """SynthesisConfig carrying the speaking rate."""
+        """SynthesisConfig carrying the speaking rate.
+
+        Deterministic synthesis: Piper's VITS voice samples its
+        stochastic duration predictor on every run, so the same
+        text at the same rate varied ~+/-7% in frame count run to
+        run (measured 2 Dec 2026: "Namaste aap kaise hain"
+        31,232-33,536 frames at rate 1.0), which made the SSML
+        slow/fast frame ratio (nominal 1.625) dip to 1.26 and fail
+        the >1.3 bar. Zero noise makes synthesis identical across
+        runs (verified: same frame count 3/3 runs) and keeps
+        cached first-chunk audio exact.
+        """
         from piper import SynthesisConfig
 
         return SynthesisConfig(
             length_scale=speech_rate_to_length_scale(
-                self.speech_rate if speech_rate is None else speech_rate))
+                self.speech_rate if speech_rate is None else speech_rate),
+            noise_scale=0.0,
+            noise_w_scale=0.0)
 
     def _silence_frames(self, ms: int) -> bytes:
         """``ms`` milliseconds of silence as raw 16-bit mono frames."""

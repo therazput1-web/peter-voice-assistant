@@ -249,22 +249,39 @@ device** — it is NOT a passphrase the user types.
   (``python main.py key status``). The wipe deletes the key.
   Full recovery story:
   ``docs/encrypted-memory-recovery.md``.
-- This decision covers memory EXPORTS only. Item 37 (encrypted
-  memory at rest — the live database) is still a separate,
-  blocked decision about a user-held key for the live store.
+- PETER 6.0 Phase 2 (G1, ADR 0014) closes the live-store gap:
+  the same device key now seals the live database itself.
+  ``peter.db`` on disk is a sealed envelope
+  (``peter-db-encrypted-v1``) — fresh salt per seal,
+  PBKDF2-HMAC-SHA256-derived keys, HMAC-SHA256 keystream XOR,
+  HMAC-SHA256 tag — NOT AES, and never described as such.
+  SQLCipher is not installed in this VM, so there is no
+  page-level encryption; the whole file is encrypted instead.
+  While a store is open, SQLite works on a plaintext working
+  file (``peter.db.live``, mode 0600, deleted on clean close
+  when it is sealed back); a plaintext ``peter.db`` from before
+  this change is migrated on first open (backup taken first,
+  rollback on failure). **If the key file is lost, the sealed
+  live store is unrecoverable** — no recovery path, no master
+  key. Backups are encrypted by default now (G7 closed with
+  it); the wipe's pre-wipe backup is the one deliberate
+  plaintext exception, because the wipe deletes the key.
 
 ## What is NOT done (honest limits)
 
-- **3F.37 Encrypted memory/secrets — PARTLY DECIDED.** The
-  export side is decided (DECISION 1 above: device-generated
-  key). What is still NOT done: the live store is still SQLite /
-  mode-0600 files, not encrypted at rest. Encrypting it needs a
-  user-held key for the live database and a key-loss story; that
-  part of the decision is still the user's. Until then, the
-  protection for live data is file permissions + never leaving
-  the device. **G11 secure API key storage** is the same story:
-  keys live in environment variables or mode-0600 local files —
-  secure storage, not encrypted storage.
+- **3F.37 Encrypted memory/secrets — DECIDED AND BUILT.**
+  The export side is decided (DECISION 1 above: device-generated
+  key), and the live store is now sealed with the same key
+  (PETER 6.0 Phase 2, G1, ADR 0014): ``peter.db`` is a sealed
+  envelope, not plaintext SQLite. Honest limits that remain:
+  the envelope is HMAC-SHA256 keystream XOR + HMAC tag, NOT AES
+  and with no AEAD construction (G13); there is no page-level
+  (SQLCipher) encryption in this VM; the working file
+  (``peter.db.live``) is plaintext while the store is open, mode
+  0600, deleted on clean close; and a lost key file makes the
+  sealed store unrecoverable. **G11 secure API key storage**
+  is the same story: keys live in environment variables or
+  mode-0600 local files — secure storage, not encrypted storage.
 - **Enforcement is in-process, not OS-level.** The sandbox, the plugin
   scan and the permission checks all run inside Peter's own process. A
   compromised Peter process could bypass them. OS-level isolation

@@ -28,15 +28,26 @@ takes ``encrypted=True`` to seal every file in the snapshot with
 the device key (same envelope construction as memory exports —
 HMAC-SHA256 keystream XOR + HMAC tag, NOT AES), each file marked
 by its ``peter-backup-encrypted-v1`` format and the manifest by
-``"encrypted": true``. PLAINTEXT stays the default, deliberately:
-changing it would break existing restores — the wipe takes a
-backup and then deletes the key, so an encrypted pre-wipe backup
-would be unrecoverable, and any restore after a key loss would
-fail the same way. Encrypted backups are verified (hashes AND
-integrity tags) and restored (decrypted) by the same functions,
-which pick the current or the preserved previous key generation
-from each file's envelope. A passphrase-encrypted backup needs
-its passphrase at verify/restore time.
+``"encrypted": true``.
+
+ENCRYPTED is the default since PETER 6.0 Phase 2 (G1/G7, ADR
+0014): backups follow the live store, which is itself a sealed
+envelope — a backup of it must not silently drop back to
+plaintext. Pass ``encrypted=False`` only when you explicitly
+want a plaintext copy. The ONE deliberate exception is the wipe
+(``peter/routine.py``): it takes its pre-wipe backup plaintext
+on purpose, because the wipe then deletes the device key — an
+encrypted pre-wipe backup would be unrecoverable, and the
+safety-net backup would be no safety net at all. A plaintext
+backup holds the DECRYPTED live-store bytes (see
+:func:`create_backup`), so it stays restorable after a key
+loss; the G6 warning about it names its exact path.
+
+Encrypted backups are verified (hashes AND integrity tags) and
+restored (decrypted) by the same functions, which pick the
+current or the preserved previous key generation from each
+file's envelope. A passphrase-encrypted backup needs its
+passphrase at verify/restore time.
 """
 
 from __future__ import annotations
@@ -54,9 +65,12 @@ log = logging.getLogger(__name__)
 
 from .store import (
     DEVICE_KEY_FILENAME,
+    LIVE_DB_SUFFIX,
     current_key_generation,
+    current_live_db_bytes,
     decrypt_bytes_envelope,
     encrypt_bytes_envelope,
+    key_directory_for_db,
     load_device_key_if_present,
 )
 
@@ -90,29 +104,52 @@ def _stamp() -> str:
 
 def create_backup(db_path: str, dest_root: str,
                   profile_dir: str | None = None, *,
-                  encrypted: bool = False,
+                  encrypted: bool = True,
                   directory: str | None = None,
                   passphrase: str | None = None) -> dict:
     """Snapshot the store (+ profile files) into a new directory.
 
     Returns ``{"path", "files": [relative names], "manifest": ...,
     "encrypted": bool}``. Raises FileNotFoundError when the
-    database does not exist.
+    database does not exist, and ValueError when a sealed live
+    store cannot be decrypted (missing device key — a backup
+    cannot be made of data it cannot open).
 
-    ``encrypted`` (item 6.3) seals every file in the snapshot with
-    the device key (``directory`` overrides the profile dir the
-    key is loaded from, mainly for tests) — same envelope
-    construction as memory exports, each file marked
+    The database bytes written into the snapshot are the
+    DECRYPTED live-store bytes
+    (:func:`peter.store.current_live_db_bytes`): a sealed live
+    store is opened first, so a plaintext backup is a true
+    plaintext copy of the live store's contents (restorable
+    without the key — the wipe's safety net depends on this),
+    and an encrypted backup seals those same bytes once, with
+    one envelope layer instead of two. When the store is open
+    and holds uncheckpointed writes, the working file is
+    checkpointed first so the backup sees everything committed
+    so far. WAL sidecars are only copied for a plaintext
+    database: a sealed store has no sidecars of its own (the
+    working file's sidecars belong to the open store, and the
+    sealed file is complete by construction — a backup is taken
+    after a checkpoint).
+
+    ``encrypted`` (item 6.3, default True since PETER 6.0 Phase 2,
+    G7) seals every file in the snapshot with the device key
+    (``directory`` overrides the profile dir the key is loaded
+    from, mainly for tests) — same envelope construction as
+    memory exports, each file marked
     ``peter-backup-encrypted-v1`` and the manifest marked
     ``"encrypted": true``. Pass a ``passphrase`` to seal with that
     instead (never stored, never logged); the restore then needs
-    the same passphrase. PLAINTEXT is the default, deliberately:
-    the wipe takes a backup and then deletes the key, so an
-    encrypted pre-wipe backup would be unrecoverable — and any
-    restore after a key loss would fail the same way. The key
-    file itself is never included (see the assert below).
+    the same passphrase. Pass ``encrypted=False`` only when you
+    explicitly want a plaintext copy — the wipe does exactly
+    that, because it deletes the key right after the backup. The
+    key file itself is never included (see the assert below).
     """
-    if not os.path.exists(db_path):
+    # The sealed file may not exist yet when the store is open and
+    # never checkpointed (only the working file does) — so the
+    # not-found check covers both files, before the destination
+    # directory is created.
+    if not os.path.exists(db_path) and not os.path.exists(
+            db_path + LIVE_DB_SUFFIX):
         raise FileNotFoundError(f"database not found: {db_path}")
     dest = os.path.join(dest_root, f"peter-backup-{_stamp()}")
     # Two backups in the same second must not collide.
@@ -122,16 +159,41 @@ def create_backup(db_path: str, dest_root: str,
         suffix += 1
     os.makedirs(dest, exist_ok=False)
     files: dict[str, str] = {}
+    # The key directory is resolved once and used for BOTH the
+    # decrypt step and the seal step, so the two can never
+    # disagree: an explicit ``directory`` wins, else the profile
+    # dir the profile files come from, else the live store's own
+    # key resolution (see ``peter.store.key_directory_for_db``).
+    key_directory = key_directory_for_db(
+        db_path, directory or profile_dir)
 
     def _copy(src: str, name: str) -> None:
         shutil.copy2(src, os.path.join(dest, name))
         files[name] = _sha256(os.path.join(dest, name))
 
-    _copy(db_path, "peter.db")
-    for sidecar_suffix in DB_SIDECARS:
-        sidecar = db_path + sidecar_suffix
-        if os.path.exists(sidecar):
-            _copy(sidecar, "peter.db" + sidecar_suffix)
+    def _write_bytes(data: bytes, name: str) -> None:
+        path = os.path.join(dest, name)
+        with open(path, "wb") as handle:
+            handle.write(data)
+        files[name] = _sha256(path)
+
+    # The live store's bytes, decrypted when sealed (see the
+    # docstring). A missing key raises ValueError here — a
+    # backup of data Peter cannot open would be useless. When
+    # the store is open and holds uncheckpointed writes, the
+    # working file is checkpointed first so the backup sees
+    # everything committed so far.
+    db_bytes, source = current_live_db_bytes(
+        db_path, key_directory=key_directory)
+    _write_bytes(db_bytes, "peter.db")
+    if source == "plaintext":
+        # Only a plaintext database has WAL sidecars of its own:
+        # a sealed store has none, and a working file's sidecars
+        # are empty after the checkpoint above.
+        for sidecar_suffix in DB_SIDECARS:
+            sidecar = db_path + sidecar_suffix
+            if os.path.exists(sidecar):
+                _copy(sidecar, "peter.db" + sidecar_suffix)
     if profile_dir:
         for name in PROFILE_FILES:
             src = os.path.join(profile_dir, name)
@@ -153,7 +215,9 @@ def create_backup(db_path: str, dest_root: str,
         # Seal every snapshotted file in place; the manifest then
         # hashes the SEALED bytes, so verify_backup works unchanged
         # on the stored files, and the marker is unambiguous.
-        key_directory = directory or profile_dir
+        # ``key_directory`` is the one resolved above — the same
+        # key that decrypted the live store — so the seal and the
+        # decrypt can never disagree about which key sealed what.
         for name in list(files):
             path = os.path.join(dest, name)
             with open(path, "rb") as handle:
@@ -380,18 +444,19 @@ DEFAULT_BACKUP_INTERVAL_HOURS = 24
 def load_backup_schedule(config: dict | None) -> dict:
     """Merge a ``"backup"`` config dict over the schedule defaults.
 
-    ``{"enabled": True, "interval_hours": 24}`` by default: scheduled
-    backups are on, once a day. ``interval_hours`` must be a positive
-    number (int or float); anything else falls back to 24. Unknown
-    keys are ignored. ``"encrypted"`` (item 6.3) opts scheduled
-    backups into device-key encryption — False by default, for the
-    same reason plaintext is the default for manual backups (the
-    wipe's pre-wipe backup and restores after a key loss must stay
-    possible).
+    ``{"enabled": True, "interval_hours": 24, "encrypted": True}``
+    by default: scheduled backups are on, once a day, ENCRYPTED
+    (PETER 6.0 Phase 2, G7 — backups follow the live store).
+    ``interval_hours`` must be a positive number (int or float);
+    anything else falls back to 24. Unknown keys are ignored.
+    ``"encrypted": false`` in the config opts scheduled backups
+    back out to plaintext — the only caller that needs that is
+    the wipe, which takes its pre-wipe backup through
+    :func:`create_backup` directly, not through the schedule.
     """
     schedule: dict[str, Any] = {"enabled": True,
                                "interval_hours": DEFAULT_BACKUP_INTERVAL_HOURS,
-                               "encrypted": False}
+                               "encrypted": True}
     if not isinstance(config, dict):
         return schedule
     raw = config.get("backup", config) if isinstance(config, dict) else {}
@@ -431,7 +496,7 @@ def _next_run_at(now_s: str, interval_hours: float) -> str:
 
 def schedule_backup_job(store, interval_hours: float = DEFAULT_BACKUP_INTERVAL_HOURS,
                         backup_root: str | None = None,
-                        encrypted: bool = False,
+                        encrypted: bool = True,
                         now: str | None = None) -> dict:
     """Register the recurring backup as a DurableScheduler job.
 
@@ -441,9 +506,10 @@ def schedule_backup_job(store, interval_hours: float = DEFAULT_BACKUP_INTERVAL_H
     :func:`peter.reliability.run_due_maintenance_jobs`). Idempotent:
     when a pending ``"backup"`` job already exists, it is returned
     unchanged instead of stacking up a second one. ``encrypted``
-    (item 6.3) seals scheduled backups with the device key; it is
-    carried in the job payload so the maintenance runner applies
-    it. Returns ``{"job_id", "name", "run_at", "interval_hours",
+    (item 6.3, True by default since PETER 6.0 Phase 2, G7)
+    seals scheduled backups with the device key; it is carried in
+    the job payload so the maintenance runner applies it.
+    Returns ``{"job_id", "name", "run_at", "interval_hours",
     "backup_root", "encrypted"}``.
     """
     from .scheduler import DurableScheduler
@@ -468,15 +534,20 @@ def schedule_backup_job(store, interval_hours: float = DEFAULT_BACKUP_INTERVAL_H
 
 
 def run_backup_job(store, backup_root: str | None = None,
-                   *, encrypted: bool = False) -> dict:
+                   *, encrypted: bool = True) -> dict:
     """Run one scheduled backup now; returns the ``create_backup``
-    result. The WAL is checkpointed first so the ``.db`` file alone
-    is a complete copy. ``encrypted`` (item 6.3) seals the backup
-    with the device key (False by default — see
-    :func:`create_backup` for why plaintext stays the default).
-    Raises FileNotFoundError when there is no database yet and
-    OSError when the destination cannot be written — the
-    maintenance runner marks the job failed on those.
+    result. The WAL is checkpointed first so the sealed store is
+    refreshed and the ``.db`` file alone is a complete copy.
+    ``encrypted`` (item 6.3, True by default since PETER 6.0
+    Phase 2, G7) seals the backup with the device key. Raises
+    FileNotFoundError when there is no database yet and OSError
+    when the destination cannot be written — the maintenance
+    runner marks the job failed on those. A checkpoint failure
+    that is a plain SQLite error does not block the backup (the
+    sealed file may be one checkpoint stale, as before); a
+    checkpoint that fails to SEAL (ValueError — the live store
+    cannot be sealed) propagates, so the job fails instead of
+    backing up a stale sealed file as if it were current.
     """
     from .knowledge import profile_dir as _profile_dir
 
@@ -487,7 +558,7 @@ def run_backup_job(store, backup_root: str | None = None,
     except sqlite3.Error:
         log.debug("pre-backup checkpoint failed; continuing with backup",
                   exc_info=True)
-        # a checkpoint failure must not block the backup itself
+        # a WAL checkpoint failure must not block the backup itself
     return create_backup(store.db_path, root,
                          profile_dir=profile, encrypted=encrypted,
                          directory=profile)

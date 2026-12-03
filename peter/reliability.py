@@ -558,7 +558,9 @@ def recover_corrupt_store(db_path: str, backup_root: str | None = None,
     try:
         store = PeterStore(db_path)
         integrity = store.integrity_check()
-    except (OSError, sqlite3.Error) as exc:  # a corrupt DB fails here; report, don't crash
+    except (OSError, sqlite3.Error, ValueError) as exc:
+        # A corrupt DB fails here; a sealed DB whose key is gone
+        # fails here too (ValueError) — report, don't crash.
         integrity = {"ok": False, "result": "unreadable",
                      "errors": [str(exc)]}
     finally:
@@ -595,6 +597,12 @@ def check_store_on_startup(db_path: str | None = None,
     - ``"ok"`` — the store opened and ``integrity_check`` passed.
     - ``"no_database"`` — no ``peter.db`` exists yet (a fresh
       install; the store is created on first use).
+    - ``"key_missing"`` — the sealed live store exists but the
+      device key file is gone (PETER 6.0 Phase 2, G1). This is
+      NOT corruption and is NOT recovered: the sealed file is
+      left exactly where it is, so restoring the key file later
+      recovers everything. No quarantine, no rebuild — a rebuild
+      would destroy the only copy of the data.
     - ``"recovered"`` — corruption was found and
       :func:`recover_corrupt_store` restored or rebuilt the store.
     - ``"failed"`` — corruption was found but recovery failed;
@@ -610,6 +618,7 @@ def check_store_on_startup(db_path: str | None = None,
                               "errors": [f"no such database file: {path}"]},
                 "recovery": None}
     store = None
+    key_missing = False
     try:
         store = PeterStore(path)
         try:
@@ -617,6 +626,20 @@ def check_store_on_startup(db_path: str | None = None,
         except sqlite3.Error:
             pass  # checkpoint is best-effort; the check still runs
         integrity = store.integrity_check()
+    except ValueError as exc:
+        # A sealed store whose device key is gone is NOT
+        # corruption: the sealed file is intact and must stay
+        # exactly where it is, so restoring the key file later
+        # recovers everything. Any other ValueError (a tampered
+        # envelope, an unrecognized file) IS corruption and goes
+        # through recovery below.
+        if "device key is missing" in str(exc):
+            key_missing = True
+            integrity = {"ok": False, "result": "key_missing",
+                         "errors": [str(exc)]}
+        else:
+            integrity = {"ok": False, "result": "unreadable",
+                         "errors": [str(exc)]}
     except (OSError, sqlite3.Error) as exc:  # a corrupt DB fails open here
         integrity = {"ok": False, "result": "unreadable",
                      "errors": [str(exc)]}
@@ -629,6 +652,9 @@ def check_store_on_startup(db_path: str | None = None,
                           exc_info=True)
     if integrity.get("ok"):
         return {"status": "ok", "db_path": path,
+                "integrity": integrity, "recovery": None}
+    if key_missing:
+        return {"status": "key_missing", "db_path": path,
                 "integrity": integrity, "recovery": None}
     # Corrupt (or unreadable): recover, then report the integrity
     # the recovery itself measured on its live connection (a

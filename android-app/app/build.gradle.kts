@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -66,7 +68,7 @@ tasks.register("decodeIcons") {
             val rel = b64.relativeTo(iconsDir).path.removeSuffix(".b64")
             val out = resDir.resolve(rel)
             out.parentFile.mkdirs()
-            out.writeBytes(java.util.Base64.getDecoder().decode(b64.readText()))
+            out.writeBytes(Base64.getDecoder().decode(b64.readText()))
         }
     }
 }
@@ -84,7 +86,9 @@ tasks.register("decodeWakewordModels") {
         assetsDir.mkdirs()
         b64Dir.walkTopDown().filter { it.isFile && it.name.endsWith(".b64") }.forEach { b64 ->
             val out = assetsDir.resolve(b64.name.removeSuffix(".b64"))
-            out.writeBytes(java.util.Base64.getDecoder().decode(b64.readText()))
+            // MIME decoder: hey-peter.onnx.b64 is line-wrapped (76 cols);
+            // the basic decoder rejects the newlines ("Illegal base64 character a" = 0x0A).
+            out.writeBytes(Base64.getMimeDecoder().decode(b64.readText()))
         }
     }
 }

@@ -1029,6 +1029,83 @@ def _convert_fallback(query: str, tools: list[Tool]) -> tuple[Tool, float] | Non
     return None
 
 
+# Grammatical glue for :func:`_legacy_shadow`: words that attach to a
+# phrase without adding a topic — Hindi postpositions ("me"/"mein" =
+# "in", "par" = "on", "ko", "se", "ka"/"ki"/"ke") and English
+# prepositions / articles. A legacy phrase that extends a tool's
+# phrase only with these names the same intent, not a more specific
+# one, so it never shadows the tool.
+_SHADOW_GLUE_WORDS = frozenset({
+    # Hindi postpositions (incl. common Roman spellings).
+    "me", "mein", "main", "men", "par", "ko", "se", "ka", "ki", "ke",
+    "ne", "tak", "liye", "bina", "sath", "saath", "andar", "bahar",
+    "upar", "neeche",
+    # English prepositions / articles.
+    "in", "on", "at", "of", "to", "for", "from", "with", "the", "a",
+    "an",
+})
+
+
+def _legacy_shadow(query: str, tool: Tool,
+                   matched_phrases: list[str]) -> bool:
+    """True when a legacy skill phrase matching ``query`` strictly
+    contains one of the winning tool's ``matched_phrases``.
+
+    The confidence router only scores the declarative tools, so a
+    legacy-only skill whose trigger phrase contains a tool's phrase
+    keyword would otherwise lose to the tool: "delete everything
+    you know about me" contains the about_user tool's "about me",
+    so the tool would answer a wipe request from the user's profile.
+    When that happens the router defers (returns no tool) and the
+    legacy router — whose own matcher prefers the longer phrase —
+    answers instead. A phrase belonging to the tool's own handler
+    never shadows it ("tell me about me" contains "about me", but
+    both are the about_user skill). Only phrase keywords are
+    considered (callers pass those): a single word ("time") also
+    sits inside unrelated legacy phrases ("time in"), and deferring
+    on those would break the agent loop, which has no legacy
+    fallback. Importing the skills package is lazy (same pattern as
+    :func:`_build_vocabulary`): when it cannot load, the check is
+    skipped and routing is unchanged.
+
+    A legacy phrase is NOT a shadow when it extends the tool's
+    phrase only with grammatical glue — Hindi postpositions
+    ("mere notes me" is "mere notes" + "me", "in") or English
+    prepositions / articles ("what time is it in" is "what time
+    is it" + "in"). Those add no topical words, so the legacy
+    phrase names the SAME intent, not a more specific one: the
+    tool keeps the query. Only extra content words ("delete
+    everything you know", "forget everything", "voice") make the
+    legacy phrase a different, more specific intent.
+    """
+    if not matched_phrases:
+        return False
+    try:
+        from . import extras as _extras_pkg  # noqa: F401
+        from . import skills as _skills_pkg  # noqa: F401
+        from .skill_registry import COMMANDS as _COMMANDS
+    except (ImportError, AttributeError, TypeError, KeyError):
+        return False
+    for entry in _COMMANDS:
+        if entry["handler"] is tool.handler:
+            continue
+        for phrase in entry["keywords"]:
+            if not phrase or phrase not in query:
+                continue
+            for keyword in matched_phrases:
+                if not keyword or keyword == phrase:
+                    continue
+                if keyword not in phrase:
+                    continue
+                extra = phrase.replace(keyword, "").split()
+                if extra and all(word in _SHADOW_GLUE_WORDS for word in extra):
+                    # Same intent plus glue ("mere notes me") —
+                    # not a shadow; keep checking other phrases.
+                    continue
+                return True
+    return False
+
+
 def route(query: str, tools: list[Tool] | None = None) -> RouteResult:
     """Score every tool against ``query``; return the best (or none).
 
@@ -1210,6 +1287,24 @@ def _route_attempt(query: str, tools: list[Tool]) -> RouteResult:
                 ambiguous = False
     if best_score < CONFIDENCE_THRESHOLD:
         return RouteResult(None, best_score, ambiguous, tuple(scored))
+    if not ambiguous and _legacy_shadow(
+        query, best_tool,
+        # Only multi-word (phrase) tool keywords can be shadowed:
+        # a single word ("time") also sits inside unrelated legacy
+        # phrases ("time in"), and deferring on those would break
+        # the agent loop, which has no legacy fallback ("time in
+        # London" must still reach the time tool's city dispatch).
+        [kw for kw in matched.get(best_tool.name, []) if " " in kw],
+    ):
+        # A legacy-only skill phrase that matches the query and
+        # strictly contains the winning tool's phrase keyword — and
+        # adds topical words beyond grammatical glue — is the more
+        # specific intent ("delete everything you know about me"
+        # contains the about_user tool's "about me") — the router
+        # defers and the legacy router answers instead. Glue-only
+        # extensions ("mere notes me") are the same intent and do
+        # not shadow; see _legacy_shadow.
+        return RouteResult(None, best_score, False, tuple(scored))
     return RouteResult(
         None if ambiguous else best_tool,
         best_score,

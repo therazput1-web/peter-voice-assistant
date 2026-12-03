@@ -2,6 +2,48 @@
 
 All notable changes to Peter are documented here.
 
+## 6.0 Phase 2 — 2 Dec 2026
+
+- **G1 live-DB encryption — CLOSED.** `peter.db` is now a sealed envelope
+  (`peter-db-encrypted-v1`) with the existing device key (ADR 0012; new
+  ADR 0014). SQLCipher is NOT installed in this VM, so the mechanism is
+  file-level encryption of the whole DB, stated honestly. Key loss =
+  UNRECOVERABLE (documented). 13 new tests.
+- **G7 encrypted backups by default — CLOSED.** `create_backup` defaults
+  encrypted; the wipe's pre-wipe backup is the one deliberate plaintext
+  exception (the wipe deletes the key).
+- **Routing quirk + F1 "Did you mean?" — FIXED.** The wipe phrase now
+  routes to the wipe handler; the suggester is query-first (bar 0.70)
+  with a containment guard and no longer fires on legitimate commands
+  or real words. Android suggester mirrored. Repeat intent added.
+  F2 deterministic answers (`peter/deterministic.py`) and F3 whitespace
+  normalisation (`evals/benchmarks/run_benchmark.py`) done.
+- **Signed APK — BUILT AND VERIFIED.** First Gradle-built + signed APK
+  in this VM (`app-release.apk`, 122,268,543 bytes; apksigner shows the
+  release keystore fingerprint). Never installed/run on a real phone.
+- **Windows installer — scripts ready, NO .exe.** Wine cannot run here
+  (32-bit syscalls denied by the sandbox seccomp filter); first real
+  `.exe` needs a Windows host. Portable ZIP fallback verified.
+- **AgentDojo Qwen3-4B — NO real score measured** (all 20 harness calls
+  failed — model-server processes died; utility 0/9, ASR 0% are vacuous).
+  Proven: Qwen3-4B loads/serves and DOES emit the tool-call format.
+- **Bhojpuri TTS — lead CONFIRMED as real models, still NOT a verified
+  voice** (Harshil748/VoiceAPI-Models, Coqui VITS, ~998 MB each).
+- **24 h soak — DIED, BLOCKED.** VM restart killed run 2 at ~2 h 3 min
+  (turn 124, 0 crashes). 5 VM restarts on 2 Dec; a full 24 h run needs
+  an uninterrupted host.
+- **Close-out repairs.** The Phase 2 coordinator died before verification;
+  the first full run showed 28 failed + 1 error. All fixed at the root
+  (F1/F6, wave6 bare-except, barge-in/Piper, benchmark score, dynamic
+  tool selection, STT budget, unisolated wipe tests). The unisolated wipe
+  had deleted the live `~/.peter/profile/peter.db`; its contents survive
+  only in `~/.peter/backups/peter-backup-20261202-212103` (restore is a
+  parent/user decision).
+- **Tests: 4,366 passed, 2 failed (the 2 known pre-existing Vosk environment failures), 14 skipped, 0 errors** (4,382 tests collected). Targeted verification 301 + 197 passed,
+  0 failed. Ruff clean; mypy 0 errors / 268 files; registry 77 tools;
+  function-calling 34. Version stays 5.0.0. Details in
+  `PETER_60_CHANGELOG.md` and `PETER_60_ROADMAP.md` §6.
+
 ## 6.0 Phase 1 — 2 Dec 2026
 
 - **G3 PIN brute-force protection — CLOSED.** 5 failures → lockout

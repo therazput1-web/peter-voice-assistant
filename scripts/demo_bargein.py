@@ -23,7 +23,6 @@ import argparse
 import io
 import json
 import sys
-import time
 import wave
 
 sys.path.insert(0, __file__.rsplit("/scripts/", 1)[0])
@@ -57,12 +56,20 @@ class SlowFakeSpeaker:
     def speak_streaming(self, text: str):
         import re
 
+        from peter.speech import STOP_SPEAKING
+
         sentences = [
             s.strip() for s in re.split(r"(?<=[।.!?])\s+", (text or "").strip())
             if s.strip()
         ]
         for sentence in sentences:
-            time.sleep(self.sentence_s)
+            # Simulated playback honours the shared stop flag, like
+            # a real interruptible player: the sentence in flight
+            # is cut short and never counted as spoken when
+            # barge-in fires mid-sentence (see _DandaSpeaker in
+            # tests/voice/test_p4_bargein.py for the same contract).
+            if STOP_SPEAKING.wait(timeout=self.sentence_s):
+                return
             self.spoken.append(sentence)
             yield TTSChunk(sentence, b"RIFF" + sentence.encode("utf-8"),
                            "simulated", self.sentence_s * 1000.0)

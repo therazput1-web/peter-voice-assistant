@@ -26,6 +26,17 @@ META_KEY = "corruption_test_marker"
 META_VALUE = "marker-value-12345"
 
 
+@pytest.fixture(autouse=True)
+def _isolate_profile(tmp_path, monkeypatch):
+    """Backups are encrypted by default (PETER 6.0 Phase 2, G7),
+    so every backup mints/uses the device key — point the profile
+    at a temp dir, never the real ``~/.peter``."""
+    profile = tmp_path / "profile"
+    profile.mkdir(exist_ok=True)
+    monkeypatch.setenv("PETER_PROFILE_DIR", str(profile))
+    return profile
+
+
 def _build_store(db_path: str) -> dict:
     """A store with known data, checkpointed so the .db file alone
     is complete. Returns the rows the test later expects back."""

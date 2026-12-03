@@ -331,11 +331,13 @@ def test_g6_full_wipe_arms_only_on_the_backup_phrase(monkeypatch, tmp_path):
     skills.delete_everything(ctx, "delete everything you know about me")
     assert ctx._pending_wipe_delete_backup is False
     # And routing sends the backup phrase to the backup handler.
-    # (NOTE, pre-existing, not this task: the plain phrase "delete
-    # everything you know about me" is shadowed in find_handler by
-    # about_user's "about me" keyword, which is registered earlier
-    # — the direct handler calls still work. The backup phrase has
-    # no such collision.)
+    # (PETER 6.0 Phase 2, Worker A: the plain phrase used to be
+    # shadowed in find_handler by about_user's "about me" keyword,
+    # which is registered earlier — the containment rule now sends
+    # it to the wipe handler.)
+    assert skills.find_handler(
+        "delete everything you know about me"
+    ) is skills.delete_everything
     assert skills.find_handler(
         "delete everything including the backup"
     ) is skills.delete_everything_with_backup

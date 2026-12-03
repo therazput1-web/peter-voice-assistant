@@ -88,6 +88,13 @@ MIXED_WORDS = {
     "wahi": "same", "wahi wala": "same",
     # Nouns that name the topic in a mixed sentence.
     "samay": "time", "waqt": "time", "baje": "o'clock",
+    # "ghadi" (watch / clock) is a time word, not a train: without
+    # this mapping the fuzzy corrector reads it as a typo of
+    # "gaadi" (train) and "ghadi me kya time hai" routes to train
+    # status. "bajal" is the Bhojpuri "time" (same failure: it
+    # corrected to "change"). Both are known words once mapped, so
+    # the corrector leaves them alone.
+    "ghadi": "time", "bajal": "time",
     # "tareekh" (date) — regression (30 Nov 2026): unmapped, so
     # "aaj ki tareekh batao" normalized to "today ki tareekh tell",
     # matched no tool, and the suggestion misfired on the lone word
@@ -176,6 +183,7 @@ DEVANAGARI_WORDS = {
     "वही": "same",
     # Nouns.
     "समय": "time", "वक़्त": "time", "वक्त": "time", "बजे": "o'clock",
+    "घड़ी": "time",
     "तारीख": "date", "तारीख़": "date",
     "मौसम": "weather", "खर्चा": "expense", "खर्चे": "expense",
     "खर्च": "expense", "पैसे": "money", "रुपये": "rupees",
@@ -244,6 +252,8 @@ _DEVANAGARI_PHRASES = {
     "मेरा नाम क्या है": "what is my name",
     "मेरा नाम बताओ": "what is my name",
     "तुम कौन हो": "who are you",
+    "तू कौन बा": "who are you",
+    "तू कौन हो": "who are you",
     "अपना नाम बताओ": "what is your name",
     "कॉल करो": "call",
     "उसको कॉल करो": "call",
@@ -316,6 +326,27 @@ _PHRASES = {
     "mera naam batao": "what is my name",
     "tum kaun ho": "who are you",
     "tum kon ho": "who are you",
+    # Bhojpuri identity questions ("tu kaun ba" = who are you).
+    # "ba" / "hawa" are the Bhojpuri copula ("is/are") and "ke" the
+    # Bhojpuri "who" — without these phrases the word swap leaves
+    # "tu who ba", which matches no tool and falls through to a
+    # "Did you mean ...?" suggestion.
+    "tu kaun ba": "who are you",
+    "tu kaun ho": "who are you",
+    "tu kaun hai": "who are you",
+    "tu kaun hawa": "who are you",
+    "tum kaun ba": "who are you",
+    "tu ke hawa": "who are you",
+    "tu ke ba": "who are you",
+    "kaun hawa tu": "who are you",
+    "kaun ba tu": "who are you",
+    # Bhojpuri greeting ("ka haal hawa/ba" = how are you) — the
+    # same greeting "ka haal ba" already lives in
+    # ``features._BHOJPURI_PHRASES`` for the lang == "bho" path;
+    # the normaliser needs it too, or "ka haal hawa" falls through
+    # to a suggestion.
+    "ka haal hawa": "hello",
+    "ka haal ba": "hello",
     # "tell me who you are" is the natural English word order for
     # the question; the introduce tool's keyword is "who are you",
     # which is NOT a substring of it ("who you are" vs "who are

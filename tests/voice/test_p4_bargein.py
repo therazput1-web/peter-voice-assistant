@@ -84,10 +84,22 @@ class _DandaSpeaker:
         self.spoken: list[str] = []
 
     def speak_streaming(self, text):
+        # Simulated playback that honours the shared stop flag,
+        # like a real interruptible player: STOP_SPEAKING.wait
+        # returns True the moment barge-in fires, so the sentence
+        # in flight is cut short and never counted as spoken.
+        # Without this the fake always finished the in-flight
+        # sentence (appending it before yielding), and the last
+        # sentence had no later chunk boundary to stop at — so an
+        # interruption landing mid-sentence still counted all 4
+        # sentences as spoken.
+        from peter.speech import STOP_SPEAKING
+
         for sentence in [
                 s.strip() for s in self._split.split((text or "").strip())
                 if s.strip()]:
-            time.sleep(self.sentence_s)
+            if STOP_SPEAKING.wait(timeout=self.sentence_s):
+                return
             self.spoken.append(sentence)
             yield TTSChunk(sentence, b"RIFF" + sentence.encode(),
                            "fake", self.sentence_s * 1000.0)

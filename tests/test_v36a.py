@@ -683,7 +683,13 @@ def test_routine_skills_opt_in_learn_show_forget(tmp_path):
     assert not os.path.exists(str(tmp_path / "routine_patterns.json"))
 
 
-def test_data_inventory_and_wipe(tmp_path):
+def test_data_inventory_and_wipe(tmp_path, monkeypatch):
+    # PETER 4.1 P9 (item 189): the fixed wipe deletes the store under
+    # the profile dir, so point the profile at tmp_path — otherwise
+    # this test would wipe the real ~/.peter/profile (and its
+    # plaintext pre-wipe backup would trip the suite's real-backup-
+    # root guard with 1 error at session teardown).
+    monkeypatch.setenv("PETER_PROFILE_DIR", str(tmp_path))
     import json as _json
 
     (tmp_path / "memory.json").write_text('{"my colour": "blue"}', encoding="utf-8")
@@ -722,7 +728,10 @@ def test_data_inventory_and_wipe(tmp_path):
     assert ctx3._pending_wipe is True
 
 
-def test_wipe_on_empty_project_is_honest(tmp_path):
+def test_wipe_on_empty_project_is_honest(tmp_path, monkeypatch):
+    # PETER 4.1 P9 (item 189): same isolation as
+    # test_data_inventory_and_wipe — the wipe targets the profile dir.
+    monkeypatch.setenv("PETER_PROFILE_DIR", str(tmp_path))
     ctx = _Ctx(project_root=str(tmp_path))
     ctx._pending_wipe = True
     skills.confirm_delete_everything(ctx, "yes, delete everything")

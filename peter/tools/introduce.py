@@ -14,7 +14,11 @@ TOOL = register(
     Tool(
         name='introduce',
         description='Introduce Peter',
-        keywords=('your name', 'who are you', 'about yourself', 'kaun ho', 'apna naam'),
+        keywords=('your name', 'who are you', 'about yourself', 'kaun ho', 'apna naam',
+                  # "tu kaun" is the Bhojpuri/Hindi "who are you" — it
+                  # lets the as-spoken query route before normalisation
+                  # (the normaliser's phrase table covers it too).
+                  'tu kaun'),
         examples=('who are you',),
         permissions=('read',),
         handler=introduce,

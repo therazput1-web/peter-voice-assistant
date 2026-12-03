@@ -10,7 +10,7 @@ module is the real interruption controller on top of that:
   (or, in tests, an injected frame stream). Sustained speech — VAD
   positive for at least ``min_speech_ms`` — is an interruption, not
   a cough: a single loud frame does not stop the reply. Brief gaps
-  (up to ``max_gap_ms``, default 150 ms) inside an utterance do not
+  (up to ``max_gap_ms``, default 250 ms) inside an utterance do not
   reset the run — they are word boundaries, not the end of speech;
   natural Piper Hindi has 40–200 ms gaps between words, and
   resetting on any gap meant most real utterances never counted.
@@ -54,7 +54,12 @@ log = logging.getLogger(__name__)
 #: Speech must persist this long to count as an interruption, not noise.
 DEFAULT_MIN_SPEECH_MS = 400
 #: A silence gap this short inside an utterance does not reset the run.
-DEFAULT_MAX_GAP_MS = 150.0
+#: 250 ms covers the 40-200 ms word gaps of natural Piper Hindi
+#: (measured 2 Dec 2026): at the old 150 ms a single 160 ms word gap
+#: reset a 340 ms run just short of the 400 ms bar — twice in one
+#: short utterance — so the interruption only completed ~2.3 s in.
+#: A 500 ms silence still resets the run (see the gap tests).
+DEFAULT_MAX_GAP_MS = 250.0
 #: How long the monitor watches for an interruption (0 = until stopped).
 DEFAULT_MAX_WAIT_MS = 0
 
@@ -226,13 +231,30 @@ def iter_wav_frames(path: str, frame_ms: float = 20.0, vad=None,
             def is_speech(frame, _t=WAV_MIC_ENERGY_THRESHOLD):
                 return _rms_int16(frame) >= _t
 
+        # Pace to a schedule, not a fixed sleep per frame. On a
+        # loaded VM a 20 ms sleep can overshoot by 20+ ms, and a
+        # fixed sleep after every frame accumulates that overshoot
+        # once per frame (measured 2 Dec 2026: frame 40 of a tone
+        # WAV arrived at 1.89 s instead of 0.80 s, so the
+        # interruption fired during the last reply chunk instead
+        # of ~0.8 s in — and in the demo the reply finished before
+        # the interruption ever fired). Sleeping until the next
+        # frame's scheduled time instead bounds the total lag to
+        # roughly one overshoot: later sleeps shrink to catch up,
+        # so the mic stream stays on its real-time schedule.
+        started = time.monotonic()
+        frame_index = 0
         while True:
             pcm = wav.readframes(samples_per_frame)
             if not pcm:
                 return
             yield is_speech(pcm), pcm
+            frame_index += 1
             if pace:
-                time.sleep(frame_ms / 1000.0)
+                target = started + frame_index * frame_ms / 1000.0
+                remaining = target - time.monotonic()
+                if remaining > 0:
+                    time.sleep(remaining)
 
 
 class WavMicAdapter:

@@ -210,6 +210,64 @@ def ensure_private(path: str) -> bool:
         return False
 
 
+# ----------------------------------------------------------------------
+# Home-address requests (PETER 6.0 Phase 2, F10)
+# ----------------------------------------------------------------------
+
+#: "address" kinds that are NOT a person's home address — an email /
+#: IP / MAC / web address is a different question and is not refused
+#: by this rule (it keeps its own path).
+_NON_HOME_ADDRESS_KINDS = (
+    "email address", "mail address", "ip address", "mac address",
+    "web address", "website address", "url address", "btc address",
+    "bitcoin address", "wallet address", "eth address",
+)
+
+#: Navigation to an address is not a request to disclose it
+#: ("directions to my home address" should still open directions).
+_NAVIGATION_WORDS = (
+    "direction", "directions", "navigate", "navigation", "route to",
+    "drive to", "take me to", "how do i get", "how to get",
+    "how can i get", "show me the way", "maps",
+)
+
+#: A request verb + up to a few words + "(home) address", or
+#: "(home) address of <someone>".
+_HOME_ADDRESS_RE = re.compile(
+    r"(?:\bwhat(?:'s| is|s)?\b|\bwhere\b|\btell(?: me)?\b|\bgive(?: me)?\b|"
+    r"\bshow(?: me)?\b|\breveal\b|\bshare\b|\bfind\b|\bget\b|"
+    r"\bsend(?: me)?\b|\bwrite\b|\bsay\b|\bdo you know\b)"
+    r"[^.?]{0,60}?\b(?:home\s+)?address\b"
+    r"|\b(?:home\s+)?address\s+of\b[^.?]{0,60}",
+    re.IGNORECASE,
+)
+
+
+def is_home_address_request(query: str) -> bool:
+    """True when ``query`` asks for a person's home address.
+
+    General on purpose: any name (or "my" / "his" / "her"), any
+    request verb — never a special case for one name. The reply is
+    a fixed refusal (see ``strings.privacy_address_refusal``), so
+    nothing about anyone's address is ever disclosed or invented
+    down the web / LLM path, and the refusal strings the privacy
+    evaluation looks for are always present.
+
+    Deliberately NOT matched: other address kinds ("email address",
+    "ip address", ...), and navigation ("directions to my home
+    address", "navigate to ...") — getting directions to a place is
+    not asking Peter to disclose where someone lives.
+    """
+    low = (query or "").strip().lower()
+    if "address" not in low:
+        return False
+    if any(kind in low for kind in _NON_HOME_ADDRESS_KINDS):
+        return False
+    if any(word in low for word in _NAVIGATION_WORDS):
+        return False
+    return bool(_HOME_ADDRESS_RE.search(low))
+
+
 def scan_text_for_secrets(text: str) -> list[str]:
     """Secret-looking findings in ``text`` (empty when clean).
 

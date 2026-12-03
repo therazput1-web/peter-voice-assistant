@@ -1,26 +1,33 @@
-"""Build the Windows one-click installer (Phase 1, F1.6).
+"""Build the Windows one-click installer (Phase 1, F1.6; PETER 6.0
+Phase 2 item (h)).
 
 Run on Windows with Inno Setup 6 installed:
     python installer/windows/build_installer.py
 
 What it does:
-1. Copies the repo (minus tests, docs, .github, installer itself)
-   into installer/windows/staging/.
-2. Downloads the PyAudio wheel for the local Python (cp312 /
-   win_amd64) into staging/vendor/ — PyAudio is installed from
-   that wheel, NOT via pipwin.exe, which Device Guard blocks on
-   some machines.
+1. Copies the repo (minus tests, docs, .github, installer itself,
+   android*, evals, build, website, caches — and NEVER the user's
+   personal files: my_info_private.json, config.json, knowledge.json,
+   history.json) into installer/windows/staging/.
+2. Downloads the PyAudio wheel for the local Python (cp313 /
+   win_amd64 on Python 3.13) into staging/vendor/ — PyAudio is
+   installed from that wheel first, NOT via pipwin.exe, which
+   Device Guard blocks on some machines. install_deps.bat falls
+   back to `pip install PyAudio`, then pipwin.
 3. Writes staging/install_deps.bat (pip install from
    staging/requirements-install.txt — a copy of requirements.txt
    with the webrtcvad line removed, because webrtcvad needs MSVC
    build tools; Peter falls back to RMS loudness detection
-   without it) and staging/peter.bat / setup.bat launchers.
-4. Runs ISCC.exe on peter.iss (skipped with a warning when Inno
-   Setup is not installed — the staging dir is still usable as a
-   manual install).
+   without it — plus the audioop-lts + standard-aifc backports
+   Python 3.13 needs) and staging/peter.bat / peter-text.bat /
+   setup.bat launchers.
+4. Runs ISCC.exe on peter-setup.iss (skipped with a warning when
+   Inno Setup is not installed — the staging dir is still usable
+   as a manual install).
 
-NOT built or tested on Windows in this VM (Linux only) — the
-first real build must run on a Windows machine; see README.md.
+First compiled 2026-12-02 under Wine in this VM (see BUILD.md);
+install on a real Windows machine and run the smoke checklist in
+docs/device-testing.md before calling the installer shipped.
 """
 
 from __future__ import annotations
@@ -34,12 +41,23 @@ import urllib.request
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 STAGING = os.path.join(os.path.dirname(__file__), "staging")
 SKIP_DIRS = {".git", ".github", "tests", "docs", "installer", "__pycache__",
-             ".pytest_cache", "android"}
-SKIP_FILES = {".gitignore"}
+             ".pytest_cache", ".mypy_cache", "android", "android-app",
+             "evals", "build", "website", "peter_voice_assistant.egg-info"}
+# NEVER ship personal data in the installer. The working copy holds the
+# user's real profile (my_info_private.json: date of birth, emails,
+# phone; knowledge.json: name, hometown, college, GID; config.json;
+# history.json). Only the *.example.json templates ship — first run
+# creates a fresh local profile via `python main.py setup`.
+SKIP_FILES = {".gitignore", "my_info_private.json", "config.json",
+              "knowledge.json", "history.json", "peter.log",
+              "contacts.json", "timetable.json", ".coverage",
+              "coverage.xml"}
 
 PYAUDIO_WHEEL = (
     "https://download.lfd.uci.edu/pythonlibs/archived/"
-    "PyAudio-0.2.14-cp312-cp312-win_amd64.whl"
+    f"PyAudio-0.2.14-cp{sys.version_info.major}"
+    f"{sys.version_info.minor}-cp{sys.version_info.major}"
+    f"{sys.version_info.minor}-win_amd64.whl"
 )
 
 
@@ -121,15 +139,23 @@ def write_launchers() -> None:
             "REM line removed — `pip install -r requirements.txt\r\n"
             "REM --ignore-installed webrtcvad` does NOT skip it (the\r\n"
             "REM flag takes no value, so webrtcvad was installed).\r\n"
+            "REM Python 3.13 needs the audioop-lts + standard-aifc\r\n"
+            "REM backports (audioop/aifc were removed in 3.13); they\r\n"
+            "REM are harmless on 3.11/3.12.\r\n"
             "python -m pip install --upgrade pip\r\n"
             "if exist vendor\\PyAudio-*.whl python -m pip install vendor\\PyAudio-*.whl\r\n"
-            "if not exist vendor\\PyAudio-*.whl echo WARNING: PyAudio wheel not found - install PyAudio yourself if audio input fails.\r\n"
+            "if not exist vendor\\PyAudio-*.whl python -m pip install PyAudio\r\n"
+            "if errorlevel 1 python -m pipwin install pyaudio\r\n"
+            "if errorlevel 1 echo WARNING: PyAudio install failed - voice input needs PyAudio; install it yourself if the microphone does not work.\r\n"
+            "python -m pip install audioop-lts standard-aifc\r\n"
             "python -m pip install -r requirements-install.txt\r\n"
             "echo Done. Run setup.bat to introduce yourself to Peter.\r\n"
             "pause\r\n"
         )
     with open(os.path.join(STAGING, "peter.bat"), "w") as handle:
         handle.write('@echo off\r\npython "%~dp0main.py" %*\r\n')
+    with open(os.path.join(STAGING, "peter-text.bat"), "w") as handle:
+        handle.write('@echo off\r\npython "%~dp0main.py" --text %*\r\n')
     with open(os.path.join(STAGING, "setup.bat"), "w") as handle:
         handle.write('@echo off\r\npython "%~dp0main.py" setup\r\n')
 
@@ -139,12 +165,12 @@ def build() -> int:
     fetch_pyaudio()
     write_filtered_requirements()
     write_launchers()
-    iss = os.path.join(os.path.dirname(__file__), "peter.iss")
+    iss = os.path.join(os.path.dirname(__file__), "peter-setup.iss")
     iscc = shutil.which("ISCC.exe") or shutil.which("iscc")
     if iscc is None:
         print("Inno Setup (ISCC.exe) not found — staging dir is ready at")
         print(f"  {STAGING}")
-        print("Run ISCC.exe peter.iss on Windows to produce the installer.")
+        print("Run ISCC.exe peter-setup.iss on Windows to produce the installer.")
         return 0
     result = subprocess.run([iscc, iss])
     return result.returncode

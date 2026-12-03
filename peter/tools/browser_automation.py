@@ -62,6 +62,44 @@ def _driver_name() -> str:
     return type(driver).__name__
 
 
+#: Well-known sites Peter may open BY NAME (PETER 6.0 Phase 2, F7).
+#: Keys are the spoken names, values are (display name, URL). The
+#: list is deliberately small and fixed, longest names first so
+#: "google maps" wins over "maps" and "youtube music" over
+#: "youtube". Anything not listed here is NEVER opened by name —
+#: the caller keeps the graceful "I do not know how to open that
+#: yet." reply instead of opening an arbitrary user-supplied URL:
+#: a spoken look-alike domain is a phishing vector, so a name must
+#: match this list exactly. Bare "x" is not listed: a single letter
+#: would match inside almost any word. This is the one allow-list
+#: for named sites — :func:`peter.skills.open_something` reuses it
+#: (via :func:`match_named_site`) instead of keeping a second list.
+NAMED_SITES: dict[str, tuple[str, str]] = {
+    "google maps": ("google maps", "https://www.google.com/maps"),
+    "youtube music": ("youtube music", "https://music.youtube.com"),
+    "twitter": ("twitter", "https://x.com"),
+    "maps": ("maps", "https://www.google.com/maps"),
+    "youtube": ("youtube", "https://www.youtube.com"),
+    "gmail": ("gmail", "https://mail.google.com"),
+    "wikipedia": ("wikipedia", "https://www.wikipedia.org"),
+    "reddit": ("reddit", "https://www.reddit.com"),
+}
+
+
+def match_named_site(query: str) -> tuple[str, str] | None:
+    """(display name, URL) when ``query`` asks to open a listed site.
+
+    Word-boundary match, longest name first (dict order); None for
+    anything unlisted. The caller decides the intent ("open") —
+    this only resolves the name.
+    """
+    low = (query or "").lower()
+    for name, (display, url) in NAMED_SITES.items():
+        if re.search(r"\b" + re.escape(name) + r"\b", low):
+            return display, url
+    return None
+
+
 def _page_text(result: dict) -> str:
     """Page text safe to repeat to the user (item 46).
 
@@ -89,6 +127,22 @@ def _browser_handler(ctx, query):
     if "which browser" in low or "browser driver" in low:
         ctx.say(f"Browser driver: {_driver_name()}.")
         return
+    if "open" in low:
+        # Named site first (F7): "browser open twitter" resolves
+        # through the allow-list and opens through the same driver
+        # path as a URL — no new mechanism, no arbitrary URL. An
+        # unlisted name falls through to the URL branch below, which
+        # still refuses anything that is not a real URL.
+        named = match_named_site(low)
+        if named is not None:
+            display, url = named
+            result = _get_driver().open_url(url)
+            ctx.say(
+                f"Opening {display}."
+                if result.get("ok")
+                else f"Could not open {display}: {result.get('error')}"
+            )
+            return
     match = re.search(r"(?:browser\s+)?open\s+(?:website\s+)?(\S+)", low)
     if match and ("open" in low or "browse" in low):
         url = match.group(1)
@@ -159,8 +213,8 @@ TOOL = register(
         keywords=("browser open", "open website", "browse to",
                   "browser click", "browser fill", "browser find",
                   "browser read", "read page", "close browser"),
-        examples=("browser open example.com", "browser read",
-                  "close browser"),
+        examples=("browser open example.com", "browser open twitter",
+                  "browser read", "close browser"),
         permissions=("read", "write", "network", "execute"),
         handler=_browser_handler,
     )

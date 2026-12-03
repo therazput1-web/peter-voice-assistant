@@ -31,7 +31,13 @@ TOOL = register(
     Tool(
         name='time',
         description='Tell the current time',
-        keywords=('what is the time', 'what time is it', 'time', 'samay'),
+        keywords=('what is the time', 'what time is it', 'time', 'samay',
+                  # Hinglish time words: "ghadi" (watch/clock) and
+                  # "waqt" (time) name the time tool as surely as
+                  # "samay" does — without them the as-spoken query
+                  # only matches after normalisation, and "ghadi"
+                  # used to fuzzy-correct to "gaadi" (train).
+                  'ghadi', 'waqt'),
         examples=('what is the time',),
         permissions=('read',),
         handler=_time_handler,

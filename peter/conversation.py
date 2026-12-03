@@ -40,6 +40,27 @@ _MORE_PHRASES = {
     "dusra",
 }
 
+#: Exact phrases that ask Peter to repeat its last answer.
+#: Exact match only (after stripping trailing punctuation), for the
+#: same reason as above — "repeat that my favourite colour is blue"
+#: is a taught-memory command and "repeat the quiz" is a new
+#: command, not a follow-up. PETER 6.0 Phase 2, F6: these resolve to
+#: ("say_again", last_peter()) — the literal last answer — falling
+#: back to re-running the last user command when no reply was
+#: recorded. "Tell me another one" is deliberately NOT here: it
+#: asks for a NEW instance, not a repeat.
+_SAY_AGAIN_PHRASES = {
+    "repeat that",
+    "say that again",
+    "tell me again",
+    "say it again",
+    "repeat it",
+    "usko dobara batao",
+    "yeh phir se batao",
+    "phir se batao",
+    "dobara batao",
+}
+
 #: Exact phrases that ask Peter to remember the last mentioned thing.
 #: Exact match only, for the same reason as above.
 _REMEMBER_PHRASES = {
@@ -128,7 +149,8 @@ class ConversationContext:
             if turn["role"] != "user":
                 continue
             text = (turn["text"] or "").strip().lower().rstrip("?!. ")
-            if text in _MORE_PHRASES or text in _REMEMBER_PHRASES:
+            if (text in _MORE_PHRASES or text in _REMEMBER_PHRASES
+                    or text in _SAY_AGAIN_PHRASES):
                 continue
             return turn["text"]
         return None
@@ -159,14 +181,18 @@ class ConversationContext:
         follow-ups ("uske baad kya", "usko yaad rakhna") only match
         before the Hindi->English translation rewrites them.
 
-        Returns ("remember", topic|None), ("repeat", last_query|None)
-        or ("weather", city|None); None when this is not a follow-up.
-        A None value means "matched, but there is nothing to refer
-        to" — the caller answers with the no-last-turn message.
+        Returns ("remember", topic|None), ("repeat", last_query|None),
+        ("say_again", last_reply|None) or ("weather", city|None);
+        None when this is not a follow-up. A None value means
+        "matched, but there is nothing to refer to" — the caller
+        answers with the no-last-turn message (or, for "say_again",
+        falls back to re-running the last user command).
         """
         low = (query or "").strip().lower().rstrip("?!. ")
         if low in _REMEMBER_PHRASES:
             return ("remember", self.last_topic or None)
+        if low in _SAY_AGAIN_PHRASES:
+            return ("say_again", self.last_peter())
         if low in _MORE_PHRASES:
             return ("repeat", self.last_user())
         if _WEATHER_PRONOUN_RE.search(low) and self.last_city:

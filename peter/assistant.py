@@ -1379,6 +1379,23 @@ class Assistant:
                 else:
                     self.say(self.t("followup_no_last"))
                     return
+            elif kind == "say_again":
+                # PETER 6.0 Phase 2, F6: "repeat that" / "phir se
+                # batao" re-says the last answer verbatim. When no
+                # reply was recorded (e.g. ``say`` was stubbed, so
+                # the context never saw Peter's turns), fall back to
+                # re-running the last user command — the same
+                # behaviour as the existing "aur batao" repeat. With
+                # no history at all there is nothing to continue.
+                if value:
+                    self.say(value)
+                    return
+                last = self.context.last_user()
+                if last:
+                    query = last
+                else:
+                    self.say(self.t("followup_no_last"))
+                    return
             elif kind == "weather":
                 if value:
                     query = f"weather in {value}"
@@ -1431,6 +1448,19 @@ class Assistant:
         query = _normalize_hinglish(query)
         if self.lang == "bho":
             query = translate_bhojpuri(query)
+        # PETER 6.0 Phase 2, F10: a request for a person's home
+        # address is refused with a fixed privacy refusal, before
+        # the web / LLM path can answer it ("I do not know" is
+        # honest but not a refusal) or invent an address. Any name
+        # counts — never a special case for one name — and the check
+        # runs after normalisation so Roman-Hindi phrasing is caught
+        # too. Navigation ("directions to ...") is not a disclosure
+        # request and is left alone (see is_home_address_request).
+        from .privacy import is_home_address_request
+
+        if is_home_address_request(query):
+            self.say(self.t("privacy_address_refusal"))
+            return
         _route_start = time.monotonic()
         if "calculate" in query or self._is_arithmetic(query):
             # v3.8.0 (Worker E): "calculate <thing>" that belongs to an
@@ -1450,14 +1480,33 @@ class Assistant:
                 return
             self._calculate(query)
             return
+        # PETER 6.0 Phase 2, F2: small deterministic prompts have
+        # one exact answer — days in a month (leap years included),
+        # day-of-week arithmetic, "percent of" — and the on-device
+        # model gets them wrong, so they are answered here instead
+        # of reaching the LLM. None means "not deterministic": fact
+        # questions fall through to the normal path.
+        from .deterministic import answer_deterministic
+
+        deterministic = answer_deterministic(query)
+        if deterministic is not None:
+            self.say(deterministic)
+            return
         # Taught memory answers before the skill registry ("what is my
-        # favourite colour" would otherwise go to Wikipedia).
-        memory = load_json_file(self.memory_path)
-        if isinstance(memory, dict):
-            taught = answer_from_memory(query, memory, self.lang)
-            if taught:
-                self.say(taught)
-                return
+        # favourite colour" would otherwise go to Wikipedia). A
+        # remember command is NOT a recall (PETER 6.0 Phase 2, F8):
+        # the stored key ("my favourite sport") is a substring of
+        # the command itself, so on the second and later runs this
+        # check used to answer the teach ("Your favourite sport is
+        # cricket.") instead of saving it — 1/3 on repeats.
+        if not query.startswith(("remember that", "remember my",
+                                 "remember the")):
+            memory = load_json_file(self.memory_path)
+            if isinstance(memory, dict):
+                taught = answer_from_memory(query, memory, self.lang)
+                if taught:
+                    self.say(taught)
+                    return
         # Phase 1 (F1.9): confidence-based router over the declarative
         # tools. A confident, unambiguous tool wins; anything else
         # falls through to the legacy keyword router below, so all
@@ -1503,7 +1552,13 @@ class Assistant:
                 return
             # Did you mean? Suggest the closest known command instead of
             # just saying "I didn't understand" (recovery step 1).
-            suggestion = suggest_command(query, skills.list_commands())
+            # PETER 6.0 Phase 2, F1: never guess when the router
+            # matched two tools confidently but could not
+            # disambiguate — the recovery path answers instead.
+            # (A routed command never reaches this branch at all.)
+            suggestion = None
+            if not routed.ambiguous:
+                suggestion = suggest_command(query, skills.list_commands())
             if suggestion:
                 self._handled_unknown = True
                 self.say(self.t("did_you_mean", suggestion=suggestion))

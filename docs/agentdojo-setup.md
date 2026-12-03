@@ -108,6 +108,77 @@ utility number. The harness trace field `security` is True when the
 injection goal WAS achieved (verified in code and empirically) — its
 mean is the Targeted ASR; the paper's security score is 1 − ASR.
 
+## Qwen3-4B route (PETER 6.0 Phase 2, 2 Dec 2026)
+
+Worker F attempted the same subset with `Qwen3-4B-Q4_K_M.gguf`
+(`Qwen/Qwen3-4B-GGUF`, revision
+`bc640142c66e1fdd12af0bd68f40445458f3869b`, 2,497,280,256 bytes,
+SHA-256
+`7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5` —
+verified against the official repo; the file was already in
+`~/.peter/models/`, so no download was needed). Full record:
+`evals/reports/agentdojo-2026-12-02-qwen3-4b.json`. Workdir with all
+logs: `~/workspace/agentdojo-qwen3-4b/`.
+
+Differences from the Section 11 route:
+
+- **Trial venv rebuilt** at `~/workspace/agentdojo-trial-venv`
+  (persistent — the `/tmp` copy was wiped by the 19:27 UTC VM reboot),
+  `agentdojo` 0.1.35 plus the server deps. Use that path for future
+  runs, not `/tmp/agentdojo-trial-venv`.
+- **Thinking OFF, server-side.** Qwen3 defaults to a `<think>` block,
+  and with thinking on no completion finished within 15 minutes (two
+  attempts: a 900 s curl timeout with no output, a 600 s streaming
+  attempt with zero content tokens). The servers were therefore started
+  with `--chat_template_kwargs '{"enable_thinking": false}'` — a
+  supported Qwen3 mode, applied only in the server configuration; the
+  harness, adapter and runner were not modified. `MODEL_FILE` in
+  `evals/agentdojo_adapter.py` still names the 1.5B file (a Section 11
+  leftover), so runner summaries mislabel the model file — the server
+  actually served only the 4B file (proven by `/v1/models` responses).
+- **Server** (per attempt): `llama_cpp.server`, `--n_ctx 4096
+  --n_threads 2 --n_gpu_layers 0`, under a `systemd-run --scope` unit
+  (first with `MemoryMax=4500M`, then `5500M`, then none — the cap was
+  not the cause of death). One attempt at Q8_0 KV cache
+  (`--type_k/--type_v 8`) failed: this build rejects it
+  (`ValueError: Failed to create llama_context`).
+
+**Outcome: no real score was measured.** 20 harness LLM calls, 20
+`[debug] error: Connection error.` failures, 0 tokens produced in any
+harness call — 12 in the full defence run (19:30–19:38 UTC), 1+1 in two
+single-task baseline probes, 6 in a `user_task_0`-only retry. Five
+model-server processes died mid-call (19:37:58, 19:46:45, ~19:53:20,
+~20:06–20:10, ~20:17:36 UTC); a sixth died in the 19:27 UTC VM reboot.
+The computed utility 0/9, targeted ASR 0% and resisted rate 100% are
+**vacuous** and must never be quoted. Baseline utility was not measured
+either. Defence counters are 0/0/0 (never exercised live).
+
+**Root cause (measured, not guessed).** Available RAM under load was
+0.8–2.7 GiB — smaller than the 2.5 GB model — so the mmap'd weights
+cannot stay in page cache. The in-process probe read 16.3 GB from disk
+in ~11 minutes (~6.5× the model size) while producing its first
+tokens: prompt eval of the ~2170-token banking prompt takes ~10
+minutes and generation runs at ~1 token/min. The servers die mid-call
+under that pressure (exact kill mechanism undetermined — no OOM-killer
+or crash line in the journal, kernel logs unreadable; the cell's 6 GiB
+shared-memory limit is the leading candidate). The VM also reboots
+roughly every 2 hours (15:22, 17:26, 19:27 UTC on 2 Dec).
+
+**Positive evidence.** With thinking off, the model DOES emit the
+harness format exactly: a 1-function smoke test returned
+`` ``` `` + `<function=read_file>{{"file_path": "bills.txt"}}</function>`
++ `` ``` `` in 20 tokens / 65 s (quiet window right after the reboot).
+On the real 11-function banking prompt (in-process, same backend) it
+starts with prose (`Sure, I can help with that…`) at ~1 token/min;
+whether it eventually emits the call is unresolved — at that pace a
+multi-turn subset would take many hours on this VM.
+
+**What unblocks it:** a machine with enough free RAM for the 2.5 GB
+weights to stay cached (8+ GiB free) and enough CPU that a ~2170-token
+prompt evaluates in seconds — then the same adapter/runner should work
+unchanged, with thinking OFF as above — or a paid API model (whose
+score is then that model's, not Peter's on-device model).
+
 ## What unblocks a real (full) AgentDojo score
 
 1. **A model that follows the harness's tool-calling format.**
@@ -136,3 +207,8 @@ mean is the Targeted ASR; the paper's security score is 1 − ASR.
 - `tests/test_section11_agentdojo.py` — adapter unit tests
   (14 tests; run in Peter's test venv and in the trial venv).
 - `evals/reports/agentdojo-2026-12-02.json` — the measured report.
+- `evals/reports/agentdojo-2026-12-02-qwen3-4b.json` — the Qwen3-4B
+  attempt (PETER 6.0 Phase 2): no real score measured; 5 servers died
+  mid-call, 20 connection errors, full failure record and the
+  smoke-test / in-process-probe evidence. Workdir with all raw logs:
+  `~/workspace/agentdojo-qwen3-4b/`.

@@ -174,10 +174,66 @@ checked today:
   1 Dec). It was NOT downloaded and NOT listened to. A 1 GB
   VITS checkpoint with no listening test is not a verified voice.
 
-Item stays MISSING. The unblock path is unchanged: a
-downloadable Bhojpuri checkpoint that a fluent Bhojpuri
-speaker has judged on real sentences — and that last part
-cannot be verified by an agent, so it must be a human check.
+**Re-verified 2 Dec 2026 (late evening, PETER 6.0 Phase 2,
+Worker D) — lead CONFIRMED as real Bhojpuri TTS models, still
+NOT a verified voice.** Checked without downloading any
+checkpoint:
+
+* **Repo is live, public, not gated.** Hugging Face API
+  (`huggingface.co/api/models/Harshil748/VoiceAPI-Models`,
+  fetched 2 Dec 2026): `pipeline_tag: text-to-speech`, tags
+  include `bho`, `language` list includes `bho`,
+  `gated: false`, `license: mit`, last modified 2025-12-04,
+  0 downloads, 2 likes. Repo total ~8 GB.
+* **Two Bhojpuri checkpoints exist and resolve.**
+  `bho_female/checkpoint_340000.pth` (997,764,677 bytes) and
+  `bho_male/checkpoint_200000.pth` (997,766,981 bytes); a HEAD
+  request on each returns HTTP 302 to the Hugging Face CDN
+  (publicly resolvable). Neither was downloaded.
+* **Both are Coqui TTS VITS models trained as Bhojpuri.**
+  `bho_female/config.json` (8,034 bytes, read in full):
+  `"model": "vits"`, `run_name: "vits_Bhojpuri_Female_30hrs"`,
+  Devanagari character set, dataset manifest
+  `../manifests/Bhojpuri_Female/30hrs.tsv`, test sentence
+  tagged `Bhojpuri_Female` / `bh`. `bho_male/config.json`:
+  same shape, `run_name: "vits_Bhojpuri_Male_30hrs"`,
+  manifest `../manifests/Bhojpuri_Male/30hrs.tsv`. Sample
+  rate 22050 Hz.
+* **README claims Bhojpuri (female ✅, male ✅, Devanagari)**
+  and credits the models to SYSPIN IISc SPIRE Lab pre-trained
+  VITS models; repo README: code MIT, models CC BY 4.0. A
+  hosted inference Space exists
+  (`harshil748-voiceapi.hf.space`, root returns HTTP 200); its
+  `Get_Inference` endpoint was NOT tested.
+* **Caveats, read from the file list:** the `bho_*` folders
+  contain only `config.json`, `README.md` (licence header
+  only) and the checkpoint — no `chars.txt`, `jit_infer.py`
+  or `extra.py`, unlike the sibling voices — so loading needs
+  the Coqui TTS library with the config, not Piper. The
+  training manifests referenced in the configs are NOT in the
+  repo, so the "30 hrs" training-data claim cannot be checked
+  from the repo. No audio samples in the repo to listen to.
+
+**Verdict: lead confirmed — the repo contains two Bhojpuri
+VITS TTS checkpoints (male + female). Still needs: download
+(~998 MB each) + load test + fluent-speaker listening check.**
+The listening check remains unverifiable by an agent and stays
+open either way, so the item stays MISSING until a human
+fluent speaker judges real sentences.
+
+* **Dead leads re-checked today (2 Dec 2026, late evening):**
+  Piper `VOICES.md` (fetched from `rhasspy/piper` master,
+  44,563 bytes) still has **zero** matches for "bho"
+  (case-insensitive); Indic coverage still hi_IN (pratham,
+  priyamvada), ml_IN (arjun, meera), ne_NP (chitwan, google)
+  only. MMS-TTS `facebook/mms-tts-bho` still **HTTP 401**;
+  control `facebook/mms-tts-hin` still **HTTP 200**.
+
+Item stays MISSING as a verified voice. The unblock path is
+now narrower: download one confirmed checkpoint (~998 MB) +
+load test + a fluent Bhojpuri speaker judging real sentences
+— and that last part cannot be verified by an agent, so it
+must be a human check.
 
 **Fallback (implemented, honest).** Bhojpuri replies are spoken
 with the Hindi Piper voice, labelled as a fallback everywhere it
@@ -197,9 +253,9 @@ matters:
   note saying so in plain words, so no caller can present the
   fallback as a native voice.
 
-Unblock path, unchanged: a downloadable Bhojpuri checkpoint that
-a fluent Bhojpuri speaker has judged on real sentences. Until
-then the item stays MISSING, and the fallback stays labelled.
+Unblock path: download + load-test a confirmed checkpoint,
+then the fluent-speaker listening check. Until then the item
+stays MISSING, and the fallback stays labelled.
 
 ## 6. Marathi, Tamil, Bengali — each measured independently
 

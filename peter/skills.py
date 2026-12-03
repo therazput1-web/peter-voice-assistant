@@ -144,7 +144,7 @@ from .skill_registry import command, find_handler as find_handler, list_commands
 
 # ------------------------------------------------------------- small talk
 
-@command(["your name", "who are you", "about yourself", "kaun ho", "apna naam"], "Introduce Peter")
+@command(["your name", "who are you", "about yourself", "kaun ho", "apna naam", "tu kaun"], "Introduce Peter")
 def introduce(ctx, query):
     bio = short_bio(ctx.knowledge)
     text = ctx.t(
@@ -1070,6 +1070,21 @@ APPS = {
 
 @command(["open"], "Open a website or app")
 def open_something(ctx, query):
+    # Named sites first (PETER 6.0 Phase 2, F7): the shared
+    # allow-list in browser_automation resolves "open twitter" /
+    # "open maps" / "open google maps" / "open youtube music" /
+    # "open reddit" — and, being longest-first, "google maps" wins
+    # over the plain "google" entry below ("open google maps" used
+    # to open Google and say "Opening google."). Anything unlisted
+    # still falls through to the graceful open_unknown reply.
+    from .tools.browser_automation import match_named_site
+
+    named = match_named_site(query)
+    if named is not None:
+        display, url = named
+        webbrowser.open(url)
+        ctx.say(ctx.t("opening", name=display))
+        return
     for name, url in SITES.items():
         if name in query:
             webbrowser.open(url)
@@ -1183,9 +1198,51 @@ def wiki(ctx, query):
     ctx.say(ctx.t("wiki_not_found", topic=topic))
 
 
+#: Words that can never be a city name, dropped from the weather
+#: handler's extracted "city" before it is looked up. A weather
+#: question with no city ("mausam kaisa hawa" — how is the weather)
+#: leaves only these behind, so Peter asks which city instead of
+#: asking wttr.in for "how hawa". Deliberately NOT in here:
+#: possessive particles ("ka"/"ke"/"ki") — "delhi ka" must keep
+#: working exactly as before.
+_WEATHER_NON_CITY_WORDS = frozenset({
+    # Question / copula / filler words (English, Hindi, Bhojpuri).
+    "how", "what", "kya", "kaisa", "kaisi", "kaise", "kaisan",
+    "kab", "kahan", "kaun", "kitna", "kitne", "kitni",
+    "hai", "hain", "ba", "is", "batao", "batawa", "like",
+    # "like" is the comparative in "what is the weather like today" —
+    # never a place (a cleaned residue "like" was being looked up as
+    # a city and answered with fake weather).
+    # Articles / postpositions left over after the trigger words
+    # are stripped ("what is the weather in chennai" -> "chennai").
+    "the", "in", "me", "mein",
+    # Weather nouns and time words — the topic, not a place.
+    "hawa", "mausam", "weather", "baarish", "barish", "garmi",
+    "sardi", "thand", "dhoop", "badal", "rain", "wind", "cloud",
+    "cloudy", "sunny", "hot", "cold",
+    "aaj", "today", "kal", "tomorrow", "abhi", "now",
+})
+
+
+def _clean_weather_city(city: str) -> str:
+    """Drop non-city words from an extracted weather city.
+
+    Whole words only, so "Howrah" keeps its "how" and "Hawa"
+    (a name) would keep its letters — only the exact words above
+    are removed. Returns "" when nothing city-like remains.
+    """
+    return " ".join(
+        word for word in (city or "").lower().split()
+        if word not in _WEATHER_NON_CITY_WORDS
+    )
+
+
 @command(["weather"], "Current weather for a city (no API key needed)")
 def weather(ctx, query):
-    city = extract_topic(query, "weather in", "weather", "of") or ctx.config.default_city
+    city = _clean_weather_city(
+        extract_topic(query, "weather in", "weather", "of"))
+    if not city:
+        city = _clean_weather_city(ctx.config.default_city)
     if not city:
         ctx.say(ctx.t("weather_which_city"))
         return
@@ -1792,6 +1849,31 @@ def sms_laptop(ctx, query):
 # ------------------------------------------------------------- expenses
 
 
+#: Question words that turn an expense mention into a question
+#: about what was spent ("kharcha kitna bhail" / "kitna kharcha
+#: hua"), as opposed to an add ("kharcha 100 chai", which names an
+#: amount instead).
+_EXPENSE_QUESTION_WORDS = ("how much", "how many", "kitna", "kitne", "kitni")
+
+
+def _is_expense_question(query: str) -> bool:
+    """True for "how much did I spend" phrasings (no amount stated).
+
+    The question names the expense topic plus a question word, and
+    states no amount — so it is a report request, not an add. The
+    "how much have i spent" phrase form ("kharcha kitna hua") is
+    deliberately NOT caught: it carries no expense word, and the
+    tuning set expects it to ask for the amount (rw22) — so this
+    checks for the expense word itself, not "spent".
+    """
+    low = (query or "").lower()
+    if "expense" not in low and "kharcha" not in low:
+        return False
+    if not any(word in low for word in _EXPENSE_QUESTION_WORDS):
+        return False
+    return parse_expense(low) is None
+
+
 @command(["kharcha", "expense", "spent"], "Record or ask about expenses")
 def expenses_handler(ctx, query):
     path = os.path.join(ctx.project_root, EXPENSES_FILE)
@@ -1835,6 +1917,14 @@ def expenses_handler(ctx, query):
     if "mahine" in query or "month" in query:
         items = expenses_month(path, store=getattr(ctx, "store", None))
         ctx.say(ctx.t("expense_month", amount=total(items), count=len(items)))
+        return
+    if _is_expense_question(query):
+        # "kharcha kitna bhail" (how much did I spend) is a report
+        # request: answer with today's total instead of asking for
+        # an amount (the add flow). No time scope was stated, so
+        # today is the default — same as "aaj ka kharcha".
+        items = expenses_on(path, store=getattr(ctx, "store", None))
+        ctx.say(ctx.t("expense_today", amount=total(items), count=len(items)))
         return
     if "summary" in query:
         summary = expense_summary(path, store=getattr(ctx, "store", None))

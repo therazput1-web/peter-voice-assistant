@@ -769,17 +769,20 @@ def run_phase8(command: str, args) -> int:
                     print(f"  - {problem}")
             return 0
         if action == "create":
-            # `backup create [dest] [encrypted]` — the "encrypted"
+            # `backup create [dest] [encrypted|plaintext]` — the
             # token may sit in sync_file (no dest given) or
-            # sync_extra (dest given). Encrypted backups are sealed
-            # with the device key; plaintext stays the default
-            # (see peter/backup.py for why).
-            encrypted = False
+            # sync_extra (dest given). Backups are ENCRYPTED by
+            # default (PETER 6.0 Phase 2, G7 — backups follow the
+            # sealed live store); "plaintext" opts out explicitly.
+            # "encrypted" is still accepted as a no-op token.
+            encrypted = True
             dest = args.sync_file
             if dest == "encrypted":
-                dest, encrypted = None, True
-            elif args.sync_extra == "encrypted":
-                encrypted = True
+                dest = None
+            elif dest == "plaintext":
+                dest, encrypted = None, False
+            elif args.sync_extra == "plaintext":
+                encrypted = False
             dest_root = dest or default_backup_root()
             store = PeterStore()
             db_path = store.db_path
@@ -788,7 +791,7 @@ def run_phase8(command: str, args) -> int:
                 result = create_backup(db_path, dest_root,
                                        profile_dir=_profile_dir(),
                                        encrypted=encrypted)
-            except FileNotFoundError as exc:
+            except (FileNotFoundError, ValueError) as exc:
                 print(str(exc))
                 return 1
             print(f"Backup created: {result['path']} "
@@ -818,7 +821,7 @@ def run_phase8(command: str, args) -> int:
                   if check["ok"] else
                   "Backup FAILED verification: " + "; ".join(check["problems"]))
             return 0 if check["ok"] else 1
-        print("Usage: python main.py backup create [dest] [encrypted] | "
+        print("Usage: python main.py backup create [dest] [plaintext] | "
               "backup list [dest] | "
               "backup verify <dir> | backup restore <dir> confirm | "
               "backup schedule [dest] [hours] | backup run-due [dest]")
@@ -1005,10 +1008,20 @@ def run_db(action: str) -> int:
             except sqlite3.Error:
                 pass
             report = store.integrity_check()
-        except (OSError, sqlite3.Error) as exc:  # a corrupt DB fails open here
+        except (OSError, sqlite3.Error, ValueError) as exc:
+            # A corrupt DB fails open here; a sealed store whose
+            # key is gone (ValueError) fails open here too — and
+            # that one is NOT fixed by a restart: the key file
+            # must be restored (see
+            # docs/encrypted-memory-recovery.md).
             print(f"Database check FAILED: {db_path} could not be opened ({exc}).")
-            print("Restart Peter: the startup check recovers a corrupt "
-                  "database from the latest verified backup.")
+            if "device key is missing" in str(exc):
+                print("The device key file is missing — restore your "
+                      "copy of memory_encryption.key into the profile "
+                      "directory; a restart alone cannot recover it.")
+            else:
+                print("Restart Peter: the startup check recovers a corrupt "
+                      "database from the latest verified backup.")
             return 1
         finally:
             if store is not None:

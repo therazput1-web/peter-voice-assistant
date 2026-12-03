@@ -461,6 +461,10 @@ def translate_hindi(query: str) -> str:
 BHOJPURI_WORDS = {
     "ka": "what",
     "ba": "is",
+    # "hawa" is the Bhojpuri copula ("is/are") in "tu kaun hawa"
+    # (who are you) and "ka haal hawa" (how are you) — a word, not
+    # the weather noun "wind/air" it spells like in Hindi.
+    "hawa": "is",
     "kahan": "where",
     "kaun": "who",
     "kaisan": "how",

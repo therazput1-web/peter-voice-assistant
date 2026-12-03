@@ -5,6 +5,24 @@ Replaces the 20+ JSON state files (``memory.json``, ``expenses.json``,
 proper transactions). The database lives in the user's own profile
 directory (``~/.peter/profile/peter.db``), never in the repo.
 
+Encryption at rest (PETER 6.0 Phase 2, G1, ADR 0014): the file at
+``peter.db`` is NOT plaintext SQLite. It is a sealed envelope
+(``peter-db-encrypted-v1``) holding the whole database, sealed with
+the device key (ADR 0012) using the same envelope construction as
+memory exports — PBKDF2-derived keys, HMAC-SHA256 keystream XOR,
+HMAC-SHA256 tag — NOT AES, and never described as such. SQLCipher
+is not installed in this VM, so there is no page-level encryption;
+the whole file is encrypted instead. While a store is open, the
+plaintext working copy lives in ``peter.db.live`` (mode 0600, WAL
+mode, deleted on clean close when it is sealed back); a crash
+leaves it behind and the next open recovers from it when it is
+newer than the sealed file. A plaintext ``peter.db`` from before
+this change is migrated on first open (backup taken first,
+rollback on failure — see :func:`migrate_live_db_to_encrypted`).
+If the device key file is lost, the sealed store is
+UNRECOVERABLE — that is the accepted key-loss story, documented
+in ``docs/encrypted-memory-recovery.md`` and ADR 0014.
+
 Backward compatibility (audit item G2): :func:`migrate_from_json`
 imports every legacy JSON file it finds. The import is
 lossless-by-construction — the raw content of each file is preserved
@@ -31,13 +49,15 @@ import logging
 import os
 import re
 import secrets
+import shutil
 import sqlite3
 import stat
+import tempfile
 import threading
 import time
 import warnings
 
-from .knowledge import profile_dir
+from .knowledge import PROFILE_ENV_VAR, profile_dir
 from .proactive.goals import GOALS_TABLE_SCHEMA
 
 #: Phase 6 (3E.35): v3 adds the ``goals`` + ``goal_milestones``
@@ -875,8 +895,11 @@ def verify_audit_chain(store: "PeterStore") -> dict:
 
     A tampered row, a deleted middle row, or a reordered row all
     break the chain and are reported here. This detects tampering;
-    it cannot prevent it — the database file itself is still only
-    protected by the profile directory's permissions.
+    it cannot prevent it — the database file itself is now a
+    sealed envelope (PETER 6.0 Phase 2, G1), so tampering with
+    the sealed file fails the envelope integrity check before
+    SQLite ever sees it; tampering with the working file while
+    the store is open is what this chain detects.
     """
     rows = store.conn.execute(
         "SELECT id, ts, actor, action, target, detail, prev_hash, "
@@ -949,7 +972,8 @@ def table_has_rows(store: "PeterStore", table: str) -> bool:
         return False
 
 
-def check_db_integrity(db_path: str) -> dict:
+def check_db_integrity(db_path: str,
+                       key_directory: str | None = None) -> dict:
     """Run ``PRAGMA integrity_check`` on the database at ``db_path``.
 
     Opens the file read-only (``mode=ro``) so the check itself can
@@ -959,19 +983,45 @@ def check_db_integrity(db_path: str) -> dict:
     - ``result`` — the raw first row (``"ok"`` or the first error).
     - ``errors`` — every error row (empty when healthy).
 
-    A missing file, an unreadable file, or a database SQLite cannot
-    open at all is reported as ``ok: False`` with the error in
-    ``errors`` — never raised. Callers checking a WAL database
-    should checkpoint it first (``PeterStore.checkpoint``): a
-    read-only connection cannot recover a ``-wal`` file with
-    uncheckpointed frames, so an uncheckpointed copy can report
-    as unreadable instead of corrupt. Corruption itself is still
-    detected: a checkpointed copy with a damaged page fails the
-    check (see ``tests/test_p6_wal.py``).
+    A sealed live store (PETER 6.0 Phase 2, G1) is decrypted to a
+    temp file first (the temp file is removed afterwards) and the
+    check runs on the decrypted bytes; a missing device key is
+    reported as ``ok: False`` (never minted by a check).
+    ``key_directory`` overrides the key resolution in
+    :func:`key_directory_for_db` (mainly for tests). A missing
+    file, an unreadable file, or a database SQLite cannot open at
+    all is reported as ``ok: False`` with the error in ``errors``
+    — never raised. Callers checking a WAL database should
+    checkpoint it first (``PeterStore.checkpoint``): a read-only
+    connection cannot recover a ``-wal`` file with uncheckpointed
+    frames, so an uncheckpointed copy can report as unreadable
+    instead of corrupt. Corruption itself is still detected: a
+    checkpointed copy with a damaged page fails the check (see
+    ``tests/test_p6_wal.py``).
     """
     if not os.path.isfile(db_path):
         return {"ok": False, "result": "missing file",
                 "errors": [f"no such database file: {db_path}"]}
+    if _sniff_live_db(db_path) == "sealed":
+        # Sealed live store: decrypt to a temp file and check that.
+        try:
+            plaintext = read_live_db_bytes(
+                db_path, key_directory=key_directory)
+        except ValueError as exc:
+            return {"ok": False, "result": "unreadable",
+                    "errors": [str(exc)]}
+        directory = os.path.dirname(db_path) or "."
+        fd, tmp_path = tempfile.mkstemp(prefix=".peter-db-check-",
+                                        dir=directory)
+        try:
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(plaintext)
+            return check_db_integrity(tmp_path)
+        finally:
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
     try:
         conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
         try:
@@ -996,18 +1046,442 @@ def default_db_path() -> str:
     return os.path.join(profile_dir(), DB_FILENAME)
 
 
+# ----------------------------------------------------------------------
+# Live-store encryption at rest (PETER 6.0 Phase 2, G1, ADR 0014)
+# ----------------------------------------------------------------------
+
+#: Envelope format marker for the sealed live store. Same envelope
+#: construction as memory exports and encrypted backups
+#: (PBKDF2-derived keys, HMAC-SHA256 keystream XOR, HMAC-SHA256
+#: tag) — NOT AES, and never described as such. SQLCipher is not
+#: installed in this VM, so the whole file is encrypted instead
+#: of per-page encryption.
+_LIVE_DB_FORMAT = "peter-db-encrypted-v1"
+#: Suffix of the working plaintext file a store opens while it
+#: runs (``peter.db.live`` next to the sealed ``peter.db``).
+#: Mode 0600, WAL mode; sealed back and deleted on clean close.
+LIVE_DB_SUFFIX = ".live"
+#: Prefix of the plaintext rollback copy a migration leaves next
+#: to the database (deleted on a successful migration).
+_PLAINTEXT_BACKUP_PREFIX = ".plaintext-backup-"
+#: First bytes of a SQLite database file.
+_SQLITE_MAGIC = b"SQLite format 3\x00"
+
+
+def key_directory_for_db(db_path: str,
+                         key_directory: str | None = None) -> str:
+    """Directory holding the device key for the store at ``db_path``.
+
+    Precedence: an explicit ``key_directory`` wins; otherwise
+    ``$PETER_PROFILE_DIR`` when it is set; otherwise the directory
+    containing the database file. In a real install all three are
+    the same place — the profile directory (``~/.peter/profile``),
+    which is also where ``peter.db`` lives — so this is the ADR
+    0012 key in every case. The "next to the database" fallback
+    exists so tests that point a store at a temp directory do not
+    mint a key in the user's real profile.
+    """
+    if key_directory:
+        return key_directory
+    env = os.environ.get(PROFILE_ENV_VAR)
+    if env:
+        return os.path.expanduser(env)
+    return os.path.dirname(os.path.abspath(db_path)) or "."
+
+
+def _sniff_live_db(path: str) -> str:
+    """``"sqlite"`` / ``"sealed"`` / ``"unknown"`` for the file at ``path``.
+
+    A SQLite file is recognised by its magic bytes; a sealed live
+    store by a JSON envelope carrying the live-store format
+    marker. Anything else is ``"unknown"`` — never guessed at.
+    """
+    with open(path, "rb") as handle:
+        head = handle.read(len(_SQLITE_MAGIC))
+    if head == _SQLITE_MAGIC:
+        return "sqlite"
+    try:
+        with open(path, encoding="utf-8") as handle:
+            envelope = json.load(handle)
+    except (OSError, ValueError, UnicodeDecodeError):
+        return "unknown"
+    if isinstance(envelope, dict) and \
+            envelope.get("format") == _LIVE_DB_FORMAT:
+        return "sealed"
+    return "unknown"
+
+
+def is_sealed_live_db(path: str) -> bool:
+    """True when ``path`` holds a sealed live store.
+
+    Raises ValueError on a file that is neither a SQLite database
+    nor a sealed live store — the caller must not guess which it
+    is. A plaintext SQLite file returns False.
+    """
+    kind = _sniff_live_db(path)
+    if kind == "unknown":
+        raise ValueError(
+            f"unrecognized database file: {path} — neither a "
+            "SQLite database nor a sealed Peter live store "
+            f"(format {_LIVE_DB_FORMAT})")
+    return kind == "sealed"
+
+
+def read_live_db_bytes(db_path: str, *,
+                       key_directory: str | None = None) -> bytes:
+    """Plaintext SQLite bytes for the live store at ``db_path``.
+
+    A sealed store is decrypted with the device key (the envelope's
+    ``key_generation`` picks the current or the preserved previous
+    key after a rotation); a plaintext store is read verbatim.
+    This NEVER creates a device key: a missing key raises
+    ValueError ("device key is missing") instead of minting a
+    fresh one that could never decrypt the sealed file. A wrong
+    key or a tampered file fails the integrity check and raises
+    ValueError with nothing returned.
+    """
+    if not os.path.isfile(db_path):
+        raise FileNotFoundError(f"database not found: {db_path}")
+    if not is_sealed_live_db(db_path):
+        with open(db_path, "rb") as handle:
+            return handle.read()
+    with open(db_path, encoding="utf-8") as handle:
+        envelope = json.load(handle)
+    directory = key_directory_for_db(db_path, key_directory)
+    return decrypt_bytes_envelope(
+        envelope, directory=directory, format_marker=_LIVE_DB_FORMAT,
+        format_error=f"not a sealed Peter live store: {db_path}",
+        field_error="corrupt sealed live store: missing or "
+                    "malformed envelope fields",
+        integrity_error="wrong key or corrupted live store: "
+                        "integrity check failed — nothing was opened")
+
+
+def current_live_db_bytes(db_path: str, *,
+                          key_directory: str | None = None
+                          ) -> tuple[bytes, str]:
+    """Plaintext SQLite bytes for a BACKUP of the store at ``db_path``.
+
+    Returns ``(plaintext_bytes, source)`` where ``source`` is
+    ``"live"`` (the bytes came from the working file),
+    ``"sealed"`` (from the decrypted sealed file), or
+    ``"plaintext"`` (from a plaintext file, read verbatim). The
+    bytes always hold everything committed so far, whichever
+    copy is current:
+
+    - When the working file (``peter.db.live``) holds unsealed
+      writes — it is newer than the sealed file, or no sealed
+      file exists yet (a store that is open and never
+      checkpointed) — it is checkpointed first (via a fresh
+      connection, so the ``.db`` file alone is complete) and its
+      bytes are returned. A checkpoint that stays busy raises
+      ValueError: the backup fails instead of copying a partial
+      database.
+    - Otherwise the sealed file is current and is decrypted, or
+      a plaintext file is read verbatim.
+
+    A sealed store that cannot be decrypted (missing key) raises
+    ValueError — a backup cannot be made of data it cannot open.
+    Raises FileNotFoundError when neither file exists.
+    """
+    live_path = db_path + LIVE_DB_SUFFIX
+    if os.path.isfile(live_path):
+        sealed_exists = os.path.isfile(db_path)
+        if not sealed_exists:
+            live_is_current = True
+        else:
+            try:
+                live_is_current = (
+                    os.stat(live_path).st_mtime_ns
+                    > os.stat(db_path).st_mtime_ns)
+            except OSError:
+                live_is_current = False
+        if live_is_current:
+            conn = sqlite3.connect(live_path, timeout=30.0)
+            try:
+                row = conn.execute(
+                    "PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+            finally:
+                conn.close()
+            if row is None or row[0] != 0 or row[1] != 0:
+                raise ValueError(
+                    f"cannot back up live database {db_path}: "
+                    "the working file is busy (a write is in "
+                    "progress) — close Peter first or retry")
+            with open(live_path, "rb") as handle:
+                return handle.read(), "live"
+    if not os.path.isfile(db_path):
+        raise FileNotFoundError(f"database not found: {db_path}")
+    sealed = is_sealed_live_db(db_path)
+    return (read_live_db_bytes(db_path, key_directory=key_directory),
+            "sealed" if sealed else "plaintext")
+
+
+def _write_sealed_file(db_path: str, envelope: dict) -> None:
+    """Atomically replace ``db_path`` with a sealed envelope.
+
+    The envelope is written to a temp file in the same directory
+    (mode 0600) and moved over with ``os.replace``, so a crash
+    can never leave a torn sealed file behind. The sealed file
+    itself is mode 0600.
+    """
+    directory = os.path.dirname(db_path) or "."
+    fd, tmp_path = tempfile.mkstemp(prefix=".peter-db-sealed-",
+                                    dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(envelope, handle, indent=2)
+        try:
+            os.chmod(tmp_path, 0o600)
+        except OSError:
+            pass
+        os.replace(tmp_path, db_path)
+    except BaseException:
+        try:
+            os.remove(tmp_path)
+        except OSError:
+            pass
+        raise
+    try:
+        os.chmod(db_path, 0o600)
+    except OSError:
+        pass
+
+
+def _verify_sealed_file(db_path: str, key_directory: str) -> dict:
+    """Decrypt ``db_path`` to a temp file and integrity-check it.
+
+    Returns the :func:`check_db_integrity` dict for the decrypted
+    bytes. The temp file is removed afterwards. Used to prove a
+    migration (or any seal) produced a store that actually opens.
+    """
+    plaintext = read_live_db_bytes(db_path,
+                                   key_directory=key_directory)
+    directory = os.path.dirname(db_path) or "."
+    fd, tmp_path = tempfile.mkstemp(prefix=".peter-db-verify-",
+                                    dir=directory)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(plaintext)
+        return check_db_integrity(tmp_path)
+    finally:
+        try:
+            os.remove(tmp_path)
+        except OSError:
+            pass
+
+
+def _remove_stale_plaintext_backups(db_path: str) -> None:
+    """Delete leftover ``.plaintext-backup-*`` rollback copies.
+
+    They hold plaintext user data from an earlier failed
+    migration; the current plaintext file is the source of truth
+    for a new migration, so a stale copy is superseded — and
+    leaving plaintext copies of the database lying around would
+    defeat the point of encrypting it. Best-effort: a file that
+    cannot be removed is left alone.
+    """
+    directory = os.path.dirname(db_path) or "."
+    prefix = os.path.basename(db_path) + _PLAINTEXT_BACKUP_PREFIX
+    try:
+        names = os.listdir(directory)
+    except OSError:
+        return
+    for name in names:
+        if name.startswith(prefix):
+            try:
+                os.remove(os.path.join(directory, name))
+            except OSError:
+                pass
+
+
+def migrate_live_db_to_encrypted(
+        db_path: str, *, key_directory: str | None = None) -> dict:
+    """Migrate a plaintext ``peter.db`` to the sealed live-store form.
+
+    Steps, in order:
+
+    1. The plaintext database is checkpointed (``TRUNCATE``) so
+       the ``.db`` file alone is complete, then integrity-checked
+       read-only. A corrupt database raises
+       ``sqlite3.DatabaseError`` here and is left exactly as it
+       was — it is never sealed, never deleted.
+    2. A backup copy is taken first
+       (``peter.db.plaintext-backup-<stamp>``, mode 0600, next to
+       the database). It is the rollback path.
+    3. The database bytes are sealed with the device key
+       (``key_directory`` overrides the resolution in
+       :func:`key_directory_for_db`; a missing key is generated,
+       as on first run) and atomically replace the plaintext file.
+    4. The sealed file is verified (decrypt + integrity check).
+       Only then is the plaintext backup deleted and the stale
+       WAL sidecars of the plaintext generation removed.
+
+    On any failure after step 2, the plaintext backup is copied
+    back over the database (rollback) and the error is re-raised;
+    the backup file itself is left in place only when even the
+    rollback copy fails, as a manual-recovery artifact. Returns
+    ``{"migrated", "already_encrypted", "db_path",
+    "key_generation", "backup_removed"}``. A store that is
+    already sealed returns ``{"migrated": False,
+    "already_encrypted": True, ...}`` (idempotent — re-running
+    a migration is a no-op). Raises FileNotFoundError when the
+    file does not exist.
+    """
+    if not os.path.isfile(db_path):
+        raise FileNotFoundError(f"database not found: {db_path}")
+    try:
+        sealed = is_sealed_live_db(db_path)
+    except ValueError as exc:
+        # Neither SQLite nor a sealed store: a corrupt database,
+        # refused with the same DatabaseError as the integrity
+        # failure below (the pre-existing "refused at open"
+        # contract) — never sealed, never deleted.
+        raise sqlite3.DatabaseError(
+            f"cannot migrate corrupt database {db_path}: {exc}"
+        ) from exc
+    if sealed:
+        return {"migrated": False, "already_encrypted": True,
+                "db_path": db_path, "key_generation": None,
+                "backup_removed": True}
+    directory = key_directory_for_db(db_path, key_directory)
+    _remove_stale_plaintext_backups(db_path)
+    # 1. Checkpoint, then integrity-check, before touching bytes.
+    try:
+        conn = sqlite3.connect(db_path, timeout=30.0)
+        try:
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        finally:
+            conn.close()
+    except sqlite3.Error as exc:
+        raise sqlite3.DatabaseError(
+            f"cannot migrate corrupt database {db_path}: {exc}"
+        ) from exc
+    integrity = check_db_integrity(db_path)
+    if not integrity["ok"]:
+        raise sqlite3.DatabaseError(
+            f"cannot migrate corrupt database {db_path}: "
+            f"{integrity.get('result')}; "
+            f"{'; '.join(integrity.get('errors', []))}")
+    # 2. Backup first — the rollback path.
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    backup_path = (f"{db_path}{_PLAINTEXT_BACKUP_PREFIX}{stamp}")
+    shutil.copyfile(db_path, backup_path)
+    try:
+        os.chmod(backup_path, 0o600)
+    except OSError:
+        pass
+    try:
+        # 3. Seal and atomically replace the plaintext file.
+        with open(db_path, "rb") as handle:
+            plaintext = handle.read()
+        envelope = encrypt_bytes_envelope(
+            plaintext, directory=directory,
+            format_marker=_LIVE_DB_FORMAT)
+        _write_sealed_file(db_path, envelope)
+        # 4. Verify the sealed file opens before deleting the backup.
+        check = _verify_sealed_file(db_path, directory)
+        if not check["ok"]:
+            raise sqlite3.DatabaseError(
+                f"migrated database {db_path} failed verification: "
+                f"{check.get('result')}; "
+                f"{'; '.join(check.get('errors', []))}")
+    except (OSError, sqlite3.Error, ValueError):
+        # Rollback: restore the plaintext backup, then re-raise.
+        # Narrowed (PETER 6.0 Phase 2, wave6): these are the only
+        # failures the steps above can raise — OSError for file
+        # I/O (read, mkstemp, os.replace, key-file writes),
+        # sqlite3.Error for the explicit verification failure,
+        # and ValueError for a malformed device key or a sealed
+        # file that fails to decode/verify.
+        # When the replace never happened the original is already
+        # intact and the copy is a no-op; when it did, this is
+        # what makes the migration safe to retry. A successful
+        # rollback makes the backup redundant, so it is removed;
+        # only when even the rollback copy fails does the backup
+        # file survive, as a manual-recovery artifact.
+        try:
+            shutil.copyfile(backup_path, db_path)
+            for suffix in ("-wal", "-shm"):
+                sidecar = db_path + suffix
+                if os.path.exists(sidecar):
+                    os.remove(sidecar)
+            os.remove(backup_path)
+        except OSError:
+            pass
+        raise
+    # 5. Success: the backup has served its purpose — remove it,
+    # and the plaintext generation's WAL sidecars (empty after the
+    # TRUNCATE checkpoint).
+    backup_removed = True
+    try:
+        os.remove(backup_path)
+    except OSError:
+        backup_removed = False
+    for suffix in ("-wal", "-shm"):
+        sidecar = db_path + suffix
+        if os.path.exists(sidecar):
+            try:
+                os.remove(sidecar)
+            except OSError:
+                pass
+    return {"migrated": True, "already_encrypted": False,
+            "db_path": db_path,
+            "key_generation": envelope.get("key_generation"),
+            "backup_removed": backup_removed}
+
+
 def _now() -> str:
     return time.strftime("%Y-%m-%d %H:%M:%S")
 
 
 class PeterStore:
-    """SQLite store (WAL, one connection, explicit transactions)."""
+    """SQLite store (WAL, one connection per thread).
 
-    def __init__(self, db_path: str | None = None):
+    Encryption at rest (PETER 6.0 Phase 2, G1, ADR 0014):
+    ``db_path`` (``peter.db``) holds the SEALED live store — a
+    JSON envelope sealed with the device key, NOT plaintext
+    SQLite. While the store is open, SQLite works on the
+    plaintext working file :attr:`live_db_path`
+    (``peter.db.live``, mode 0600, WAL mode). :meth:`close`
+    checkpoints it and seals it back over ``db_path``, then
+    deletes the working file; :meth:`checkpoint` refreshes the
+    sealed copy whenever the WAL is fully checkpointed, so a
+    backup taken after a checkpoint sees current data. A
+    plaintext ``peter.db`` from before this change is migrated
+    on first open (:func:`migrate_live_db_to_encrypted` — backup
+    first, rollback on failure). If the device key file is lost,
+    a sealed store cannot be opened (ValueError, never a fresh
+    key minted to replace it) — the accepted key-loss story.
+    """
+
+    def __init__(self, db_path: str | None = None, *,
+                 key_directory: str | None = None):
         self.db_path = db_path or default_db_path()
         directory = os.path.dirname(self.db_path)
         if directory:
             os.makedirs(directory, exist_ok=True)
+        #: Directory holding the device key for this store
+        #: (:func:`key_directory_for_db` — explicit override, else
+        #: ``$PETER_PROFILE_DIR``, else the database's directory;
+        #: in a real install all three are the profile dir).
+        self.key_directory = key_directory_for_db(
+            self.db_path, key_directory)
+        #: Working plaintext SQLite file (mode 0600). Created from
+        #: the sealed store on open, sealed back and deleted on
+        #: clean close. All connections open this file, never the
+        #: sealed one.
+        self.live_db_path = self.db_path + LIVE_DB_SUFFIX
+        #: True when this open recovered unsealed writes from a
+        #: leftover working file (crash recovery) instead of from
+        #: the sealed store.
+        self.recovered_from_live = False
+        #: Set by :meth:`close`; a closed store refuses new
+        #: connections instead of silently recreating an empty
+        #: working file (which a later seal could mistake for the
+        #: real database).
+        self._closed = False
+        self._prepare_live_file()
         # Phase 7: one connection per thread. The store is used from
         # the dashboard's handler threads and the scheduler thread as
         # well as the main thread, and a single sqlite3 connection
@@ -1030,13 +1504,165 @@ class PeterStore:
         )
         self._migrate_schema()
         self.conn.commit()
+        # The working file holds plaintext user data: 0600, even
+        # though SQLite created it with default permissions.
+        self._chmod_0600(self.live_db_path)
+
+    # -- live-store encryption helpers (G1) ------------------------
+    @staticmethod
+    def _chmod_0600(path: str) -> None:
+        """Best-effort chmod 0600 (a failure never breaks the open)."""
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
+
+    def _remove_live_file(self) -> None:
+        """Delete the working file + its WAL sidecars (best-effort)."""
+        for path in (self.live_db_path, self.live_db_path + "-wal",
+                     self.live_db_path + "-shm"):
+            try:
+                if os.path.exists(path):
+                    os.remove(path)
+            except OSError:
+                pass
+
+    def _write_live_file(self, plaintext: bytes) -> None:
+        """Write ``plaintext`` as the working file (mode 0600)."""
+        fd = os.open(self.live_db_path,
+                     os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        try:
+            os.write(fd, plaintext)
+        finally:
+            os.close(fd)
+
+    def _prepare_live_file(self) -> None:
+        """Make the working plaintext file exist for this open.
+
+        Cases, in order:
+
+        - A working file is left over from a crash: when it is
+          NEWER than the sealed file it holds writes made after
+          the last seal, so it is authoritative (SQLite replays
+          its WAL on open) and :attr:`recovered_from_live` is
+          set. When it is older-or-equal, the sealed file is at
+          least as new (a seal writes the sealed file after the
+          last working-file write, then deletes the working
+          file), so the leftover is stale and removed.
+        - No working file, sealed file present: decrypt the
+          sealed store into the working file (a plaintext file is
+          migrated first — backup taken, rollback on failure).
+        - Neither file: a fresh database — the working file is
+          created by the first connection.
+        """
+        live = self.live_db_path
+        sealed = self.db_path
+        live_exists = os.path.isfile(live)
+        sealed_exists = os.path.isfile(sealed)
+        if live_exists and sealed_exists:
+            try:
+                live_newer = (os.stat(live).st_mtime_ns
+                              > os.stat(sealed).st_mtime_ns)
+            except OSError:
+                live_newer = False
+            if live_newer:
+                self.recovered_from_live = True
+                self._chmod_0600(live)
+                return
+            self._remove_live_file()
+        elif live_exists:
+            # No sealed file: a fresh database that never sealed
+            # (crash before the first close).
+            self.recovered_from_live = True
+            self._chmod_0600(live)
+            return
+        if sealed_exists:
+            try:
+                is_sealed = is_sealed_live_db(sealed)
+            except ValueError as exc:
+                # Neither SQLite nor a sealed store: a corrupt
+                # database, refused with DatabaseError (the
+                # pre-existing "refused at open" contract) rather
+                # than a bare ValueError.
+                raise sqlite3.DatabaseError(
+                    f"cannot open corrupt database {sealed}: {exc}"
+                ) from exc
+            if not is_sealed:
+                migrate_live_db_to_encrypted(
+                    sealed, key_directory=self.key_directory)
+            plaintext = read_live_db_bytes(
+                sealed, key_directory=self.key_directory)
+            self._write_live_file(plaintext)
+            return
+
+    def _seal_live_file(self) -> None:
+        """Seal the current working bytes over ``db_path``.
+
+        Atomic replace (temp + ``os.replace``), sealed file mode
+        0600. The working file must already be checkpoint-complete
+        (no WAL frames left) — the caller guarantees that, so a
+        seal can never drop uncheckpointed frames. A missing key
+        is GENERATED here (first seal of a fresh or migrated
+        store): sealing only ever happens on plaintext bytes this
+        store already holds, never to replace a sealed file it
+        could not open. Raises on failure — callers that must not
+        lose data on a failed seal (backups) let it propagate;
+        :meth:`close` logs it and preserves the working file.
+        """
+        if not os.path.isfile(self.live_db_path):
+            return
+        with open(self.live_db_path, "rb") as handle:
+            plaintext = handle.read()
+        envelope = encrypt_bytes_envelope(
+            plaintext, directory=self.key_directory,
+            format_marker=_LIVE_DB_FORMAT)
+        _write_sealed_file(self.db_path, envelope)
+
+    def _seal_and_remove_live(self) -> None:
+        """Checkpoint the working file, seal it, delete the set.
+
+        Closes nothing itself — the caller closes the thread
+        connections first, then checkpoints via a fresh single
+        connection, so no other holder of this store can block
+        the checkpoint. Refuses to seal when the checkpoint
+        leaves frames behind (``busy`` or ``log_frames != 0``):
+        sealing a partial ``.db`` would silently lose the WAL
+        frames. Raises on failure; :meth:`close` catches it and
+        preserves the working file for the next open to recover.
+        """
+        if not os.path.isfile(self.live_db_path):
+            return
+        conn = sqlite3.connect(self.live_db_path, timeout=30.0)
+        try:
+            row = conn.execute(
+                "PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+        finally:
+            conn.close()
+        if row is None or row[0] != 0 or row[1] != 0:
+            raise sqlite3.DatabaseError(
+                "wal_checkpoint(TRUNCATE) left frames behind "
+                f"(busy={row[0] if row else '?'}, "
+                f"log_frames={row[1] if row else '?'}); refusing "
+                "to seal a partial database")
+        self._seal_live_file()
+        self._remove_live_file()
 
     @property
     def conn(self):
-        """This thread's connection, created on first use."""
+        """This thread's connection, created on first use.
+
+        Connections open the working file (:attr:`live_db_path`),
+        never the sealed store. Raises RuntimeError on a closed
+        store instead of silently recreating an empty working
+        file.
+        """
+        if self._closed:
+            raise RuntimeError(
+                "PeterStore is closed — open a new store instead "
+                "of reusing a closed one")
         conn = getattr(self._local, "conn", None)
         if conn is None:
-            conn = sqlite3.connect(self.db_path, timeout=30.0,
+            conn = sqlite3.connect(self.live_db_path, timeout=30.0,
                                     check_same_thread=False)
             conn.row_factory = sqlite3.Row
             conn.execute("PRAGMA journal_mode=WAL")
@@ -1101,6 +1727,21 @@ class PeterStore:
         )
 
     def close(self) -> None:
+        """Close every connection, then seal the store and clean up.
+
+        The working file is checkpointed and sealed back over
+        ``db_path`` (atomic replace, mode 0600), and the working
+        file + its WAL sidecars are deleted — so after a clean
+        close the only copy on disk is the sealed store. A failed
+        seal is logged, never raised (``close`` runs in ``finally``
+        blocks): the working file is preserved, and the next open
+        recovers from it (see :meth:`_prepare_live_file`), so a
+        failed seal loses nothing. Idempotent: closing twice is a
+        no-op.
+        """
+        if self._closed:
+            return
+        self._closed = True
         with self._connections_lock:
             connections = list(self._connections)
             self._connections.clear()
@@ -1110,6 +1751,13 @@ class PeterStore:
             except sqlite3.Error:
                 pass
         self._local.conn = None
+        try:
+            self._seal_and_remove_live()
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            _logger.warning(
+                "could not seal live store on close (%s); the "
+                "working file %s is preserved for recovery",
+                exc, self.live_db_path)
 
     # -- WAL reliability (PETER 4.1 P6 item 141) -------------------
     def integrity_check(self) -> dict:
@@ -1137,17 +1785,27 @@ class PeterStore:
         ``mode`` is one of ``PASSIVE``, ``FULL``, ``RESTART``,
         ``TRUNCATE`` (default): ``TRUNCATE`` checkpoints every
         frame and then truncates the ``-wal`` file to zero bytes,
-        so the ``.db`` file alone is a complete, self-consistent
-        copy afterwards — the state backups and integrity checks
-        need. Returns ``{"busy", "log_frames",
+        so the working ``.db`` file alone is a complete,
+        self-consistent copy afterwards — the state backups and
+        integrity checks need. Returns ``{"busy", "log_frames",
         "checkpointed_frames"}`` from SQLite's single result row.
         The numbers describe the WAL *after* the checkpoint: after
         a successful ``TRUNCATE`` both frame counts are 0 because
         the log was truncated to zero bytes, not because nothing
-        was checkpointed (the ``.db`` file grows by the checkpointed
-        pages and the ``-wal`` file becomes 0 bytes). ``busy`` is 1
-        when another connection blocked the checkpoint. Raises
-        ValueError on an unknown mode.
+        was checkpointed (the working ``.db`` file grows by the
+        checkpointed pages and the ``-wal`` file becomes 0 bytes).
+        ``busy`` is 1 when another connection blocked the
+        checkpoint. Raises ValueError on an unknown mode.
+
+        Live-store encryption (G1): when the checkpoint leaves no
+        WAL frames behind (``log_frames == 0`` — always true for a
+        successful ``TRUNCATE``), the sealed copy at ``db_path``
+        is refreshed from the working file, so a backup taken
+        after a checkpoint sees current data. A checkpoint that
+        leaves frames behind (e.g. ``PASSIVE``) does NOT seal:
+        sealing a partial working file would silently lose the
+        frames still in the WAL. A failed seal raises — a backup
+        must never silently copy a stale sealed file.
         """
         if mode not in ("PASSIVE", "FULL", "RESTART", "TRUNCATE"):
             raise ValueError(
@@ -1155,8 +1813,11 @@ class PeterStore:
                 "(expected PASSIVE, FULL, RESTART or TRUNCATE)")
         row = self.conn.execute(
             f"PRAGMA wal_checkpoint({mode})").fetchone()
-        return {"busy": row[0], "log_frames": row[1],
-                "checkpointed_frames": row[2]}
+        result = {"busy": row[0], "log_frames": row[1],
+                  "checkpointed_frames": row[2]}
+        if result["log_frames"] == 0:
+            self._seal_live_file()
+        return result
 
     # -- retention enforcement (PETER 4.1 P9 item 182) ---------------
     def purge_expired(self, now: str | None = None,
@@ -1429,10 +2090,11 @@ class PeterStore:
     # rotation the import picks the current or the preserved
     # previous key by generation; envelopes without the field
     # import as the current generation.
-    # Item 37 (encrypted memory at rest) is a separate, BLOCKED
-    # decision about a user-held key for the live database — this
-    # export encryption does NOT pre-empt it: the live store stays
-    # exactly as it was.
+    # Item 37 (encrypted memory at rest) is CLOSED by the live
+    # store (PETER 6.0 Phase 2, G1, ADR 0014): ``peter.db`` is a
+    # sealed envelope with the same device key and the same
+    # envelope construction (different format marker). These
+    # exports remain the way memories leave the machine.
     def export_memories_encrypted(self, path: str,
                                   passphrase: str | None = None,
                                   directory: str | None = None) -> int:

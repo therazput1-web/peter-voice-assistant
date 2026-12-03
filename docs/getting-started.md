@@ -356,6 +356,7 @@ so far, and the APK is delivered as a file.
 - What changed: `docs/CHANGELOG.md`
 - What's coming: `PETER_4_ROADMAP.md` and `docs/v40-tracker.md`
 - Website draft: `docs/website.md` · Demo script:
-  `docs/demo-video-script.md` · v3.8.0 vs 4.0.0:
-  `docs/comparison.md`
+  `docs/demo-video-script.md` · Competitor comparison:
+  `docs/comparison.md` (v3.8.0 vs 4.0.0 table preserved at
+  `docs/comparison-v3.8-vs-4.0-historical.md`)
 - Contributing: `CONTRIBUTING.md`

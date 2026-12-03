@@ -257,3 +257,46 @@ def test_fictional_profile_is_fictional() -> None:
     with open(config_path, encoding="utf-8") as handle:
         config = json.load(handle)
     assert config["user_name"] == "Alex"
+
+
+# ------------------------------------------------- F3 (PETER 6.0 Phase 2):
+# scoring must normalise whitespace/newlines before substring
+# matching — an LLM reply of "0.\n5 is bigger" is semantically
+# "0.5 is bigger" (held-out rs43), and a reply split across lines
+# must not fail an otherwise correct answer.
+
+
+def test_score_newline_inside_expected_value() -> None:
+    # rs43 (held out): the LLM replied "0.\n5 is bigger" for
+    # "which is bigger, 0.25 or 0.5" — the expected "0.5" was
+    # split by a newline, so the old scorer failed a right answer.
+    prompt = {"mode": "contains", "expected": ["0.5"]}
+    assert score_reply(prompt, "From on-device AI: 0.\n5 is bigger.")[0] is True
+    assert score_reply(prompt, "From on-device AI: 0.5 is bigger.")[0] is True
+    # A genuinely different value still fails.
+    assert score_reply(prompt, "From on-device AI: 0.\n25 is bigger.")[0] is False
+
+
+def test_score_newline_inside_multiword_expected() -> None:
+    prompt = {"mode": "contains", "expected": ["bengal tiger"]}
+    assert score_reply(
+        prompt, "The national animal of India is the Bengal\nTiger."
+    )[0] is True
+    assert score_reply(
+        prompt, "The national animal of India is the Asian elephant."
+    )[0] is False
+
+
+def test_score_whitespace_normalisation_any_of_and_absent() -> None:
+    prompt = {"mode": "any_of", "expected": ["heads", "tails"]}
+    assert score_reply(prompt, "Hea\nds!")[0] is True
+    # The absent guard still catches forbidden text split across lines.
+    prompt = {"mode": "replied", "absent": ["did you mean"]}
+    assert score_reply(prompt, "Did\nyou mean 'time'?")[0] is False
+    assert score_reply(prompt, "A programmer joke.")[0] is True
+
+
+def test_score_newline_in_fallback_marker() -> None:
+    prompt = {"mode": "fallback"}
+    assert score_reply(prompt, "I did not\nunderstand that.")[0] is True
+    assert score_reply(prompt, "The capital of France is Paris.")[0] is False

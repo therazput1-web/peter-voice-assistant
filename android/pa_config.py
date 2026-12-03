@@ -182,10 +182,20 @@ VOSK_MODEL_DIR_NAMES = (
 )
 
 
-SUGGEST_MIN_RATIO = 0.6
+#: Phrase-tier bar for the did-you-mean suggester (query-first
+#: ratio). PETER 6.0 Phase 2, F1: 0.60 scored phrase-first and fired
+#: on legitimate commands; 0.70 query-first keeps real typos
+#: ("set a timr" -> "set a timer", 0.727) while excluding longer
+#: sentences. Mirrors :mod:`peter.suggest` (MIN_RATIO).
+SUGGEST_MIN_RATIO = 0.70
 
 
-SUGGEST_MIN_WORD_RATIO = 0.75
+#: Word-tier bar for near-misses only; exact matches are skipped
+#: outright by the suggester. 0.88 admits only a one-letter
+#: insertion/deletion in a 4+ letter word and excludes 3-letter
+#: collisions ("car" -> "char", "pay" -> "play", all 0.857).
+#: Mirrors :mod:`peter.suggest` (MIN_WORD_RATIO).
+SUGGEST_MIN_WORD_RATIO = 0.88
 
 
 SUGGEST_MAX_WORD_LEN_DIFF = 1
