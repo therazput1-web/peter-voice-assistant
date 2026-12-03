@@ -97,6 +97,14 @@ ALLOWED_DRIFT = {
     # lock (generated on 3.12) pins 2.5.5. Same class of drift as
     # soupsieve; shows only in CI (run 47049687634).
     "numpy": "2.5.5",
+    # setuptools is pre-installed with the runner's Python
+    # (79.0.1 on the 3.11 runner) and nothing in
+    # requirements-dev.txt upgrades it; the lock pins 80.10.2
+    # because of the setuptools<81 cap (webrtcvad imports
+    # pkg_resources). Same class as pip — the environment's
+    # build tool is whatever the Python install shipped.
+    # Shows only in CI (run 47068264920).
+    "setuptools": "80.10.2",
 }
 
 
