@@ -31,7 +31,28 @@ jobs:
           pip install -r requirements-dev.txt
       - name: Lint
         run: ruff check peter/ main.py tests/
+      - name: Type check
+        # P6 item 135: hard gate since PETER 6.0 Phase 2 — mypy 2.4.1
+        # reports 0 errors in 268 source files (was 150 errors in
+        # 38 files at the first local run). The step was
+        # continue-on-error until the count reached zero; it has.
+        run: mypy peter/ main.py
       - name: Tests
-        run: pytest tests/ -q --cov=peter --cov-report=term-missing
+        run: pytest tests/ -q --cov=peter --cov-report=term-missing --cov-report=xml
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-xml
+          path: coverage.xml
+      - name: Dependency audit
+        # P6 item 143: pip-audit reports only for now
+        # (continue-on-error). Known findings as of PETER 6.0
+        # Phase 2: setuptools 80.10.2 only, blocked by the
+        # load-bearing setuptools<81 cap (webrtcvad imports
+        # pkg_resources). The pytest 8.3.4 finding is gone —
+        # pytest is now 9.0.3 (Phase 7). Remove continue-on-error
+        # once the setuptools finding is fixed or triaged.
+        continue-on-error: true
+        run: pip-audit -r requirements-dev.txt
       - name: Eval gates (offline, 200 prompts)
         run: python evals/run_eval.py --fail-under 0.90
