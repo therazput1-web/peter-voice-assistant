@@ -92,6 +92,11 @@ ALLOWED_DRIFT = {
     # has 4.1.3, so this drift only shows in CI (run 46926867525).
     # Remove this entry when the lock is regenerated with 4.1.4.
     "soupsieve": "4.1.3",
+    # numpy 2.5.5 requires Python >=3.12, so the CI 3.11 job
+    # resolves the latest 3.11-compatible release, 2.4.6, while the
+    # lock (generated on 3.12) pins 2.5.5. Same class of drift as
+    # soupsieve; shows only in CI (run 47049687634).
+    "numpy": "2.5.5",
 }
 
 

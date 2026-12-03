@@ -138,7 +138,12 @@ def test_benchmark_readiness_osworld_either_path() -> None:
 
 
 @pytest.mark.skipif(
-    os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"),
+    # NOTE: os.environ.get returns the STRING "true" on GitHub
+    # runners (CI=true). pytest evaluates a string skipif condition
+    # as Python code, so passing the raw string made it eval "true"
+    # and raise NameError (run 47049687634). bool(...) keeps the
+    # condition a real boolean.
+    bool(os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS")),
     reason="live-probe verdicts are pinned to the dev VM; CI runners "
     "have Docker, so this pin fails there (run 46926867525)",
 )
