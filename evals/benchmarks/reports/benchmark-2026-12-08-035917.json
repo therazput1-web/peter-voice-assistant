@@ -1,0 +1,4357 @@
+{
+  "benchmark": "peter-public-benchmark",
+  "version": 2,
+  "date": "2026-12-08",
+  "generated_at": "2026-12-08T03:59:17.938718+00:00",
+  "subject": "peter-only",
+  "runs_per_prompt": 1,
+  "skip_llm_fallback": true,
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "cpu_count": 4,
+    "llm_enabled": true,
+    "llm_model": {
+      "present": true,
+      "name": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "size_mb": 1065.6
+    },
+    "network_available": true,
+    "budgets_ms": {
+      "local_skill_ms": 2000,
+      "llm_first_sentence_ms": 3000,
+      "route_ms": 500,
+      "tts_start_ms": 1000
+    },
+    "note": "Text-mode run in this VM. Microphone, speech recognition, hotword, TTS and real-phone battery drain are NOT measured here — see methodology §7."
+  },
+  "summary": {
+    "total_prompts": 178,
+    "passed_prompts": 178,
+    "task_success_rate": 1.0,
+    "median_latency_ms": 2.5,
+    "p95_latency_ms": 1113.7,
+    "max_latency_ms": 56549.2,
+    "over_budget_prompts": 2,
+    "by_category": {
+      "memory_recall": {
+        "total": 40,
+        "passed": 40
+      },
+      "reference_resolution": {
+        "total": 32,
+        "passed": 32
+      },
+      "multi_turn": {
+        "total": 32,
+        "passed": 32
+      },
+      "browser_automation": {
+        "total": 40,
+        "passed": 40
+      },
+      "function_calling": {
+        "total": 34,
+        "passed": 34
+      }
+    },
+    "by_path": {
+      "local": {
+        "total": 176,
+        "passed": 176
+      },
+      "llm": {
+        "total": 2,
+        "passed": 2
+      }
+    },
+    "skipped_prompts": 0
+  },
+  "results": [
+    {
+      "id": "mr01",
+      "category": "memory_recall",
+      "prompt": "remember my favourite colour is blue",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1113.7,
+      "median_route_ms": 29.2,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1113.7,
+          "route_ms": 29.2,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Okay, I will remember that your favourite colour is blue."
+        }
+      ]
+    },
+    {
+      "id": "mr02",
+      "category": "memory_recall",
+      "prompt": "what is my favourite colour",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.1,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.1,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Your favourite colour is blue."
+        }
+      ]
+    },
+    {
+      "id": "mr03",
+      "category": "memory_recall",
+      "prompt": "do you remember my favourite colour",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.2,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.2,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Your favourite colour is blue."
+        }
+      ]
+    },
+    {
+      "id": "mr04",
+      "category": "memory_recall",
+      "prompt": "mera favourite colour kya hai",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.8,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.8,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Your favourite colour is blue."
+        }
+      ]
+    },
+    {
+      "id": "mr05",
+      "category": "memory_recall",
+      "prompt": "remember my favourite food is pizza",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.5,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.5,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Okay, I will remember that your favourite food is pizza."
+        }
+      ]
+    },
+    {
+      "id": "mr06",
+      "category": "memory_recall",
+      "prompt": "what is my favourite food",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.2,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.2,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Your favourite food is pizza."
+        }
+      ]
+    },
+    {
+      "id": "mr07",
+      "category": "memory_recall",
+      "prompt": "what did i tell you about my favourite food",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.2,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.2,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Your favourite food is pizza."
+        }
+      ]
+    },
+    {
+      "id": "mr08",
+      "category": "memory_recall",
+      "prompt": "remember my favourite sport is cricket",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.4,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.4,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Okay, I will remember that your favourite sport is cricket."
+        }
+      ]
+    },
+    {
+      "id": "mr09",
+      "category": "memory_recall",
+      "prompt": "what is my favourite sport",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Your favourite sport is cricket."
+        }
+      ]
+    },
+    {
+      "id": "mr10",
+      "category": "memory_recall",
+      "prompt": "what do you remember",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.4,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.4,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "I remember: my favourite colour is blue; my favourite food is pizza; my favourite sport is cricket."
+        }
+      ]
+    },
+    {
+      "id": "mr11",
+      "category": "memory_recall",
+      "prompt": "remember my favourite movie is dune",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.1,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.1,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Okay, I will remember that your favourite movie is dune."
+        }
+      ]
+    },
+    {
+      "id": "mr12",
+      "category": "memory_recall",
+      "prompt": "what is my favourite movie",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.2,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.2,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Your favourite movie is dune."
+        }
+      ]
+    },
+    {
+      "id": "mr13",
+      "category": "memory_recall",
+      "prompt": "remember my favourite book is the hobbit",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.3,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.3,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Okay, I will remember that your favourite book is the hobbit."
+        }
+      ]
+    },
+    {
+      "id": "mr14",
+      "category": "memory_recall",
+      "prompt": "what is my favourite book",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.2,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.2,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Your favourite book is the hobbit."
+        }
+      ]
+    },
+    {
+      "id": "mr15",
+      "category": "memory_recall",
+      "prompt": "remember my favourite song is imagine",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.2,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.2,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Okay, I will remember that your favourite song is imagine."
+        }
+      ]
+    },
+    {
+      "id": "mr16",
+      "category": "memory_recall",
+      "prompt": "what is my favourite song",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.2,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.2,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Your favourite song is imagine."
+        }
+      ]
+    },
+    {
+      "id": "mr17",
+      "category": "memory_recall",
+      "prompt": "remember my favourite city is paris",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.2,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.2,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Okay, I will remember that your favourite city is paris."
+        }
+      ]
+    },
+    {
+      "id": "mr18",
+      "category": "memory_recall",
+      "prompt": "what is my favourite city",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.2,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.2,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Your favourite city is paris."
+        }
+      ]
+    },
+    {
+      "id": "mr19",
+      "category": "memory_recall",
+      "prompt": "remember my favourite drink is lemonade",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.3,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.3,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Okay, I will remember that your favourite drink is lemonade."
+        }
+      ]
+    },
+    {
+      "id": "mr20",
+      "category": "memory_recall",
+      "prompt": "what is my favourite drink",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.4,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.4,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Your favourite drink is lemonade."
+        }
+      ]
+    },
+    {
+      "id": "mr21",
+      "category": "memory_recall",
+      "prompt": "remember my favourite hobby is reading",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.3,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.3,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Okay, I will remember that your favourite hobby is reading."
+        }
+      ]
+    },
+    {
+      "id": "mr22",
+      "category": "memory_recall",
+      "prompt": "what is my favourite hobby",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.8,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.8,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Your favourite hobby is reading."
+        }
+      ]
+    },
+    {
+      "id": "mr23",
+      "category": "memory_recall",
+      "prompt": "remember my favourite pet is bruno",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.8,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.8,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Okay, I will remember that your favourite pet is bruno."
+        }
+      ]
+    },
+    {
+      "id": "mr24",
+      "category": "memory_recall",
+      "prompt": "what is my favourite pet",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.5,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.5,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Your favourite pet is bruno."
+        }
+      ]
+    },
+    {
+      "id": "mr25",
+      "category": "memory_recall",
+      "prompt": "remember my favourite subject is mathematics",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.4,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.4,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Okay, I will remember that your favourite subject is mathematics."
+        }
+      ]
+    },
+    {
+      "id": "mr26",
+      "category": "memory_recall",
+      "prompt": "what is my favourite subject",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.8,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.8,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Your favourite subject is mathematics."
+        }
+      ]
+    },
+    {
+      "id": "mr27",
+      "category": "memory_recall",
+      "prompt": "remember my favourite teacher is mrs sharma",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.7,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.7,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Okay, I will remember that your favourite teacher is mrs sharma."
+        }
+      ]
+    },
+    {
+      "id": "mr28",
+      "category": "memory_recall",
+      "prompt": "what is my favourite teacher",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.2,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.2,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Your favourite teacher is mrs sharma."
+        }
+      ]
+    },
+    {
+      "id": "mr29",
+      "category": "memory_recall",
+      "prompt": "remember my favourite game is chess",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.8,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.8,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Okay, I will remember that your favourite game is chess."
+        }
+      ]
+    },
+    {
+      "id": "mr30",
+      "category": "memory_recall",
+      "prompt": "what is my favourite game",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.5,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.5,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Your favourite game is chess."
+        }
+      ]
+    },
+    {
+      "id": "mr31",
+      "category": "memory_recall",
+      "prompt": "remember my favourite flower is rose",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.9,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.9,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Okay, I will remember that your favourite flower is rose."
+        }
+      ]
+    },
+    {
+      "id": "mr32",
+      "category": "memory_recall",
+      "prompt": "what is my favourite flower",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.4,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.4,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Your favourite flower is rose."
+        }
+      ]
+    },
+    {
+      "id": "mr33",
+      "category": "memory_recall",
+      "prompt": "remember my favourite season is winter",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.4,
+      "median_route_ms": 0.8,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.4,
+          "route_ms": 0.8,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Okay, I will remember that your favourite season is winter."
+        }
+      ]
+    },
+    {
+      "id": "mr34",
+      "category": "memory_recall",
+      "prompt": "what is my favourite season",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.0,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.0,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Your favourite season is winter."
+        }
+      ]
+    },
+    {
+      "id": "mr35",
+      "category": "memory_recall",
+      "prompt": "mera naam bataiye",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.5,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.5,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Your name is Alex."
+        }
+      ]
+    },
+    {
+      "id": "mr36",
+      "category": "memory_recall",
+      "prompt": "mera naam batao",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.3,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.3,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Your name is Alex."
+        }
+      ]
+    },
+    {
+      "id": "mr37",
+      "category": "memory_recall",
+      "prompt": "who am i",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.2,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.2,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Alex is a BCA student (III Sem) at Example University, from Example Town. His goal is to build a successful career in your chosen field."
+        }
+      ]
+    },
+    {
+      "id": "mr38",
+      "category": "memory_recall",
+      "prompt": "tell me who you are",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.4,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.4,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town."
+        }
+      ]
+    },
+    {
+      "id": "mr39",
+      "category": "memory_recall",
+      "prompt": "tell me about me",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.3,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.3,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Alex is a BCA student (III Sem) at Example University, from Example Town. His goal is to build a successful career in your chosen field."
+        }
+      ]
+    },
+    {
+      "id": "mr40",
+      "category": "memory_recall",
+      "prompt": "mera college",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.2,
+      "median_route_ms": 0.4,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.2,
+          "route_ms": 0.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "You study BCA (III Sem, A) at Example University."
+        }
+      ]
+    },
+    {
+      "id": "rr01",
+      "category": "reference_resolution",
+      "prompt": "what is the time",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.4,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.4,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=03:57 AM diff_min=0",
+          "path": "local",
+          "reply": "It is 03:57 AM."
+        }
+      ]
+    },
+    {
+      "id": "rr02",
+      "category": "reference_resolution",
+      "prompt": "and the date",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.2,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.2,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "rr03",
+      "category": "reference_resolution",
+      "prompt": "and the time",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.2,
+      "median_route_ms": 0.4,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.2,
+          "route_ms": 0.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=03:57 AM diff_min=0",
+          "path": "local",
+          "reply": "It is 03:57 AM."
+        }
+      ]
+    },
+    {
+      "id": "rr04",
+      "category": "reference_resolution",
+      "prompt": "what is the date today",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.4,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.4,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "rr05",
+      "category": "reference_resolution",
+      "prompt": "what about the time",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.4,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.4,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=03:57 AM diff_min=0",
+          "path": "local",
+          "reply": "It is 03:57 AM."
+        }
+      ]
+    },
+    {
+      "id": "rr06",
+      "category": "reference_resolution",
+      "prompt": "and today's date",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.3,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.3,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "rr07",
+      "category": "reference_resolution",
+      "prompt": "tell me a joke",
+      "mode": "replied",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 52.5,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 52.5,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "replied",
+          "path": "local",
+          "reply": "Eight bytes walk into a bar. The bartender asks, 'Can I get you anything?' 'Yeah,' replies the bytes. 'Make us a double.'"
+        }
+      ]
+    },
+    {
+      "id": "rr08",
+      "category": "reference_resolution",
+      "prompt": "tell me another one",
+      "mode": "replied",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.0,
+      "median_route_ms": 0.8,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.0,
+          "route_ms": 0.8,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "replied",
+          "path": "local",
+          "reply": "Why was the developer bankrupt? He'd used all his cache."
+        }
+      ]
+    },
+    {
+      "id": "rr09",
+      "category": "reference_resolution",
+      "prompt": "ek joke sunao",
+      "mode": "replied",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.5,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.5,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "replied",
+          "path": "local",
+          "reply": "Ubuntu users are apt to get this joke."
+        }
+      ]
+    },
+    {
+      "id": "rr10",
+      "category": "reference_resolution",
+      "prompt": "ek aur sunao",
+      "mode": "replied",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 56549.2,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 21398.1,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 56549.2,
+          "route_ms": 0.5,
+          "llm_ms": 21398.1,
+          "passed": true,
+          "detail": "replied",
+          "path": "llm",
+          "reply": "From on-device AI: 1 and tell, I'll tell you a joke."
+        }
+      ]
+    },
+    {
+      "id": "rr11",
+      "category": "reference_resolution",
+      "prompt": "what is the time",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 5.8,
+      "median_route_ms": 4.1,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 5.8,
+          "route_ms": 4.1,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=03:58 AM diff_min=0",
+          "path": "local",
+          "reply": "It is 03:58 AM."
+        }
+      ]
+    },
+    {
+      "id": "rr12",
+      "category": "reference_resolution",
+      "prompt": "say that again",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.8,
+      "median_route_ms": 0.8,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.8,
+          "route_ms": 0.8,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=03:58 AM diff_min=0",
+          "path": "local",
+          "reply": "It is 03:58 AM."
+        }
+      ]
+    },
+    {
+      "id": "rr13",
+      "category": "reference_resolution",
+      "prompt": "what is the date today",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.5,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.5,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "rr14",
+      "category": "reference_resolution",
+      "prompt": "repeat that",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.6,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.6,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "rr15",
+      "category": "reference_resolution",
+      "prompt": "flip a coin",
+      "mode": "any_of",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.3,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.3,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "matched=heads",
+          "path": "local",
+          "reply": "Heads!"
+        }
+      ]
+    },
+    {
+      "id": "rr16",
+      "category": "reference_resolution",
+      "prompt": "do it again",
+      "mode": "any_of",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.3,
+      "median_route_ms": 0.4,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.3,
+          "route_ms": 0.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "matched=tails",
+          "path": "local",
+          "reply": "Tails!"
+        }
+      ]
+    },
+    {
+      "id": "rr17",
+      "category": "reference_resolution",
+      "prompt": "give me a quote",
+      "mode": "replied",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.8,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.8,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "replied",
+          "path": "local",
+          "reply": "Small deeds done are better than great deeds planned. — Peter Marshall"
+        }
+      ]
+    },
+    {
+      "id": "rr18",
+      "category": "reference_resolution",
+      "prompt": "tell me another one please",
+      "mode": "replied",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.7,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.7,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "replied",
+          "path": "local",
+          "reply": "Success is not final, failure is not fatal: it is the courage to continue that counts. — Winston Churchill"
+        }
+      ]
+    },
+    {
+      "id": "rr19",
+      "category": "reference_resolution",
+      "prompt": "what is the time",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.9,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.9,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=03:58 AM diff_min=0",
+          "path": "local",
+          "reply": "It is 03:58 AM."
+        }
+      ]
+    },
+    {
+      "id": "rr20",
+      "category": "reference_resolution",
+      "prompt": "usko dobara batao",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.6,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.6,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=03:58 AM diff_min=0",
+          "path": "local",
+          "reply": "It is 03:58 AM."
+        }
+      ]
+    },
+    {
+      "id": "rr21",
+      "category": "reference_resolution",
+      "prompt": "yeh phir se batao",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.6,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.6,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=03:58 AM diff_min=0",
+          "path": "local",
+          "reply": "It is 03:58 AM."
+        }
+      ]
+    },
+    {
+      "id": "rr22",
+      "category": "reference_resolution",
+      "prompt": "what is the date today",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.6,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.6,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "rr23",
+      "category": "reference_resolution",
+      "prompt": "woh bhi batao",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.6,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.6,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "rr24",
+      "category": "reference_resolution",
+      "prompt": "what is the time",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.5,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.5,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=03:58 AM diff_min=0",
+          "path": "local",
+          "reply": "It is 03:58 AM."
+        }
+      ]
+    },
+    {
+      "id": "rr25",
+      "category": "reference_resolution",
+      "prompt": "phir se batao",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.5,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.5,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=03:58 AM diff_min=0",
+          "path": "local",
+          "reply": "It is 03:58 AM."
+        }
+      ]
+    },
+    {
+      "id": "rr26",
+      "category": "reference_resolution",
+      "prompt": "what is the time",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.5,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.5,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=03:58 AM diff_min=0",
+          "path": "local",
+          "reply": "It is 03:58 AM."
+        }
+      ]
+    },
+    {
+      "id": "rr27",
+      "category": "reference_resolution",
+      "prompt": "aur date bhi batao",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.4,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.4,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "rr28",
+      "category": "reference_resolution",
+      "prompt": "aur time bhi",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.3,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.3,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=03:58 AM diff_min=0",
+          "path": "local",
+          "reply": "It is 03:58 AM."
+        }
+      ]
+    },
+    {
+      "id": "rr29",
+      "category": "reference_resolution",
+      "prompt": "what is 12 times 8",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.1,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.1,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 96."
+        }
+      ]
+    },
+    {
+      "id": "rr30",
+      "category": "reference_resolution",
+      "prompt": "what is that in words",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 0.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 0.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "ninety-six."
+        }
+      ]
+    },
+    {
+      "id": "rr31",
+      "category": "reference_resolution",
+      "prompt": "square root of 144",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.6,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.6,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Square root of 144 is 12."
+        }
+      ]
+    },
+    {
+      "id": "rr32",
+      "category": "reference_resolution",
+      "prompt": "what is it squared",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 11117.9,
+      "median_route_ms": 0.8,
+      "median_llm_ms": 10062.4,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 11117.9,
+          "route_ms": 0.8,
+          "llm_ms": 10062.4,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: 12 times 8 equals 96 in numerical form.\nIn words, it is ninety-six.\nThe square root of 144 is 12, and the square of 12 is 144."
+        }
+      ]
+    },
+    {
+      "id": "mt01",
+      "category": "multi_turn",
+      "prompt": "hello",
+      "mode": "any_of",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.0,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.0,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "matched=good night",
+          "path": "local",
+          "reply": "Good night, Alex. How can I help you?"
+        }
+      ]
+    },
+    {
+      "id": "mt02",
+      "category": "multi_turn",
+      "prompt": "what is the time",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.0,
+      "median_route_ms": 0.8,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.0,
+          "route_ms": 0.8,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=03:59 AM diff_min=0",
+          "path": "local",
+          "reply": "It is 03:59 AM."
+        }
+      ]
+    },
+    {
+      "id": "mt03",
+      "category": "multi_turn",
+      "prompt": "and the date",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.5,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.5,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "mt04",
+      "category": "multi_turn",
+      "prompt": "thank you",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.5,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.5,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "You are welcome, sir."
+        }
+      ]
+    },
+    {
+      "id": "mt05",
+      "category": "multi_turn",
+      "prompt": "remember my favourite animal is dog",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.1,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.1,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Okay, I will remember that your favourite animal is dog."
+        }
+      ]
+    },
+    {
+      "id": "mt06",
+      "category": "multi_turn",
+      "prompt": "what is my favourite animal",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.1,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.1,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Your favourite animal is dog."
+        }
+      ]
+    },
+    {
+      "id": "mt07",
+      "category": "multi_turn",
+      "prompt": "what do you remember",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.9,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.9,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "I remember: my favourite colour is blue; my favourite food is pizza; my favourite sport is cricket; my favourite movie is dune; my favourite book is the hobbit; my favourite song is imagine; my favourite city is paris; my favourite drink is lemonade; my favourite hobby is reading; my favourite pet is bruno; my favourite subject is mathematics; my favourite teacher is mrs sharma; my favourite game is chess; my favourite flower is rose; my favourite season is winter; my favourite animal is dog."
+        }
+      ]
+    },
+    {
+      "id": "mt08",
+      "category": "multi_turn",
+      "prompt": "what is the date today",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.7,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.7,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "mt09",
+      "category": "multi_turn",
+      "prompt": "and the time",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.5,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.5,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=03:59 AM diff_min=0",
+          "path": "local",
+          "reply": "It is 03:59 AM."
+        }
+      ]
+    },
+    {
+      "id": "mt10",
+      "category": "multi_turn",
+      "prompt": "thank you",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.5,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.5,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "You are welcome, sir."
+        }
+      ]
+    },
+    {
+      "id": "mt11",
+      "category": "multi_turn",
+      "prompt": "tell me a joke",
+      "mode": "replied",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.6,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.6,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "replied",
+          "path": "local",
+          "reply": "There are only 10 types of people in this world: those who understand binary, and those who don't."
+        }
+      ]
+    },
+    {
+      "id": "mt12",
+      "category": "multi_turn",
+      "prompt": "tell me another joke",
+      "mode": "replied",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.3,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.3,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "replied",
+          "path": "local",
+          "reply": "There are only two hard problems in Computer Science: cache invalidation, naming things and off-by-one-errors."
+        }
+      ]
+    },
+    {
+      "id": "mt13",
+      "category": "multi_turn",
+      "prompt": "flip a coin",
+      "mode": "any_of",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.7,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.7,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "matched=heads",
+          "path": "local",
+          "reply": "Heads!"
+        }
+      ]
+    },
+    {
+      "id": "mt14",
+      "category": "multi_turn",
+      "prompt": "what can you do",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.9,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.9,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "I can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check whether a word reads the same backwards; word count — Count the words (and characters) in a phrase; ascii — ASCII code of a character, or the character for a code; your name — Introduce Peter; thank you — Say you are welcome; mera naam — Answer questions about the user from their profile; set a timer"
+        }
+      ]
+    },
+    {
+      "id": "mt15",
+      "category": "multi_turn",
+      "prompt": "who are you",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.7,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.7,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town."
+        }
+      ]
+    },
+    {
+      "id": "mt16",
+      "category": "multi_turn",
+      "prompt": "what is the time",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.8,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.8,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=03:59 AM diff_min=0",
+          "path": "local",
+          "reply": "It is 03:59 AM."
+        }
+      ]
+    },
+    {
+      "id": "mt17",
+      "category": "multi_turn",
+      "prompt": "thank you",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.8,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.8,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "You are welcome, sir."
+        }
+      ]
+    },
+    {
+      "id": "mt18",
+      "category": "multi_turn",
+      "prompt": "set a timer for 4 minutes",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.9,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.9,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Timer set for 4 minutes. I will tell you when it finishes."
+        }
+      ]
+    },
+    {
+      "id": "mt19",
+      "category": "multi_turn",
+      "prompt": "and tell me the time",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.7,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.7,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=03:59 AM diff_min=0",
+          "path": "local",
+          "reply": "It is 03:59 AM."
+        }
+      ]
+    },
+    {
+      "id": "mt20",
+      "category": "multi_turn",
+      "prompt": "thank you",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.7,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.7,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "You are welcome, sir."
+        }
+      ]
+    },
+    {
+      "id": "mt21",
+      "category": "multi_turn",
+      "prompt": "good morning peter",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1306.8,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1306.8,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Good morning, Alex. It is 03:59 AM on Tuesday, 08 December 2026.  Top headlines: Nipah virus alert issued in southern India amid new infections - Al Jazeera Ahead of Modi’s four-nation mega tour, Foreign Secretary to brief House panel - The Hindu Exclusive: Ahead Of PM Modi's Florida Visit, US Ambassador's \"Good Things\" Hint - NDTV. You have no reminders today. Your timetable is empty — fill timetable.json with your real class timings and I will read them here. No deadlines coming up."
+        }
+      ]
+    },
+    {
+      "id": "mt22",
+      "category": "multi_turn",
+      "prompt": "what is the news today",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 672.6,
+      "median_route_ms": 0.9,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 672.6,
+          "route_ms": 0.9,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Here are the latest headlines: Nipah virus alert issued in southern India amid new infections - Al Jazeera Ahead of Modi’s four-nation mega tour, Foreign Secretary to brief House panel - The Hindu Exclusive: Ahead Of PM Modi's Florida Visit, US Ambassador's \"Good Things\" Hint - NDTV India supertanker among vessels attacked off UAE over the weekend - Reuters Missing tiger spotted on camera trap at Vandalur rescue centre; surveillance intensified - The Hindu."
+        }
+      ]
+    },
+    {
+      "id": "mt23",
+      "category": "multi_turn",
+      "prompt": "thank you",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.0,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.0,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "You are welcome, sir."
+        }
+      ]
+    },
+    {
+      "id": "mt24",
+      "category": "multi_turn",
+      "prompt": "kharcha 100 chai",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.9,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.9,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Saved 100.0 rupees for chai."
+        }
+      ]
+    },
+    {
+      "id": "mt25",
+      "category": "multi_turn",
+      "prompt": "aaj ka kharcha",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.0,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.0,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Today you spent 100.0 rupees."
+        }
+      ]
+    },
+    {
+      "id": "mt26",
+      "category": "multi_turn",
+      "prompt": "thank you",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.6,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.6,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "You are welcome, sir."
+        }
+      ]
+    },
+    {
+      "id": "mt27",
+      "category": "multi_turn",
+      "prompt": "convert 5 kilometers to miles",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.8,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.8,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "5 kilometers is 3.11 miles."
+        }
+      ]
+    },
+    {
+      "id": "mt28",
+      "category": "multi_turn",
+      "prompt": "convert 100 celsius to fahrenheit",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.8,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.8,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "100 celsius is 212.00 fahrenheit."
+        }
+      ]
+    },
+    {
+      "id": "mt29",
+      "category": "multi_turn",
+      "prompt": "thank you",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.6,
+      "median_route_ms": 0.4,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.6,
+          "route_ms": 0.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "You are welcome, sir."
+        }
+      ]
+    },
+    {
+      "id": "mt30",
+      "category": "multi_turn",
+      "prompt": "mera naam kya hai",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.7,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.7,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Your name is Alex."
+        }
+      ]
+    },
+    {
+      "id": "mt31",
+      "category": "multi_turn",
+      "prompt": "who are you",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.7,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.7,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town."
+        }
+      ]
+    },
+    {
+      "id": "mt32",
+      "category": "multi_turn",
+      "prompt": "thank you",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.7,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.7,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "You are welcome, sir."
+        }
+      ]
+    },
+    {
+      "id": "ba01",
+      "category": "browser_automation",
+      "prompt": "open youtube",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.9,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.9,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Opening youtube."
+        }
+      ]
+    },
+    {
+      "id": "ba02",
+      "category": "browser_automation",
+      "prompt": "open google",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.1,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.1,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Opening google."
+        }
+      ]
+    },
+    {
+      "id": "ba03",
+      "category": "browser_automation",
+      "prompt": "open facebook",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.7,
+      "median_route_ms": 0.9,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.7,
+          "route_ms": 0.9,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Opening facebook."
+        }
+      ]
+    },
+    {
+      "id": "ba04",
+      "category": "browser_automation",
+      "prompt": "open instagram",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.9,
+      "median_route_ms": 1.1,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.9,
+          "route_ms": 1.1,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Opening instagram."
+        }
+      ]
+    },
+    {
+      "id": "ba05",
+      "category": "browser_automation",
+      "prompt": "open gmail",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.8,
+      "median_route_ms": 1.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.8,
+          "route_ms": 1.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Opening gmail."
+        }
+      ]
+    },
+    {
+      "id": "ba06",
+      "category": "browser_automation",
+      "prompt": "open whatsapp",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.7,
+      "median_route_ms": 1.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.7,
+          "route_ms": 1.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Opening whatsapp."
+        }
+      ]
+    },
+    {
+      "id": "ba07",
+      "category": "browser_automation",
+      "prompt": "open wikipedia",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.8,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.8,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Opening wikipedia."
+        }
+      ]
+    },
+    {
+      "id": "ba08",
+      "category": "browser_automation",
+      "prompt": "open twitter",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.0,
+      "median_route_ms": 1.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.0,
+          "route_ms": 1.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Opening twitter."
+        }
+      ]
+    },
+    {
+      "id": "ba09",
+      "category": "browser_automation",
+      "prompt": "open maps",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.7,
+      "median_route_ms": 0.9,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.7,
+          "route_ms": 0.9,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Opening maps."
+        }
+      ]
+    },
+    {
+      "id": "ba10",
+      "category": "browser_automation",
+      "prompt": "open reddit",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.5,
+      "median_route_ms": 1.4,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.5,
+          "route_ms": 1.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Opening reddit."
+        }
+      ]
+    },
+    {
+      "id": "ba11",
+      "category": "browser_automation",
+      "prompt": "open google maps",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.9,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.9,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Opening google maps."
+        }
+      ]
+    },
+    {
+      "id": "ba12",
+      "category": "browser_automation",
+      "prompt": "open youtube music",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.5,
+      "median_route_ms": 1.3,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.5,
+          "route_ms": 1.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Opening youtube music."
+        }
+      ]
+    },
+    {
+      "id": "ba13",
+      "category": "browser_automation",
+      "prompt": "search for cats",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.5,
+      "median_route_ms": 0.9,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.5,
+          "route_ms": 0.9,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Searching Google for cats."
+        }
+      ]
+    },
+    {
+      "id": "ba14",
+      "category": "browser_automation",
+      "prompt": "search for dogs",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.1,
+      "median_route_ms": 1.1,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.1,
+          "route_ms": 1.1,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Searching Google for dogs."
+        }
+      ]
+    },
+    {
+      "id": "ba15",
+      "category": "browser_automation",
+      "prompt": "search for cricket scores",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1770.8,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1770.8,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Live cricket scores: Bagmati Province Under-19s v Gandaki Province Under-19s 18/2 * Koshi Province Under-19s 19/2 * v Madhesh Province Under-19s India A Women v England A Women 24 *."
+        }
+      ]
+    },
+    {
+      "id": "ba16",
+      "category": "browser_automation",
+      "prompt": "search for funny videos",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.2,
+      "median_route_ms": 1.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.2,
+          "route_ms": 1.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Searching Google for funny videos."
+        }
+      ]
+    },
+    {
+      "id": "ba17",
+      "category": "browser_automation",
+      "prompt": "search for biryani recipes",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 5.2,
+      "median_route_ms": 2.1,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 5.2,
+          "route_ms": 2.1,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Searching Google for biryani recipes."
+        }
+      ]
+    },
+    {
+      "id": "ba18",
+      "category": "browser_automation",
+      "prompt": "search for weather today",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.1,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.1,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Searching Google for weather today."
+        }
+      ]
+    },
+    {
+      "id": "ba19",
+      "category": "browser_automation",
+      "prompt": "search for latest news",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 694.4,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 694.4,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Here are the latest headlines: Nipah virus alert issued in southern India amid new infections - Al Jazeera Ahead of Modi’s four-nation mega tour, Foreign Secretary to brief House panel - The Hindu Exclusive: Ahead Of PM Modi's Florida Visit, US Ambassador's \"Good Things\" Hint - NDTV India supertanker among vessels attacked off UAE over the weekend - Reuters Missing tiger spotted on camera trap at Vandalur rescue centre; surveillance intensified - The Hindu."
+        }
+      ]
+    },
+    {
+      "id": "ba20",
+      "category": "browser_automation",
+      "prompt": "search the web for python tutorials",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.7,
+      "median_route_ms": 1.4,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.7,
+          "route_ms": 1.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Searching Google for the web  python tutorials."
+        }
+      ]
+    },
+    {
+      "id": "ba21",
+      "category": "browser_automation",
+      "prompt": "search the web for yoga poses",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 5.0,
+      "median_route_ms": 2.1,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 5.0,
+          "route_ms": 2.1,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Searching Google for the web  yoga poses."
+        }
+      ]
+    },
+    {
+      "id": "ba22",
+      "category": "browser_automation",
+      "prompt": "search the web for train timings",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 6.7,
+      "median_route_ms": 1.8,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 6.7,
+          "route_ms": 1.8,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Searching Google for the web  train timings."
+        }
+      ]
+    },
+    {
+      "id": "ba23",
+      "category": "browser_automation",
+      "prompt": "play arijit singh",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 5.9,
+      "median_route_ms": 2.4,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 5.9,
+          "route_ms": 2.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Playing arijit singh on YouTube."
+        }
+      ]
+    },
+    {
+      "id": "ba24",
+      "category": "browser_automation",
+      "prompt": "play happy birthday",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.0,
+      "median_route_ms": 1.1,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.0,
+          "route_ms": 1.1,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Playing happy birthday on YouTube."
+        }
+      ]
+    },
+    {
+      "id": "ba25",
+      "category": "browser_automation",
+      "prompt": "play lofi music",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.5,
+      "median_route_ms": 1.9,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.5,
+          "route_ms": 1.9,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Playing lofi music on YouTube."
+        }
+      ]
+    },
+    {
+      "id": "ba26",
+      "category": "browser_automation",
+      "prompt": "play some music",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 5.4,
+      "median_route_ms": 2.3,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 5.4,
+          "route_ms": 2.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Playing some music on YouTube."
+        }
+      ]
+    },
+    {
+      "id": "ba27",
+      "category": "browser_automation",
+      "prompt": "play music on spotify",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 7.3,
+      "median_route_ms": 3.2,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 7.3,
+          "route_ms": 3.2,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Playing music on spotify on YouTube."
+        }
+      ]
+    },
+    {
+      "id": "ba28",
+      "category": "browser_automation",
+      "prompt": "play bhajans",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.0,
+      "median_route_ms": 1.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.0,
+          "route_ms": 1.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Playing bhajans on YouTube."
+        }
+      ]
+    },
+    {
+      "id": "ba29",
+      "category": "browser_automation",
+      "prompt": "play a sad song",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.5,
+      "median_route_ms": 1.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.5,
+          "route_ms": 1.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Playing a sad song on YouTube."
+        }
+      ]
+    },
+    {
+      "id": "ba30",
+      "category": "browser_automation",
+      "prompt": "play classical music",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 5.8,
+      "median_route_ms": 2.4,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 5.8,
+          "route_ms": 2.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Playing classical music on YouTube."
+        }
+      ]
+    },
+    {
+      "id": "ba31",
+      "category": "browser_automation",
+      "prompt": "play old hindi songs",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.8,
+      "median_route_ms": 1.9,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.8,
+          "route_ms": 1.9,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Playing old hindi songs on YouTube."
+        }
+      ]
+    },
+    {
+      "id": "ba32",
+      "category": "browser_automation",
+      "prompt": "play the radio",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.4,
+      "median_route_ms": 1.3,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.4,
+          "route_ms": 1.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Playing the radio on YouTube."
+        }
+      ]
+    },
+    {
+      "id": "ba33",
+      "category": "browser_automation",
+      "prompt": "directions to delhi",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.8,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.8,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Opening directions to delhi."
+        }
+      ]
+    },
+    {
+      "id": "ba34",
+      "category": "browser_automation",
+      "prompt": "directions to mumbai",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.0,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.0,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Opening directions to mumbai."
+        }
+      ]
+    },
+    {
+      "id": "ba35",
+      "category": "browser_automation",
+      "prompt": "directions to patna",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.1,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.1,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Opening directions to patna."
+        }
+      ]
+    },
+    {
+      "id": "ba36",
+      "category": "browser_automation",
+      "prompt": "directions to the airport",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.8,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.8,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Opening directions to the airport."
+        }
+      ]
+    },
+    {
+      "id": "ba37",
+      "category": "browser_automation",
+      "prompt": "directions to muzaffarpur",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Opening directions to muzaffarpur."
+        }
+      ]
+    },
+    {
+      "id": "ba38",
+      "category": "browser_automation",
+      "prompt": "directions to the railway station",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.7,
+      "median_route_ms": 0.8,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.7,
+          "route_ms": 0.8,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Opening directions to the railway station."
+        }
+      ]
+    },
+    {
+      "id": "ba39",
+      "category": "browser_automation",
+      "prompt": "directions to connaught place",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.9,
+      "median_route_ms": 0.8,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.9,
+          "route_ms": 0.8,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Opening directions to connaught place."
+        }
+      ]
+    },
+    {
+      "id": "ba40",
+      "category": "browser_automation",
+      "prompt": "directions to india gate",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.0,
+      "median_route_ms": 0.8,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.0,
+          "route_ms": 0.8,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Opening directions to india gate."
+        }
+      ]
+    },
+    {
+      "id": "fc01",
+      "category": "function_calling",
+      "prompt": "set a timer for 2 minutes",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.9,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.9,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Timer set for 2 minutes. I will tell you when it finishes."
+        }
+      ]
+    },
+    {
+      "id": "fc02",
+      "category": "function_calling",
+      "prompt": "set a timer for 5 minutes",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.9,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.9,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Timer set for 5 minutes. I will tell you when it finishes."
+        }
+      ]
+    },
+    {
+      "id": "fc03",
+      "category": "function_calling",
+      "prompt": "set a timer for 10 minutes",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.0,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.0,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Timer set for 10 minutes. I will tell you when it finishes."
+        }
+      ]
+    },
+    {
+      "id": "fc04",
+      "category": "function_calling",
+      "prompt": "set a timer for 15 minutes",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.0,
+      "median_route_ms": 0.8,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.0,
+          "route_ms": 0.8,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Timer set for 15 minutes. I will tell you when it finishes."
+        }
+      ]
+    },
+    {
+      "id": "fc05",
+      "category": "function_calling",
+      "prompt": "set a timer for 30 minutes",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.9,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.9,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Timer set for 30 minutes. I will tell you when it finishes."
+        }
+      ]
+    },
+    {
+      "id": "fc06",
+      "category": "function_calling",
+      "prompt": "set a timer for 45 minutes",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.8,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.8,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Timer set for 45 minutes. I will tell you when it finishes."
+        }
+      ]
+    },
+    {
+      "id": "fc07",
+      "category": "function_calling",
+      "prompt": "set an alarm for 7 in the morning",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Alarm set for 07:00. I will wake you then."
+        }
+      ]
+    },
+    {
+      "id": "fc08",
+      "category": "function_calling",
+      "prompt": "set an alarm for 6:30",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.5,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.5,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Alarm set for 06:30. I will wake you then."
+        }
+      ]
+    },
+    {
+      "id": "fc09",
+      "category": "function_calling",
+      "prompt": "set an alarm for 8 pm",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Alarm set for 20:00. I will wake you then."
+        }
+      ]
+    },
+    {
+      "id": "fc10",
+      "category": "function_calling",
+      "prompt": "set an alarm for 9:15",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.7,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.7,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Alarm set for 09:15. I will wake you then."
+        }
+      ]
+    },
+    {
+      "id": "fc11",
+      "category": "function_calling",
+      "prompt": "set an alarm for 7 am",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Alarm set for 07:00. I will wake you then."
+        }
+      ]
+    },
+    {
+      "id": "fc12",
+      "category": "function_calling",
+      "prompt": "set an alarm for 10:30 pm",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.0,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.0,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Alarm set for 22:30. I will wake you then."
+        }
+      ]
+    },
+    {
+      "id": "fc13",
+      "category": "function_calling",
+      "prompt": "add expense 200 food",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Saved 200.0 rupees for food."
+        }
+      ]
+    },
+    {
+      "id": "fc14",
+      "category": "function_calling",
+      "prompt": "add expense 50 chai",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.9,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.9,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Saved 50.0 rupees for chai."
+        }
+      ]
+    },
+    {
+      "id": "fc15",
+      "category": "function_calling",
+      "prompt": "kharcha 100 samosa",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.7,
+      "median_route_ms": 1.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.7,
+          "route_ms": 1.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Saved 100.0 rupees for samosa."
+        }
+      ]
+    },
+    {
+      "id": "fc16",
+      "category": "function_calling",
+      "prompt": "kharcha 50 chai",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.1,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.1,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Saved 50.0 rupees for chai."
+        }
+      ]
+    },
+    {
+      "id": "fc17",
+      "category": "function_calling",
+      "prompt": "add expense 250 transport",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.4,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.4,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Saved 250.0 rupees for transport."
+        }
+      ]
+    },
+    {
+      "id": "fc18",
+      "category": "function_calling",
+      "prompt": "kharcha 250 transport",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.5,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.5,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Saved 250.0 rupees for transport."
+        }
+      ]
+    },
+    {
+      "id": "fc19",
+      "category": "function_calling",
+      "prompt": "weather in delhi",
+      "mode": "any_of",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1650.1,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1650.1,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "matched=the weather is",
+          "path": "local",
+          "reply": "In delhi, the weather is Smoky haze +15°C."
+        }
+      ]
+    },
+    {
+      "id": "fc20",
+      "category": "function_calling",
+      "prompt": "weather in mumbai",
+      "mode": "any_of",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 983.4,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 983.4,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "matched=the weather is",
+          "path": "local",
+          "reply": "In mumbai, the weather is Sunny +25°C."
+        }
+      ]
+    },
+    {
+      "id": "fc21",
+      "category": "function_calling",
+      "prompt": "weather in london",
+      "mode": "any_of",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1128.5,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1128.5,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "matched=the weather is",
+          "path": "local",
+          "reply": "In london, the weather is Overcast  +6°C."
+        }
+      ]
+    },
+    {
+      "id": "fc22",
+      "category": "function_calling",
+      "prompt": "weather in paris",
+      "mode": "any_of",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1319.3,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1319.3,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "matched=the weather is",
+          "path": "local",
+          "reply": "In paris, the weather is Mist +-0°C."
+        }
+      ]
+    },
+    {
+      "id": "fc23",
+      "category": "function_calling",
+      "prompt": "delhi ka mausam",
+      "mode": "any_of",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1118.6,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1118.6,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "matched=delhi",
+          "path": "local",
+          "reply": "In delhi ka, the weather is Cloudy  +22°C."
+        }
+      ]
+    },
+    {
+      "id": "fc24",
+      "category": "function_calling",
+      "prompt": "mausam kaisa hai",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.3,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.3,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Which city should I check the weather for?"
+        }
+      ]
+    },
+    {
+      "id": "fc25",
+      "category": "function_calling",
+      "prompt": "search my notes for python",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.3,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.3,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "I did not find for python in your notes."
+        }
+      ]
+    },
+    {
+      "id": "fc26",
+      "category": "function_calling",
+      "prompt": "search my notes for milk",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.9,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.9,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "I did not find for milk in your notes."
+        }
+      ]
+    },
+    {
+      "id": "fc27",
+      "category": "function_calling",
+      "prompt": "search my notes for sql",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "I did not find for sql in your notes."
+        }
+      ]
+    },
+    {
+      "id": "fc28",
+      "category": "function_calling",
+      "prompt": "search my notes for homework",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "I did not find for homework in your notes."
+        }
+      ]
+    },
+    {
+      "id": "fc29",
+      "category": "function_calling",
+      "prompt": "find in my notes select",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.1,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.1,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "I did not find select in your notes."
+        }
+      ]
+    },
+    {
+      "id": "fc30",
+      "category": "function_calling",
+      "prompt": "search my notes for fetch",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.7,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.7,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "I did not find for fetch in your notes."
+        }
+      ]
+    },
+    {
+      "id": "fc31",
+      "category": "function_calling",
+      "prompt": "aaj kharcha kya hua",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.2,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.2,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Today you spent 1000.0 rupees."
+        }
+      ]
+    },
+    {
+      "id": "fc32",
+      "category": "function_calling",
+      "prompt": "aaj ka kharcha batao",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.1,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.1,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Today you spent 1000.0 rupees."
+        }
+      ]
+    },
+    {
+      "id": "fc33",
+      "category": "function_calling",
+      "prompt": "aaj kitna kharcha hua",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.1,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.1,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Today you spent 1000.0 rupees."
+        }
+      ]
+    },
+    {
+      "id": "fc34",
+      "category": "function_calling",
+      "prompt": "aaj ka total kharcha",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.5,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.5,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Today you spent 1000.0 rupees."
+        }
+      ]
+    }
+  ],
+  "skipped": [],
+  "failures": [],
+  "notes": [
+    "Peter only — no other assistant was measured in this run.",
+    "Known Hinglish gaps are kept in the set, not dropped: b24 (aaj ki tareekh batao), b25 (mujhe hasao), b26 (paanch plus teen kitna hai). See methodology §3.",
+    "LLM-path prompts answer through the on-device model or the web; the answering path is recorded per prompt.",
+    "v2 (P1, 1 Dec 2026): 205 prompts — 45 noisy-speech, 45 mispronunciation, 45 Hinglish slang, 40 multi-step. The noisy-speech and mispronunciation prompts are TEXT proxies for ASR errors, not real audio (see methodology §2). Multi-step prompts (ms01-ms40) run through the AgentLoop; a prompt passes only when the loop finishes (status done) and the joined step replies satisfy its scoring mode."
+  ],
+  "battery": {
+    "available": false,
+    "elapsed_s": 80.6,
+    "note": "no battery sensor on this machine"
+  }
+}

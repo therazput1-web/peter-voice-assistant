@@ -1,0 +1,609 @@
+{
+  "benchmark": "peter-public-benchmark",
+  "version": 2,
+  "date": "2026-12-08",
+  "generated_at": "2026-12-08T18:48:22.211664+00:00",
+  "subject": "peter-only",
+  "runs_per_prompt": 1,
+  "skip_llm_fallback": true,
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "cpu_count": 4,
+    "llm_enabled": true,
+    "llm_model": {
+      "present": true,
+      "name": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "size_mb": 1065.6
+    },
+    "network_available": true,
+    "budgets_ms": {
+      "local_skill_ms": 2000,
+      "llm_first_sentence_ms": 3000,
+      "route_ms": 500,
+      "tts_start_ms": 1000
+    },
+    "note": "Text-mode run in this VM. Microphone, speech recognition, hotword, TTS and real-phone battery drain are NOT measured here — see methodology §7."
+  },
+  "summary": {
+    "total_prompts": 22,
+    "passed_prompts": 21,
+    "task_success_rate": 0.9545,
+    "median_latency_ms": 2.4,
+    "p95_latency_ms": 4.9,
+    "max_latency_ms": 916.1,
+    "over_budget_prompts": 0,
+    "by_category": {
+      "real_world_workflows": {
+        "total": 1,
+        "passed": 0
+      },
+      "reasoning": {
+        "total": 20,
+        "passed": 20
+      },
+      "bhojpuri": {
+        "total": 1,
+        "passed": 1
+      }
+    },
+    "by_path": {
+      "local": {
+        "total": 22,
+        "passed": 21
+      }
+    },
+    "skipped_prompts": 0
+  },
+  "results": [
+    {
+      "id": "rw40",
+      "category": "real_world_workflows",
+      "prompt": "show my expenses",
+      "mode": "contains",
+      "passed": false,
+      "pass_fraction": "0/1",
+      "median_latency_ms": 916.1,
+      "median_route_ms": 31.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 916.1,
+          "route_ms": 31.7,
+          "llm_ms": 0.0,
+          "passed": false,
+          "detail": "missing=spent",
+          "path": "local",
+          "reply": "Tell me the amount — for example, kharcha 100 chai."
+        }
+      ]
+    },
+    {
+      "id": "rs71",
+      "category": "reasoning",
+      "prompt": "if i have 7 apples and eat 3, how many are left",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.8,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.8,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 4."
+        }
+      ]
+    },
+    {
+      "id": "rs72",
+      "category": "reasoning",
+      "prompt": "if i have 11 pencils and lose 4, how many are left",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 7."
+        }
+      ]
+    },
+    {
+      "id": "rs73",
+      "category": "reasoning",
+      "prompt": "if i have 6 books and give away 2, how many are left",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 4."
+        }
+      ]
+    },
+    {
+      "id": "rs74",
+      "category": "reasoning",
+      "prompt": "a notebook costs 15 rupees and i buy 3, how much do i pay",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.3,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.3,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "You pay 45 rupees."
+        }
+      ]
+    },
+    {
+      "id": "rs75",
+      "category": "reasoning",
+      "prompt": "a chocolate costs 10 rupees and i buy 6, how much do i pay",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "You pay 60 rupees."
+        }
+      ]
+    },
+    {
+      "id": "rs76",
+      "category": "reasoning",
+      "prompt": "i have 4 mangoes and buy 5 more, how many do i have",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.3,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.3,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 9."
+        }
+      ]
+    },
+    {
+      "id": "rs77",
+      "category": "reasoning",
+      "prompt": "share 20 sweets equally among 5 friends, how many does each get",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 4."
+        }
+      ]
+    },
+    {
+      "id": "rs78",
+      "category": "reasoning",
+      "prompt": "which is bigger, 0.75 or 0.8",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.2,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.2,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "0.8 is bigger."
+        }
+      ]
+    },
+    {
+      "id": "rs79",
+      "category": "reasoning",
+      "prompt": "which is smaller, 1.5 or 1.25",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "1.25 is smaller."
+        }
+      ]
+    },
+    {
+      "id": "rs80",
+      "category": "reasoning",
+      "prompt": "is 0.3 bigger than 0.7",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.2,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.2,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "No, 0.3 is not bigger than 0.7; 0.7 is smaller."
+        }
+      ]
+    },
+    {
+      "id": "rs81",
+      "category": "reasoning",
+      "prompt": "if today is wednesday, what day is it in 4 days",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.2,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.2,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Sunday."
+        }
+      ]
+    },
+    {
+      "id": "rs82",
+      "category": "reasoning",
+      "prompt": "if today is monday, what day was it 3 days ago",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.7,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.7,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Friday."
+        }
+      ]
+    },
+    {
+      "id": "rs83",
+      "category": "reasoning",
+      "prompt": "how many days are there in february 2024",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.1,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.1,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "There are 29 days in February 2024."
+        }
+      ]
+    },
+    {
+      "id": "rs84",
+      "category": "reasoning",
+      "prompt": "how many days are there in february 2100",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "There are 28 days in February 2100."
+        }
+      ]
+    },
+    {
+      "id": "rs85",
+      "category": "reasoning",
+      "prompt": "what is 15 percent of 240",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.1,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.1,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 36."
+        }
+      ]
+    },
+    {
+      "id": "rs86",
+      "category": "reasoning",
+      "prompt": "पाँच गुणा चार कितना है",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.4,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.4,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 20."
+        }
+      ]
+    },
+    {
+      "id": "rs87",
+      "category": "reasoning",
+      "prompt": "what is the national bird of india",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.4,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.4,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The national bird of India is the Indian peafowl (peacock)."
+        }
+      ]
+    },
+    {
+      "id": "rs88",
+      "category": "reasoning",
+      "prompt": "what is the national flower of india",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.4,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.4,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The national flower of India is the lotus."
+        }
+      ]
+    },
+    {
+      "id": "rs89",
+      "category": "reasoning",
+      "prompt": "what is 12 plus 9",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 0.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 0.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 21."
+        }
+      ]
+    },
+    {
+      "id": "rs90",
+      "category": "reasoning",
+      "prompt": "a pen costs 12 rupees and i buy 8, how much do i pay",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.0,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.0,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "You pay 96 rupees."
+        }
+      ]
+    },
+    {
+      "id": "bh61",
+      "category": "bhojpuri",
+      "prompt": "tu kaun ho",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.7,
+      "median_route_ms": 0.8,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.7,
+          "route_ms": 0.8,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town."
+        }
+      ]
+    }
+  ],
+  "skipped": [],
+  "failures": [
+    {
+      "id": "rw40",
+      "prompt": "show my expenses",
+      "category": "real_world_workflows",
+      "detail": "missing=spent",
+      "reply": "Tell me the amount — for example, kharcha 100 chai."
+    }
+  ],
+  "notes": [
+    "Peter only — no other assistant was measured in this run.",
+    "Known Hinglish gaps are kept in the set, not dropped: b24 (aaj ki tareekh batao), b25 (mujhe hasao), b26 (paanch plus teen kitna hai). See methodology §3.",
+    "LLM-path prompts answer through the on-device model or the web; the answering path is recorded per prompt.",
+    "v2 (P1, 1 Dec 2026): 205 prompts — 45 noisy-speech, 45 mispronunciation, 45 Hinglish slang, 40 multi-step. The noisy-speech and mispronunciation prompts are TEXT proxies for ASR errors, not real audio (see methodology §2). Multi-step prompts (ms01-ms40) run through the AgentLoop; a prompt passes only when the loop finishes (status done) and the joined step replies satisfy its scoring mode."
+  ],
+  "battery": {
+    "available": false,
+    "elapsed_s": 1.7,
+    "note": "no battery sensor on this machine"
+  }
+}

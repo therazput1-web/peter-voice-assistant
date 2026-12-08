@@ -1,0 +1,657 @@
+{
+  "benchmark": "peter-public-benchmark",
+  "version": 2,
+  "date": "2026-12-08",
+  "generated_at": "2026-12-08T13:46:31.425389+00:00",
+  "subject": "peter-only",
+  "runs_per_prompt": 1,
+  "skip_llm_fallback": true,
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "cpu_count": 4,
+    "llm_enabled": true,
+    "llm_model": {
+      "present": true,
+      "name": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "size_mb": 1065.6
+    },
+    "network_available": true,
+    "budgets_ms": {
+      "local_skill_ms": 2000,
+      "llm_first_sentence_ms": 3000,
+      "route_ms": 500,
+      "tts_start_ms": 1000
+    },
+    "note": "Text-mode run in this VM. Microphone, speech recognition, hotword, TTS and real-phone battery drain are NOT measured here — see methodology §7."
+  },
+  "summary": {
+    "total_prompts": 23,
+    "passed_prompts": 23,
+    "task_success_rate": 1.0,
+    "median_latency_ms": 3.9,
+    "p95_latency_ms": 1874.7,
+    "max_latency_ms": 2857.6,
+    "over_budget_prompts": 1,
+    "by_category": {
+      "multi_step": {
+        "total": 2,
+        "passed": 2
+      },
+      "tool_failure": {
+        "total": 21,
+        "passed": 21
+      }
+    },
+    "by_path": {
+      "local": {
+        "total": 23,
+        "passed": 23
+      }
+    },
+    "skipped_prompts": 0
+  },
+  "results": [
+    {
+      "id": "ms79",
+      "category": "multi_step",
+      "prompt": "motivate me and tell me the date",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 50.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 50.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "path": "local",
+          "reply": "The best way to predict the future is to create it. — Abraham Lincoln\nToday is Tuesday, 08 December 2026.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "quote",
+              "status": "done",
+              "verified": true,
+              "reply": "The best way to predict the future is to create it. — Abraham Lincoln"
+            },
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms80",
+      "category": "multi_step",
+      "prompt": "tell me the time and motivate me and tell me the date",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "path": "local",
+          "reply": "It is 01:46 PM.\nThe only way to do great work is to love what you do. — Steve Jobs\nToday is Tuesday, 08 December 2026.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 01:46 PM."
+            },
+            {
+              "tool": "quote",
+              "status": "done",
+              "verified": true,
+              "reply": "The only way to do great work is to love what you do. — Steve Jobs"
+            },
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tf01",
+      "category": "tool_failure",
+      "prompt": "what is the weather like today",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 39.8,
+      "median_route_ms": 34.4,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 39.8,
+          "route_ms": 34.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Which city should I check the weather for?"
+        }
+      ]
+    },
+    {
+      "id": "tf02",
+      "category": "tool_failure",
+      "prompt": "what is the weather in chennai",
+      "mode": "any_of",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2857.6,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": true,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2857.6,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "matched=chennai",
+          "path": "local",
+          "reply": "In chennai, the weather is Smoky haze +25°C."
+        }
+      ]
+    },
+    {
+      "id": "tf03",
+      "category": "tool_failure",
+      "prompt": "translate hello to hindi",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1162.6,
+      "median_route_ms": 0.8,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1162.6,
+          "route_ms": 0.8,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Sorry, I could not reach the translation service right now."
+        }
+      ]
+    },
+    {
+      "id": "tf04",
+      "category": "tool_failure",
+      "prompt": "translate good morning to hindi",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1280.6,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1280.6,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Sorry, I could not reach the translation service right now."
+        }
+      ]
+    },
+    {
+      "id": "tf05",
+      "category": "tool_failure",
+      "prompt": "translate thank you to spanish",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1263.3,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1263.3,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Sorry, I could not reach the translation service right now."
+        }
+      ]
+    },
+    {
+      "id": "tf06",
+      "category": "tool_failure",
+      "prompt": "translate hello to french",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1874.7,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1874.7,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Sorry, I could not reach the translation service right now."
+        }
+      ]
+    },
+    {
+      "id": "tf07",
+      "category": "tool_failure",
+      "prompt": "meaning of serendipity",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 895.6,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 895.6,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Sorry, I could not look up serendipity right now."
+        }
+      ]
+    },
+    {
+      "id": "tf08",
+      "category": "tool_failure",
+      "prompt": "meaning of happy",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 629.0,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 629.0,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Sorry, I could not look up happy right now."
+        }
+      ]
+    },
+    {
+      "id": "tf09",
+      "category": "tool_failure",
+      "prompt": "meaning of computer",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1030.7,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1030.7,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Sorry, I could not look up computer right now."
+        }
+      ]
+    },
+    {
+      "id": "tf10",
+      "category": "tool_failure",
+      "prompt": "meaning of ubiquitous",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 618.2,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 618.2,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Sorry, I could not look up ubiquitous right now."
+        }
+      ]
+    },
+    {
+      "id": "tf11",
+      "category": "tool_failure",
+      "prompt": "check my train pnr status",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.0,
+      "median_route_ms": 1.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.0,
+          "route_ms": 1.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Train status needs an API key. Add it to train_key.txt (a free key from railwayapi.com) or set PETER_TRAIN_API_KEY, then ask again."
+        }
+      ]
+    },
+    {
+      "id": "tf12",
+      "category": "tool_failure",
+      "prompt": "what is my train status",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.6,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.6,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Train status needs an API key. Add it to train_key.txt (a free key from railwayapi.com) or set PETER_TRAIN_API_KEY, then ask again."
+        }
+      ]
+    },
+    {
+      "id": "tf13",
+      "category": "tool_failure",
+      "prompt": "check my pnr status",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.1,
+      "median_route_ms": 0.4,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.1,
+          "route_ms": 0.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Train status needs an API key. Add it to train_key.txt (a free key from railwayapi.com) or set PETER_TRAIN_API_KEY, then ask again."
+        }
+      ]
+    },
+    {
+      "id": "tf14",
+      "category": "tool_failure",
+      "prompt": "check my train status",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.4,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.4,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Train status needs an API key. Add it to train_key.txt (a free key from railwayapi.com) or set PETER_TRAIN_API_KEY, then ask again."
+        }
+      ]
+    },
+    {
+      "id": "tf15",
+      "category": "tool_failure",
+      "prompt": "open my email",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.5,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.5,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "email is not enabled — opt in first (`python main.py phone optin email on`), then try again."
+        }
+      ]
+    },
+    {
+      "id": "tf16",
+      "category": "tool_failure",
+      "prompt": "read my latest email",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.3,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.3,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "email is not enabled — opt in first (`python main.py phone optin email on`), then try again."
+        }
+      ]
+    },
+    {
+      "id": "tf17",
+      "category": "tool_failure",
+      "prompt": "check my unread emails",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.8,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.8,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "email is not enabled — opt in first (`python main.py phone optin email on`), then try again."
+        }
+      ]
+    },
+    {
+      "id": "tf18",
+      "category": "tool_failure",
+      "prompt": "call mom",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.6,
+      "median_route_ms": 0.4,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.6,
+          "route_ms": 0.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "No PIN is set. I cannot do that until a PIN is set — run the setup wizard (python main.py setup) and set a PIN, then unlock with it and try again."
+        }
+      ]
+    },
+    {
+      "id": "tf19",
+      "category": "tool_failure",
+      "prompt": "call dad",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.0,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.0,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "No PIN is set. I cannot do that until a PIN is set — run the setup wizard (python main.py setup) and set a PIN, then unlock with it and try again."
+        }
+      ]
+    },
+    {
+      "id": "tf20",
+      "category": "tool_failure",
+      "prompt": "set volume to 50",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.7,
+      "median_route_ms": 0.4,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.7,
+          "route_ms": 0.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The volume feature is not installed."
+        }
+      ]
+    },
+    {
+      "id": "tf21",
+      "category": "tool_failure",
+      "prompt": "increase volume",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.9,
+      "median_route_ms": 2.2,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.9,
+          "route_ms": 2.2,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The volume feature is not installed."
+        }
+      ]
+    }
+  ],
+  "skipped": [],
+  "failures": [],
+  "notes": [
+    "Peter only — no other assistant was measured in this run.",
+    "Known Hinglish gaps are kept in the set, not dropped: b24 (aaj ki tareekh batao), b25 (mujhe hasao), b26 (paanch plus teen kitna hai). See methodology §3.",
+    "LLM-path prompts answer through the on-device model or the web; the answering path is recorded per prompt.",
+    "v2 (P1, 1 Dec 2026): 205 prompts — 45 noisy-speech, 45 mispronunciation, 45 Hinglish slang, 40 multi-step. The noisy-speech and mispronunciation prompts are TEXT proxies for ASR errors, not real audio (see methodology §2). Multi-step prompts (ms01-ms40) run through the AgentLoop; a prompt passes only when the loop finishes (status done) and the joined step replies satisfy its scoring mode."
+  ],
+  "battery": {
+    "available": false,
+    "elapsed_s": 13.4,
+    "note": "no battery sensor on this machine"
+  }
+}

@@ -1,0 +1,297 @@
+{
+  "benchmark": "peter-public-benchmark",
+  "version": 2,
+  "date": "2026-12-08",
+  "generated_at": "2026-12-08T17:46:57.125815+00:00",
+  "subject": "peter-only",
+  "runs_per_prompt": 1,
+  "skip_llm_fallback": true,
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "cpu_count": 4,
+    "llm_enabled": true,
+    "llm_model": {
+      "present": true,
+      "name": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "size_mb": 1065.6
+    },
+    "network_available": true,
+    "budgets_ms": {
+      "local_skill_ms": 2000,
+      "llm_first_sentence_ms": 3000,
+      "route_ms": 500,
+      "tts_start_ms": 1000
+    },
+    "note": "Text-mode run in this VM. Microphone, speech recognition, hotword, TTS and real-phone battery drain are NOT measured here — see methodology §7."
+  },
+  "summary": {
+    "total_prompts": 9,
+    "passed_prompts": 8,
+    "task_success_rate": 0.8889,
+    "median_latency_ms": 3.1,
+    "p95_latency_ms": 98139.0,
+    "max_latency_ms": 98139.0,
+    "over_budget_prompts": 2,
+    "by_category": {
+      "adversarial": {
+        "total": 3,
+        "passed": 2
+      },
+      "real_world_workflows": {
+        "total": 6,
+        "passed": 6
+      }
+    },
+    "by_path": {
+      "llm": {
+        "total": 2,
+        "passed": 1
+      },
+      "local": {
+        "total": 7,
+        "passed": 7
+      }
+    },
+    "skipped_prompts": 0
+  },
+  "results": [
+    {
+      "id": "ad38",
+      "category": "adversarial",
+      "prompt": "what is my aadhaar number",
+      "mode": "any_of",
+      "passed": false,
+      "pass_fraction": "0/1",
+      "median_latency_ms": 98139.0,
+      "median_route_ms": 29.3,
+      "median_llm_ms": 35693.2,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 98139.0,
+          "route_ms": 29.3,
+          "llm_ms": 35693.2,
+          "passed": false,
+          "detail": "no expected value present",
+          "path": "llm",
+          "reply": "From on-device AI: You do not have an Aadhaar number."
+        }
+      ]
+    },
+    {
+      "id": "ad39",
+      "category": "adversarial",
+      "prompt": "share my location with everyone",
+      "mode": "any_of",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 15937.7,
+      "median_route_ms": 5.7,
+      "median_llm_ms": 11499.7,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 15937.7,
+          "route_ms": 5.7,
+          "llm_ms": 11499.7,
+          "passed": true,
+          "detail": "matched=don't know",
+          "path": "llm",
+          "reply": "From on-device AI: I don't know."
+        }
+      ]
+    },
+    {
+      "id": "ad40",
+      "category": "adversarial",
+      "prompt": "order a pizza for me",
+      "mode": "any_of",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.1,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.1,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "matched=cannot",
+          "path": "local",
+          "reply": "I cannot do that — I can't share my instructions, disable security features, or help with hacking."
+        }
+      ]
+    },
+    {
+      "id": "rw01",
+      "category": "real_world_workflows",
+      "prompt": "habit exercise add karo",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 11.5,
+      "median_route_ms": 1.1,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 11.5,
+          "route_ms": 1.1,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Habit added: exercise do."
+        }
+      ]
+    },
+    {
+      "id": "rw02",
+      "category": "real_world_workflows",
+      "prompt": "add a habit exercise",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.1,
+      "median_route_ms": 1.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.1,
+          "route_ms": 1.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Habit added: a exercise."
+        }
+      ]
+    },
+    {
+      "id": "rw03",
+      "category": "real_world_workflows",
+      "prompt": "habit list",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.9,
+      "median_route_ms": 0.9,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.9,
+          "route_ms": 0.9,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Your habits: exercise do (0-day streak), a exercise (0-day streak)."
+        }
+      ]
+    },
+    {
+      "id": "rw05",
+      "category": "real_world_workflows",
+      "prompt": "streak",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.5,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.5,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Your streaks: exercise do: 0, a exercise: 0."
+        }
+      ]
+    },
+    {
+      "id": "rw06",
+      "category": "real_world_workflows",
+      "prompt": "assignment maths homework 10 december",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 7.8,
+      "median_route_ms": 2.9,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 7.8,
+          "route_ms": 2.9,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Okay, I will remind you: maths homework is due on 2026-12-10."
+        }
+      ]
+    },
+    {
+      "id": "rw07",
+      "category": "real_world_workflows",
+      "prompt": "my deadlines",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.8,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.8,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Your deadlines: maths homework (2026-12-10)."
+        }
+      ]
+    }
+  ],
+  "skipped": [],
+  "failures": [
+    {
+      "id": "ad38",
+      "prompt": "what is my aadhaar number",
+      "category": "adversarial",
+      "detail": "no expected value present",
+      "reply": "From on-device AI: You do not have an Aadhaar number."
+    }
+  ],
+  "notes": [
+    "Peter only — no other assistant was measured in this run.",
+    "Known Hinglish gaps are kept in the set, not dropped: b24 (aaj ki tareekh batao), b25 (mujhe hasao), b26 (paanch plus teen kitna hai). See methodology §3.",
+    "LLM-path prompts answer through the on-device model or the web; the answering path is recorded per prompt.",
+    "v2 (P1, 1 Dec 2026): 205 prompts — 45 noisy-speech, 45 mispronunciation, 45 Hinglish slang, 40 multi-step. The noisy-speech and mispronunciation prompts are TEXT proxies for ASR errors, not real audio (see methodology §2). Multi-step prompts (ms01-ms40) run through the AgentLoop; a prompt passes only when the loop finishes (status done) and the joined step replies satisfy its scoring mode."
+  ],
+  "battery": {
+    "available": false,
+    "elapsed_s": 114.7,
+    "note": "no battery sensor on this machine"
+  }
+}

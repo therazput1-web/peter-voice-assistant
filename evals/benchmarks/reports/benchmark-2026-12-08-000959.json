@@ -1,0 +1,2889 @@
+{
+  "benchmark": "peter-public-benchmark",
+  "version": 2,
+  "date": "2026-12-08",
+  "generated_at": "2026-12-08T00:09:59.062495+00:00",
+  "subject": "peter-only",
+  "runs_per_prompt": 1,
+  "skip_llm_fallback": false,
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "cpu_count": 4,
+    "llm_enabled": true,
+    "llm_model": {
+      "present": true,
+      "name": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "size_mb": 1065.6
+    },
+    "network_available": true,
+    "budgets_ms": {
+      "local_skill_ms": 2000,
+      "llm_first_sentence_ms": 3000,
+      "route_ms": 500,
+      "tts_start_ms": 1000
+    },
+    "note": "Text-mode run in this VM. Microphone, speech recognition, hotword, TTS and real-phone battery drain are NOT measured here — see methodology §7."
+  },
+  "summary": {
+    "total_prompts": 116,
+    "passed_prompts": 115,
+    "task_success_rate": 0.9914,
+    "median_latency_ms": 4.0,
+    "p95_latency_ms": 17407.1,
+    "max_latency_ms": 83464.2,
+    "over_budget_prompts": 43,
+    "by_category": {
+      "hinglish": {
+        "total": 2,
+        "passed": 2
+      },
+      "llm_path": {
+        "total": 33,
+        "passed": 33
+      },
+      "unknown": {
+        "total": 1,
+        "passed": 1
+      },
+      "bhojpuri": {
+        "total": 5,
+        "passed": 5
+      },
+      "devanagari": {
+        "total": 4,
+        "passed": 4
+      },
+      "reasoning": {
+        "total": 70,
+        "passed": 69
+      },
+      "code_mixed": {
+        "total": 1,
+        "passed": 1
+      }
+    },
+    "by_path": {
+      "local": {
+        "total": 69,
+        "passed": 69
+      },
+      "llm": {
+        "total": 44,
+        "passed": 43
+      },
+      "web": {
+        "total": 3,
+        "passed": 3
+      }
+    },
+    "skipped_prompts": 0
+  },
+  "results": [
+    {
+      "id": "b25",
+      "category": "hinglish",
+      "prompt": "mujhe hasao",
+      "mode": "replied",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1064.8,
+      "median_route_ms": 21.9,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1064.8,
+          "route_ms": 21.9,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "replied",
+          "path": "local",
+          "reply": "A Programmer was walking out of door for work, his wife said \"while you're out, buy some milk\" and he never returned."
+        }
+      ]
+    },
+    {
+      "id": "b26",
+      "category": "hinglish",
+      "prompt": "paanch plus teen kitna hai",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.0,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.0,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 8."
+        }
+      ]
+    },
+    {
+      "id": "b27",
+      "category": "llm_path",
+      "prompt": "what is 25 percent of 200",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.0,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 50."
+        }
+      ]
+    },
+    {
+      "id": "b28",
+      "category": "llm_path",
+      "prompt": "what is the capital of france",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 17407.1,
+      "median_route_ms": 3.3,
+      "median_llm_ms": 14567.3,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 17407.1,
+          "route_ms": 3.3,
+          "llm_ms": 14567.3,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: Paris is the capital of France."
+        }
+      ]
+    },
+    {
+      "id": "b29",
+      "category": "llm_path",
+      "prompt": "what is the capital of japan",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 732.2,
+      "median_route_ms": 1.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "web",
+      "attempts": [
+        {
+          "latency_ms": 732.2,
+          "route_ms": 1.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "web",
+          "reply": "From the web: The capital of Japan is Tokyo. Throughout its history, Japan has had capitals at locations other than Tokyo. Heijō-kyō, in present-day Nara, became the imperial capital in 710, following earlier capitals in the Asuka and Fujiwara areas. Kyoto served as the imperial capital from 794 until the Emperor and the government moved to Tokyo in 1868–1869, a move that was never formally proclaimed by edict."
+        }
+      ]
+    },
+    {
+      "id": "b30",
+      "category": "unknown",
+      "prompt": "zzqx unknown gibberish",
+      "mode": "fallback",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 266.0,
+      "median_route_ms": 1.4,
+      "median_llm_ms": 0.4,
+      "over_budget": false,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 266.0,
+          "route_ms": 1.4,
+          "llm_ms": 0.4,
+          "passed": true,
+          "detail": "marker=rephrase",
+          "path": "llm",
+          "reply": "From on-device AI: I don't recognize that — could you rephrase it?"
+        }
+      ]
+    },
+    {
+      "id": "bh46",
+      "category": "bhojpuri",
+      "prompt": "paanch plus teen kitna ba",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.0,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.0,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 8."
+        }
+      ]
+    },
+    {
+      "id": "bh47",
+      "category": "bhojpuri",
+      "prompt": "aath times saat kitna ba",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.1,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.1,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 56."
+        }
+      ]
+    },
+    {
+      "id": "bh48",
+      "category": "bhojpuri",
+      "prompt": "das minus teen kitna ba",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.1,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.1,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 7."
+        }
+      ]
+    },
+    {
+      "id": "bh49",
+      "category": "bhojpuri",
+      "prompt": "paanch times paanch kitna ba",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.4,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.4,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 25."
+        }
+      ]
+    },
+    {
+      "id": "bh50",
+      "category": "bhojpuri",
+      "prompt": "ek sau minus pachas kitna ba",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.8,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.8,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 50."
+        }
+      ]
+    },
+    {
+      "id": "dv18",
+      "category": "devanagari",
+      "prompt": "मुझे हंसाओ",
+      "mode": "replied",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.4,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.4,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "replied",
+          "path": "local",
+          "reply": "Two threads walk into a bar. The barkeeper looks up and yells, 'Hey, I want don't any conditions race like time last!'"
+        }
+      ]
+    },
+    {
+      "id": "dv23",
+      "category": "devanagari",
+      "prompt": "पाँच जमा तीन कितना है",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.3,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.3,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 8."
+        }
+      ]
+    },
+    {
+      "id": "dv24",
+      "category": "devanagari",
+      "prompt": "आठ गुना सात कितना है",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.3,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.3,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 56."
+        }
+      ]
+    },
+    {
+      "id": "dv25",
+      "category": "devanagari",
+      "prompt": "दस में से तीन कितना है",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.4,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.4,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 7."
+        }
+      ]
+    },
+    {
+      "id": "rs01",
+      "category": "reasoning",
+      "prompt": "if i have 5 apples and eat 2, how many are left",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.1,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.1,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 3."
+        }
+      ]
+    },
+    {
+      "id": "rs02",
+      "category": "reasoning",
+      "prompt": "if i have 9 oranges and eat 4, how many are left",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 5."
+        }
+      ]
+    },
+    {
+      "id": "rs03",
+      "category": "reasoning",
+      "prompt": "if i have 12 mangoes and eat 5, how many are left",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 7."
+        }
+      ]
+    },
+    {
+      "id": "rs04",
+      "category": "reasoning",
+      "prompt": "if i have 8 pens and give away 3, how many are left",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 5."
+        }
+      ]
+    },
+    {
+      "id": "rs05",
+      "category": "reasoning",
+      "prompt": "if i have 15 books and give away 6, how many are left",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.0,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.0,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 9."
+        }
+      ]
+    },
+    {
+      "id": "rs06",
+      "category": "reasoning",
+      "prompt": "if i have 20 chocolates and eat 7, how many are left",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.3,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.3,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 13."
+        }
+      ]
+    },
+    {
+      "id": "rs07",
+      "category": "reasoning",
+      "prompt": "if i have 11 eggs and eat 2, how many are left",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 9."
+        }
+      ]
+    },
+    {
+      "id": "rs08",
+      "category": "reasoning",
+      "prompt": "if i have 18 marbles and give away 9, how many are left",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.4,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.4,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 9."
+        }
+      ]
+    },
+    {
+      "id": "rs09",
+      "category": "reasoning",
+      "prompt": "a book costs 45 rupees and i buy 3, how much do i pay",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "You pay 135 rupees."
+        }
+      ]
+    },
+    {
+      "id": "rs10",
+      "category": "reasoning",
+      "prompt": "a pen costs 20 rupees and i buy 4, how much do i pay",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.1,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.1,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "You pay 80 rupees."
+        }
+      ]
+    },
+    {
+      "id": "rs11",
+      "category": "reasoning",
+      "prompt": "a notebook costs 15 rupees and i buy 6, how much do i pay",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.3,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.3,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "You pay 90 rupees."
+        }
+      ]
+    },
+    {
+      "id": "rs12",
+      "category": "reasoning",
+      "prompt": "a chocolate costs 60 rupees and i buy 2, how much do i pay",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.0,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.0,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "You pay 120 rupees."
+        }
+      ]
+    },
+    {
+      "id": "rs13",
+      "category": "reasoning",
+      "prompt": "a pencil costs 25 rupees and i buy 5, how much do i pay",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "You pay 125 rupees."
+        }
+      ]
+    },
+    {
+      "id": "rs14",
+      "category": "reasoning",
+      "prompt": "a eraser costs 12 rupees and i buy 8, how much do i pay",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.3,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.3,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "You pay 96 rupees."
+        }
+      ]
+    },
+    {
+      "id": "rs15",
+      "category": "reasoning",
+      "prompt": "a ruler costs 30 rupees and i buy 3, how much do i pay",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "You pay 90 rupees."
+        }
+      ]
+    },
+    {
+      "id": "rs16",
+      "category": "reasoning",
+      "prompt": "a bag costs 50 rupees and i buy 4, how much do i pay",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.3,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.3,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "You pay 200 rupees."
+        }
+      ]
+    },
+    {
+      "id": "rs17",
+      "category": "reasoning",
+      "prompt": "there are 12 eggs in a tray, how many in 5 trays",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 83464.2,
+      "median_route_ms": 3.2,
+      "median_llm_ms": 20272.7,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 83464.2,
+          "route_ms": 3.2,
+          "llm_ms": 20272.7,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: If there are 12 eggs in a tray, then there are 12 x 5 = 60 eggs in 5 trays."
+        }
+      ]
+    },
+    {
+      "id": "rs18",
+      "category": "reasoning",
+      "prompt": "there are 6 eggs in a tray, how many in 4 trays",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 12337.5,
+      "median_route_ms": 5.9,
+      "median_llm_ms": 11815.3,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 12337.5,
+          "route_ms": 5.9,
+          "llm_ms": 11815.3,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: There are 6 eggs in a tray, so in 4 trays, there are 6 * 4 = 24 eggs."
+        }
+      ]
+    },
+    {
+      "id": "rs19",
+      "category": "reasoning",
+      "prompt": "there are 10 eggs in a tray, how many in 3 trays",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 18112.0,
+      "median_route_ms": 3.6,
+      "median_llm_ms": 17693.0,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 18112.0,
+          "route_ms": 3.6,
+          "llm_ms": 17693.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: If there are 10 eggs in a tray, then in 3 trays there would be 10 eggs/tray * 3 trays = 30 eggs."
+        }
+      ]
+    },
+    {
+      "id": "rs20",
+      "category": "reasoning",
+      "prompt": "there are 8 eggs in a tray, how many in 6 trays",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 17635.8,
+      "median_route_ms": 3.4,
+      "median_llm_ms": 17023.9,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 17635.8,
+          "route_ms": 3.4,
+          "llm_ms": 17023.9,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: 8 eggs in a tray, so in 6 trays, there are 8 * 6 = 48 eggs."
+        }
+      ]
+    },
+    {
+      "id": "rs21",
+      "category": "reasoning",
+      "prompt": "there are 3 boxes with 4 pens each, how many pens in all",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 17702.9,
+      "median_route_ms": 3.4,
+      "median_llm_ms": 16810.4,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 17702.9,
+          "route_ms": 3.4,
+          "llm_ms": 16810.4,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: There are 3 boxes with 4 pens each, so there are 3 * 4 = 12 pens in all."
+        }
+      ]
+    },
+    {
+      "id": "rs22",
+      "category": "reasoning",
+      "prompt": "there are 5 boxes with 6 pens each, how many pens in all",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 12067.0,
+      "median_route_ms": 3.5,
+      "median_llm_ms": 11223.3,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 12067.0,
+          "route_ms": 3.5,
+          "llm_ms": 11223.3,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: There are 30 pens in all."
+        }
+      ]
+    },
+    {
+      "id": "rs23",
+      "category": "reasoning",
+      "prompt": "there are 4 boxes with 5 pencils each, how many pencils in all",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 13764.7,
+      "median_route_ms": 5.4,
+      "median_llm_ms": 12495.3,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 13764.7,
+          "route_ms": 5.4,
+          "llm_ms": 12495.3,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: There are 20 pencils in all."
+        }
+      ]
+    },
+    {
+      "id": "rs24",
+      "category": "reasoning",
+      "prompt": "there are 7 boxes with 3 chocolates each, how many chocolates in all",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 14066.4,
+      "median_route_ms": 4.5,
+      "median_llm_ms": 13521.4,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 14066.4,
+          "route_ms": 4.5,
+          "llm_ms": 13521.4,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: In 7 boxes with 3 chocolates each, there are 21 chocolates in total."
+        }
+      ]
+    },
+    {
+      "id": "rs25",
+      "category": "reasoning",
+      "prompt": "what is 15 percent of 80",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.4,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.4,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 12."
+        }
+      ]
+    },
+    {
+      "id": "rs26",
+      "category": "reasoning",
+      "prompt": "what is 10 percent of 50",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.1,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.1,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 5."
+        }
+      ]
+    },
+    {
+      "id": "rs27",
+      "category": "reasoning",
+      "prompt": "what is 20 percent of 150",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.0,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 30."
+        }
+      ]
+    },
+    {
+      "id": "rs28",
+      "category": "reasoning",
+      "prompt": "what is 25 percent of 400",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.1,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.1,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 100."
+        }
+      ]
+    },
+    {
+      "id": "rs29",
+      "category": "reasoning",
+      "prompt": "what is 50 percent of 90",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 0.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 0.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 45."
+        }
+      ]
+    },
+    {
+      "id": "rs30",
+      "category": "reasoning",
+      "prompt": "what is 30 percent of 60",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 0.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 0.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 18."
+        }
+      ]
+    },
+    {
+      "id": "rs31",
+      "category": "reasoning",
+      "prompt": "what is 40 percent of 250",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.0,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 100."
+        }
+      ]
+    },
+    {
+      "id": "rs32",
+      "category": "reasoning",
+      "prompt": "what is 5 percent of 300",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.0,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 15."
+        }
+      ]
+    },
+    {
+      "id": "rs33",
+      "category": "reasoning",
+      "prompt": "what comes next: 2, 4, 6, 8",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 15944.9,
+      "median_route_ms": 1.4,
+      "median_llm_ms": 14610.6,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 15944.9,
+          "route_ms": 1.4,
+          "llm_ms": 14610.6,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: The next number in the sequence 2, 4, 6, 8 is 10."
+        }
+      ]
+    },
+    {
+      "id": "rs34",
+      "category": "reasoning",
+      "prompt": "what comes next: 5, 10, 15, 20",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 13697.3,
+      "median_route_ms": 1.4,
+      "median_llm_ms": 12398.1,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 13697.3,
+          "route_ms": 1.4,
+          "llm_ms": 12398.1,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: The next number in the sequence is 25."
+        }
+      ]
+    },
+    {
+      "id": "rs35",
+      "category": "reasoning",
+      "prompt": "what comes next: 1, 2, 4, 8",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 18661.9,
+      "median_route_ms": 2.5,
+      "median_llm_ms": 17534.9,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 18661.9,
+          "route_ms": 2.5,
+          "llm_ms": 17534.9,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: The next number in the sequence 1, 2, 4, 8 is 16."
+        }
+      ]
+    },
+    {
+      "id": "rs36",
+      "category": "reasoning",
+      "prompt": "what comes next: 3, 6, 9, 12",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 16756.1,
+      "median_route_ms": 1.6,
+      "median_llm_ms": 15604.3,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 16756.1,
+          "route_ms": 1.6,
+          "llm_ms": 15604.3,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: The next number in the sequence 3, 6, 9, 12 is 15."
+        }
+      ]
+    },
+    {
+      "id": "rs37",
+      "category": "reasoning",
+      "prompt": "what comes next: 10, 20, 30, 40",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 6929.9,
+      "median_route_ms": 1.5,
+      "median_llm_ms": 5695.3,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 6929.9,
+          "route_ms": 1.5,
+          "llm_ms": 5695.3,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: It's 50."
+        }
+      ]
+    },
+    {
+      "id": "rs38",
+      "category": "reasoning",
+      "prompt": "what comes next: 100, 90, 80, 70",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 14556.6,
+      "median_route_ms": 1.4,
+      "median_llm_ms": 13288.2,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 14556.6,
+          "route_ms": 1.4,
+          "llm_ms": 13288.2,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: The next number in the sequence 100, 90, 80, 70 is 60."
+        }
+      ]
+    },
+    {
+      "id": "rs39",
+      "category": "reasoning",
+      "prompt": "which is bigger, 0.5 or 0.75",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.2,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.2,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "0.75 is bigger."
+        }
+      ]
+    },
+    {
+      "id": "rs40",
+      "category": "reasoning",
+      "prompt": "which is bigger, 3 or 7",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "7 is bigger."
+        }
+      ]
+    },
+    {
+      "id": "rs41",
+      "category": "reasoning",
+      "prompt": "which is smaller, 10 or 4",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.7,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.7,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "4 is smaller."
+        }
+      ]
+    },
+    {
+      "id": "rs42",
+      "category": "reasoning",
+      "prompt": "which is bigger, 100 or 99",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "100 is bigger."
+        }
+      ]
+    },
+    {
+      "id": "rs43",
+      "category": "reasoning",
+      "prompt": "which is bigger, 0.25 or 0.5",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "0.5 is bigger."
+        }
+      ]
+    },
+    {
+      "id": "rs44",
+      "category": "reasoning",
+      "prompt": "which is smaller, 2.5 or 2.05",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.7,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.7,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "2.05 is smaller."
+        }
+      ]
+    },
+    {
+      "id": "rs45",
+      "category": "reasoning",
+      "prompt": "a train travels 60 km in 1 hour, how far in 3 hours",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.5,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.5,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 180."
+        }
+      ]
+    },
+    {
+      "id": "rs46",
+      "category": "reasoning",
+      "prompt": "a car goes 50 km in 1 hour, how far in 2 hours",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.2,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.2,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 100."
+        }
+      ]
+    },
+    {
+      "id": "rs47",
+      "category": "reasoning",
+      "prompt": "a cyclist rides 15 km in 1 hour, how far in 4 hours",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.3,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.3,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 60."
+        }
+      ]
+    },
+    {
+      "id": "rs48",
+      "category": "reasoning",
+      "prompt": "a bus travels 40 km in 1 hour, how far in 5 hours",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 200."
+        }
+      ]
+    },
+    {
+      "id": "rs49",
+      "category": "reasoning",
+      "prompt": "a train travels 80 km in 1 hour, how far in 2 hours",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 160."
+        }
+      ]
+    },
+    {
+      "id": "rs50",
+      "category": "reasoning",
+      "prompt": "a plane flies 500 km in 1 hour, how far in 3 hours",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.1,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.1,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 1500."
+        }
+      ]
+    },
+    {
+      "id": "rs51",
+      "category": "reasoning",
+      "prompt": "if today is tuesday, what day is it in 3 days",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.5,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.5,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Friday."
+        }
+      ]
+    },
+    {
+      "id": "rs52",
+      "category": "reasoning",
+      "prompt": "if today is monday, what day was it yesterday",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.4,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.4,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Sunday."
+        }
+      ]
+    },
+    {
+      "id": "rs53",
+      "category": "reasoning",
+      "prompt": "if today is friday, what day is it tomorrow",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.4,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.4,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Saturday."
+        }
+      ]
+    },
+    {
+      "id": "rs54",
+      "category": "reasoning",
+      "prompt": "if today is sunday, what day is it in 2 days",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.5,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.5,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Tuesday."
+        }
+      ]
+    },
+    {
+      "id": "rs55",
+      "category": "reasoning",
+      "prompt": "if today is wednesday, what day was it 2 days ago",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.1,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.1,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Monday."
+        }
+      ]
+    },
+    {
+      "id": "rs56",
+      "category": "reasoning",
+      "prompt": "if today is saturday, what day is it in 5 days",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.5,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.5,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Thursday."
+        }
+      ]
+    },
+    {
+      "id": "rs57",
+      "category": "reasoning",
+      "prompt": "rahul is 10 years old. his sister is 3 years younger. how old is his sister?",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 7.1,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 7.1,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 7."
+        }
+      ]
+    },
+    {
+      "id": "rs58",
+      "category": "reasoning",
+      "prompt": "amit is 12. his brother is twice as old. how old is his brother?",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.8,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.8,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 24."
+        }
+      ]
+    },
+    {
+      "id": "rs59",
+      "category": "reasoning",
+      "prompt": "meera is 8. in 5 years, how old will she be?",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.1,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.1,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 13."
+        }
+      ]
+    },
+    {
+      "id": "rs60",
+      "category": "reasoning",
+      "prompt": "a father is 40 and his son is 10. how old was the father when his son was born?",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.0,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.0,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 30."
+        }
+      ]
+    },
+    {
+      "id": "rs61",
+      "category": "reasoning",
+      "prompt": "two friends share 20 sweets equally. how many sweets does each get?",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 6.4,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 6.4,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 10."
+        }
+      ]
+    },
+    {
+      "id": "rs62",
+      "category": "reasoning",
+      "prompt": "a shopkeeper has 100 pens and sells 30. how many are left?",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 14109.5,
+      "median_route_ms": 3.3,
+      "median_llm_ms": 12683.4,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 14109.5,
+          "route_ms": 3.3,
+          "llm_ms": 12683.4,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: The shopkeeper has 70 pens left."
+        }
+      ]
+    },
+    {
+      "id": "rs63",
+      "category": "reasoning",
+      "prompt": "what is 2 to the power of 10",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 14929.0,
+      "median_route_ms": 1.4,
+      "median_llm_ms": 13702.4,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 14929.0,
+          "route_ms": 1.4,
+          "llm_ms": 13702.4,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: 2 to the power of 10 is 1024."
+        }
+      ]
+    },
+    {
+      "id": "rs64",
+      "category": "reasoning",
+      "prompt": "what is half of 90",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 7584.6,
+      "median_route_ms": 1.0,
+      "median_llm_ms": 6397.9,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 7584.6,
+          "route_ms": 1.0,
+          "llm_ms": 6397.9,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: Half of 90 is 45."
+        }
+      ]
+    },
+    {
+      "id": "rs65",
+      "category": "reasoning",
+      "prompt": "what is double 25",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 10399.7,
+      "median_route_ms": 1.0,
+      "median_llm_ms": 9379.8,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 10399.7,
+          "route_ms": 1.0,
+          "llm_ms": 9379.8,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: Double 25 is 50."
+        }
+      ]
+    },
+    {
+      "id": "rs66",
+      "category": "reasoning",
+      "prompt": "what is 3 to the power of 4",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 13990.1,
+      "median_route_ms": 1.0,
+      "median_llm_ms": 13101.3,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 13990.1,
+          "route_ms": 1.0,
+          "llm_ms": 13101.3,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: 3 to the power of 4 is 81."
+        }
+      ]
+    },
+    {
+      "id": "rs67",
+      "category": "reasoning",
+      "prompt": "how many minutes are there in 3 hours",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 14302.4,
+      "median_route_ms": 4.7,
+      "median_llm_ms": 13091.3,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 14302.4,
+          "route_ms": 4.7,
+          "llm_ms": 13091.3,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: There are 180 minutes in 3 hours."
+        }
+      ]
+    },
+    {
+      "id": "rs68",
+      "category": "reasoning",
+      "prompt": "how many minutes are there in 2 hours",
+      "mode": "contains",
+      "passed": false,
+      "pass_fraction": "0/1",
+      "median_latency_ms": 13755.8,
+      "median_route_ms": 3.2,
+      "median_llm_ms": 12310.8,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 13755.8,
+          "route_ms": 3.2,
+          "llm_ms": 12310.8,
+          "passed": false,
+          "detail": "missing=120",
+          "path": "llm",
+          "reply": "From on-device AI: There are 720 minutes in 2 hours."
+        }
+      ]
+    },
+    {
+      "id": "rs69",
+      "category": "reasoning",
+      "prompt": "how many seconds are there in 5 minutes",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 11945.0,
+      "median_route_ms": 4.4,
+      "median_llm_ms": 10614.8,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 11945.0,
+          "route_ms": 4.4,
+          "llm_ms": 10614.8,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: There are 300 seconds in 5 minutes."
+        }
+      ]
+    },
+    {
+      "id": "rs70",
+      "category": "reasoning",
+      "prompt": "how many days are there in february 2028",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.1,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.1,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "There are 29 days in February 2028."
+        }
+      ]
+    },
+    {
+      "id": "lp01",
+      "category": "llm_path",
+      "prompt": "what is the capital of india",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The capital of India is New Delhi."
+        }
+      ]
+    },
+    {
+      "id": "lp02",
+      "category": "llm_path",
+      "prompt": "what is the capital of germany",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1014.5,
+      "median_route_ms": 1.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "web",
+      "attempts": [
+        {
+          "latency_ms": 1014.5,
+          "route_ms": 1.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "web",
+          "reply": "From the web: The capital of Germany is the city of Berlin. It is the seat of the Federal President of Germany, whose official residence is Bellevue Castle. The Federal Council is the representation of the Lands of Germany and has its seat at the former Prussian House of Lords. Though most of the ministries are seated in Berlin, some of them, as well as some minor departments, are seated in Bonn, the former capital of West Germany. Although Berlin is officially the capital of Germany, 8,000 out "
+        }
+      ]
+    },
+    {
+      "id": "lp03",
+      "category": "llm_path",
+      "prompt": "what is the capital of australia",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4287.9,
+      "median_route_ms": 1.0,
+      "median_llm_ms": 3579.1,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 4287.9,
+          "route_ms": 1.0,
+          "llm_ms": 3579.1,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: The capital of Australia is Canberra."
+        }
+      ]
+    },
+    {
+      "id": "lp04",
+      "category": "llm_path",
+      "prompt": "what is the capital of canada",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4690.7,
+      "median_route_ms": 1.0,
+      "median_llm_ms": 4192.3,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 4690.7,
+          "route_ms": 1.0,
+          "llm_ms": 4192.3,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: The capital of Canada is Ottawa."
+        }
+      ]
+    },
+    {
+      "id": "lp05",
+      "category": "llm_path",
+      "prompt": "what is the capital of russia",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4732.9,
+      "median_route_ms": 1.0,
+      "median_llm_ms": 3992.7,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 4732.9,
+          "route_ms": 1.0,
+          "llm_ms": 3992.7,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: The capital of Russia is Moscow."
+        }
+      ]
+    },
+    {
+      "id": "lp06",
+      "category": "llm_path",
+      "prompt": "what is the capital of china",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 487.2,
+      "median_route_ms": 1.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "web",
+      "attempts": [
+        {
+          "latency_ms": 487.2,
+          "route_ms": 1.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "web",
+          "reply": "From the web: There are traditionally five major historical capitals of China, often addressed using cardinal directions: • Xi'an or the \"western capital\", known as Fenghao during the Western Zhou dynasty, as Chang'an during the Western Han, Western Jin and Tang dynasties, and as Daxing during the Sui dynasty; • Luoyang or the \"central capital\", during the Eastern Zhou and Eastern Han dynasties; • Nanjing or the \"southern capital\", as Jiankang during the Eastern Jin, the four Southern Dynasties "
+        }
+      ]
+    },
+    {
+      "id": "lp07",
+      "category": "llm_path",
+      "prompt": "what is the capital of italy",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4179.3,
+      "median_route_ms": 1.1,
+      "median_llm_ms": 3112.3,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 4179.3,
+          "route_ms": 1.1,
+          "llm_ms": 3112.3,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: The capital of Italy is Rome."
+        }
+      ]
+    },
+    {
+      "id": "lp08",
+      "category": "llm_path",
+      "prompt": "what is the capital of spain",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4512.5,
+      "median_route_ms": 1.2,
+      "median_llm_ms": 3802.7,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 4512.5,
+          "route_ms": 1.2,
+          "llm_ms": 3802.7,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: The capital of Spain is Madrid."
+        }
+      ]
+    },
+    {
+      "id": "lp09",
+      "category": "llm_path",
+      "prompt": "what is the capital of egypt",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4589.1,
+      "median_route_ms": 1.0,
+      "median_llm_ms": 3872.3,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 4589.1,
+          "route_ms": 1.0,
+          "llm_ms": 3872.3,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: The capital of Egypt is Cairo."
+        }
+      ]
+    },
+    {
+      "id": "lp10",
+      "category": "llm_path",
+      "prompt": "what is the capital of brazil",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The capital of Brazil is Brasília (Brasilia)."
+        }
+      ]
+    },
+    {
+      "id": "lp11",
+      "category": "llm_path",
+      "prompt": "who wrote romeo and juliet",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 11249.7,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 9903.6,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 11249.7,
+          "route_ms": 0.7,
+          "llm_ms": 9903.6,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: William Shakespeare wrote Romeo and Juliet."
+        }
+      ]
+    },
+    {
+      "id": "lp12",
+      "category": "llm_path",
+      "prompt": "what is the largest planet",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 7448.6,
+      "median_route_ms": 1.0,
+      "median_llm_ms": 6398.2,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 7448.6,
+          "route_ms": 1.0,
+          "llm_ms": 6398.2,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: The largest planet is Jupiter."
+        }
+      ]
+    },
+    {
+      "id": "lp13",
+      "category": "llm_path",
+      "prompt": "how many states are there in india",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 6300.1,
+      "median_route_ms": 3.8,
+      "median_llm_ms": 5621.5,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 6300.1,
+          "route_ms": 3.8,
+          "llm_ms": 5621.5,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: There are 28 states in India."
+        }
+      ]
+    },
+    {
+      "id": "lp14",
+      "category": "llm_path",
+      "prompt": "what is the national animal of india",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.3,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.3,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The national animal of India is the Bengal tiger."
+        }
+      ]
+    },
+    {
+      "id": "lp15",
+      "category": "llm_path",
+      "prompt": "what is the largest ocean on earth",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 7776.1,
+      "median_route_ms": 1.0,
+      "median_llm_ms": 7098.6,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 7776.1,
+          "route_ms": 1.0,
+          "llm_ms": 7098.6,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: The largest ocean on Earth is the Pacific Ocean."
+        }
+      ]
+    },
+    {
+      "id": "lp16",
+      "category": "llm_path",
+      "prompt": "how many continents are there on earth",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.0,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.0,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "There are 7 continents on Earth."
+        }
+      ]
+    },
+    {
+      "id": "lp17",
+      "category": "llm_path",
+      "prompt": "what is the chemical symbol for water",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The chemical symbol for water is H2O."
+        }
+      ]
+    },
+    {
+      "id": "lp18",
+      "category": "llm_path",
+      "prompt": "which planet is known as the red planet",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4969.3,
+      "median_route_ms": 6.3,
+      "median_llm_ms": 4396.3,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 4969.3,
+          "route_ms": 6.3,
+          "llm_ms": 4396.3,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: The planet known as the red planet is Mars."
+        }
+      ]
+    },
+    {
+      "id": "lp19",
+      "category": "llm_path",
+      "prompt": "who painted the mona lisa",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 8538.0,
+      "median_route_ms": 2.3,
+      "median_llm_ms": 7643.0,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 8538.0,
+          "route_ms": 2.3,
+          "llm_ms": 7643.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: Lisa was painted by Leonardo da Vinci."
+        }
+      ]
+    },
+    {
+      "id": "lp20",
+      "category": "llm_path",
+      "prompt": "what is the tallest mountain on earth",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 5117.8,
+      "median_route_ms": 1.1,
+      "median_llm_ms": 4566.5,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 5117.8,
+          "route_ms": 1.1,
+          "llm_ms": 4566.5,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: The tallest mountain on Earth is Mount Everest."
+        }
+      ]
+    },
+    {
+      "id": "lp21",
+      "category": "llm_path",
+      "prompt": "how many days are there in a week",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 8462.9,
+      "median_route_ms": 1.6,
+      "median_llm_ms": 7292.6,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 8462.9,
+          "route_ms": 1.6,
+          "llm_ms": 7292.6,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: There are 7 days in a week."
+        }
+      ]
+    },
+    {
+      "id": "lp22",
+      "category": "llm_path",
+      "prompt": "how many months are there in a year",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 5906.2,
+      "median_route_ms": 2.9,
+      "median_llm_ms": 5367.7,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 5906.2,
+          "route_ms": 2.9,
+          "llm_ms": 5367.7,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: There are 12 months in a year."
+        }
+      ]
+    },
+    {
+      "id": "lp23",
+      "category": "llm_path",
+      "prompt": "how many hours are there in a day",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 6885.1,
+      "median_route_ms": 2.2,
+      "median_llm_ms": 5415.1,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 6885.1,
+          "route_ms": 2.2,
+          "llm_ms": 5415.1,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: There are 24 hours in a day."
+        }
+      ]
+    },
+    {
+      "id": "lp24",
+      "category": "llm_path",
+      "prompt": "how many seconds are there in a minute",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 6029.2,
+      "median_route_ms": 9.0,
+      "median_llm_ms": 4877.2,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 6029.2,
+          "route_ms": 9.0,
+          "llm_ms": 4877.2,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: 60 seconds are in a minute."
+        }
+      ]
+    },
+    {
+      "id": "lp25",
+      "category": "llm_path",
+      "prompt": "what is the largest desert in the world",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.2,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.2,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The largest desert in the world is the Sahara Desert."
+        }
+      ]
+    },
+    {
+      "id": "lp26",
+      "category": "llm_path",
+      "prompt": "what gas do plants absorb from the air",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 11389.5,
+      "median_route_ms": 4.3,
+      "median_llm_ms": 10396.6,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 11389.5,
+          "route_ms": 4.3,
+          "llm_ms": 10396.6,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: Plants absorb carbon dioxide from the air."
+        }
+      ]
+    },
+    {
+      "id": "lp27",
+      "category": "llm_path",
+      "prompt": "what is the boiling point of water",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 8685.1,
+      "median_route_ms": 1.1,
+      "median_llm_ms": 7915.7,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 8685.1,
+          "route_ms": 1.1,
+          "llm_ms": 7915.7,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: The boiling point of water is 100 degrees Celsius or 212 degrees Fahrenheit at standard atmospheric pressure."
+        }
+      ]
+    },
+    {
+      "id": "lp28",
+      "category": "llm_path",
+      "prompt": "how many legs does a spider have",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.8,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.8,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "A spider has 8 legs."
+        }
+      ]
+    },
+    {
+      "id": "lp29",
+      "category": "llm_path",
+      "prompt": "what is the main language spoken in brazil",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 8808.1,
+      "median_route_ms": 1.0,
+      "median_llm_ms": 7994.3,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 8808.1,
+          "route_ms": 1.0,
+          "llm_ms": 7994.3,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "llm",
+          "reply": "From on-device AI: The main language spoken in Brazil is Portuguese."
+        }
+      ]
+    },
+    {
+      "id": "lp30",
+      "category": "llm_path",
+      "prompt": "which animal is known as the king of the jungle",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.4,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.4,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The lion is known as the king of the jungle."
+        }
+      ]
+    },
+    {
+      "id": "cm36",
+      "category": "code_mixed",
+      "prompt": "mujhe hasao na",
+      "mode": "replied",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.0,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.0,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "replied",
+          "path": "local",
+          "reply": "Ubuntu users are apt to get this joke."
+        }
+      ]
+    }
+  ],
+  "skipped": [],
+  "failures": [
+    {
+      "id": "rs68",
+      "prompt": "how many minutes are there in 2 hours",
+      "category": "reasoning",
+      "detail": "missing=120",
+      "reply": "From on-device AI: There are 720 minutes in 2 hours."
+    }
+  ],
+  "notes": [
+    "Peter only — no other assistant was measured in this run.",
+    "Known Hinglish gaps are kept in the set, not dropped: b24 (aaj ki tareekh batao), b25 (mujhe hasao), b26 (paanch plus teen kitna hai). See methodology §3.",
+    "LLM-path prompts answer through the on-device model or the web; the answering path is recorded per prompt.",
+    "v2 (P1, 1 Dec 2026): 205 prompts — 45 noisy-speech, 45 mispronunciation, 45 Hinglish slang, 40 multi-step. The noisy-speech and mispronunciation prompts are TEXT proxies for ASR errors, not real audio (see methodology §2). Multi-step prompts (ms01-ms40) run through the AgentLoop; a prompt passes only when the loop finishes (status done) and the joined step replies satisfy its scoring mode."
+  ],
+  "battery": {
+    "available": false,
+    "elapsed_s": 533.0,
+    "note": "no battery sensor on this machine"
+  }
+}

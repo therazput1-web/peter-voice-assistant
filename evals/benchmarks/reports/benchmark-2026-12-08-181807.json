@@ -1,0 +1,1133 @@
+{
+  "benchmark": "peter-public-benchmark",
+  "version": 2,
+  "date": "2026-12-08",
+  "generated_at": "2026-12-08T18:18:07.363571+00:00",
+  "subject": "peter-only",
+  "runs_per_prompt": 1,
+  "skip_llm_fallback": true,
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "cpu_count": 4,
+    "llm_enabled": true,
+    "llm_model": {
+      "present": true,
+      "name": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "size_mb": 1065.6
+    },
+    "network_available": true,
+    "budgets_ms": {
+      "local_skill_ms": 2000,
+      "llm_first_sentence_ms": 3000,
+      "route_ms": 500,
+      "tts_start_ms": 1000
+    },
+    "note": "Text-mode run in this VM. Microphone, speech recognition, hotword, TTS and real-phone battery drain are NOT measured here — see methodology §7."
+  },
+  "summary": {
+    "total_prompts": 44,
+    "passed_prompts": 44,
+    "task_success_rate": 1.0,
+    "median_latency_ms": 1.9,
+    "p95_latency_ms": 5782.6,
+    "max_latency_ms": 21175.9,
+    "over_budget_prompts": 3,
+    "by_category": {
+      "bhojpuri": {
+        "total": 19,
+        "passed": 19
+      },
+      "tamil": {
+        "total": 13,
+        "passed": 13
+      },
+      "reasoning": {
+        "total": 12,
+        "passed": 12
+      }
+    },
+    "by_path": {
+      "local": {
+        "total": 41,
+        "passed": 41
+      },
+      "llm": {
+        "total": 3,
+        "passed": 3
+      }
+    },
+    "skipped_prompts": 0
+  },
+  "results": [
+    {
+      "id": "bh62",
+      "category": "bhojpuri",
+      "prompt": "tohar naam ka ba",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1022.0,
+      "median_route_ms": 41.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1022.0,
+          "route_ms": 41.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town."
+        }
+      ]
+    },
+    {
+      "id": "bh63",
+      "category": "bhojpuri",
+      "prompt": "kaun ba tu",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.9,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.9,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town."
+        }
+      ]
+    },
+    {
+      "id": "bh64",
+      "category": "bhojpuri",
+      "prompt": "abhi time ka ba",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.8,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.8,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=06:17 PM diff_min=0",
+          "path": "local",
+          "reply": "It is 06:17 PM."
+        }
+      ]
+    },
+    {
+      "id": "bh65",
+      "category": "bhojpuri",
+      "prompt": "time ka bhail",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.3,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.3,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=06:17 PM diff_min=0",
+          "path": "local",
+          "reply": "It is 06:17 PM."
+        }
+      ]
+    },
+    {
+      "id": "bh66",
+      "category": "bhojpuri",
+      "prompt": "bajal ka ba",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.1,
+      "median_route_ms": 0.4,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.1,
+          "route_ms": 0.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=06:17 PM diff_min=0",
+          "path": "local",
+          "reply": "It is 06:17 PM."
+        }
+      ]
+    },
+    {
+      "id": "bh67",
+      "category": "bhojpuri",
+      "prompt": "samay ka bhail",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.0,
+      "median_route_ms": 0.4,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.0,
+          "route_ms": 0.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=06:17 PM diff_min=0",
+          "path": "local",
+          "reply": "It is 06:17 PM."
+        }
+      ]
+    },
+    {
+      "id": "bh68",
+      "category": "bhojpuri",
+      "prompt": "aaj ke kharcha kitna bhail",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 7.6,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 7.6,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Today you spent 0.0 rupees."
+        }
+      ]
+    },
+    {
+      "id": "bh69",
+      "category": "bhojpuri",
+      "prompt": "is mahine kharcha kitna bhail",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.4,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.4,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "This month you spent 0.0 rupees in 0 expenses."
+        }
+      ]
+    },
+    {
+      "id": "bh70",
+      "category": "bhojpuri",
+      "prompt": "kharcha kitna hua aaj",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.9,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.9,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Today you spent 0.0 rupees."
+        }
+      ]
+    },
+    {
+      "id": "bh71",
+      "category": "bhojpuri",
+      "prompt": "aaj mausam kaisa ba",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.5,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.5,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Which city should I check the weather for?"
+        }
+      ]
+    },
+    {
+      "id": "bh72",
+      "category": "bhojpuri",
+      "prompt": "mausam kaisa ba aaj",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.2,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.2,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Which city should I check the weather for?"
+        }
+      ]
+    },
+    {
+      "id": "bh73",
+      "category": "bhojpuri",
+      "prompt": "hasawa",
+      "mode": "replied",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 21175.9,
+      "median_route_ms": 0.9,
+      "median_llm_ms": 18796.1,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 21175.9,
+          "route_ms": 0.9,
+          "llm_ms": 18796.1,
+          "passed": true,
+          "detail": "replied",
+          "path": "llm",
+          "reply": "From on-device AI: Kharcha kitna bhail aaj?"
+        }
+      ]
+    },
+    {
+      "id": "bh74",
+      "category": "bhojpuri",
+      "prompt": "mujhe hasawa",
+      "mode": "replied",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 5782.6,
+      "median_route_ms": 1.2,
+      "median_llm_ms": 5579.2,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 5782.6,
+          "route_ms": 1.2,
+          "llm_ms": 5579.2,
+          "passed": true,
+          "detail": "replied",
+          "path": "llm",
+          "reply": "From on-device AI: I am here to help with your queries.\nPlease tell me how I can assist you further."
+        }
+      ]
+    },
+    {
+      "id": "bh75",
+      "category": "bhojpuri",
+      "prompt": "ka haal ba bhai",
+      "mode": "replied",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.6,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.6,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "replied",
+          "path": "local",
+          "reply": "Good evening, Alex. How can I help you?"
+        }
+      ]
+    },
+    {
+      "id": "bh76",
+      "category": "bhojpuri",
+      "prompt": "kaise ba",
+      "mode": "replied",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 15809.6,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 14229.2,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 15809.6,
+          "route_ms": 0.5,
+          "llm_ms": 14229.2,
+          "passed": true,
+          "detail": "replied",
+          "path": "llm",
+          "reply": "From on-device AI: I apologize, but I am unable to understand or respond to the user's question due to the lack of context and the unclear nature of the conversation.\nIt seems like there might be a mix-up between the user's and my names.\nI am Peter, a personal voice assistant.\nIf you have any question, please try again with more clarity and details."
+        }
+      ]
+    },
+    {
+      "id": "bh77",
+      "category": "bhojpuri",
+      "prompt": "coin uchhala",
+      "mode": "replied",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.6,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.6,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "replied",
+          "path": "local",
+          "reply": "Tails!"
+        }
+      ]
+    },
+    {
+      "id": "bh78",
+      "category": "bhojpuri",
+      "prompt": "mujhe ek joke sunawa",
+      "mode": "replied",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 96.9,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 96.9,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "replied",
+          "path": "local",
+          "reply": "Why do programmers always mix up Halloween and Christmas? Because Oct 31 equals Dec 25."
+        }
+      ]
+    },
+    {
+      "id": "bh79",
+      "category": "bhojpuri",
+      "prompt": "abhi ka samay ka ba",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 5.6,
+      "median_route_ms": 1.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 5.6,
+          "route_ms": 1.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=06:18 PM diff_min=0",
+          "path": "local",
+          "reply": "It is 06:18 PM."
+        }
+      ]
+    },
+    {
+      "id": "bh80",
+      "category": "bhojpuri",
+      "prompt": "kharcha kitna bhail aaj",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.0,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.0,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Today you spent 0.0 rupees."
+        }
+      ]
+    },
+    {
+      "id": "tm01",
+      "category": "tamil",
+      "prompt": "இப்போது நேரம் என்ன",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.2,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.2,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=06:18 PM diff_min=0",
+          "path": "local",
+          "reply": "It is 06:18 PM."
+        }
+      ]
+    },
+    {
+      "id": "tm02",
+      "category": "tamil",
+      "prompt": "நேரம் என்ன",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.0,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=06:18 PM diff_min=0",
+          "path": "local",
+          "reply": "It is 06:18 PM."
+        }
+      ]
+    },
+    {
+      "id": "tm03",
+      "category": "tamil",
+      "prompt": "மணி என்ன",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.4,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.4,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=06:18 PM diff_min=0",
+          "path": "local",
+          "reply": "It is 06:18 PM."
+        }
+      ]
+    },
+    {
+      "id": "tm04",
+      "category": "tamil",
+      "prompt": "இப்ப நேரம் என்ன",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.3,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.3,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=06:18 PM diff_min=0",
+          "path": "local",
+          "reply": "It is 06:18 PM."
+        }
+      ]
+    },
+    {
+      "id": "tm05",
+      "category": "tamil",
+      "prompt": "இன்று தேதி என்ன",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 0.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 0.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "tm06",
+      "category": "tamil",
+      "prompt": "இன்னைக்கு தேதி என்ன",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 0.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 0.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "tm07",
+      "category": "tamil",
+      "prompt": "இன்றைய தேதி என்ன",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 0.8,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 0.8,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "tm08",
+      "category": "tamil",
+      "prompt": "இன்று என்ன தேதி",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 0.8,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 0.8,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "tm09",
+      "category": "tamil",
+      "prompt": "ippo time enna",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.8,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.8,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=06:18 PM diff_min=0",
+          "path": "local",
+          "reply": "It is 06:18 PM."
+        }
+      ]
+    },
+    {
+      "id": "tm10",
+      "category": "tamil",
+      "prompt": "time enna",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.8,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.8,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=06:18 PM diff_min=0",
+          "path": "local",
+          "reply": "It is 06:18 PM."
+        }
+      ]
+    },
+    {
+      "id": "tm11",
+      "category": "tamil",
+      "prompt": "iniki date enna",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.2,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.2,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "tm12",
+      "category": "tamil",
+      "prompt": "inniki date enna",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.5,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.5,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "tm20",
+      "category": "tamil",
+      "prompt": "mani enna",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.7,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.7,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=06:18 PM diff_min=0",
+          "path": "local",
+          "reply": "It is 06:18 PM."
+        }
+      ]
+    },
+    {
+      "id": "rs91",
+      "category": "reasoning",
+      "prompt": "what is the average of 10, 20 and 30",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.2,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.2,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 20."
+        }
+      ]
+    },
+    {
+      "id": "rs92",
+      "category": "reasoning",
+      "prompt": "what is the average of 80, 90 and 70",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.0,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.0,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 80."
+        }
+      ]
+    },
+    {
+      "id": "rs93",
+      "category": "reasoning",
+      "prompt": "ram scored 80, 90 and 70 in three tests, what is his average",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.7,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.7,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 80."
+        }
+      ]
+    },
+    {
+      "id": "rs94",
+      "category": "reasoning",
+      "prompt": "what is 10 percent more than 200",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.1,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.1,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 220."
+        }
+      ]
+    },
+    {
+      "id": "rs95",
+      "category": "reasoning",
+      "prompt": "what is 20 percent less than 500",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.1,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.1,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 400."
+        }
+      ]
+    },
+    {
+      "id": "rs96",
+      "category": "reasoning",
+      "prompt": "what is 20 percent off 500",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.2,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.2,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 400."
+        }
+      ]
+    },
+    {
+      "id": "rs97",
+      "category": "reasoning",
+      "prompt": "a shirt costs 1000 rupees, 20 percent discount, what do i pay",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "You pay 800 rupees."
+        }
+      ]
+    },
+    {
+      "id": "rs98",
+      "category": "reasoning",
+      "prompt": "i have 100 rupees and spend 30 on lunch and 20 on bus, how much is left",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.1,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.1,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 50."
+        }
+      ]
+    },
+    {
+      "id": "rs99",
+      "category": "reasoning",
+      "prompt": "buy 3 pens at 20 rupees each and 2 notebooks at 50 each, how much in total",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.1,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.1,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "You pay 160 rupees."
+        }
+      ]
+    },
+    {
+      "id": "rs100",
+      "category": "reasoning",
+      "prompt": "if i have 5 apples and buy 3 more and eat 2, how many are left",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.3,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.3,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 6."
+        }
+      ]
+    },
+    {
+      "id": "rs101",
+      "category": "reasoning",
+      "prompt": "what is the simple interest on 1000 at 5 percent for 2 years",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.2,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.2,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 100."
+        }
+      ]
+    },
+    {
+      "id": "rs102",
+      "category": "reasoning",
+      "prompt": "what is the simple interest on 2000 rupees at 4 percent per year for 3 years",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.7,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.7,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "The answer is 240."
+        }
+      ]
+    }
+  ],
+  "skipped": [],
+  "failures": [],
+  "notes": [
+    "Peter only — no other assistant was measured in this run.",
+    "Known Hinglish gaps are kept in the set, not dropped: b24 (aaj ki tareekh batao), b25 (mujhe hasao), b26 (paanch plus teen kitna hai). See methodology §3.",
+    "LLM-path prompts answer through the on-device model or the web; the answering path is recorded per prompt.",
+    "v2 (P1, 1 Dec 2026): 205 prompts — 45 noisy-speech, 45 mispronunciation, 45 Hinglish slang, 40 multi-step. The noisy-speech and mispronunciation prompts are TEXT proxies for ASR errors, not real audio (see methodology §2). Multi-step prompts (ms01-ms40) run through the AgentLoop; a prompt passes only when the loop finishes (status done) and the joined step replies satisfy its scoring mode."
+  ],
+  "battery": {
+    "available": false,
+    "elapsed_s": 44.7,
+    "note": "no battery sensor on this machine"
+  }
+}

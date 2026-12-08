@@ -1,0 +1,320 @@
+{
+  "benchmark": "peter-public-benchmark",
+  "version": 2,
+  "date": "2026-12-08",
+  "generated_at": "2026-12-08T15:22:25.018264+00:00",
+  "subject": "peter-only",
+  "runs_per_prompt": 1,
+  "skip_llm_fallback": true,
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "cpu_count": 4,
+    "llm_enabled": true,
+    "llm_model": {
+      "present": true,
+      "name": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "size_mb": 1065.6
+    },
+    "network_available": true,
+    "budgets_ms": {
+      "local_skill_ms": 2000,
+      "llm_first_sentence_ms": 3000,
+      "route_ms": 500,
+      "tts_start_ms": 1000
+    },
+    "note": "Text-mode run in this VM. Microphone, speech recognition, hotword, TTS and real-phone battery drain are NOT measured here — see methodology §7."
+  },
+  "summary": {
+    "total_prompts": 10,
+    "passed_prompts": 8,
+    "task_success_rate": 0.8,
+    "median_latency_ms": 3.6,
+    "p95_latency_ms": 20882.4,
+    "max_latency_ms": 20882.4,
+    "over_budget_prompts": 1,
+    "by_category": {
+      "real_world_workflows": {
+        "total": 10,
+        "passed": 8
+      }
+    },
+    "by_path": {
+      "local": {
+        "total": 10,
+        "passed": 8
+      }
+    },
+    "skipped_prompts": 0
+  },
+  "results": [
+    {
+      "id": "rw08",
+      "category": "real_world_workflows",
+      "prompt": "exam on 15 january",
+      "mode": "contains",
+      "passed": false,
+      "pass_fraction": "0/1",
+      "median_latency_ms": 1868.7,
+      "median_route_ms": 34.1,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1868.7,
+          "route_ms": 34.1,
+          "llm_ms": 0.0,
+          "passed": false,
+          "detail": "missing=exam saved",
+          "path": "local",
+          "reply": "Sorry, something went wrong. Please try again."
+        }
+      ]
+    },
+    {
+      "id": "rw09",
+      "category": "real_world_workflows",
+      "prompt": "exam countdown",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 7.1,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 7.1,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "No exam date saved yet. Say, for example, exam on 15 january."
+        }
+      ]
+    },
+    {
+      "id": "rw10",
+      "category": "real_world_workflows",
+      "prompt": "diary",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.7,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.7,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Nothing in today's diary yet — no expenses, no study sessions, no habits done. The day is young!"
+        }
+      ]
+    },
+    {
+      "id": "rw11",
+      "category": "real_world_workflows",
+      "prompt": "what is on my timetable today",
+      "mode": "contains",
+      "passed": false,
+      "pass_fraction": "0/1",
+      "median_latency_ms": 2.9,
+      "median_route_ms": 1.2,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.9,
+          "route_ms": 1.2,
+          "llm_ms": 0.0,
+          "passed": false,
+          "detail": "missing=timetable",
+          "path": "local",
+          "reply": "It is 03:22 PM."
+        }
+      ]
+    },
+    {
+      "id": "rw12",
+      "category": "real_world_workflows",
+      "prompt": "take a note buy milk tomorrow",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.7,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.7,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Note saved."
+        }
+      ]
+    },
+    {
+      "id": "rw13",
+      "category": "real_world_workflows",
+      "prompt": "take a note that i need to buy milk",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.5,
+      "median_route_ms": 0.9,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.5,
+          "route_ms": 0.9,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Note saved."
+        }
+      ]
+    },
+    {
+      "id": "rw14",
+      "category": "real_world_workflows",
+      "prompt": "show my notes",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 20882.4,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": true,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 20882.4,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "From your notes (quiz/dbms): SHOW is not an option in the given choices."
+        }
+      ]
+    },
+    {
+      "id": "rw15",
+      "category": "real_world_workflows",
+      "prompt": "show my reminders",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.8,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.8,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "You have no daily reminders set."
+        }
+      ]
+    },
+    {
+      "id": "rw16",
+      "category": "real_world_workflows",
+      "prompt": "remind me to call dad at 6 pm",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 25.8,
+      "median_route_ms": 1.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 25.8,
+          "route_ms": 1.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "Reminder set: 'call dad' at Tue 08 Dec, 18:00."
+        }
+      ]
+    },
+    {
+      "id": "rw17",
+      "category": "real_world_workflows",
+      "prompt": "snooze",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.5,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.5,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "path": "local",
+          "reply": "There is nothing to snooze right now."
+        }
+      ]
+    }
+  ],
+  "skipped": [],
+  "failures": [
+    {
+      "id": "rw08",
+      "prompt": "exam on 15 january",
+      "category": "real_world_workflows",
+      "detail": "missing=exam saved",
+      "reply": "Sorry, something went wrong. Please try again."
+    },
+    {
+      "id": "rw11",
+      "prompt": "what is on my timetable today",
+      "category": "real_world_workflows",
+      "detail": "missing=timetable",
+      "reply": "It is 03:22 PM."
+    }
+  ],
+  "notes": [
+    "Peter only — no other assistant was measured in this run.",
+    "Known Hinglish gaps are kept in the set, not dropped: b24 (aaj ki tareekh batao), b25 (mujhe hasao), b26 (paanch plus teen kitna hai). See methodology §3.",
+    "LLM-path prompts answer through the on-device model or the web; the answering path is recorded per prompt.",
+    "v2 (P1, 1 Dec 2026): 205 prompts — 45 noisy-speech, 45 mispronunciation, 45 Hinglish slang, 40 multi-step. The noisy-speech and mispronunciation prompts are TEXT proxies for ASR errors, not real audio (see methodology §2). Multi-step prompts (ms01-ms40) run through the AgentLoop; a prompt passes only when the loop finishes (status done) and the joined step replies satisfy its scoring mode."
+  ],
+  "battery": {
+    "available": false,
+    "elapsed_s": 24.0,
+    "note": "no battery sensor on this machine"
+  }
+}
