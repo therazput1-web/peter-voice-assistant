@@ -19,8 +19,17 @@ What is enforced here:
   in the file, turns are 1..N, and no group is split across the
   held-out / tuning partition;
 - the held-out file records seed 20261202, its ids match its prompts,
-  its per-category counts match, and held-out + tuning == the full set;
-- total >= 1000 prompts with the exact per-category counts of v3;
+  its per-category counts match, and held-out + tuning == the full
+  v3 set — plus the Phase 3 tuning-only additions (see
+  ``NEW_PHASE3_IDS``) and the Phase 4 tuning-only additions (see
+  ``NEW_PHASE4_IDS``) and the Phase 5 tuning-only additions (see
+  ``NEW_PHASE5_IDS``), which are in neither held-out list;
+- total >= 1000 prompts with the exact per-category counts of v3
+  plus the Phase 3 expansion (reasoning +20, bhojpuri +20, tamil
+  +20 = 1089) plus the Phase 4 expansion (reasoning +20, bhojpuri
+  +15, tamil +10, devanagari +5 = 1139) plus the Phase 5
+  expansion (ambiguous +10, reasoning +10, bhojpuri +10, tamil
+  +10, devanagari +10 = 1189);
 - no real personal data in any prompt text (sample user is the
   fictional "Alex"; no phone/PNR-shaped 10+ digit runs, no email
   addresses, no "Golu");
@@ -44,7 +53,8 @@ HELD_OUT_PATH = os.path.join(ROOT, "evals", "benchmarks", "held_out.json")
 
 HELD_OUT_SEED = 20261202
 
-#: Categories in the v3 set (13 original + 16 added in Phase 3).
+#: Categories in the v3 set (13 original + 16 added in Phase 3),
+#: plus "tamil" (Phase 3 of PETER 6.0, tuning only).
 CATEGORIES = {
     "time_date", "arithmetic", "convert", "math", "help_intro",
     "greeting_fun", "hinglish", "llm_path", "unknown", "noisy_speech",
@@ -52,8 +62,44 @@ CATEGORIES = {
     "bhojpuri", "devanagari", "memory_recall", "reference_resolution",
     "multi_turn", "reasoning", "browser_automation", "function_calling",
     "code_mixed", "ambiguous", "tool_failure", "adversarial", "offline",
-    "real_world_workflows",
+    "real_world_workflows", "tamil",
 }
+
+#: Tuning-only prompts added in PETER 6.0 Phase 3 (reasoning +20,
+#: bhojpuri +20, tamil +20). They are in NEITHER held-out list in
+#: evals/benchmarks/held_out.json — that file still describes the
+#: v3 set (1029 prompts, 176 held-out / 853 tuning) and is never
+#: modified. Every id here is new, and no prompt text duplicates
+#: any v3 prompt text (including held-out ones).
+NEW_PHASE3_IDS = (
+    {f"rs{i:02d}" for i in range(71, 91)}
+    | {f"bh{i:02d}" for i in range(61, 81)}
+    | {f"tm{i:02d}" for i in range(1, 21)}
+)
+
+#: Tuning-only prompts added in PETER 6.0 Phase 4 (reasoning +20,
+#: bhojpuri +15, tamil +10, devanagari +5). Same status as the
+#: Phase 3 ids above: tuning-only, in neither held-out list, no
+#: text duplicates any earlier prompt (tuning or held-out).
+NEW_PHASE4_IDS = (
+    {f"rs{i}" for i in range(91, 111)}
+    | {f"bh{i}" for i in range(81, 96)}
+    | {f"tm{i}" for i in range(21, 31)}
+    | {f"dv{i}" for i in range(26, 31)}
+)
+
+#: Tuning-only prompts added in PETER 6.0 Phase 5 (ambiguous +10,
+#: reasoning +10, bhojpuri +10, tamil +10, devanagari +10). Same
+#: status as the Phase 3/4 ids above: tuning-only, in neither
+#: held-out list, no text duplicates any earlier prompt (tuning
+#: or held-out).
+NEW_PHASE5_IDS = (
+    {f"am{i}" for i in range(31, 41)}
+    | {f"rs{i}" for i in range(111, 121)}
+    | {f"bh{i}" for i in range(96, 106)}
+    | {f"tm{i}" for i in range(31, 41)}
+    | {f"dv{i}" for i in range(31, 41)}
+)
 
 #: Scoring modes the runner implements.
 MODES = {"contains", "any_of", "time", "date", "fallback", "replied"}
@@ -68,18 +114,24 @@ FUNCTION_CALLING_TOOLS = {
     "get_date", "tell_joke", "wiki_search", "get_news", "get_quote",
 }
 
-#: Exact per-category counts of the v3 set (205 original + 824 new).
+#: Exact per-category counts of the v3 set (205 original + 824 new)
+#: plus the PETER 6.0 Phase 3 tuning expansion (reasoning +20,
+#: bhojpuri +20, tamil +20 = 1089 total) plus the Phase 4 tuning
+#: expansion (reasoning +20, bhojpuri +15, tamil +10, devanagari
+#: +5 = 1139 total) plus the Phase 5 tuning expansion (ambiguous
+#: +10, reasoning +10, bhojpuri +10, tamil +10, devanagari +10
+#: = 1189 total).
 EXPECTED_COUNTS = {
-    "adversarial": 40, "ambiguous": 30, "arithmetic": 24,
-    "bhojpuri": 60, "browser_automation": 40, "code_mixed": 50,
-    "convert": 18, "devanagari": 25, "function_calling": 84,
+    "adversarial": 40, "ambiguous": 40, "arithmetic": 24,
+    "bhojpuri": 105, "browser_automation": 40, "code_mixed": 50,
+    "convert": 18, "devanagari": 40, "function_calling": 84,
     "greeting_fun": 4, "help_intro": 2, "hinglish": 9,
     "hinglish_slang": 65, "llm_path": 33, "math": 17,
     "memory_recall": 40, "mispronunciation": 85, "multi_step": 80,
     "multi_turn": 32, "noisy_speech": 85, "offline": 30,
-    "real_world_workflows": 40, "reasoning": 70,
-    "reference_resolution": 32, "time_date": 3, "tool_failure": 30,
-    "unknown": 1,
+    "real_world_workflows": 40, "reasoning": 120,
+    "reference_resolution": 32, "tamil": 40, "time_date": 3,
+    "tool_failure": 30, "unknown": 1,
 }
 
 
@@ -91,7 +143,7 @@ def _load_prompts():
 
 def test_total_and_counts():
     prompts = _load_prompts()
-    assert len(prompts) == 1029, f"total {len(prompts)} != 1029"
+    assert len(prompts) == 1189, f"total {len(prompts)} != 1189"
     assert len(prompts) >= 1000
     counts = {}
     for p in prompts:
@@ -189,8 +241,11 @@ def test_scorer_accepts_every_prompt():
 def test_llm_fallback_filter_counts():
     prompts = _load_prompts()
     attempted, skipped = filter_prompts(prompts, skip_llm_fallback=True)
-    assert len(skipped) == 116, f"llm_fallback prompts: {len(skipped)} != 116"
-    assert len(attempted) == 913
+    # v3: 116 flagged. Phase 3 added 7 flagged (tm13-tm19).
+    # Phase 4 added none: the 50 new prompts are deterministic.
+    # Phase 5 added none: the 50 new prompts are deterministic.
+    assert len(skipped) == 123, f"llm_fallback prompts: {len(skipped)} != 123"
+    assert len(attempted) == 1066
     assert all(not p.get("llm_fallback") for p in attempted)
     assert all(p.get("llm_fallback") for p in skipped)
 
@@ -206,14 +261,31 @@ def test_held_out_split():
     assert [p["id"] for p in held_prompts] == held["held_out_ids"]
     assert held["held_out_count"] == len(held_prompts) == 176
     assert held["tuning_count"] == 853
+    # held_out.json still describes the v3 set (1029 prompts);
+    # the Phase 3, Phase 4 and Phase 5 additions are tuning-only
+    # and live outside it.
     assert held["total_prompts"] == 1029
     by_id = {p["id"]: p for p in prompts}
     assert set(held["held_out_ids"]).isdisjoint(held["tuning_ids"])
+    assert set(held["held_out_ids"]).isdisjoint(NEW_PHASE3_IDS)
+    assert set(held["tuning_ids"]).isdisjoint(NEW_PHASE3_IDS)
+    assert set(held["held_out_ids"]).isdisjoint(NEW_PHASE4_IDS)
+    assert set(held["tuning_ids"]).isdisjoint(NEW_PHASE4_IDS)
+    assert set(held["held_out_ids"]).isdisjoint(NEW_PHASE5_IDS)
+    assert set(held["tuning_ids"]).isdisjoint(NEW_PHASE5_IDS)
     assert (set(held["held_out_ids"]) | set(held["tuning_ids"])
+            | NEW_PHASE3_IDS | NEW_PHASE4_IDS | NEW_PHASE5_IDS
             == set(by_id))
-    # counts per category match the file
+    # counts per category match the file, over the v3 set only
+    # (the Phase 3, Phase 4 and Phase 5 additions are excluded
+    # here by id).
+    v3 = [p for p in prompts
+          if p["id"] not in NEW_PHASE3_IDS
+          and p["id"] not in NEW_PHASE4_IDS
+          and p["id"] not in NEW_PHASE5_IDS]
+    assert len(v3) == 1029
     for cat, bucket in held["counts_per_category"].items():
-        total = sum(1 for p in prompts if p["category"] == cat)
+        total = sum(1 for p in v3 if p["category"] == cat)
         held_n = sum(1 for p in held_prompts if p["category"] == cat)
         assert bucket == {"total": total, "held_out": held_n,
                           "tuning": total - held_n}, cat

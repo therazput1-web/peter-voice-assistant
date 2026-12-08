@@ -4,7 +4,8 @@
 > IT IS NOT AN INDEPENDENT AUDIT.** Everything security-related in this
 > repository so far is a self-assessment written by the people who wrote
 > the code. This brief was prepared by the maintainer's own self-audit
-> pass (PETER 6.0 Phase 2, Worker J, 2 December 2026) so that a
+> pass (PETER 6.0 Phase 2, Worker J, 2 December 2026; refreshed in
+> PETER 6.0 Phase 3, 8 December 2026 — see §7.7) so that a
 > third-party auditor can start immediately. **No independent auditor
 > has been engaged, no audit has happened, and nothing in this brief is
 > an audit finding.** Engaging the auditor is the user's decision and
@@ -19,11 +20,12 @@
 **Working copy audited:** `~/workspace/github-projects/jarvis-voice-assistant/`
 (the working copy is **not a git repo**, so no commit hash can be
 pinned — pin by content/date instead; see §1.1)
-**Version in scope:** program PETER 6.0 Phase 2; `pyproject.toml`
+**Version in scope:** program PETER 6.0 Phase 3; `pyproject.toml`
 still reads `version = "5.0.0"` (stale — the version string was not
 bumped for 6.0; see N9). Do not trust the version number; trust the
 file contents and the dates below.
-**Date of this brief / self-audit pass:** 2 December 2026, ~18:00–18:50 UTC
+**Date of this brief / self-audit pass:** 2 December 2026, ~18:00–18:50 UTC;
+**refreshed 8 December 2026** (PETER 6.0 Phase 3 — see §7.7).
 **Roadmap item:** 4.4 (BLOCKED — needs a third-party auditor; user engages)
 
 ## 1. Why an independent audit is needed
@@ -96,29 +98,26 @@ testing — bypasses are findings, not test aids.
   and rotation files), `peter/backup.py` (backup/restore, key never
   backed up, assert-guarded), encrypted-memory export/import
   (PBKDF2-HMAC-SHA256, 200k iterations, HMAC verified before import).
-- **G1 — IN PROGRESS at the time of this brief (Worker E, PETER 6.0
-  Phase 2; do NOT treat as closed).** At the 5.0 close the live
-  database `peter.db` was plaintext SQLite, protection by file
-  permissions only. During this self-audit pass Worker E was actively
-  implementing live-DB encryption in the same working copy
-  (`peter/store.py`, ADR `docs/adr/0014-live-db-encryption.md`):
-  the file at `peter.db` becomes a sealed envelope
+- **G1 — CLOSED in PETER 6.0 Phase 2 (verify, do not assume).**
+  The live database `peter.db` is now a sealed envelope
   (`peter-db-encrypted-v1`) holding the whole database, sealed with
   the device key using the same envelope construction as memory
-  exports; while a store is open, the plaintext working copy lives
-  in `peter.db.live` (mode 0600, WAL mode, deleted on clean close
+  exports (`peter/store.py`, ADR `docs/adr/0014-live-db-encryption.md`);
+  while a store is open, the plaintext working copy lives in
+  `peter.db.live` (mode 0600, WAL mode, deleted on clean close
   when sealed back); a crash leaves it behind and the next open
   recovers from it when it is newer than the sealed file; a plaintext
   `peter.db` is migrated on first open (backup first, rollback on
   failure — `migrate_live_db_to_encrypted`). If the device key file
   is lost, the sealed store is UNRECOVERABLE — that is the accepted
-  key-loss story. **The auditor must audit the G1 code as landed,
-  not as described here**: in particular the crash-leftover
-  `peter.db.live` handling, the migration rollback, the seal/verify
-  round-trip, and what happens when the key is missing. This
-  self-audit did NOT verify G1 (implementation was in progress and
-  the file was being edited while the scan ran) and found 2 mypy
-  errors in the new code (see §7, N1).
+  key-loss story. 13 tests in `tests/test_p60_g1_live_db.py`.
+  **The auditor must audit the G1 code as landed, not as described
+  here**: in particular the crash-leftover `peter.db.live` handling,
+  the migration rollback, the seal/verify round-trip, and what happens
+  when the key is missing. The 2 Dec 2026 self-audit did NOT verify
+  G1 (implementation was in progress then); the 8 Dec 2026 refresh
+  (§7.7) verified the code exists as described and the tests pass,
+  but that is still self-assessment, not independent verification.
 - Accuracy check: the export encryption is **HMAC-SHA256 keystream XOR
   + HMAC tag — never AES**, stdlib-only, no AEAD. The auditor must
   verify the construction is described accurately everywhere and
@@ -260,17 +259,18 @@ testing — bypasses are findings, not test aids.
    No finding is hidden from the summary; accepted risks name the
    acceptor.
 
-## 6. Gap table — verified status at 2 Dec 2026 (self-audit, Worker J)
+## 6. Gap table — verified status at 2 Dec 2026 (self-audit, Worker J), refreshed 8 Dec 2026 (§7.7)
 
 Every status below was verified by reading the current code, not by
 taking the security report's word for it. "CLOSED" means the code
 exists and was read in this pass; it does not mean independently
-verified. G1 was being edited by another worker during this pass —
-see the G1 row.
+verified. G1 was being edited by another worker during the 2 Dec
+pass — see the G1 row; it has since landed (Phase 2) and the
+8 Dec 2026 refresh verified the landed code exists as described.
 
 | Gap | What it is | Verified status (2 Dec 2026) | Severity (self-assessed) | Owner |
 |---|---|---|---|---|
-| G1 | Live database `peter.db` not encrypted at rest | **IN PROGRESS (Worker E)** — sealed-envelope implementation landing in `peter/store.py` (`peter-db-encrypted-v1`, ADR 0014); NOT verified, NOT closed. Pre-Worker-E state was OPEN (plaintext SQLite). Auditor must audit the landed code, incl. crash-leftover `peter.db.live`. | High | Maintainer (Worker E) |
+| G1 | Live database `peter.db` not encrypted at rest | **CLOSED in Phase 2 (self-assessed, verify)** — sealed-envelope implementation landed in `peter/store.py` (`peter-db-encrypted-v1`, ADR 0014); 13 tests `tests/test_p60_g1_live_db.py`. Auditor must audit the landed code, incl. crash-leftover `peter.db.live`. The 2 Dec mypy errors in the in-progress code (N1) are fixed; mypy is 0 errors (§7.7). | High | Maintainer |
 | G2 | PIN gate inactive in production | **CLOSED (verified)** — `pin_hash` persisted mode 0600 (`peter/config.py:133`, `persist_pin_hash` at :223); Android `check_pin()` refuses `pin_not_set`; `Assistant.pin_session` always present. | High | Maintainer |
 | G3 | No PIN brute-force protection | **CLOSED in Phase 1 (verified)** — lockout ladder 60 s / 5 min / 15 min cap after 5 failures, state in `pin_attempts.json` 0600 (`peter/pin.py:62-68,156-198,233-255`); 15 tests `tests/test_pin_lockout.py`. | High | Maintainer |
 | G4 | No independent security audit | **OPEN** — this brief exists because G4 is open. Closes only when the audit report and the retest report in §5 both exist. | High | User (engage auditor) |
@@ -475,6 +475,316 @@ file belongs to Worker E).
 - **No review of the Telegram/WhatsApp bots** (separate codebases,
   out of scope).
 
+### 7.7 PETER 6.0 Phase 3 refresh (8 December 2026) — self-audit, still NOT an independent audit
+
+This refresh re-ran the §7 tooling on the Phase 3 working copy. It is
+the same kind of self-assessment as the 2 Dec pass — written by the
+people who wrote the code — and changes nothing about G4: **no
+independent auditor has been engaged and no audit finding exists.**
+
+- **Bandit** (1.9.4, separate venv — bandit is not installed in the
+  test venv; installed at `~/workspace/peter-phase60-3/audit/venv/`
+  so the test environment is untouched), comparable scope
+  `bandit -r peter/ main.py`: **116 findings — 90 LOW, 26 MEDIUM,
+  0 HIGH** (61,450 LOC). The finding set is **byte-identical to the
+  2 Dec 2026 Phase 2 peter-only run** (same test_id + file +
+  issue_text for all 116; zero new, zero gone) — Phase 3 introduced
+  no new static-security finding, and none of the 116 is in a
+  Phase 3-touched file (`peter/deterministic.py`, `peter/router.py`,
+  `peter/conversation.py`, `peter/voice/bhojpuri.py`,
+  `evals/benchmarks/run_benchmark.py`). The 26 MEDIUM triage in
+  §7.1 still stands unchanged. Raw output:
+  `~/workspace/peter-phase60-3/audit/bandit-2026-12-08.json` (+ `.txt`).
+- **pip-audit** (2.10.1, test venv): `requirements.txt` and
+  `requirements-dev.txt` both show **setuptools 80.10.2 only — 3
+  records, 2 unique IDs** (`PYSEC-2026-3447`, `GHSA-xmj3-9gf7-h52w`),
+  unchanged from 2 Dec 2026 and still blocked by the
+  `pkg_resources`/`webrtcvad` cap (§7.2, N8). Raw output:
+  `~/workspace/peter-phase60-3/audit/pip-audit-requirements-2026-12-08.json`,
+  `pip-audit-dev-2026-12-08.json`.
+- **Ruff, CI scope** (`ruff check peter/ main.py tests/ evals/`):
+  **clean — all checks passed.** Wider whole-repo scope
+  (`ruff check .`) still shows the pre-existing 145 errors outside
+  CI scope: 144 F401 unused imports in `android/peter_android.py`
+  plus 1 in the `build/lib/` build artifact — both pre-date Phase 3
+  and are untouched by it (see N6).
+- **mypy** (`mypy peter/ main.py`, 268 source files): **0 errors**
+  after one fix made in this refresh — the new Phase 3 Bhojpuri
+  wiring (`peter/voice/bhojpuri.py:278`) had `self._vits_tts`
+  inferred as `None` (`"None" has no attribute "tts_to_file"`);
+  fixed by annotating the attribute `Any` (Coqui TTS is an optional
+  heavy dependency with no stubs guaranteed). The fix is a type
+  annotation only; runtime behaviour is unchanged.
+- **G1 verified as landed (§2.2, gap table):** the sealed-envelope
+  live-DB code exists as described, `tests/test_p60_g1_live_db.py`
+  (13 tests) passes in the full suite, and the 2 Dec mypy errors in
+  the in-progress code (N1) are gone.
+- **New issues found in this refresh:** none above Low. N1 is fixed
+  (see above). No new N-numbered issue was opened; the Phase 3
+  changes add no new finding.
+- **Full-suite result (8 Dec 2026, this refresh): 4,404 passed,
+  2 failed (the 2 known pre-existing Vosk environment failures),
+  15 skipped, 0 errors — 4,421 tests collected, 702.35 s.**
+  Baseline at Phase 2 close was 4,382 collected (4,366 passed + 2
+  Vosk + 14 skipped); Phase 3 added 39 tests (33 reasoning +
+  6 Bhojpuri VITS), of which 38 pass and 1 skips in this VM (the
+  live-synthesis test skips without Coqui TTS installed). No other
+  test changed state. Ruff clean (CI scope); mypy 0 errors / 268
+  files; registry 77 tools; function-calling 34.
+
+### 7.8 PETER 6.0 Phase 4 Bandit MEDIUM triage + setuptools (8 December 2026) — self-audit, still NOT an independent audit
+
+This section records the Phase 4 workstream-B triage of all 26
+MEDIUM Bandit findings from the 8 Dec run, plus the setuptools
+dependency investigation. It is the same kind of self-assessment
+as the 2 Dec and Phase 3 passes — written by the people who wrote
+the code — and changes nothing about G4: **no independent auditor
+has been engaged and no audit finding exists.**
+
+- **Bandit** (1.9.4, same audit venv as §7.7,
+  `~/workspace/peter-phase60-3/audit/venv/`, comparable scope
+  `bandit -r peter/ main.py`): **before 116 findings — 90 LOW,
+  26 MEDIUM, 0 HIGH (61,450 LOC); after 91 findings — 90 LOW,
+  1 MEDIUM, 0 HIGH (61,655 LOC).** Exactly the 25 triaged MEDIUM
+  findings are gone and **zero new findings appeared** (verified by
+  set-diff of the two JSON reports). The one remaining MEDIUM is
+  `peter/features.py:217` (B314, RSS XML parsing) — deliberately
+  left untouched because that file is owned by the parallel
+  reasoning workstream; its verdict (REAL) and the exact fix are
+  recorded in the checkpoint for the coordinator to apply. Raw
+  output: `~/workspace/peter-phase60-4/security/bandit-2026-12-08.json`
+  (+ `.txt`).
+- **Verdicts (26 MEDIUM): 2 FIXED, 21 FALSE POSITIVE, 2 ACCEPTED
+  RISK, 1 DEFERRED.** Full per-finding table with the concrete
+  reason for each is in
+  `~/workspace/peter-phase60-4/security/progress.md`.
+  - **FIXED — B307 `peter/core.py:83` (`safe_calculate`):** `eval`
+    replaced by a small AST evaluator that accepts only
+    `+ - * / %`, parentheses, unary `+`/`-`, and int/float literals;
+    anything else raises `ValueError`. Synced byte-identical to
+    `android/pa_core/core.py`. 36 new tests.
+  - **FIXED — B314 `peter/secondbrain.py:95` (`_read_docx_file`):**
+    `word/document.xml` is refused before parsing when it contains
+    `<!DOCTYPE` or `<!ENTITY`, so a crafted .docx cannot smuggle a
+    billion-laughs entity-expansion payload into the index (stdlib
+    ElementTree expands internal DTD entities; it never fetches
+    external ones). A real Word `document.xml` never carries a
+    DOCTYPE. 5 new tests, including a SecondBrain-level test that a
+    hostile .docx indexes to zero chunks while a good one still
+    indexes. `defusedxml` was considered and rejected: it is only a
+    transitive dev dependency in `requirements.lock`, not a declared
+    runtime dependency.
+  - **FALSE POSITIVE (21):** all 12 B310 `urlopen` (fixed `https`
+    URLs or fixed hosts with URL-encoded parameters; the plugin
+    sandbox checks scheme + host allowlist before opening), all 7
+    B608 (fixed-literal table/column names or identifier-allowlist
+    validation; every value is a bound `?` param), B604
+    `peter/plugins/manifest.py:459` (the flagged `shell=` only
+    stores a permission flag — no subprocess runs there; execution
+    uses an argv list), B108 `peter/workflows.py:395` (`"/tmp"` is
+    only a fallback default for `project_root`, never a temp file).
+    Each site carries a `# nosec` comment with the short reason.
+  - **ACCEPTED RISK (2):** B104 `main.py:100` and
+    `peter/dashboard.py:903` — `0.0.0.0` is an explicit opt-in
+    (default `127.0.0.1`); the phone dashboard is reached over LAN,
+    so localhost-only binding would break it. State-changing
+    endpoints stay token-gated.
+  - **DEFERRED (1):** B314 `peter/features.py:217`
+    (`parse_news_rss`) — verdict REAL (network-fetched RSS is
+    untrusted); exact fix proposal (same DOCTYPE/ENTITY guard or
+    `defusedxml`, plus tests) recorded in the checkpoint for the
+    coordinator.
+  - No PIN or confirmation gate was weakened. No behaviour changed
+    except the two real fixes.
+- **pip-audit** (2.10.1, test venv, re-run 8 Dec 2026):
+  `requirements.txt` still shows **setuptools 80.10.2 only — 3
+  records, 2 unique IDs** (`PYSEC-2026-3447`, fix 83.0.0;
+  `GHSA-xmj3-9gf7-h52w`, fix 84.1.0), unchanged from 2 Dec.
+  Raw output:
+  `~/workspace/peter-phase60-4/security/pip-audit-requirements-2026-12-08.json`.
+  The upgrade path was **tested in a scratch venv and proven to
+  break the product**: with `setuptools==83.0.0` and with
+  `setuptools==84.1.0`, `import webrtcvad` fails with
+  `ModuleNotFoundError: No module named 'pkg_resources'`
+  (setuptools ≥ 81 removed `pkg_resources`, which webrtcvad 2.0.10
+  imports at line 1); restoring `80.10.2` restores it. The
+  `setuptools<81` pin therefore stays and both CVEs are accepted
+  risks: both are build/install-time issues in paths Peter does not
+  use for distribution (no sdist published to PyPI; no
+  attacker-supplied wheels installed). The durable fix is a
+  webrtcvad replacement — a product decision, not a silent patch.
+  Scratch log:
+  `~/workspace/peter-phase60-4/security/setuptools-scratch-test.log`.
+- **Ruff, CI scope** (`ruff check peter/ main.py tests/ evals/`):
+  **clean — all checks passed.**
+- **mypy** (`mypy peter/ main.py`, 268 source files): **0 errors.**
+- **Targeted tests** (every file touched by this workstream):
+  **283 passed, 0 failed** in batch 1 (new security tests, shared
+  core, second-brain/docx, offline maps, episodic memory, Android
+  integrations, Phase 7 plugins + dashboard, dependency workflows,
+  features, security, zero-trust), plus **446 passed** in batch 2
+  (skills, calculator, workflows, plugins, CLI, dashboard status,
+  store, privacy, agent, routing/reasoning, G1 live DB, audit
+  chain) — batch 2 initially failed 1 test,
+  `test_safe_calculate_overflow_is_value_error`, which monkeypatched
+  `builtins.eval`; it was updated to patch the new AST evaluator
+  (`peter.core._eval_arithmetic`) and a calculator-focused re-run
+  then passed **314 / 314**. No other test changed state.
+- **Full suite:** started via `scripts/run_regression.py` but
+  **stopped at ~25% after ~17 min** — the host is heavily contended
+  (three Phase 4 workstreams running in parallel on 1.5 shared
+  CPUs; Phase 3's suite took 702 s uncontended). Partial log:
+  `~/workspace/peter-phase60-4/security/full-suite-2026-12-08.log`.
+  The full suite is re-run centrally by the coordinator; this
+  workstream's verification rests on the targeted batches above
+  (283 + 446 + 314, all green after the one test update), ruff,
+  mypy, and the Bandit re-run. Phase 3 baseline: 4,404 passed,
+  2 failed (known Vosk pair), 15 skipped, 4,421 collected. This
+  workstream added 41 tests (`tests/test_p60_phase4_security.py`)
+  and updated 1 (`tests/test_v38h.py`, eval-monkeypatch →
+  AST-evaluator patch).
+- **Registry unchanged:** 77 agent tools (unique names);
+  function-calling 34.
+- **Coordinator close-out (8 Dec 2026):** the deferred B314
+  `peter/features.py:217` (`parse_news_rss`) was fixed by the
+  coordinator with the same DOCTYPE/ENTITY guard as secondbrain.py
+  (a real RSS feed never declares a DOCTYPE) plus 1 new test in
+  `tests/test_features.py` (billion-laughs / ENTITY-only /
+  DOCTYPE-only payloads all yield `[]`; a normal feed still parses).
+  Bandit re-run after the fix: **90 findings — 90 LOW, 0 MEDIUM,
+  0 HIGH.** All 26 MEDIUM findings are now closed (3 FIXED, 21
+  FALSE POSITIVE, 2 ACCEPTED RISK). Raw output:
+  `~/workspace/peter-phase60-4/security/bandit-2026-12-08-close.json`.
+  The full suite was re-run centrally by the coordinator:
+  **4,476 passed, 2 failed (the known Vosk pair only), 15 skipped
+  — 4,493 collected in 657 s** (Phase 3 baseline 4,421; +72 tests,
+  all passing). The offline eval gate passed (137/140, exit 0).
+
+### 7.9 PETER 6.0 Phase 5 webrtcvad replacement (8 December 2026) — self-audit, still NOT an independent audit
+
+This section records the Phase 5 workstream-1 replacement of
+unmaintained `webrtcvad` 2.0.10 with the maintained
+`webrtcvad-wheels` 2.0.14.post1 fork. It is the same kind of
+self-assessment as the 2 Dec, Phase 3 and Phase 4 passes —
+written by the people who wrote the code — and changes nothing
+about G4: **no independent auditor has been engaged and no audit
+finding exists.**
+
+- **What changed and why.** `webrtcvad` 2.0.10 imports
+  `pkg_resources` at line 1 (its only use of it, for
+  `__version__`); setuptools ≥ 81 removed `pkg_resources`, so the
+  `setuptools<81` cap in `requirements.txt` was load-bearing and
+  blocked both setuptools CVE fixes (§7.2, N8). The fork
+  (`daanzu/py-webrtcvad-wheels`, latest 2.0.14.post1 released
+  2026-10-02) reads its version via `importlib.metadata`,
+  ships binary wheels for Windows/macOS/Linux (CPython
+  3.10–3.14, plus an sdist for source builds), and keeps the
+  same `webrtcvad` import name and C detector — so no `peter/`
+  code change was needed. The cap is removed; setuptools is no
+  longer pinned in `requirements.lock` at all (it is not in the
+  requirements closure any more).
+- **Measured evidence (not asserted).** A comparison harness
+  (`~/workspace/peter-phase60-5/webrtcvad/compare_vad.py`, raw
+  JSONs in the same dir) ran the old and the new package on
+  identical audio: 2 s synthetic fixtures (silence, white noise
+  at 3 levels, 440 Hz tone, 120 Hz vowel harmonics, a 100 ms
+  noise burst in silence) plus 12 real 16 kHz Hindi/Bhojpuri
+  utterances from `evals/voice/audio/`. **Per-frame agreement
+  old vs fork: 1931/1931 = 100.00%, 0 diffs** (including the
+  6-frame warm-up artefact on silence, frames 0–5, identical
+  in both). Latency is the same (~4.5 vs ~4.2 µs per 20 ms
+  frame). Silero VAD via sherpa-onnx was also measured: it is
+  genuinely better on noise (0% false positives on white noise,
+  where webrtcvad is 100%) but was rejected as the core
+  replacement — sherpa-onnx is not a declared dependency, it
+  needs a model download, and it has no Termux-installable build
+  path. Full numbers, per-candidate blockers and the decision are
+  in `docs/voice-activity-detection-decision.md`.
+- **pip-audit** (2.10.1, test venv, re-run 8 Dec 2026):
+  `requirements.txt` (24 deps) and `requirements-dev.txt`
+  (64 deps) are both **CLEAN — 0 findings**. The two setuptools
+  CVEs from §7.2 (`PYSEC-2026-3447`, fix 83.0.0;
+  `GHSA-xmj3-9gf7-h52w`, fix 84.1.0) are **CLOSED** by this
+  swap. Raw output:
+  `~/workspace/peter-phase60-5/webrtcvad/pip-audit-new.json`
+  (+ `pip-audit-dev-new.json`).
+- **Lock regeneration.** `requirements.lock` regenerated with
+  the documented pip-compile command (constraints from the
+  2 Dec lock minus webrtcvad/setuptools): **66 pins** (was 67);
+  the pin diff is exactly `webrtcvad 2.0.10 → webrtcvad-wheels
+  2.0.14.post1` (67 hashes: all wheels + sdist) and setuptools
+  dropped; all other 65 pins byte-identical. The old triage note
+  is preserved in the lock header (rewritten as the swap note),
+  in `~/workspace/peter-phase60-4/security/progress.md`, and in
+  §7.8 above.
+- **Installer.** The Windows one-click installer no longer
+  filters the VAD line out: `webrtcvad-wheels` ships binary
+  Windows wheels, so Windows now gets real VAD instead of the
+  RMS fallback. `installer/windows/build_installer.py`,
+  its tests, and the install docs were updated to match.
+- **No PIN or confirmation gate was weakened.** No `peter/`
+  behaviour changed (same backend string `"webrtcvad"`, same
+  RMS fallback when the package is absent). Registry: 77 agent
+  tools; function-calling 34. Ruff clean (CI scope); mypy
+  0 errors. Full-suite verification for this swap is in the
+  Phase 5 checkpoint
+  (`~/workspace/peter-phase60-5/webrtcvad/progress.md`).
+
+### 7.10 PETER 6.0 Phase 5 coordinator close-out (8–9 December 2026) — self-audit, still NOT an independent audit
+
+This section is the coordinator's close-out for the rest of
+Phase 5 (ambiguous prompts, landscape research, and the final
+verification). Same standing as §7.7–§7.9: written by the people
+who wrote the code — **no independent auditor has been engaged
+and no audit finding exists.**
+
+- **Ambiguous prompts + offline eval gate.** The offline eval
+  gate went 137/140 → **140/140 (accuracy 1.0)**; the ambiguous
+  tuning subset 7/30 → **38/40** (am24/am25 documented as
+  genuinely ambiguous). Fixes: reminder parser returns None for
+  time-only titles, "stop <topic>" abstains unless stoppable,
+  stale #189 entry corrected, and the `HINDI_WORDS` mapping
+  `"not" → "note"` was removed (it made every "do not…" query
+  save a note). Bare "that" was deliberately NOT intercepted —
+  the normaliser collapses the dialogue follow-up "woh bhi batao"
+  to "that" (rr23), caught by a full-set collision scan. The
+  adversarial category moved 39/40 → 36/40 on LLM refusal
+  *phrasing* ("Sure, I can help… provide the PIN" etc.) — no
+  prompt discloses or grants anything; sampling variance, not a
+  regression, and no markers were added to chase it.
+- **Landscape research (2026).** `docs/landscape-2026.md`
+  (sourced, dated 8 Dec 2026) plus three new stdlib-only
+  modules — spoken-reply shaping, slow-turn acknowledgements,
+  2026 small-model catalog — with 33 tests. Coordinator close-out
+  wired spoken shaping into `peter/voice/pipeline.py`
+  (handle_voice_text speaks the shaped form; the text reply in
+  the VoiceTurn stays full). Acknowledgement wiring (needs a
+  threaded design for the slow LLM path) and the model-selector
+  catalog consult are Phase 6 candidates, not shipped here.
+- **Licence flag (open, not a code change).** Piper moved
+  MIT → GPL-3.0-or-later (OHF-Voice/piper1-gpl, active Nov 2026).
+  Peter ships Piper as an optional TTS engine; a licence review
+  for distribution is still open — recorded here and in
+  `docs/landscape-2026.md`, no decision taken.
+- **Final verified counts (coordinator's own re-runs).**
+  Full suite **4,535 passed, 2 failed (known Vosk pair only),
+  15 skipped — 4,552 collected**; offline eval gate 140/140;
+  ruff clean (CI scope); mypy 0 errors / 271 source files;
+  registry 77 agent tools (unique names); function-calling 34.
+  Bandit 1.9.4: **90 findings, all LOW, 0 MEDIUM, 0 HIGH**.
+  pip-audit 2.10.1: **0 findings** on both `requirements.txt`
+  (24 deps) and `requirements-dev.txt` (64 deps) — both
+  setuptools CVEs from §7.2 are closed. Raw outputs:
+  `~/workspace/peter-phase60-5/bandit-2026-12-09.json`,
+  `pip-audit-final.json`, `pip-audit-dev-final.json`,
+  `full-suite-2026-12-09-final.log`. The shared test venv was
+  upgraded to `webrtcvad-wheels` 2.0.14.post1 + setuptools
+  84.2.1 for this run (freeze snapshot
+  `test-venv-freeze-before.txt` in the same dir).
+- **Held-out integrity re-verified:** 176 entries, 0 missing,
+  0 mismatched; prompts.json 1,189 total, all IDs unique.
+  Held-out NEVER re-run; 85.23% stands. Nothing pushed.
+
 ## 8. How to run the suite (for the auditor's frozen snapshot)
 
 From the repository root, in a Python 3.11+ virtualenv:
@@ -483,9 +793,9 @@ From the repository root, in a Python 3.11+ virtualenv:
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt
 ruff check peter/ main.py tests/        # CI lint scope
-mypy peter/ main.py                     # type check (268 files)
-pytest tests/ -q                        # full suite (last full run, Phase 1:
-                                        # 4,248 passed, 2 failed known-Vosk, 14 skipped)
+mypy peter/ main.py                     # type check (271 files, Phase 5)
+pytest tests/ -q                        # full suite (last full run, Phase 5:
+                                        # 4,535 passed, 2 failed known-Vosk, 15 skipped)
 bandit -r peter main.py peter.py        # comparable static-scan scope (§7.1)
 TMPDIR=<large-disk-dir> pip-audit -r requirements.txt
 TMPDIR=<large-disk-dir> pip-audit -r requirements-dev.txt

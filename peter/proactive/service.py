@@ -88,18 +88,43 @@ def _parse_hhmm(value: str) -> _dt.time | None:
         return None
 
 
+#: A reminder title that is only a time expression (or a bare day /
+#: recurrence word) names no content: "at 6 pm", "6 pm", "at 6",
+#: "tomorrow", "tonight", "every day". Anything with a content word
+#: ("call mom at 5 pm", "at 6 pm to call mom") is not time-only.
+#: Used by :func:`parse_reminder_request` (PETER 6.0 Phase 5,
+#: offline-eval #114): a time-only title would create a junk
+#: reminder titled with the time phrase itself.
+_TIME_ONLY_TITLE_RE = re.compile(
+    r"^(?:at\s+)?\d{1,2}(?::\d{2})?\s*(?:am|pm)?$", re.IGNORECASE)
+_TIME_ONLY_TITLE_WORDS = frozenset({
+    "today", "tomorrow", "tonight", "every day", "daily", "weekly",
+})
+
+
+def _is_time_only_title(title: str) -> bool:
+    """True when a reminder title carries no content, only a time."""
+    low = (title or "").strip().lower()
+    return bool(low) and (
+        low in _TIME_ONLY_TITLE_WORDS
+        or _TIME_ONLY_TITLE_RE.match(low) is not None)
+
+
 def parse_reminder_request(text: str,
                            now: _dt.datetime | None = None,
                            ) -> tuple[str, _dt.datetime, str] | None:
     """Parse \"remind me <title> [at HH:MM] [today|tomorrow] [daily|weekly]\".
 
-    Also accepts \"in N minutes/hours\". Returns
+    Also accepts "add a reminder ..." (same shape, rw20), "in N
+    minutes/hours", and 12-hour times ("at 6 pm", "at 7:30 am").
+    Returns
     ``(title, due, recurrence)`` or None when nothing parseable is
     found. Pure parsing — no I/O.
     """
     now = now or _dt.datetime.now()
     low = (text or "").strip()
-    match = re.search(r"remind me(?: to)?\s+(.+)", low, re.IGNORECASE)
+    match = re.search(r"(?:remind me|add a reminder)(?: to)?\s+(.+)",
+                      low, re.IGNORECASE)
     if not match:
         return None
     rest = match.group(1).strip()
@@ -120,9 +145,47 @@ def parse_reminder_request(text: str,
         rest = re.sub(r"\bin\s+\d+\s*(minutes?|mins?|hours?|hrs?)\b",
                       "", rest, flags=re.IGNORECASE).strip()
     else:
-        time_match = re.search(r"\bat\s+(\d{1,2}:\d{2})\b", rest,
-                                 re.IGNORECASE)
-        if time_match:
+        # 12-hour times first: "at 7:30 am" also matches the HH:MM
+        # shape ("at 7:30"), so the am/pm form must win or the
+        # meridiem is left in the title ("am to wake up") and pm
+        # times land 12 hours early.
+        ampm_match = re.search(
+            r"\bat\s+((?:0?[1-9]|1[0-2]))(?::([0-5]\d))?\s*(am|pm)\b",
+            rest, re.IGNORECASE)
+        time_match = None
+        if ampm_match is None:
+            time_match = re.search(r"\bat\s+(\d{1,2}:\d{2})\b", rest,
+                                     re.IGNORECASE)
+        if ampm_match:
+            # "at 6 pm" / "at 7:30 am": 12-hour clock. The hour is
+            # 1-12 by the regex, so _dt.time cannot fail. A time
+            # already past today means tomorrow (same rule as HH:MM).
+            # (Named clock12, not clock: the HH:MM branch below
+            # assigns _parse_hhmm's time-or-None to clock, and
+            # sharing the name would make mypy read the first
+            # assignment as the variable's type.)
+            hour = int(ampm_match.group(1))
+            minute = int(ampm_match.group(2) or 0)
+            if ampm_match.group(3).lower() == "pm" and hour < 12:
+                hour += 12
+            elif ampm_match.group(3).lower() == "am" and hour == 12:
+                hour = 0
+            clock12 = _dt.time(hour, minute)
+            day = now.date()
+            if re.search(r"\btomorrow\b", rest, re.IGNORECASE):
+                day += _dt.timedelta(days=1)
+                rest = re.sub(r"\btomorrow\b", "", rest,
+                              flags=re.IGNORECASE).strip()
+            elif re.search(r"\btoday\b", rest, re.IGNORECASE):
+                rest = re.sub(r"\btoday\b", "", rest,
+                              flags=re.IGNORECASE).strip()
+            due = _dt.datetime.combine(day, clock12)
+            if due <= now and "tomorrow" not in (text or "").lower():
+                due += _dt.timedelta(days=1)
+            rest = re.sub(
+                r"\bat\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)\b", "", rest,
+                flags=re.IGNORECASE).strip()
+        elif time_match:
             clock = _parse_hhmm(time_match.group(1))
             if clock is None:
                 return None
@@ -145,6 +208,13 @@ def parse_reminder_request(text: str,
         due = now + _dt.timedelta(hours=1)
     title = re.sub(r"\s+", " ", rest).strip(" .")
     if not title:
+        return None
+    if _is_time_only_title(title):
+        # "remind me at 6 pm" names a time but no reminder content:
+        # the title would be the time phrase itself ("at 6 pm"), so
+        # a junk reminder would be created. No content means no
+        # parse — the caller asks what to remind about instead.
+        # PETER 6.0 Phase 5, offline-eval #114.
         return None
     return title, due, recurrence
 

@@ -840,7 +840,7 @@ class Listener:
         if detector.backend != "webrtcvad":
             log.warning(
                 "webrtcvad is not installed — VAD listening uses the RMS "
-                "fallback (pip install webrtcvad for real VAD)."
+                "fallback (pip install webrtcvad-wheels for real VAD)."
             )
         segmenter = SpeechSegmenter(
             max_seconds=max_seconds, wait_for_speech=5.0, silence_after_speech=1.5

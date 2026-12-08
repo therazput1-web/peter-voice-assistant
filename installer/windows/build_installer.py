@@ -15,12 +15,14 @@ What it does:
    Device Guard blocks on some machines. install_deps.bat falls
    back to `pip install PyAudio`, then pipwin.
 3. Writes staging/install_deps.bat (pip install from
-   staging/requirements-install.txt — a copy of requirements.txt
-   with the webrtcvad line removed, because webrtcvad needs MSVC
-   build tools; Peter falls back to RMS loudness detection
-   without it — plus the audioop-lts + standard-aifc backports
+   staging/requirements-install.txt — a staged copy of
+   requirements.txt, plus the audioop-lts + standard-aifc backports
    Python 3.13 needs) and staging/peter.bat / peter-text.bat /
-   setup.bat launchers.
+   setup.bat launchers. NOTE (Phase 5, 8 Dec 2026): the staged copy
+   used to filter the ``webrtcvad`` line out, because webrtcvad
+   2.0.10 needed MSVC build tools; the requirement is now
+   ``webrtcvad-wheels``, which ships binary Windows wheels, so
+   nothing is filtered any more and Windows gets real VAD.
 4. Runs ISCC.exe on peter-setup.iss (skipped with a warning when
    Inno Setup is not installed — the staging dir is still usable
    as a manual install).
@@ -90,40 +92,41 @@ def fetch_pyaudio() -> str | None:
 
 
 def write_filtered_requirements() -> str:
-    """Stage a requirements file WITHOUT webrtcvad (item 60 fix).
+    """Stage a requirements file for the installer (item 60 fix).
 
-    The old ``install_deps.bat`` ran ``pip install -r
+    History: the old ``install_deps.bat`` ran ``pip install -r
     requirements.txt --ignore-installed webrtcvad`` — but
     ``--ignore-installed`` is a boolean flag, so ``webrtcvad`` was
     parsed as an EXTRA package to install, not as a package to
     skip. The installer therefore tried to install exactly the
-    package it claims to skip, and webrtcvad aborts the whole
-    install on machines without MSVC build tools. Filtering the
-    requirement line out of a staged copy is the correct skip:
-    the original ``requirements.txt`` is left untouched (the test
-    suite still needs webrtcvad — see its header comment).
+    package it claims to skip, and webrtcvad 2.0.10 aborts the
+    whole install on machines without MSVC build tools. Filtering
+    the requirement line out of a staged copy was the correct
+    skip — and that is what this function used to do.
+
+    Phase 5 (8 Dec 2026): the skip is gone. The requirement is
+    now ``webrtcvad-wheels``, which ships binary Windows wheels
+    (win_amd64, cp310-314), so it installs on Windows without any
+    build tools and the installer gets real VAD instead of the
+    RMS fallback. This function now stages a plain copy of
+    ``requirements.txt`` (kept as a separate file so
+    ``install_deps.bat`` still installs from the staged copy, and
+    so a future skip — if one is ever needed again — has one
+    place to live). The original ``requirements.txt`` is left
+    untouched.
     """
     src = os.path.join(REPO_ROOT, "requirements.txt")
     dst = os.path.join(STAGING, "requirements-install.txt")
-    kept = []
     with open(src, encoding="utf-8") as handle:
-        for line in handle:
-            stripped = line.strip()
-            # A requirement line naming webrtcvad (with any version
-            # specifier); comments and other packages are kept.
-            if stripped and not stripped.startswith("#"):
-                name = stripped.split("=", 1)[0].split("<", 1)[0] \
-                    .split(">", 1)[0].split("!", 1)[0].split("~", 1)[0] \
-                    .split(";", 1)[0].split("[", 1)[0].strip().lower()
-                if name == "webrtcvad":
-                    continue
-            kept.append(line)
+        lines = handle.readlines()
     with open(dst, "w", encoding="utf-8") as handle:
         handle.write(
-            "# Staged by build_installer.py: requirements.txt WITHOUT\n"
-            "# webrtcvad (needs MSVC build tools; Peter falls back to\n"
-            "# RMS loudness detection). Do not edit by hand.\n")
-        handle.writelines(kept)
+            "# Staged by build_installer.py: a copy of requirements.txt.\n"
+            "# Phase 5 (8 Dec 2026): nothing is filtered out any more.\n"
+            "# webrtcvad-wheels ships binary Windows wheels, so the old\n"
+            "# webrtcvad skip (it needed MSVC build tools) is obsolete.\n"
+            "# Do not edit by hand.\n")
+        handle.writelines(lines)
     return dst
 
 
@@ -131,14 +134,15 @@ def write_launchers() -> None:
     with open(os.path.join(STAGING, "install_deps.bat"), "w") as handle:
         handle.write(
             "@echo off\r\n"
-            "REM Install Peter's dependencies. webrtcvad is skipped on\r\n"
-            "REM purpose (needs MSVC build tools); Peter falls back to\r\n"
-            "REM RMS loudness detection for voice activity. The skip is\r\n"
-            "REM done by installing from requirements-install.txt, a\r\n"
-            "REM staged copy of requirements.txt with the webrtcvad\r\n"
-            "REM line removed — `pip install -r requirements.txt\r\n"
-            "REM --ignore-installed webrtcvad` does NOT skip it (the\r\n"
-            "REM flag takes no value, so webrtcvad was installed).\r\n"
+            "REM Install Peter's dependencies. webrtcvad-wheels ships\r\n"
+            "REM binary Windows wheels, so real voice-activity\r\n"
+            "REM detection installs with no build tools (the old\r\n"
+            "REM webrtcvad 2.0.10 needed MSVC build tools and was\r\n"
+            "REM skipped here; that skip was removed in Phase 5).\r\n"
+            "REM The install runs from requirements-install.txt, a\r\n"
+            "REM staged copy of requirements.txt — `pip install -r\r\n"
+            "REM requirements.txt --ignore-installed webrtcvad` does\r\n"
+            "REM NOT skip a package (the flag takes no value).\r\n"
             "REM Python 3.13 needs the audioop-lts + standard-aifc\r\n"
             "REM backports (audioop/aifc were removed in 3.13); they\r\n"
             "REM are harmless on 3.11/3.12.\r\n"

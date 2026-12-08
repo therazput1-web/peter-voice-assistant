@@ -61,6 +61,7 @@ from .latency import (
     split_first_chunk,
 )
 from .languages import detect_language
+from .spoken_reply import shape_for_speech
 from .tts import StreamingSpeaker, TTSChunk
 
 log = logging.getLogger(__name__)
@@ -366,8 +367,14 @@ class VoicePipeline:
         reply = self.answer(query)
         timer.stop("agent_local")
         timer.mark_reply_ready()
+        # PETER 6.0 Phase 5 (landscape): shape the reply for speech —
+        # strip markdown/URLs and cut long replies to a whole-sentence
+        # lead with a "details on screen" note. The text reply in the
+        # VoiceTurn stays the full text; only what is spoken changes.
+        # A short plain reply is spoken byte-identically.
+        shaped = shape_for_speech(reply, lang=language)
         chunks, cache_status = self._speak_with_fast_first_chunk(
-            reply, timer, barge_in_frames=barge_in_frames)
+            shaped.spoken, timer, barge_in_frames=barge_in_frames)
         interrupted = (
             self.barge_in is not None
             and self.barge_in.last_interruption is not None

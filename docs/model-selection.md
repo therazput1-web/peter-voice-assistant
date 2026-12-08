@@ -134,6 +134,20 @@ apps killed. `phone_fits()` computes this from the documented
 assumption that about half a phone's RAM is free at answer time
 (6 GB phone → ~3 GB free).
 
+### 2026 small-model catalog (advisory only, 8 Dec 2026)
+
+`peter/model_catalog_2026.py` (PETER 6.0 Phase 5, landscape
+research; full write-up in `docs/landscape-2026.md`) lists 13
+small models released in 2026 — Qwen3.5, Gemma 4, SmolLM3,
+Phi-4-mini, Ministral 3, LFM2 — with reported sizes, licences,
+and source URLs, verified 8 Dec 2026, plus `fits_phone()` /
+`recommend()` for the 6 GB phone. **All catalog sizes are
+reported, not measured, and no 2026 model has been run on Peter
+yet** — the catalog is advisory only: it never auto-downloads a
+model and never changes a default until a model is measured on
+the A15 (RAM, tokens/s, tool-call format). The selector does not
+consult it yet; wiring it in is a Phase 6 candidate.
+
 ## Measured results
 
 ### Prompt set (same for every model)

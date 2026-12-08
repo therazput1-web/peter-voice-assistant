@@ -3,7 +3,12 @@ requests==2.31.0
 wikipedia==1.4.0
 pyjokes==0.6.0
 # Real voice-activity detection for continuous listening (v3.2.0).
-webrtcvad==2.0.10
+# webrtcvad-wheels is the maintained fork of unmaintained webrtcvad
+# 2.0.10 — same `webrtcvad` import name and detector, no
+# pkg_resources, so no setuptools cap is needed (Phase 5, 8 Dec 2026).
+# On Termux it builds from the sdist with clang (no manylinux wheel
+# installs under Bionic libc); see requirements.txt for the evidence.
+webrtcvad-wheels==2.0.14.post1
 # SpeechRecognition 3.10.4 imports `audioop` and `aifc`, both removed in
 # Python 3.13. On Python 3.13+ (Termux ships 3.14) the import fails even
 # though pip says "already satisfied". These backports provide them.

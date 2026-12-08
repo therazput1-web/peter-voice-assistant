@@ -133,11 +133,11 @@ real name; do not invent a team, a company, or a user count.
    `git clone https://github.com/therazput1-web/peter-voice-assistant.git`
 3. Inside the folder, install dependencies:
    `pip install -r requirements.txt`
-   - If this fails at `webrtcvad` (it needs Microsoft C++ Build
-     Tools), delete the `webrtcvad` line from your local copy of
-     `requirements.txt` and run the install again. Peter falls back
-     to loudness detection without it — this is expected, not a bug
-     in your setup.
+   - If this fails at `webrtcvad-wheels`, delete that line from your
+     local copy of `requirements.txt` and run the install again.
+     Peter falls back to loudness detection without it — this is
+     expected, not a bug in your setup. (It installs from a binary
+     wheel, so it should not need build tools.)
 4. Run Peter: `python main.py` (voice mode) or
    `python main.py --text` (type commands; no microphone needed).
    **Try `--text` first** — it removes microphone problems from the
@@ -204,7 +204,7 @@ consequential action works.
 python main.py beta submit bug "The timer voice is too quiet"
 python main.py beta submit feature "Add a weekly expense summary"
 python main.py beta submit praise "The Hindi replies feel natural"
-python main.py beta submit other "Install failed at webrtcvad on Windows 11"
+python main.py beta submit other "Install failed at webrtcvad-wheels on Windows 11"
 ```
 
 Categories are `bug`, `feature`, `praise`, or `other`. The reply

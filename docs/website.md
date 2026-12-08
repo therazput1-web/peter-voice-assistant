@@ -205,8 +205,8 @@ on a Windows machine and has not been built or tested yet.*
    `pip install -r requirements.txt`
    `PyAudio` is the microphone library — plain `pip install pyaudio`
    often fails on Windows, which is why the installer bundles the
-   wheel. `webrtcvad` is skipped on purpose (needs Microsoft C++
-   Build Tools); Peter falls back to RMS loudness detection without it.
+   wheel. Voice-activity detection (`webrtcvad-wheels`) installs from
+   a binary wheel — no build tools needed.
 4. Run Peter: `python main.py` (voice mode) or
    `python main.py --text` (type commands instead; no mic needed).
 

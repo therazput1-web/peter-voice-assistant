@@ -17,13 +17,15 @@ from scripts.verify_release_checksums import check_lock_pinned, verify_checksums
 def test_real_lockfile_is_fully_pinned() -> None:
     """requirements.lock: every package line is an exact == pin.
 
-    The lock is the Phase 10 pip-compile hashed lock (67 pinned
-    entries, each with sha256 hashes on continuation lines) —
-    the checker joins the continuations before judging.
+    The lock is the Phase 10 pip-compile hashed lock (66 pinned
+    entries since Phase 5, 8 Dec 2026 — 67 minus setuptools, which
+    left the closure when the webrtcvad-wheels swap removed the
+    setuptools<81 cap — each with sha256 hashes on continuation
+    lines) — the checker joins the continuations before judging.
     """
     report = check_lock_pinned("requirements.lock")
     assert report["ok"] is True, report["unpinned"]
-    assert report["pinned"] == 67
+    assert report["pinned"] == 66
     assert report["unpinned"] == []
 
 
@@ -143,4 +145,4 @@ def test_check_lock_cli_on_real_lockfile() -> None:
          "--check-lock"],
         capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "67 pinned entries" in result.stdout
+    assert "66 pinned entries" in result.stdout

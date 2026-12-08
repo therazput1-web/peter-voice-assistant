@@ -17,7 +17,14 @@ TOOL = register(
     Tool(
         name='news',
         description='Latest news headlines (no key needed)',
-        keywords=('news', 'headlines'),
+        # "what is happening" is a news question, not a wiki
+        # lookup: without it "what is happening today" (fc78)
+        # matched only wiki's "what is" and fell through to a
+        # generic LLM reply. The phrase scores 0.9 like wiki's
+        # "what is", and the tie-break (name order) puts news
+        # first. PETER 6.0 Phase 5.
+        keywords=('news', 'headlines', 'what is happening',
+                  "what's happening"),
         examples=('latest news',),
         permissions=('read', 'network'),
         handler=news,

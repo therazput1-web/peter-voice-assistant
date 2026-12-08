@@ -65,7 +65,8 @@ TOOL = register(
     Tool(
         name="smart_reminder",
         description="Smart reminders: set, snooze, complete and list reminders (durable, recurring)",
-        keywords=("remind me", "set a reminder", "smart reminder",
+        keywords=("remind me", "set a reminder", "add a reminder",
+                  "smart reminder",
                   "snooze reminder", "my smart reminders"),
         examples=("remind me to call Alex at 5 pm",
                   "remind me to drink water in 30 minutes",

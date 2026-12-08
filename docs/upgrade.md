@@ -102,13 +102,11 @@ anyone; they hold your keys and private details.**
    ```
    pip install -r requirements.txt
    ```
-   `requirements.txt` still contains an active `webrtcvad==2.0.10`
-   line, which needs Microsoft C++ Build Tools — without them the
-   install fails at that package and aborts the whole install. Either
-   install the build tools first, or delete the `webrtcvad` line from
-   your local copy of `requirements.txt` before installing (Peter falls
-   back to RMS loudness detection without it; the one-click installer
-   already skips it). See `docs/getting-started.md` §2.
+   `requirements.txt` pins `webrtcvad-wheels==2.0.14.post1`, the
+   maintained fork of `webrtcvad`, which installs from a binary
+   Windows wheel — no build tools needed. (Before Phase 5 the old
+   `webrtcvad==2.0.10` line needed Microsoft C++ Build Tools.)
+   See `docs/getting-started.md` §2.
 4. Confirm it runs:
    ```
    python main.py --version

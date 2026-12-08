@@ -2,9 +2,11 @@
 
 The installer itself can only be built on Windows (Inno Setup),
 so these tests verify the build script's staging logic on Linux:
-the webrtcvad skip is done by filtering the requirement line out
-of a staged copy (the old `--ignore-installed webrtcvad` did NOT
-skip it — the flag takes no value, so webrtcvad was installed),
+the staged requirements copy is a faithful copy of
+requirements.txt (the old `--ignore-installed webrtcvad` did NOT
+skip it — the flag takes no value, so webrtcvad was installed —
+and the filtering skip that replaced it was removed in Phase 5,
+8 Dec 2026, because webrtcvad-wheels ships binary Windows wheels),
 and the generated install_deps.bat installs from that staged
 copy with the PyAudio wheel guarded.
 """
@@ -29,8 +31,9 @@ def builder(tmp_path, monkeypatch):
     repo.mkdir()
     (repo / "requirements.txt").write_text(
         "requests==2.34.2\n"
-        "# webrtcvad 2.0.10 is unmaintained; the one-click installer skips it\n"
-        "webrtcvad==2.0.10\n"
+        "# webrtcvad-wheels is the maintained fork; the installer\n"
+        "# no longer skips VAD (binary Windows wheels exist)\n"
+        "webrtcvad-wheels==2.0.14.post1\n"
         "psutil==7.2.2\n"
         "# a comment mentioning webrtcvad is harmless\n")
     staging = tmp_path / "staging"
@@ -40,7 +43,9 @@ def builder(tmp_path, monkeypatch):
     return module, staging
 
 
-def test_filtered_requirements_drops_webrtcvad_requirement(builder) -> None:
+def test_staged_requirements_keeps_webrtcvad_wheels(builder) -> None:
+    """Phase 5: the VAD skip is gone — the staged copy keeps the
+    webrtcvad-wheels line (binary Windows wheels, no build tools)."""
     module, staging = builder
     dst = module.write_filtered_requirements()
     assert dst == os.path.join(str(staging), "requirements-install.txt")
@@ -49,25 +54,28 @@ def test_filtered_requirements_drops_webrtcvad_requirement(builder) -> None:
                          if line.strip() and not line.strip().startswith("#")]
     assert "requests==2.34.2" in requirement_lines
     assert "psutil==7.2.2" in requirement_lines
-    assert not any(line.strip().startswith("webrtcvad")
-                   for line in requirement_lines)
+    assert "webrtcvad-wheels==2.0.14.post1" in requirement_lines
     # The original requirements.txt is untouched.
     original = os.path.join(module.REPO_ROOT, "requirements.txt")
-    assert "webrtcvad==2.0.10" in open(original, encoding="utf-8").read()
+    assert "webrtcvad-wheels==2.0.14.post1" in open(
+        original, encoding="utf-8").read()
 
 
-def test_filtered_requirements_keeps_other_specifiers(builder) -> None:
+def test_staged_requirements_is_a_faithful_copy(builder) -> None:
+    """Every requirement line survives staging, including odd
+    specifiers — nothing is filtered out any more."""
     module, staging = builder
     repo_req = os.path.join(module.REPO_ROOT, "requirements.txt")
     with open(repo_req, "a", encoding="utf-8") as handle:
-        handle.write("webrtcvad>=2.0\nsetuptools<81\n")
+        handle.write("webrtcvad-wheels>=2.0\nsetuptools>=68\n")
     module.write_filtered_requirements()
     requirement_lines = [
         line for line in
         (staging / "requirements-install.txt").read_text().splitlines()
         if line.strip() and not line.strip().startswith("#")]
-    assert "setuptools<81" in requirement_lines
-    assert not any("webrtcvad" in line for line in requirement_lines)
+    assert "setuptools>=68" in requirement_lines
+    assert "webrtcvad-wheels>=2.0" in requirement_lines
+    assert "webrtcvad-wheels==2.0.14.post1" in requirement_lines
 
 
 def test_install_deps_bat_uses_filtered_requirements(builder) -> None:

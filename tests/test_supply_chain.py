@@ -11,9 +11,10 @@ so the lock cannot silently rot:
   where one is stated;
 - every package installed in the running environment matches the
   lock, except the documented drift allowlist below;
-- the lock header still carries the known pip-audit triage note
-  for the load-bearing setuptools pin (bumping setuptools without
-  updating the triage is a fail, not a quiet fix).
+- the lock header still carries the Phase 5 note for the
+  webrtcvad-wheels swap that removed the old load-bearing
+  setuptools pin (dropping that note in a regeneration is a
+  fail, not a quiet fix).
 
 The check runs against the live environment, so it enforces the
 lock in CI (``pytest tests/``) as well as locally.
@@ -97,20 +98,26 @@ ALLOWED_DRIFT = {
     # lock (generated on 3.12) pins 2.5.5. Same class of drift as
     # soupsieve; shows only in CI (run 47049687634).
     "numpy": "2.5.5",
-    # setuptools is pre-installed with the runner's Python
-    # (79.0.1 on the 3.11 runner) and nothing in
-    # requirements-dev.txt upgrades it; the lock pins 80.10.2
-    # because of the setuptools<81 cap (webrtcvad imports
-    # pkg_resources). Same class as pip — the environment's
-    # build tool is whatever the Python install shipped.
-    # Shows only in CI (run 47068264920).
-    "setuptools": "80.10.2",
+    # NOTE (Phase 5, 8 Dec 2026): the old "setuptools": "80.10.2"
+    # drift entry is GONE — setuptools is no longer pinned in the
+    # lock at all (the webrtcvad-wheels swap removed the
+    # setuptools<81 cap, and setuptools is not in the requirements
+    # closure, so pip-compile drops it). The test venv still has
+    # setuptools 80.10.2 installed alongside the old webrtcvad
+    # 2.0.10 — deliberately, so the VAD tests keep running against
+    # the old package, whose behaviour was measured identical to
+    # the wheels fork (1931/1931 frames, see
+    # docs/voice-activity-detection-decision.md). Since setuptools
+    # is not a lock pin any more, nothing here compares it.
 }
 
 
 def test_lockfile_pins_have_hashes() -> None:
     pins, hashes = _parse_lock()
-    assert len(pins) == 67
+    # 66 pins since Phase 5 (8 Dec 2026): 67 minus setuptools, which
+    # is no longer in the requirements closure after the
+    # webrtcvad-wheels swap removed the setuptools<81 cap.
+    assert len(pins) == 66
     missing = [name for name in pins if not hashes.get(name)]
     assert missing == [], f"pins without sha256 hashes: {missing}"
     for name, digests in hashes.items():
@@ -147,21 +154,25 @@ def test_installed_packages_match_lock() -> None:
             assert ALLOWED_DRIFT[name] == locked
 
 
-def test_lockfile_header_carries_the_audit_triage() -> None:
-    """The setuptools triage note must survive a regeneration.
+def test_lockfile_header_carries_the_vad_swap_note() -> None:
+    """The webrtcvad-wheels swap note must survive a regeneration.
 
-    setuptools==80.10.2 carries 3 known pip-audit findings that
-    are unfixable without dropping webrtcvad. If the pin is ever
-    bumped, this note must be updated with it — a regeneration
-    that silently drops the note fails here.
+    Phase 5 (8 Dec 2026) replaced unmaintained webrtcvad 2.0.10
+    with the maintained webrtcvad-wheels fork and removed the
+    load-bearing setuptools<81 cap, closing the two setuptools
+    CVEs. If the lock is ever regenerated, the note recording
+    that swap — and the closed CVE IDs — must survive with it;
+    a regeneration that silently drops the note fails here.
     """
     pins, _ = _parse_lock()
-    assert pins["setuptools"] == "80.10.2"
+    assert pins["webrtcvad-wheels"] == "2.0.14.post1"
+    assert "webrtcvad" not in pins
+    assert "setuptools" not in pins
     with open(os.path.join(REPO_ROOT, "requirements.lock"),
               encoding="utf-8") as handle:
         header = handle.read()
     for finding in ("PYSEC-2026-3447", "GHSA-xmj3-9gf7-h52w"):
-        assert finding in header, f"audit triage note lost: {finding}"
-    assert "webrtcvad" in header
+        assert finding in header, f"swap note lost: {finding}"
+    assert "webrtcvad-wheels" in header
     assert "pytest==9.0.3" in header
     assert "bandit==1.9.4" in header

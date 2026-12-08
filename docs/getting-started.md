@@ -30,8 +30,8 @@ Then run the produced `Peter-Setup-5.0.0.exe`. It installs Peter into
 `C:\Program Files\Peter`, bundles the PyAudio wheel (plain
 `pip install pyaudio` often fails on Windows, and `pipwin.exe` is
 blocked by Device Guard on some machines), and offers first-run setup.
-It skips `webrtcvad` on purpose — Peter falls back to RMS loudness
-detection without it. Full details:
+It includes `webrtcvad-wheels` (real voice-activity detection,
+installed from a binary wheel — no build tools needed). Full details:
 `installer/windows/README.md`.
 **Note: the installer has not been built or tested on Windows yet —
 the first real build must run on a Windows machine.**
@@ -55,14 +55,13 @@ the first real build must run on a Windows machine.**
 You can also install with pipx from the repo root (entry point `peter`):
 `pipx install .`.
 
-> **webrtcvad warning (manual install only):** `requirements.txt`
-> contains an active `webrtcvad==2.0.10` line, and it needs Microsoft
-> C++ Build Tools — without them `pip install -r requirements.txt`
-> fails at that package and aborts the whole install. Either install
-> the build tools first, or delete the `webrtcvad` line from your
-> local copy of `requirements.txt` before installing (Peter falls
-> back to RMS loudness detection without it; the one-click installer
-> already skips it for you).
+> **Voice-activity detection:** `requirements.txt` pins
+> `webrtcvad-wheels`, the maintained fork of `webrtcvad`, which ships
+> binary Windows wheels — `pip install -r requirements.txt` no longer
+> needs Microsoft C++ Build Tools for it. (Before Phase 5 the old
+> `webrtcvad==2.0.10` line did need them; the fork was measured
+> identical to it on 1,931 frames — see
+> `docs/voice-activity-detection-decision.md`.)
 
 ### Android — Termux
 

@@ -32,8 +32,9 @@ python installer\windows\build_installer.py
 `C:\Program Files\Peter` में इंस्टॉल करता है, PyAudio व्हील साथ में
 रखता है (साधारण `pip install pyaudio` Windows पर अक्सर फ़ेल होता है,
 और कुछ मशीनों पर `pipwin.exe` Device Guard से ब्लॉक होता है), और
-पहली बार सेटअप का विकल्प देता है। यह जानबूझकर `webrtcvad` छोड़ देता
-है — उसके बिना Peter RMS loudness detection पर वापस चला जाता है।
+पहली बार सेटअप का विकल्प देता है। इसमें `webrtcvad-wheels` शामिल है
+(असली voice-activity detection, binary wheel से इंस्टॉल होता है —
+बिल्ड टूल्स की ज़रूरत नहीं)।
 पूरी जानकारी: `installer/windows/README.md`।
 **नोट: यह इंस्टॉलर अभी तक Windows पर बनाया या परखा नहीं गया है —
 पहला असली बिल्ड Windows मशीन पर ही चलाना होगा।**
@@ -57,13 +58,11 @@ python installer\windows\build_installer.py
 रेपो के रूट से pipx से भी इंस्टॉल कर सकते हैं (एंट्री पॉइंट `peter`):
 `pipx install .`।
 
-> **webrtcvad चेतावनी (केवल मैन्युअल इंस्टॉल के लिए):** `requirements.txt`
-> में `webrtcvad==2.0.10` की लाइन चालू है, और उसे Microsoft C++ Build
-> Tools चाहिए — उनके बिना `pip install -r requirements.txt` उसी पैकेज
-> पर फ़ेल होकर पूरा इंस्टॉल रोक देता है। या तो पहले बिल्ड टूल्स इंस्टॉल
-> करें, या इंस्टॉल से पहले अपनी `requirements.txt` की कॉपी से
-> `webrtcvad` वाली लाइन हटा दें (उसके बिना Peter RMS loudness detection
-> पर चलता है; वन-क्लिक इंस्टॉलर उसे पहले से ही छोड़ देता है)।
+> **Voice-activity detection:** `requirements.txt` में
+> `webrtcvad-wheels` पिन है — `webrtcvad` का maintained fork, जो binary
+> Windows wheel से इंस्टॉल होता है — इसके लिए Microsoft C++ Build Tools
+> की ज़रूरत नहीं है। (Phase 5 से पहले पुरानी `webrtcvad==2.0.10` लाइन
+> को उनकी ज़रूरत पड़ती थी।)
 
 ### Android — Termux
 

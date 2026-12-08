@@ -6,16 +6,27 @@ pyautogui==0.9.54
 requests==2.34.2
 psutil==7.2.2
 # Real voice-activity detection for continuous listening (v3.2.0).
-# webrtcvad 2.0.10 is unmaintained; the one-click installer skips it
-# (Peter falls back to RMS loudness detection). It IS needed for the
-# test suite: test_make_detector_reports_backend asserts backend == "webrtcvad".
-webrtcvad==2.0.10
-# webrtcvad.py imports pkg_resources at line 1; a fresh Python 3.12
-# venv ships no setuptools, so `import webrtcvad` fails and VAD
-# silently falls back to RMS. The <81 cap is load-bearing:
-# setuptools >= 81 removed pkg_resources entirely (verified: 84.2.1
-# still fails the import), so an unpinned setuptools does NOT fix it.
-setuptools<81
+# webrtcvad-wheels 2.0.14.post1 is the maintained fork of the
+# unmaintained webrtcvad 2.0.10 (daanzu/py-webrtcvad-wheels): same
+# `webrtcvad` import name and same C detector, but it reads its
+# version via importlib.metadata instead of pkg_resources, so it
+# works with setuptools >= 81. Measured 8 Dec 2026 (Phase 5):
+# per-frame agreement vs webrtcvad 2.0.10 is 1931/1931 = 100% on
+# synthetic + real Hindi/Bhojpuri audio, same ~4 us/frame latency.
+# The one-click installer no longer skips it — binary wheels exist
+# for Windows (win_amd64, cp310-314) — and on Termux it builds
+# from the sdist with clang, as the old package did. The test suite
+# asserts backend == "webrtcvad", which is unchanged.
+webrtcvad-wheels==2.0.14.post1
+# No setuptools cap any more (Phase 5, 8 Dec 2026): the old
+# `setuptools<81` cap existed only because webrtcvad 2.0.10
+# imported pkg_resources at line 1, and setuptools >= 81 removed
+# pkg_resources. webrtcvad-wheels does not import it, so setuptools
+# is unpinned here and resolves to the current release in
+# requirements.lock (84.2.1 at the swap). That also closes the two
+# setuptools CVEs the cap was blocking (PYSEC-2026-3447, fix 83.0.0;
+# GHSA-xmj3-9gf7-h52w, fix 84.1.0) — see
+# docs/voice-activity-detection-decision.md.
 # Windows-only extras (install fine elsewhere, but only run on Windows):
 screen-brightness-control==0.24.0
 pygetwindow==0.0.9

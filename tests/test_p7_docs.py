@@ -165,17 +165,31 @@ def test_installer_gap_stated_honestly():
     )
 
 
-def test_manual_install_warns_about_webrtcvad():
-    # requirements.txt really does contain an active webrtcvad line, so
-    # a manual pip install on Windows without MSVC build tools fails.
+def test_manual_install_uses_webrtcvad_wheels():
+    # Phase 5 (8 Dec 2026): requirements.txt pins the maintained
+    # webrtcvad-wheels fork, which ships binary Windows wheels, so
+    # a manual pip install on Windows no longer needs MSVC build
+    # tools for VAD — and the docs must say so, not warn about
+    # the old unmaintained package.
     req = _read(REPO_ROOT / "requirements.txt")
-    assert re.search(r"^webrtcvad==2\.0\.10\s*$", req, re.M), (
-        "expected active webrtcvad line in requirements.txt"
+    assert re.search(r"^webrtcvad-wheels==2\.0\.14\.post1\s*$", req, re.M), (
+        "expected active webrtcvad-wheels line in requirements.txt"
     )
+    assert "webrtcvad==2.0.10" not in req
+    # No active setuptools<81 requirement line (the string still
+    # appears in the comment explaining why the cap was removed).
+    assert not re.search(r"^setuptools<81\s*$", req, re.M)
     for path in (README, EN_GETTING_STARTED):
         text = _read(path)
-        assert "webrtcvad" in text
-        assert "Build Tools" in text or "build tools" in text
+        assert "webrtcvad-wheels" in text
+        # The old pin may appear at most once, in the historical
+        # parenthetical ("Before Phase 5 the old ... line did need
+        # them") — never as a live instruction. Likewise no doc may
+        # tell the user to install build tools for VAD any more
+        # (the new callout says "no longer needs", which is fine).
+        assert text.count("webrtcvad==2.0.10") <= (1 if path is EN_GETTING_STARTED else 0)
+        assert "install the build tools first" not in text
+        assert "install the Build Tools" not in text
 
 
 def test_readme_points_to_hindi_docs():

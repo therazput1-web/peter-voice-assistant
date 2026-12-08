@@ -38,8 +38,9 @@
       works (Ctrl+C mid-run leaves no half-applied state).
 - [ ] Desktop control: launch an app, focus a window, list processes.
       Close/kill asks for confirmation twice and refuses without it.
-- [ ] `webrtcvad` skipped: confirm the installer/README note matches
-      reality (RMS loudness fallback works; no crash on missing module).
+- [ ] `webrtcvad-wheels` installs from its binary wheel: confirm
+      real VAD works on Windows (RMS loudness fallback only when the
+      package is absent; no crash on missing module).
 - [ ] `pipwin.exe` blocked by Device Guard (if applicable): confirm the
       `python -m pipwin install pyaudio` workaround from the notes works.
 - [ ] Dashboard: `python main.py --dashboard` serves the page on

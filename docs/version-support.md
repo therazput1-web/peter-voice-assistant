@@ -23,7 +23,7 @@ Updated and verified green against the full suite in this round:
 | requests | 2.31.0 | 2.34.2 |
 | psutil | 5.9.8 | 7.2.2 |
 | wikipedia | 1.4.0 | 1.4.0 (latest) |
-| webrtcvad | 2.0.10 | 2.0.10 (unmaintained; skipped by the installer) |
+| webrtcvad-wheels | — | 2.0.14.post1 (maintained fork of unmaintained webrtcvad 2.0.10; binary Windows wheels, no build tools) |
 
 `requirements-dev.txt` now declares `numpy`, `pypdf`, `psutil` and
 `requests` — a bare checkout could not run the suite green without them

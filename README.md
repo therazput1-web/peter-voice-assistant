@@ -88,11 +88,9 @@ first real build must run on a Windows machine.**
 3. Install the libraries: `pip install -r requirements.txt` (`pipx install .`
    also works — `peter --version` should print 5.0.0). `PyAudio` often fails
    on Windows with plain pip; if `pipwin.exe` is blocked (Device Guard), use
-   the installer (Option A). `webrtcvad` is skipped by the installer (needs
-   MSVC build tools) — but a manual `pip install -r requirements.txt` still
-   tries to install it and fails without those tools, so either install the
-   build tools first or delete the `webrtcvad` line from your local copy of
-   `requirements.txt` (Peter falls back to RMS loudness detection).
+   the installer (Option A). Voice-activity detection
+   (`webrtcvad-wheels`) installs from a binary wheel on Windows —
+   no build tools needed.
 4. Run PETER: `python main.py` (voice mode) or `python main.py --text`
    (type commands instead; no mic needed).
 

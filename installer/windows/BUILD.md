@@ -36,10 +36,11 @@ That script:
    (`PyAudio-0.2.14-cp313-cp313-win_amd64.whl` on Python 3.13) into
    `staging\vendor\`. (PyAudio is bundled because `pipwin.exe` is
    blocked by Device Guard on some machines.)
-3. Writes `staging\install_deps.bat` (pip install, skipping
-   `webrtcvad`, plus the `audioop-lts` + `standard-aifc` backports
-   Python 3.13 needs), `staging\peter.bat`, `staging\peter-text.bat`
-   and `staging\setup.bat`.
+3. Writes `staging\install_deps.bat` (pip install, including
+   `webrtcvad-wheels` from its binary Windows wheel — the old
+   webrtcvad skip is gone in Phase 5 — plus the `audioop-lts` +
+   `standard-aifc` backports Python 3.13 needs), `staging\peter.bat`,
+   `staging\peter-text.bat` and `staging\setup.bat`.
 4. Runs `ISCC.exe peter-setup.iss` when Inno Setup is installed.
 
 ## Manual build (if you already staged, or ISCC is not on PATH)
@@ -78,10 +79,10 @@ file Peter-Setup-5.0.0.exe
    - `install_deps.bat` — upgrades pip, installs PyAudio (bundled
      wheel, else `pip install PyAudio`, else `pipwin`), installs
      `audioop-lts` + `standard-aifc` (Python 3.13 backports), then
-     installs `requirements-install.txt` (requirements.txt WITHOUT
-     the `webrtcvad` line — webrtcvad needs MSVC build tools and
-     aborts the whole install without them; Peter falls back to RMS
-     loudness detection). Needs internet.
+     installs `requirements-install.txt` (a staged copy of
+     requirements.txt — since Phase 5 nothing is filtered out;
+     `webrtcvad-wheels` installs from its binary Windows wheel).
+     Needs internet.
    - `setup.bat` — first-time setup wizard (`python main.py setup`:
      name, language, city). Creates the local profile in
      `%USERPROFILE%\.peter`.
@@ -95,7 +96,7 @@ From `docs/device-testing.md`:
 
 1. Install `Peter-Setup-5.0.0.exe` on a clean Windows machine.
 2. Run the post-install dependency step; it must finish without
-   errors (webrtcvad must NOT appear in the pip output).
+   errors (webrtcvad-wheels installs from its binary wheel).
 3. Run Peter Setup from the Start menu; complete the wizard.
 4. `python main.py --text` (or the "Peter (text mode)" shortcut):
    type a command, e.g. `time batao` — Peter must answer.
@@ -174,10 +175,13 @@ run on Windows.**
 - PyAudio wheel download fails: the build continues with a warning;
   `install_deps.bat` falls back to `pip install PyAudio` then
   `pipwin` at install time.
-- `pip install -r requirements.txt` fails on `webrtcvad`: you ran
-  the wrong requirements file. The installer uses
-  `requirements-install.txt` (webrtcvad removed). A manual install
-  must delete the `webrtcvad` line from its local copy first.
+- `pip install -r requirements.txt` fails on `webrtcvad-wheels`:
+  you ran the wrong requirements file, or the wheel for your
+  Python is missing (wheels cover CPython 3.10–3.14). The installer
+  uses `requirements-install.txt`. A manual install can delete the
+  `webrtcvad-wheels` line from its local copy and fall back to RMS
+  loudness detection. (Before Phase 5 the failing package was
+  `webrtcvad` 2.0.10, which needed MSVC build tools.)
 - `audioop` / `aifc` import errors on Python 3.13: install the
   backports — `pip install audioop-lts standard-aifc` (done by
   `install_deps.bat`).

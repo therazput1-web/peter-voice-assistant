@@ -169,8 +169,9 @@ through the browser route (the snapshot push cannot write `.github/`).
 
 - Python 3.13+ needs the `audioop-lts` + `standard-aifc` backports
   (see `docs/version-support.md`).
-- `webrtcvad` is unmaintained and skipped by the installer; RMS loudness
-  detection is the fallback.
+- `webrtcvad-wheels` (maintained fork of unmaintained `webrtcvad`
+  2.0.10) ships binary Windows wheels and is installed by the
+  installer; RMS loudness detection is the fallback when it is absent.
 - The hashed-TF embedding in `peter/embeddings.py` is a lexical baseline,
   not semantic — the real model (MiniLM-L6-v2, or the Qwen model's own
   embeddings as fallback) is in `RealEmbedder`/`VectorMemory` (Phase 2);

@@ -22,19 +22,23 @@ writes the launcher `.bat` files, and runs `ISCC.exe
 peter-setup.iss` when Inno Setup 6 (or 7) is installed. The
 installer lands next to the repo as `Peter-Setup-5.0.0.exe`.
 
-## Why PyAudio is bundled, and why webrtcvad is skipped
+## Why PyAudio is bundled, and why webrtcvad-wheels is NOT skipped
 
 - His laptop blocks `pipwin.exe` (Device Guard policy), so PyAudio
   cannot be installed the usual way — the wheel is bundled instead
   (with `pip install PyAudio` and `pipwin` as fallbacks in
   `install_deps.bat`).
-- `webrtcvad` needs Microsoft C++ Build Tools and aborts the whole
-  `pip install -r requirements.txt` when it fails. Peter works
-  without it: voice-activity detection falls back to RMS loudness
-  detection, which is good enough. The installer therefore installs
-  from a staged copy, `requirements-install.txt`, with the
-  `webrtcvad` line removed (the original `requirements.txt` is
-  untouched — the test suite still needs it).
+- `webrtcvad-wheels` (Phase 5, 8 Dec 2026) ships binary Windows
+  wheels, so it installs with no build tools and the installer
+  includes it — Windows gets real voice-activity detection. Before
+  Phase 5 the requirement was unmaintained `webrtcvad` 2.0.10, which
+  needed Microsoft C++ Build Tools and aborted the whole
+  `pip install -r requirements.txt` when it failed; the installer
+  therefore installed from a staged copy with that line removed.
+  That skip is gone: `requirements-install.txt` is now a plain copy
+  of `requirements.txt` (the original is untouched — the test suite
+  still needs it). Peter still works without VAD: detection falls
+  back to RMS loudness detection, which is good enough.
 - Python 3.13 needs the `audioop-lts` + `standard-aifc` backports
   (`audioop`/`aifc` were removed in 3.13); `install_deps.bat`
   installs them too.

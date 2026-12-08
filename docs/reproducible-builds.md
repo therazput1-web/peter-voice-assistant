@@ -10,21 +10,25 @@ cannot be verified here — see "Remaining blocker".
 Every dependency Peter ships or tests with is pinned to an exact
 version:
 
-* `requirements.lock` — 67 pinned entries, **all** `name==version`
+* `requirements.lock` — 66 pinned entries, **all** `name==version`
   with per-package sha256 hashes on continuation lines (verified
   by `scripts/verify_release_checksums.py --check-lock`; the
   check joins the pip-compile backslash continuations first and
   fails the run if any entry is unpinned). The lock is the
   Phase 10 pip-compile hashed closure of `requirements.txt` +
   `requirements-dev.txt` (`pip-compile --generate-hashes`,
-  2 Dec 2026): install it with `pip install --require-hashes -r
-  requirements.lock` and pip verifies each download against its
-  hash instead of trusting the index. (The lock header says a
-  65-package closure — the 2 extra counted entries are the
-  `--allow-unsafe` `pip` and `setuptools` lines.)
+  2 Dec 2026; regenerated 8 Dec 2026 for the Phase 5
+  webrtcvad-wheels swap): install it with
+  `pip install --require-hashes -r requirements.lock` and pip
+  verifies each download against its hash instead of trusting the
+  index. (The lock header says a 66-package closure — the
+  65-package requirements closure plus the `--allow-unsafe` `pip`
+  line; setuptools is no longer pinned since Phase 5.)
 * `requirements.txt` — the runtime pins (`SpeechRecognition==3.18.0`,
-  `requests==2.34.2`, …) plus the load-bearing `setuptools<81` cap
-  (webrtcvad imports `pkg_resources`, removed in setuptools ≥ 81).
+  `requests==2.34.2`, …) plus `webrtcvad-wheels==2.0.14.post1`
+  (maintained fork of unmaintained webrtcvad 2.0.10; see
+  `docs/voice-activity-detection-decision.md`). The old load-bearing
+  `setuptools<81` cap was removed in Phase 5 with the swap.
 * `pyproject.toml` `[project]` — the same runtime pins, and
   `[project.optional-dependencies] dev` pins the test toolchain
   (`pytest==9.0.3`, `ruff==0.6.9`, `mypy==2.4.1`,

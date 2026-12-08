@@ -6,8 +6,11 @@ short, and steady background noise could hold the microphone open until
 the 30-second cap. This module replaces that with a real VAD:
 
 * :class:`VoiceActivityDetector` wraps ``webrtcvad`` (free, on-device,
-  no key, no cloud) when it is installed. ``webrtcvad`` is a hard
-  dependency in ``requirements.txt`` / ``android/requirements.txt``.
+  no key, no cloud) when it is installed. The ``webrtcvad`` module
+  comes from the maintained ``webrtcvad-wheels`` fork (Phase 5,
+  8 Dec 2026 — same detector, no ``pkg_resources``, so no setuptools
+  cap); it is a hard dependency in ``requirements.txt`` /
+  ``android/requirements.txt``.
 * When ``webrtcvad`` is missing (e.g. a fresh Termux install before
   ``pip install -r requirements.txt``), it falls back to the old RMS
   energy check and says so in ``backend`` — the caller can warn the
@@ -85,7 +88,7 @@ class VoiceActivityDetector:
         except (ImportError, OSError, RuntimeError, ValueError, AttributeError, TypeError):
             log.warning(
                 "webrtcvad is not installed — using the RMS energy fallback "
-                "for speech detection (pip install webrtcvad for real VAD)."
+                "for speech detection (pip install webrtcvad-wheels for real VAD)."
             )
 
     def is_speech(self, frame: bytes) -> bool:

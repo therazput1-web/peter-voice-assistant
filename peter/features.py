@@ -213,8 +213,15 @@ def parse_dictionary_response(data) -> str | None:
 
 def parse_news_rss(xml_text: str, limit: int = 5) -> list[str]:
     """Return up to ``limit`` headlines from an RSS feed."""
+    # PETER 6.0 Phase 4, Bandit B314: RSS XML comes from the network
+    # (Google News / Cricinfo feeds) and is therefore untrusted; stdlib
+    # ElementTree expands internal DTD entities, so a crafted feed could
+    # carry a billion-laughs payload. A real RSS feed never declares a
+    # DOCTYPE, so refuse such payloads instead of parsing them.
+    if "<!DOCTYPE" in xml_text or "<!ENTITY" in xml_text:
+        return []
     try:
-        root = ET.fromstring(xml_text)
+        root = ET.fromstring(xml_text)  # nosec B314 -- DTD/ENTITY rejected above; ElementTree never resolves external entities
     except ET.ParseError:
         return []
     titles = []
@@ -418,7 +425,12 @@ HINDI_WORDS = {
     "chutkula": "joke",
     "hisaab": "calculate",
     "ganit": "calculate",
-    "not": "note",
+    # NOTE: there is deliberately NO "not" -> "note" entry here.
+    # Roman Hindi for नोट is spelled "note", which needs no mapping;
+    # mapping "not" rewrote the English negation in every query
+    # ("do not call mom" -> "do note call mom" -> a saved note, and
+    # "not that" -> "note that" -> "Note saved."), corrupting
+    # negations. PETER 6.0 Phase 5, am15.
     "yaad": "note",
     "tasveer": "screenshot",
     "aaj": "today",

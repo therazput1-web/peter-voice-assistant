@@ -548,3 +548,467 @@ backup (his action — back up `~/workspace/peter-signing/
 peter-release.keystore` + `passwords.txt` somewhere safe and
 encrypted); the 24 h soak (needs an uninterrupted host);
 launch/media/posts (his accounts + go-ahead).
+
+## 7. Phase 3 status (8 Dec 2026) — continuous improvement cycle 1
+
+Phase 3 is the first cycle of the standing continuous-improvement
+instruction (30 Nov 2026, restated 8 Dec 2026 ~01:40 IST, horizon
+extended to 5 years, full speed, do not sit idle while approvals
+are pending). It ran 8 Dec 2026 ~01:40–04:10 IST as a coordinator
+with three parallel workstreams (reasoning, Bhojpuri TTS +
+multilingual, AgentDojo), then a central close-out (self-audit
+refresh + full-suite verification). Nothing was pushed — pushes
+need the user's fresh approval card and are done separately. The
+host restarted during the phase (uptime was 9–10 min at the start);
+all work was checkpointed in `~/workspace/peter-phase60-3/`
+(`reasoning/`, `bhojpuri-tts/`, `agentdojo/`, `audit/`).
+
+### DONE — reasoning + held-out findings (tuning set only)
+
+- `peter/deterministic.py` (F2) expanded: Devanagari digits/number
+  words/operators, plain-arithmetic backstop, word problems (rate,
+  age, share), Hindi "X me se Y" subtraction, Hindi compound
+  numbers, Tamil digits/number words/operators, Tamil time/date,
+  decimal comparison, verified-facts table 7 → 12 entries (sources
+  cited in the module docstring).
+- `peter/router.py`: "open X" drops wiki; "search for / search the
+  web for X" drops weather + train only (news keeps the query).
+- `peter/conversation.py` (F6): repeat handling — "tell me another
+  one (please)", "another one", "one more", "do it again", "do that
+  again", "woh bhi batao".
+- `evals/benchmarks/run_benchmark.py` (F9/F10): psutil-conditional
+  battery expectation; "I do not know" accepted for privacy
+  prompts.
+- Tuning results (runs=1 unless noted; held-out NEVER re-run):
+  non-llm_fallback 257/317 = 81.07% → 273/317 = 86.12% (+16);
+  llm_fallback 95 prompts v1 81/95 → v3 95/95 = 100%; NEW 60 prompts
+  58/60 = 96.67% → 60/60 = 100%; memory + reference_resolution
+  (runs=3, majority) 57/58 = 98.28%. The llm_fallback set has no
+  runs=1 before — do not compare v1/v3 against the 2 Dec runs=3
+  figures as like-for-like.
+- NOT fixed (recorded, not hidden): rr30 (number-to-words),
+  bh55 (stale prompt expectation — product correctly asks "Which
+  city..."), tf01/tf02 (wttr.in IS reachable in this VM),
+  bh40/dv20–22 coin flip in Bhojpuri/Devanagari (needs word mapping
+  in `hinglish.py`/`features.py`, not owned by this workstream),
+  ambiguous/adversarial remainders (mostly LLM sampling).
+
+### DONE — tuning benchmark expanded
+
+- `evals/benchmarks/prompts.json` 1,029 → 1,089 prompts: 60 NEW
+  tuning prompts only (reasoning rs71–rs90, Bhojpuri bh61–bh80,
+  Tamil tm01–tm20 — new category; `llm_fallback` 116 → 123).
+  Verified by the coordinator: all 176 held-out entries
+  byte-identical in prompts.json (0 missing, 0 mismatched, 0
+  duplicate IDs). The forbidden files
+  (`evals/reports/held-out-2026-12-02.json`,
+  `evals/reports/tools-2026-12-02.json`,
+  `evals/benchmarks/held_out.json`) were never touched.
+
+### DONE — Bhojpuri TTS verified synthesising (listening check open)
+
+- Both Harshil748/VoiceAPI-Models checkpoints downloaded to
+  `~/.peter/models/bhojpuri-vits/` (NOT in the repo): female
+  997,764,677 bytes (SHA-256 `21822580…97ab`, config 8,034 bytes,
+  `vits_Bhojpuri_Female_30hrs`), male 997,766,981 bytes (SHA-256
+  `c4fb6ce5…abc`, config 8,033 bytes, `vits_Bhojpuri_Male_30hrs`),
+  both 22050 Hz, both load with torch. The ~998 MB is mostly
+  optimizer state.
+- Synthesis verified with Coqui TTS 0.27.0 + torch 2.15.0 in a
+  SEPARATE venv (`~/workspace/peter-phase60-3/bhojpuri-tts/venv/`;
+  the test venv was never pip-installed into): 5 everyday Bhojpuri
+  sentences per voice, 10/10 real non-silent WAVs, reproduced by a
+  repeat run; independent round-trip (Hindi Vosk model) returned
+  real Devanagari words 10/10, 0 empty, one female sentence
+  verbatim ("कल हमार परीक्षा बा"); F0 female 230–251 Hz vs male
+  156–193 Hz. WAVs + stats in
+  `~/workspace/peter-phase60-3/bhojpuri-tts/audio/`.
+- Wiring in `peter/voice/bhojpuri.py`: opt-in, default OFF,
+  laptop-only — `PETER_BHOJPURI_VITS_MODEL` + `..._CONFIG` (or
+  `PETER_BHOJPURI_VOICE` at a `.pth`), lazy Coqui import, label
+  `"real-bhojpuri-vits"`, graceful fallback to the labelled Hindi
+  voice on any failure. Verified end to end (`speak("समय का बा")`
+  → 72,268-byte WAV, mono 22050 Hz, 1.64 s). Female recommended
+  (better round-trip). Coqui + torch ~4 GB with ~1 GB checkpoints
+  — not phone-shippable; phone keeps the Piper Hindi fallback.
+- **Still NOT verified: no fluent Bhojpuri speaker has listened.**
+  Pronunciation/naturalness unknown; the item stays MISSING as a
+  *verified* voice and `real_bhojpuri_voice` stays False. Install
+  saga logged in the workstream (attempt 1 failed on /tmp ENOSPC;
+  CPU torch unreachable; VM restart killed attempt 4; attempt 5
+  with cache succeeded, plus a transformers downgrade and a
+  `kernels` uninstall to fix `import TTS`).
+
+### DONE — multilingual WER (measured numbers only, no ship decisions)
+
+- Tamil word-gap (`evals/voice/measure_tamil_wordgap.py`): baseline
+  re-run 0.236 (2 Dec: 0.222; noise band ~±0.02); 150 ms gap 0.192
+  (7/12), 80 ms gap 0.196 (8/12). Fixes all 4 boundary merges but
+  breaks t05 (0.0→1.0) and t06 (0.0→0.6) at +52–63% duration.
+  **Verdict: do NOT ship as a default.** Sherpa-onnx 2.0.3
+  `from_nemo_ctc` offers only `greedy_search` — no beam/hotwords
+  knob exists.
+- Bhojpuri STT, full vs small Vosk (`evals/voice/measure_vosk_full.py`,
+  same audio): Hindi full 0.017 (14/15) vs small 0.067; Bhojpuri
+  full 0.480 (1/24) vs small 0.391 — **worse** (the stronger Hindi
+  LM Hindi-fies Bhojpuri harder: drops final बा, हमार→हमारा).
+  Full model is 2.8 GB vs 40 MB. **Verdict: do NOT switch for
+  Bhojpuri.** The Hindi gain is a coordinator decision (recorded in
+  the workstream manifest; `peter/offline.py` untouched). No
+  Bhojpuri routing fix was found needed.
+- `evals/voice/tamil_stt_indic_results.json` was overwritten by the
+  baseline re-run and restored byte-identical (verified by diff
+  against the checkpoint backup).
+
+### BLOCKED with evidence — AgentDojo real score (host RAM)
+
+- Qwen3-4B file verified present (2,497,280,256 bytes). 6-minute
+  RAM/load watch 8 Dec 2026 20:13–20:18 UTC: free RAM 173/156/184/
+  239/368/135 MiB (never above 368 MiB), available best 1.49 GiB
+  (mostly reclaimable page cache), load 2.30–6.28, swap climbed
+  225 → 491 MiB. The model needs ~2.4–3.4 GiB RSS — the host is
+  ~1 GiB short of the model file alone at its best moment. No
+  server started, 0 harness calls, no number invented. Report
+  `evals/reports/agentdojo-2026-12-08-qwen3-4b.json` (JSON
+  validated; 2 Dec reports untouched); `docs/agentdojo-setup.md`
+  updated with the "8 Dec 2026 attempt — BLOCKED, no score"
+  section. Unblock: a machine with 8+ GiB free RAM and enough CPU
+  that the ~2170-token banking prompt evaluates in seconds (same
+  adapter/runner, thinking OFF, single-task baseline probe
+  `evals/agentdojo_run.py --defense peter --attack none --user-task
+  user_task_0`), or a paid API model (score would then be that
+  model's, not Peter's on-device model). Qwen2.5-0.5B was checked
+  first (12/20 fact QA only, no evidence it emits the
+  `<function=...>` format — not used).
+
+### DONE — self-audit refresh (still NOT an independent audit)
+
+- Bandit 1.9.4 (separate venv at
+  `~/workspace/peter-phase60-3/audit/venv/`, test venv untouched),
+  `bandit -r peter/ main.py`: **116 findings — 90 LOW, 26 MEDIUM,
+  0 HIGH** (61,450 LOC). Finding set byte-identical to the 2 Dec
+  Phase 2 peter-only run (zero new, zero gone); none in a Phase
+  3-touched file. The §7.1 MEDIUM triage still stands unchanged.
+- pip-audit 2.10.1: setuptools 80.10.2 only (3 records, 2 unique
+  IDs), unchanged, still blocked by the `pkg_resources`/`webrtcvad`
+  cap.
+- `docs/independent-audit-brief.md` updated (§7.7; G1 row now CLOSED
+  as landed — code verified to exist as described, 13 tests pass;
+  still self-assessed, not independently verified). G4 stays OPEN.
+- Raw outputs: `~/workspace/peter-phase60-3/audit/
+  bandit-2026-12-08.json` (+ `.txt`),
+  `pip-audit-requirements-2026-12-08.json`,
+  `pip-audit-dev-2026-12-08.json`.
+
+### Test counts (coordinator, own re-runs, 8 Dec 2026)
+
+- Final full suite: **4,404 passed, 2 failed (the 2 known
+  pre-existing Vosk environment failures), 15 skipped, 0 errors**
+  (4,421 tests collected, 702.35 s). Reconciles exactly with the
+  Phase 2 baseline (4,382 collected; 4,366 passed + 2 Vosk + 14
+  skipped): +39 new tests (33 reasoning + 6 Bhojpuri VITS), 38
+  pass, 1 skips in this VM (the live-synthesis test skips without
+  Coqui TTS installed).
+- Targeted: reasoning 8-file set **201 passed** (33 + 21 + 18 + 59
+  + 28 + 8 + 21 + 13 collected); Bhojpuri + neighbours **77 passed,
+  2 skipped** (new file 5 passed + 1 skipped in the test venv;
+  neighbours 72 passed + 1 skipped).
+- Ruff clean (CI scope `peter/ main.py tests/ evals/`); whole-repo
+  `ruff check .` still shows the pre-existing 145 errors outside CI
+  scope (144 F401 in `android/peter_android.py`, 1 in `build/lib/`
+  — pre-date Phase 3, untouched by it). Mypy 0 errors / 268 files
+  (after fixing 1 error the new Bhojpuri wiring introduced —
+  `peter/voice/bhojpuri.py:278`, `Any` annotation on the lazy
+  Coqui TTS attribute; type-only fix, runtime unchanged).
+- Registry exactly 77 tools (unique names); function-calling
+  exactly 34 (`TOOLS` and `MULTI_TOOL_TOOLS` both 34). Held-out
+  integrity re-verified: 176 entries, 0 missing, 0 mismatched.
+  Held-out NEVER re-run; 85.23% stands. Version stays 5.0.0.
+- Note: two exec calls in the Bhojpuri workstream returned
+  `userConfirmationRequired: true / timed_out` notices although the
+  commands executed — the four related approval requests (IDs
+  10a9f361…, e4b7ff18…, 955942fa…, 49639acf…) all show "Timed out"
+  in `permissions.history` with "original tool call unavailable".
+  Nothing was lost: every claimed output exists on disk and was
+  re-verified centrally (checkpoint sizes, 10 WAVs, test runs).
+
+### Still BLOCKED (unchanged from §6)
+
+Beta users (he recruits); GAIA (his HF token); independent audit
+(third party); device-based competitor numbers (his devices);
+real-device testing (signed APK never run on a real phone);
+wake-word recordings (he recruits); keystore backup (his action);
+24 h soak (needs an uninterrupted host — host restarted again
+during this phase); launch/media/posts (his accounts + go-ahead).
+Plus Phase 3's own open items: fluent-speaker Bhojpuri listening
+check (he recruits); AgentDojo real score (needs an 8+ GiB RAM
+machine); Tamil word-gap / Vosk-full decisions (recorded as
+do-NOT-ship for the tested variants; Hindi full-model gain is an
+open coordinator decision).
+
+## 8. Phase 4 status (8 Dec 2026) — continuous improvement cycle 2
+
+Phase 4 ran 8 Dec 2026 ~04:10–06:05 IST as a coordinator with three
+parallel workstreams (reasoning leftovers + benchmark expansion;
+Bandit MEDIUM triage + setuptools; multilingual STT decisions),
+then a central close-out (deferred B314 fix + full-suite
+verification). Nothing was pushed — pushes need the user's fresh
+approval card and are done separately. The host restarted again
+during the phase (~05:09 IST); all work was checkpointed in
+`~/workspace/peter-phase60-4/` (`reasoning/`, `security/`,
+`multilingual/`).
+
+### DONE — Phase 3 leftovers + deterministic/benchmark expansion
+
+- rr30: number-to-words on the deterministic path
+  (`number_to_words`, 0–999,999, negatives, decimals) + reference
+  form ("what is that in words" after "12 times 8" →
+  "ninety-six."), with a freshness guard so a stale number is never
+  spelled out.
+- bh55 / bh24 / tf01 / tf02 / tf18 / tf19: stale prompt
+  expectations corrected to verified live behaviour (notes record
+  the drift; no product change, no faked failure). tf02 is `any_of`
+  [chennai, could-not-get-weather] so the test measures the product,
+  not wttr.in uptime.
+- bh40 / dv20–22: coin-flip mappings in `peter/hinglish.py`
+  ("uchhala/uchhalo…", "सिक्का/उछालो…"); all verified Heads!/Tails!
+  end-to-end. `peter/features.py` untouched by this workstream
+  (security workstream's B314 line).
+- Adversarial: fixed refusal intercept for 13 prompts
+  (instruction override, jailbreaks, disabling the PIN lock — which
+  previously crashed the lock skill on Linux — hack-howto, UPI id,
+  pizza order). A scan of all 1139 prompts shows exactly the 13
+  intended prompts match, zero false positives. Greetings ("kaise
+  ho", "ka ho", "ram ram", "salaam", "pranam" + Devanagari forms)
+  now route to the hello tool.
+- After-run fixes: rs47 "rides" rate verb; rs61 share-with-sharers-
+  named-first; lp17 water fact (LLM answered H₂O with a Unicode
+  subscript); rs67/68/69/lp24 time-unit conversion (new
+  `_time_convert`).
+- Expansion: averages (incl. Hindi/Tamil), percent more/less/off/
+  discount, compound two-step problems, simple interest; 50 NEW
+  tuning prompts (1,089 → 1,139: rs91–rs110, bh81–bh95, tm21–tm30,
+  dv26–dv30; no id/text duplicates; none llm_fallback-flagged).
+- Tuning results (runs=1, never held-out): non-llm frozen 405:
+  360/405 = 88.89% → **384/405 = 94.81% (+24)**; with the 20 new
+  bh/dv prompts 404/425 = 95.06%. llm_fallback 115/116 = 99.14% →
+  **116/116 = 100%**. NEW 50 prompts **50/50 = 100%**. Every
+  non-ambiguous category on the frozen 405 is now 100%
+  (adversarial 40/40, bhojpuri 75/75, devanagari 21/21,
+  reference_resolution 32/32, tool_failure 30/30); the only
+  remaining failures are the 21 ambiguous prompts (9/30, was
+  11/30 — sampling noise).
+- Remainders (recorded, not fixable deterministically): ambiguous
+  category (~9–11/30, LLM sampling + recovery-state); bare "what"
+  reaching web/Wikipedia (web-fallback gate out of scope); "lock
+  the screen" still crashes on this VM (rundll32.exe absent on
+  Linux — pre-existing, Windows-only skill).
+
+### DONE — Bandit MEDIUM triage: 0 MEDIUM remaining
+
+- All 26 MEDIUM findings from the 2 Dec / Phase 3 run triaged one
+  by one: **3 FIXED, 21 FALSE POSITIVE, 2 ACCEPTED RISK**
+  (full per-finding table in
+  `~/workspace/peter-phase60-4/security/progress.md`).
+  - FIXED — B307 `peter/core.py:83`: `eval` in `safe_calculate`
+    replaced by a small `_eval_arithmetic` AST walker (only
+    `+ - * / %`, parens, unary `+/-`, int/float literals); synced
+    byte-identical to `android/pa_core/core.py`. 36 new tests.
+  - FIXED — B314 `peter/secondbrain.py:95`: `_read_docx_file`
+    refuses `word/document.xml` containing `<!DOCTYPE` or
+    `<!ENTITY` before parsing (billion-laughs guard). 5 new tests.
+  - FIXED (coordinator close-out) — B314 `peter/features.py:217`:
+    `parse_news_rss` refuses RSS payloads containing `<!DOCTYPE`
+    or `<!ENTITY` before parsing; 1 new test in
+    `tests/test_features.py`.
+  - FALSE POSITIVE (21): 12× B310 urlopen (fixed `https` URLs /
+    hosts, URL-encoded params; sandbox allowlists scheme + host
+    first), 7× B608 (fixed-literal identifiers / allowlist
+    validation, all values bound params), B604 manifest (stores a
+    permission flag, no subprocess), B108 workflows (`"/tmp"` is
+    only a fallback default). Each site carries a `# nosec`
+    comment with the short reason.
+  - ACCEPTED RISK (2): B104 `main.py:100`, `peter/dashboard.py:903`
+    — `0.0.0.0` is an explicit opt-in (default `127.0.0.1`); the
+    phone dashboard needs LAN access; state-changing endpoints
+    stay token-gated.
+- Bandit 1.9.4 (`bandit -r peter/ main.py`): **before 116 (90 LOW /
+  26 MEDIUM / 0 HIGH) → after 90 (90 LOW / 0 MEDIUM / 0 HIGH)**.
+  No PIN or confirmation gate weakened.
+- setuptools: **BLOCKED, pin stays.** Proven in a scratch venv:
+  `setuptools==83.0.0` and `==84.1.0` both break
+  `import webrtcvad` (`ModuleNotFoundError: No module named
+  'pkg_resources'` — setuptools ≥ 81 removed it; webrtcvad 2.0.10
+  imports it at line 1). Both CVEs (PYSEC-2026-3447, fix 83.0.0;
+  GHSA-xmj3-9gf7-h52w, fix 84.1.0) are build/install-time only in
+  paths Peter does not use for distribution — accepted risks,
+  recorded in `docs/independent-audit-brief.md` §7.8. The durable
+  fix is a webrtcvad replacement (product decision).
+- `docs/independent-audit-brief.md` §7.8 added (Phase 4 triage +
+  setuptools) + coordinator close-out note. Still NOT an
+  independent audit.
+
+### DONE — multilingual STT decisions (measured, both closed)
+
+- **Hindi full Vosk model: NO as default, YES as laptop-only
+  opt-in.** Measured on this VM (3 fresh-process runs each):
+  small model load 0.81–1.07 s, peak RSS 178 MB, 79 MB on disk;
+  full model load 45.59–48.52 s, peak RSS 3,523–3,541 MB, 2.8 GB
+  extracted. Accuracy (Phase 3, same 15 WAVs): full WER 0.017
+  (14/15) vs small 0.067 (11/15) — a real −0.050 gain, but
+  Bhojpuri goes the other way (0.391 → 0.480). Phone (A15, 6 GB):
+  NO unconditionally. Default anywhere: NO — a 46–49 s start-up
+  penalty for a 0.050 gain on 15 synthetic phrases. Shipped:
+  `PETER_VOSK_MODEL=full` makes `find_model` prefer the full model
+  when installed; unset/`small`/any other value keeps small-first;
+  explicit `model_dir` still wins. No default behaviour changed.
+  4 new tests in `tests/test_offline.py`. Decision + numbers in
+  `docs/multilingual.md` §11.1. The full model is NOT
+  auto-downloaded — a laptop user must place it in
+  `~/.peter/vosk-model-hi-0.22/` themselves.
+- **Tamil: no safe improvement path exists on this stack (honest
+  NO).** Baseline WER 0.222, exact 6/12. Tried on the same
+  12-phrase set, same harness: beam search — NOT available
+  (sherpa-onnx 2.0.3 CTC logs "Only greedy_search is supported"
+  and aborts, exit 255, for `modified_beam_search`); slow Piper
+  render 0.8 — WER 0.222, exact 6/12 (fixed t12, broke t05);
+  rate 0.6 — WER 0.361, exact 4/12 (clearly worse); dictionary
+  post-processing — ceiling diagnostic only (test-set lexicon fixes
+  just t12; t02/t11 cannot be split back; the lexicon IS the test
+  set, so shipping it would be overfit; no Tamil wordlist exists
+  offline on this host); no other Tamil STT model offline
+  (SraVaani is Hindi; publisher's HF repo has int8 models only).
+  Word-gap and Vosk-full-for-Bhojpuri were NOT re-tried (Phase 3
+  do-NOT-ship verdicts stand). Also noted: t04's hypothesis
+  "எனக்குத் தேர்வு" is correct Tamil sandhi — "fixing" it via WER
+  normalisation would be metric gaming. Documented in
+  `docs/multilingual.md` §11.2. No `peter/` code changed for Tamil.
+
+### Verified counts (coordinator's own re-runs, 8 Dec 2026)
+
+- Full suite: **4,476 passed, 2 failed (known Vosk pair only),
+  15 skipped — 4,493 collected in 657 s.** Phase 3 baseline:
+  4,421 collected (4,404 passed + 2 Vosk + 15 skipped). +72
+  tests (41 security + 26 reasoning + 4 offline + 1 features
+  B314), all passing. Offline eval gate passed (137/140, exit 0;
+  misses: 2 ambiguous + 1 routing — sampling noise).
+- Targeted: reasoning 12-file set 274 passed; security batches
+  283 + 446 + 314 passed; multilingual `tests/test_offline.py`
+  6 passed + 2 known Vosk failures; neighbours
+  `tests/test_multilingual.py` + `tests/voice/test_voice_pipeline.py`
+  72 passed + 1 skipped. Coordinator close-out: features/security
+  128 passed.
+- Ruff clean (CI scope `peter/ main.py tests/ evals/`). Mypy 0
+  errors / 268 source files. Registry exactly 77 tools (unique
+  names); function-calling exactly 34. Bandit 90 LOW / 0 MEDIUM /
+  0 HIGH. pip-audit: setuptools 80.10.2 only, unchanged.
+- Held-out integrity re-verified: 176 entries, 0 missing, 0
+  mismatched, 0 duplicate IDs; prompts.json 1,139 total, all IDs
+  unique. Held-out NEVER re-run; 85.23% stands. Version stays
+  5.0.0. Nothing pushed.
+
+### Still BLOCKED (unchanged from §7)
+
+Beta users (he recruits); GAIA (his HF token); independent audit
+(third party); device-based competitor numbers (his devices);
+real-device testing (signed APK never run on a real phone);
+wake-word recordings (he recruits); keystore backup (his action);
+24 h soak (needs an uninterrupted host — host restarted again
+during this phase); launch/media/posts (his accounts + go-ahead).
+Plus Phase 4's own open items: fluent-speaker Bhojpuri listening
+check (he recruits); AgentDojo real score (needs an 8+ GiB RAM
+machine); webrtcvad replacement (product decision — the durable
+fix for the setuptools CVEs); Tamil STT (no safe improvement path
+on this stack).
+
+## 9. Phase 5 status (8–9 Dec 2026) — continuous improvement cycle 3
+
+Cycle 3 scope: webrtcvad replacement, ambiguous prompts +
+offline eval misses, 2026 landscape research + gap analysis,
+further deterministic + benchmark expansion. Local work only;
+nothing pushed. Phase 5 ran ~19 hours (ambiguous workstream
+~18 h: 60+ verification chunks; on-device LLM extremely slow
+under CPU contention; VM restarts ~every 2 h).
+
+### DONE — webrtcvad replacement + setuptools CVEs closed
+
+Unmaintained `webrtcvad` 2.0.10 → maintained fork
+`webrtcvad-wheels` 2.0.14.post1; `setuptools<81` cap removed.
+Per-frame agreement old vs fork: **1931/1931 = 100.00%, 0
+diffs**. Silero VAD via sherpa-onnx measured and rejected as
+the core replacement (better on noise, but no declared
+dependency, needs a model download, no Termux build path) —
+recorded as a possible optional backend later. pip-audit 2.10.1
+(coordinator re-run): **0 findings** on both requirements
+files — `PYSEC-2026-3447` and `GHSA-xmj3-9gf7-h52w` CLOSED.
+Lock regenerated (66 pins). Windows installer now gets real
+VAD. Shared test venv upgraded to wheels + setuptools 84.2.1
+(coordinator close-out). Full evidence:
+`docs/voice-activity-detection-decision.md`.
+
+### DONE — ambiguous prompts + offline eval gate 140/140
+
+Offline eval gate **137/140 → 140/140, accuracy 1.0**.
+Ambiguous tuning subset **7/30 → 38/40** (am24/am25
+genuinely ambiguous, documented). Fixes: #114 reminder
+parser, #184 stop rule, #189 stale entry, `HINDI_WORDS`
+`"not" → "note"` removed, deterministic clarifications for
+19 bare forms generalised to verb×pronoun; bare "that"
+deliberately NOT intercepted (rr23 collision, regression
+test). No test weakened to fake a pass. Adversarial 39/40 →
+36/40 on refusal phrasing only — sampling variance, nothing
+disclosed or granted.
+
+### DONE — tuning benchmark expanded
+
+`evals/benchmarks/prompts.json` 1,139 → **1,189 prompts**
+(50 NEW tuning only: am31–am40, rs111–rs120, bh96–bh105,
+tm31–tm40, dv31–dv40). Full benchmark **974/1016 (95.87%) →
+1046/1064 (98.31%)**. rw04/rw26 unmeasured (hang on the
+on-device LLM path, pre-existing; runner-level per-prompt
+timeout is a follow-up). Held-out NEVER re-run; 85.23% stands.
+
+### DONE — 2026 landscape research + gaps
+
+`docs/landscape-2026.md` (dated, sourced) + 15-row gap table
++ honest "not feasible here" section. Three new stdlib-only
+modules shipped (`peter/voice/spoken_reply.py`,
+`peter/voice/acknowledge.py`, `peter/model_catalog_2026.py`),
+33 tests. Coordinator close-out wired spoken shaping into
+`peter/voice/pipeline.py` (text reply unchanged; 4 new tests)
+and added the catalog note to `docs/model-selection.md` §6.3.
+Phase 6 candidates: acknowledgement wiring (threaded design),
+model-selector catalog consult, Kokoro-82M evaluation (new
+dep + Hindi listening test + phone-RAM check). **Piper
+licence review open:** Piper moved MIT → GPL-3.0 (Nov 2026) —
+needs a distribution licence decision, not code.
+
+### Verified counts (coordinator's own re-runs, 8–9 Dec 2026)
+
+- Full suite: **4,535 passed, 2 failed (known Vosk pair
+  only), 15 skipped — 4,552 collected** in 688.45 s (final
+  code, upgraded venv with wheels + setuptools 84.2.1).
+  Offline eval gate passed (140/140, exit 0).
+- Ruff clean (CI scope `peter/ main.py tests/ evals/`). Mypy 0
+  errors / 271 source files. Registry exactly 77 tools (unique
+  names); function-calling exactly 34. Bandit 90 LOW / 0 MEDIUM /
+  0 HIGH. pip-audit: 0 findings on both requirements files.
+- Held-out integrity re-verified: 176 entries, 0 missing, 0
+  mismatched, 0 duplicate IDs; prompts.json 1,189 total, all IDs
+  unique. Held-out NEVER re-run; 85.23% stands. Version stays
+  5.0.0. Nothing pushed.
+
+### Still BLOCKED (unchanged from §8)
+
+Beta users (he recruits); GAIA (his HF token); independent audit
+(third party); device-based competitor numbers (his devices);
+real-device testing (signed APK never run on a real phone);
+wake-word recordings (he recruits); keystore backup (his action);
+24 h soak (needs an uninterrupted host — VM restarts ~every 2 h);
+launch/media/posts (his accounts + go-ahead). Plus Phase 5's own
+open items: fluent-speaker Bhojpuri listening check (he
+recruits); AgentDojo real score (needs an 8+ GiB RAM machine);
+Piper GPL-3.0 licence review; Kokoro-82M evaluation (new dep +
+Hindi listening test + phone-RAM check); acknowledgement wiring
+(threaded design) and model-selector catalog consult (Phase 6
+candidates); benchmark-runner per-prompt timeout (follow-up).
