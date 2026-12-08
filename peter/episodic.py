@@ -124,7 +124,7 @@ class EpisodicMemory:
             params.append(end_ts)
         params.append(str(limit))
         rows = self.store.conn.execute(
-            "SELECT * FROM episodes WHERE " + " AND ".join(clauses) +
+            "SELECT * FROM episodes WHERE " + " AND ".join(clauses) +  # nosec B608 -- clauses are fixed literals; every value is a bound param
             " ORDER BY occurred_at DESC, id DESC LIMIT ?",
             params).fetchall()
         return [dict(r) for r in rows]

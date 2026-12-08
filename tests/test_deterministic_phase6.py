@@ -125,13 +125,20 @@ def test_deterministic_percent_of() -> None:
 
 
 def test_deterministic_leaves_fact_questions_alone() -> None:
-    # No fact database: the LLM keeps answering these, wrong or
-    # right — this module must not claim them.
-    assert answer_deterministic("what is the national animal of india") is None
+    # Phase 3, F2: the tiny verified-facts table answers the India
+    # national-symbol questions the LLM gets wrong (Bengal tiger,
+    # not "Asian elephant"). Every other fact question still falls
+    # through to the LLM — the table stays at 7 entries.
+    assert "Bengal tiger" in (
+        answer_deterministic("what is the national animal of india") or "")
+    assert "Indian peafowl" in (
+        answer_deterministic("what is the national bird of india") or "")
+    assert "lotus" in (
+        answer_deterministic("what is the national flower of india") or "")
+    assert "New Delhi" in (
+        answer_deterministic("what is the capital of india") or "")
     assert answer_deterministic("what is the capital of france") is None
     assert answer_deterministic("what is 2 to the power of 10") is None
-    assert answer_deterministic(
-        "if i have 5 apples and eat 2, how many are left") is None
 
 
 def test_assistant_answers_deterministic_prompts(assistant) -> None:

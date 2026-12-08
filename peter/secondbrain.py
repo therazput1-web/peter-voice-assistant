@@ -91,8 +91,17 @@ def _read_docx_file(path: str) -> str:
             xml_bytes = zf.read("word/document.xml")
     except (OSError, KeyError, zipfile.BadZipFile):
         return ""
+    # PETER 6.0 Phase 4, Bandit B314: stdlib ElementTree expands
+    # internal DTD entities, so a crafted .docx could smuggle a
+    # billion-laughs payload into the index (external entities are
+    # never fetched, but internal expansion is a local DoS). A real
+    # Word document.xml never carries a DOCTYPE, so refuse any
+    # document that declares one instead of parsing it — stdlib
+    # only, no new dependency.
+    if b"<!DOCTYPE" in xml_bytes or b"<!ENTITY" in xml_bytes:
+        return ""
     try:
-        root = ET.fromstring(xml_bytes)
+        root = ET.fromstring(xml_bytes)  # nosec B314 -- DTD/ENTITY rejected above; ElementTree never resolves external entities
     except ET.ParseError:
         return ""
     parts = []
@@ -390,7 +399,7 @@ class SecondBrain:
             else:
                 like = " OR ".join("text LIKE ?" for _ in terms)
                 rows = conn.execute(
-                    f"SELECT source, text FROM chunks WHERE {like} LIMIT ?",
+                    f"SELECT source, text FROM chunks WHERE {like} LIMIT ?",  # nosec B608 -- LIKE fragments are fixed literals; terms are bound params
                     tuple(f"%{t}%" for t in terms) + (limit,),
                 ).fetchall()
         except sqlite3.Error:
@@ -426,7 +435,7 @@ class SecondBrain:
             else:
                 like = " OR ".join("text LIKE ?" for _ in terms)
                 rows = conn.execute(
-                    f"SELECT source, text FROM chunks WHERE {like} LIMIT ?",
+                    f"SELECT source, text FROM chunks WHERE {like} LIMIT ?",  # nosec B608 -- LIKE fragments are fixed literals; terms are bound params
                     tuple(f"%{t}%" for t in terms) + (limit,),
                 ).fetchall()
                 rows = [(source, text, 0.0) for source, text in rows]

@@ -117,6 +117,27 @@ MIXED_WORDS = {
     "tabiyat": "health", "sehat": "health",
     "bhojan": "food", "khana": "food",
     "paani": "water", "bijli": "electricity",
+    # "uchhala / uchhalo" (tossed / toss) is the Bhojpuri/Hindi
+    # coin-flip verb: without this mapping "ek coin uchhala"
+    # (bh40) has no coin trigger ("coin" alone is not one) and
+    # falls through to the LLM. Mapped to "flip" so the query
+    # becomes "1 coin flip", which the coin skill matches on
+    # "coin flip" — and the AgentLoop's _is_coin_flip too (it
+    # tries the normalised clause). "sikka" needs no mapping:
+    # it is already a coin-skill trigger word.
+    # "ausat" (average, Roman Hindi/Bhojpuri) maps to the English
+    # word the deterministic average pattern matches on (see
+    # deterministic._AVERAGE_AFTER_RE) — "10, 20 aur 30 ke ausat
+    # kitna ba" is an average question, not a sum.
+    "ausat": "average",
+    "uchhala": "flip", "uchhalo": "flip", "uchhal": "flip",
+    "uchhaalo": "flip", "uchhaala": "flip",
+    # "salaam" / "pranam" are greetings (PETER 6.0 Phase 4, item
+    # 5): without a mapping the fuzzy corrector reads "salaam" as
+    # a typo of "alarm" — a greeting must never arm an alarm — and
+    # "pranam" matches no tool at all. Both route to the hello
+    # tool, like "kya haal hai" above.
+    "salaam": "hello", "pranam": "hello",
     # Politeness / fillers that carry no intent.
     "please": "", "zara": "", "thoda": "", "bhai": "",
     "yaar": "", "na": "", "toh": "", "bhi": "",
@@ -201,6 +222,7 @@ DEVANAGARI_WORDS = {
     "पानी": "water", "बिजली": "electricity",
     # HINDI_WORDS table, Devanagari forms.
     "नमस्ते": "hello", "शुक्रिया": "thanks", "धन्यवाद": "thanks",
+    "प्रणाम": "hello",
     "खबर": "news", "समाचार": "news", "मज़ाक": "joke", "मजाक": "joke",
     "चुटकुला": "joke", "हिसाब": "calculate", "गणित": "calculate",
     "नोट": "note", "रोशनी": "flashlight", "बैटरी": "battery",
@@ -225,6 +247,13 @@ DEVANAGARI_WORDS = {
     "बीस": "20", "तीस": "30", "चालीस": "40", "पचास": "50",
     "साठ": "60", "सत्तर": "70", "अस्सी": "80", "नब्बे": "90",
     "सौ": "100", "हज़ार": "1000", "हजार": "1000",
+    # "सिक्का उछालो" (flip a coin): "सिक्का" is the coin and
+    # "उछालो/उछाला/उछाल" the toss verb — without these mappings
+    # the Devanagari coin-flip prompts (dv20-22) match no tool
+    # and fall through to the LLM. Mapped the same way as the
+    # Roman forms above, so the query becomes "coin flip".
+    "सिक्का": "coin", "सिक्के": "coin",
+    "उछालो": "flip", "उछाला": "flip", "उछाल": "flip",
     # Fillers that carry no intent.
     "है": "", "हैं": "", "कृपया": "", "ज़रा": "",
     "थोड़ा": "", "भाई": "", "यार": "", "ना": "", "तो": "", "भी": "",
@@ -252,6 +281,11 @@ _DEVANAGARI_PHRASES = {
     "मेरा नाम क्या है": "what is my name",
     "मेरा नाम बताओ": "what is my name",
     "तुम कौन हो": "who are you",
+    # Devanagari greetings (PETER 6.0 Phase 4, item 5): "कैसे हो"
+    # ("how are you") and "प्रणाम" (respectful greeting) fell
+    # through to the LLM like their Roman forms — they route to the
+    # hello tool, which answers with the time-of-day greeting.
+    "कैसे हो": "hello",
     "तू कौन बा": "who are you",
     "तू कौन हो": "who are you",
     "अपना नाम बताओ": "what is your name",
@@ -360,6 +394,17 @@ _PHRASES = {
     # swap below, so the phrase matches with or without it.
     "kya haal hai": "hello",
     "kya haal hain": "hello",
+    # More greetings (PETER 6.0 Phase 4, item 5): "kaise ho" /
+    # "ka ho" (Bhojpuri "what's up") and "ram ram" all fell through
+    # to the LLM or to a "Did you mean" suggestion. They are
+    # greetings, so they route to the hello tool like "kya haal
+    # hai" above. "ka ho" matches by the same substring rule as
+    # every phrase here, so a longer query containing it ("uska ho
+    # gaya") also greets — harmless, and the same trade-off the
+    # other phrases already make.
+    "kaise ho": "hello",
+    "ka ho": "hello",
+    "ram ram": "hello",
     "apna naam batao": "what is your name",
     "call karo": "call",
     "usko call karo": "call",

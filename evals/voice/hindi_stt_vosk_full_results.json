@@ -1,0 +1,183 @@
+{
+  "set": "hindi",
+  "method": "SYNTHETIC — same audio as the 2 Dec 2026 small-model run (Piper hi_IN-pratham-medium WAVs in audio/vosk-hindi/), same phrases, same WER code; ONLY the recogniser differs: the FULL Vosk Hindi model vosk-model-hi-0.22 (~153 MB) instead of vosk-model-small-hi-0.22 (~40 MB). A/B model selection test. Baseline: hindi_stt_vosk_results.json (small model, WER 0.067). Clean TTS audio, no noise, no real voice.",
+  "synthesizer": "piper-hi (hi_IN-pratham-medium) — same WAVs as the small-model run, not re-rendered",
+  "engine": "vosk",
+  "engine_lang": "hi",
+  "model": "vosk-model-hi-0.22 (full, ~153 MB, alphacephei)",
+  "date": "2026-12-08",
+  "n": 15,
+  "status": "measured",
+  "reason": null,
+  "n_measured": 15,
+  "mean_wer": 0.017,
+  "mean_rtf": 0.099,
+  "exact": 14,
+  "per_phrase": [
+    {
+      "id": "p01",
+      "ref": "समय क्या है",
+      "hyp": "समय क्या है",
+      "wer": 0.0,
+      "rtf": 0.072,
+      "decode_ms": 84.1,
+      "duration_s": 1.17,
+      "status": "measured",
+      "audio": "evals/voice/audio/vosk-hindi/p01.wav"
+    },
+    {
+      "id": "p02",
+      "ref": "आज का मौसम कैसा है",
+      "hyp": "आज का मौसम कैसा है",
+      "wer": 0.0,
+      "rtf": 0.104,
+      "decode_ms": 179.4,
+      "duration_s": 1.72,
+      "status": "measured",
+      "audio": "evals/voice/audio/vosk-hindi/p02.wav"
+    },
+    {
+      "id": "p03",
+      "ref": "मुझे एक टाइमर लगाना है",
+      "hyp": "मुझे एक टाइमर लगाना है",
+      "wer": 0.0,
+      "rtf": 0.101,
+      "decode_ms": 202.5,
+      "duration_s": 2.0,
+      "status": "measured",
+      "audio": "evals/voice/audio/vosk-hindi/p03.wav"
+    },
+    {
+      "id": "p04",
+      "ref": "कल मेरी परीक्षा है",
+      "hyp": "कल मेरी परीक्षा है",
+      "wer": 0.0,
+      "rtf": 0.093,
+      "decode_ms": 136.9,
+      "duration_s": 1.47,
+      "status": "measured",
+      "audio": "evals/voice/audio/vosk-hindi/p04.wav"
+    },
+    {
+      "id": "p05",
+      "ref": "मेरा होमवर्क याद दिलाना",
+      "hyp": "मेरा होमवर्क याद दिलाना",
+      "wer": 0.0,
+      "rtf": 0.116,
+      "decode_ms": 227.0,
+      "duration_s": 1.95,
+      "status": "measured",
+      "audio": "evals/voice/audio/vosk-hindi/p05.wav"
+    },
+    {
+      "id": "p06",
+      "ref": "मुझे एक अलार्म लगाना है",
+      "hyp": "मुझे एक अलार्म लगाना है",
+      "wer": 0.0,
+      "rtf": 0.121,
+      "decode_ms": 236.5,
+      "duration_s": 1.95,
+      "status": "measured",
+      "audio": "evals/voice/audio/vosk-hindi/p06.wav"
+    },
+    {
+      "id": "p07",
+      "ref": "आज की तारीख क्या है",
+      "hyp": "आज की तारीख क्या है",
+      "wer": 0.0,
+      "rtf": 0.099,
+      "decode_ms": 187.6,
+      "duration_s": 1.9,
+      "status": "measured",
+      "audio": "evals/voice/audio/vosk-hindi/p07.wav"
+    },
+    {
+      "id": "p08",
+      "ref": "मेरा फोन कहाँ है",
+      "hyp": "मेरा फोन कहां है",
+      "wer": 0.25,
+      "rtf": 0.09,
+      "decode_ms": 136.3,
+      "duration_s": 1.51,
+      "status": "measured",
+      "audio": "evals/voice/audio/vosk-hindi/p08.wav"
+    },
+    {
+      "id": "p09",
+      "ref": "आज बहुत गर्मी है",
+      "hyp": "आज बहुत गर्मी है",
+      "wer": 0.0,
+      "rtf": 0.102,
+      "decode_ms": 149.4,
+      "duration_s": 1.46,
+      "status": "measured",
+      "audio": "evals/voice/audio/vosk-hindi/p09.wav"
+    },
+    {
+      "id": "p10",
+      "ref": "मुझे पानी चाहिए",
+      "hyp": "मुझे पानी चाहिए",
+      "wer": 0.0,
+      "rtf": 0.116,
+      "decode_ms": 173.8,
+      "duration_s": 1.5,
+      "status": "measured",
+      "audio": "evals/voice/audio/vosk-hindi/p10.wav"
+    },
+    {
+      "id": "p11",
+      "ref": "कल मेरी छुट्टी है",
+      "hyp": "कल मेरी छुट्टी है",
+      "wer": 0.0,
+      "rtf": 0.087,
+      "decode_ms": 120.4,
+      "duration_s": 1.38,
+      "status": "measured",
+      "audio": "evals/voice/audio/vosk-hindi/p11.wav"
+    },
+    {
+      "id": "p12",
+      "ref": "यह किताब मेरी है",
+      "hyp": "यह किताब मेरी है",
+      "wer": 0.0,
+      "rtf": 0.086,
+      "decode_ms": 137.3,
+      "duration_s": 1.6,
+      "status": "measured",
+      "audio": "evals/voice/audio/vosk-hindi/p12.wav"
+    },
+    {
+      "id": "p13",
+      "ref": "मुझे एक चुटकुला सुनाओ",
+      "hyp": "मुझे एक चुटकुला सुनाओ",
+      "wer": 0.0,
+      "rtf": 0.109,
+      "decode_ms": 212.2,
+      "duration_s": 1.94,
+      "status": "measured",
+      "audio": "evals/voice/audio/vosk-hindi/p13.wav"
+    },
+    {
+      "id": "p14",
+      "ref": "दिल्ली का मौसम कैसा है",
+      "hyp": "दिल्ली का मौसम कैसा है",
+      "wer": 0.0,
+      "rtf": 0.094,
+      "decode_ms": 172.8,
+      "duration_s": 1.83,
+      "status": "measured",
+      "audio": "evals/voice/audio/vosk-hindi/p14.wav"
+    },
+    {
+      "id": "p15",
+      "ref": "मेरा होमवर्क पूरा हो गया",
+      "hyp": "मेरा होमवर्क पूरा हो गया",
+      "wer": 0.0,
+      "rtf": 0.093,
+      "decode_ms": 168.1,
+      "duration_s": 1.8,
+      "status": "measured",
+      "audio": "evals/voice/audio/vosk-hindi/p15.wav"
+    }
+  ]
+}

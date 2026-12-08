@@ -1,0 +1,213 @@
+{
+  "set": "ta",
+  "language": "Tamil",
+  "method": "SYNTHETIC — same 12 Tamil phrases as the 2 Dec 2026 baseline, rendered by the same Piper voice (ta_IN-rasa_female-medium) at speech_rate=0.6 (length_scale=1.67) and recognised by the same Tamil IndicConformer int8 model (greedy CTC). Clean TTS audio, no noise, no real voice — a smoke signal, not a benchmark. ONLY the render speed differs from the baseline. Baseline: tamil_stt_indic_results.json (WER 0.222, exact 6/12).",
+  "synthesizer": "piper-ta (ta_IN-rasa_female-medium)",
+  "speech_rate": 0.6,
+  "engine": "sherpa-indicconformer",
+  "engine_lang": "ta",
+  "model": "Docglasses-AI/indic-conformer-600m-sherpa-onnx-int8 indicconformer-ta.int8.onnx (~659 MB)",
+  "date": "2026-12-08",
+  "n": 12,
+  "status": "measured",
+  "reason": null,
+  "n_measured": 12,
+  "mean_wer": 0.361,
+  "mean_rtf": 1.729,
+  "exact": 4,
+  "tts_synthesised": 12,
+  "per_phrase": [
+    {
+      "id": "t01",
+      "ref": "நேரம் என்ன",
+      "hyp": "நேரேன",
+      "wer": 1.0,
+      "rtf": 2.153,
+      "decode_ms": 2474.7,
+      "duration_s": 1.15,
+      "tts": {
+        "duration_s": 1.15,
+        "sample_rate": 22050,
+        "rms": 5989.2
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-ta-slow-0p6/t01.wav"
+    },
+    {
+      "id": "t02",
+      "ref": "இன்றைய வானிலை எப்படி இருக்கிறது",
+      "hyp": "இன்றைய வானிலை எப்படிிருக்கிறது",
+      "wer": 0.5,
+      "rtf": 1.683,
+      "decode_ms": 4592.0,
+      "duration_s": 2.73,
+      "tts": {
+        "duration_s": 2.73,
+        "sample_rate": 22050,
+        "rms": 7349.4
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-ta-slow-0p6/t02.wav"
+    },
+    {
+      "id": "t03",
+      "ref": "எனக்கு ஒரு டைமர் வைக்க வேண்டும்",
+      "hyp": "எனக்கு ஒரு டைமர் வைக்க வேண்டும்",
+      "wer": 0.0,
+      "rtf": 1.523,
+      "decode_ms": 3519.6,
+      "duration_s": 2.31,
+      "tts": {
+        "duration_s": 2.31,
+        "sample_rate": 22050,
+        "rms": 5360.4
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-ta-slow-0p6/t03.wav"
+    },
+    {
+      "id": "t04",
+      "ref": "நாளை எனக்கு தேர்வு இருக்கிறது",
+      "hyp": "நாளை எனக்குத் தேர்வு இருக்கிறது",
+      "wer": 0.25,
+      "rtf": 1.334,
+      "decode_ms": 3174.6,
+      "duration_s": 2.38,
+      "tts": {
+        "duration_s": 2.38,
+        "sample_rate": 22050,
+        "rms": 6670.9
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-ta-slow-0p6/t04.wav"
+    },
+    {
+      "id": "t05",
+      "ref": "என் வீட்டுப்பாடத்தை நினைவூட்டு",
+      "hyp": "என் வீட்டுப் பாடத்தை நினைவூட்டு",
+      "wer": 0.667,
+      "rtf": 1.44,
+      "decode_ms": 3426.8,
+      "duration_s": 2.38,
+      "tts": {
+        "duration_s": 2.38,
+        "sample_rate": 22050,
+        "rms": 6744.8
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-ta-slow-0p6/t05.wav"
+    },
+    {
+      "id": "t06",
+      "ref": "காலை ஏழு மணிக்கு அலாரம் வை",
+      "hyp": "காலை ஏழு மணிக்கு அலாரம் வை",
+      "wer": 0.0,
+      "rtf": 1.597,
+      "decode_ms": 3874.4,
+      "duration_s": 2.43,
+      "tts": {
+        "duration_s": 2.43,
+        "sample_rate": 22050,
+        "rms": 6599.0
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-ta-slow-0p6/t06.wav"
+    },
+    {
+      "id": "t07",
+      "ref": "இன்றைய தேதி என்ன",
+      "hyp": "இன்றைய தேதி என்ன",
+      "wer": 0.0,
+      "rtf": 1.704,
+      "decode_ms": 3205.1,
+      "duration_s": 1.88,
+      "tts": {
+        "duration_s": 1.88,
+        "sample_rate": 22050,
+        "rms": 6639.0
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-ta-slow-0p6/t07.wav"
+    },
+    {
+      "id": "t08",
+      "ref": "என் தொலைபேசி எங்கே இருக்கிறது",
+      "hyp": "என் தொலைபேசி எங்கு இருக்கிறது",
+      "wer": 0.25,
+      "rtf": 1.562,
+      "decode_ms": 4225.7,
+      "duration_s": 2.71,
+      "tts": {
+        "duration_s": 2.71,
+        "sample_rate": 22050,
+        "rms": 5525.5
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-ta-slow-0p6/t08.wav"
+    },
+    {
+      "id": "t09",
+      "ref": "இன்று மிகவும் வெப்பமாக இருக்கிறது",
+      "hyp": "இன்று மிகவும் வெப்பமாக இருக்கிறது",
+      "wer": 0.0,
+      "rtf": 1.721,
+      "decode_ms": 5375.1,
+      "duration_s": 3.12,
+      "tts": {
+        "duration_s": 3.12,
+        "sample_rate": 22050,
+        "rms": 6099.7
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-ta-slow-0p6/t09.wav"
+    },
+    {
+      "id": "t10",
+      "ref": "எனக்கு ஒரு நகைச்சுவை சொல்",
+      "hyp": "எனக்கு ஒரு நகஜ் வய சொல்",
+      "wer": 0.5,
+      "rtf": 2.407,
+      "decode_ms": 4330.7,
+      "duration_s": 1.8,
+      "tts": {
+        "duration_s": 1.8,
+        "sample_rate": 22050,
+        "rms": 4582.4
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-ta-slow-0p6/t10.wav"
+    },
+    {
+      "id": "t11",
+      "ref": "ஐந்து நிமிட டைமர் வை",
+      "hyp": "ஐந்து நிமிட டைம் வருவைாய",
+      "wer": 0.5,
+      "rtf": 1.779,
+      "decode_ms": 3408.8,
+      "duration_s": 1.92,
+      "tts": {
+        "duration_s": 1.92,
+        "sample_rate": 22050,
+        "rms": 6148.7
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-ta-slow-0p6/t11.wav"
+    },
+    {
+      "id": "t12",
+      "ref": "என் பெயர் ராம்",
+      "hyp": "என் பெயர்ராம்",
+      "wer": 0.667,
+      "rtf": 1.849,
+      "decode_ms": 2597.0,
+      "duration_s": 1.4,
+      "tts": {
+        "duration_s": 1.4,
+        "sample_rate": 22050,
+        "rms": 5693.6
+      },
+      "status": "measured",
+      "audio": "evals/voice/audio/indic-ta-slow-0p6/t12.wav"
+    }
+  ]
+}

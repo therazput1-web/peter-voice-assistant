@@ -16,7 +16,7 @@ from peter.hallucination import (
 )
 
 FACTS = (
-    "Name: Alex. College: Noida International University. "
+    "Name: Alex. College: Example University. "
     "Interests: cricket, coding. GID 16559."
 )
 
@@ -73,7 +73,7 @@ def test_no_facts_means_every_claim_is_unsupported() -> None:
 
 def test_grounded_answer_passes() -> None:
     check = check_answer(
-        "Alex is at Noida International University and likes cricket.",
+        "Alex is at Example University and likes cricket.",
         FACTS,
     )
     assert check.flagged is False
@@ -129,9 +129,9 @@ def test_verify_answer_does_not_rewrite_flagged_answers() -> None:
 
 def test_known_limit_wrong_combination_of_grounded_words() -> None:
     """DOCUMENTED LIMIT: every word here is grounded, but the
-    combination is wrong (Alex's college is not "Noida" the place
+    combination is wrong (Alex's college is not "Example" the place
     as a standalone claim — the words all appear in the facts).
     Word-level grounding cannot catch this; the test pins the miss
     so the limit is not silently regressed into a claim."""
-    check = check_answer("Alex is in Noida.", FACTS)
+    check = check_answer("Alex is in Example.", FACTS)
     assert check.flagged is False

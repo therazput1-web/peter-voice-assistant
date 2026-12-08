@@ -15,6 +15,16 @@ The model is ~40 MB and is never in the repo. If Vosk or the model is
 missing, :func:`find_model` returns None and the caller falls back to
 Google recognition and says so plainly — offline mode is never faked.
 
+The full Hindi model (``vosk-model-hi-0.22``, 2.8 GB extracted) is
+NOT the default and is NOT shipped: measured 8 Dec 2026 it cuts
+Hindi WER 0.067 -> 0.017 (14/15 exact) but costs 46-49 s load time
+and ~3.5 GB peak RAM, versus 0.8-1.1 s and 178 MB for the small
+model — unusable on the 6 GB phone, and a 46 s start-up penalty
+even on a laptop. It is available as a laptop-only opt-in:
+``PETER_VOSK_MODEL=full`` makes :func:`find_model` prefer the full
+model when it is installed (``PETER_VOSK_MODEL=small`` or unset
+keeps the small model first). See docs/multilingual.md §11.1.
+
 The recogniser class is deliberately thin so tests can inject a fake
 ``vosk`` module through ``sys.modules``.
 """
@@ -54,6 +64,29 @@ VOSK_MODEL_DIRS = {
 #: documented fallback — while mr/ta/bn have no Vosk path at all.
 VOSK_NO_OWN_MODEL_LANGS = ("mr", "ta", "bn", "bho")
 
+#: Env var selecting which installed Vosk model :func:`find_model`
+#: prefers for a language: ``"full"`` prefers the full model
+#: (``vosk-model-hi-0.22`` for Hindi), ``"small"`` or unset prefers
+#: the small model. The full model is a laptop-only opt-in — it is
+#: 2.8 GB extracted, takes 46-49 s to load and peaks at ~3.5 GB RAM
+#: (measured 8 Dec 2026), so it must never become the default and
+#: must never be selected on the phone. Any other value is ignored
+#: (small model stays first).
+VOSK_MODEL_ENV = "PETER_VOSK_MODEL"
+
+
+def _model_names_for_lang(lang: str) -> tuple[str, ...]:
+    """Model directory names for ``lang``, in preference order.
+
+    Default order is small first. ``PETER_VOSK_MODEL=full`` reverses
+    the order (full first) for languages that ship a full model.
+    """
+    names = VOSK_MODEL_DIRS.get(
+        "hi" if lang == "bho" else lang, ())
+    if os.environ.get(VOSK_MODEL_ENV, "").strip().lower() == "full":
+        return tuple(reversed(names))
+    return names
+
 
 def find_model(model_dir: str | None = None,
                lang: str | None = None) -> str | None:
@@ -69,8 +102,7 @@ def find_model(model_dir: str | None = None,
         candidates.append(model_dir)
     if lang:
         lang = lang.lower().split("-")[0]
-        names = VOSK_MODEL_DIRS.get(
-            "hi" if lang == "bho" else lang, ())
+        names = _model_names_for_lang(lang)
         candidates.extend(os.path.join(MODEL_BASE, name) for name in names)
     else:
         candidates.extend(

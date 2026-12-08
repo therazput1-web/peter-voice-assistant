@@ -2313,7 +2313,7 @@ class AndroidAssistant:
             self._vad_warned = True
             log.warning(
                 "webrtcvad is not installed — continuous listening uses "
-                "the RMS fallback (pip install webrtcvad for real VAD)."
+                "the RMS fallback (pip install webrtcvad-wheels for real VAD)."
             )
         try:
             while True:

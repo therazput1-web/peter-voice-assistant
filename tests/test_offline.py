@@ -84,3 +84,42 @@ def test_offline_recognizer_unavailable_without_vosk(monkeypatch, tmp_path):
     recognizer = OfflineRecognizer(model_dir=str(model_dir))
     assert not recognizer.available()
     assert recognizer.error == "no-vosk"
+
+
+def _install_both_models(tmp_path):
+    """Small + full Hindi model dirs under tmp_path (conf/ only)."""
+    import peter.offline as offline
+
+    small = tmp_path / "vosk-model-small-hi-0.22"
+    full = tmp_path / "vosk-model-hi-0.22"
+    (small / "conf").mkdir(parents=True)
+    (full / "conf").mkdir(parents=True)
+    return offline, str(small), str(full)
+
+
+def test_find_model_prefers_small_by_default(monkeypatch, tmp_path):
+    offline, small, _full = _install_both_models(tmp_path)
+    monkeypatch.setattr(offline, "MODEL_BASE", str(tmp_path))
+    monkeypatch.delenv("PETER_VOSK_MODEL", raising=False)
+    assert find_model(lang="hi") == small
+
+
+def test_find_model_prefers_full_with_env_opt_in(monkeypatch, tmp_path):
+    offline, _small, full = _install_both_models(tmp_path)
+    monkeypatch.setattr(offline, "MODEL_BASE", str(tmp_path))
+    monkeypatch.setenv("PETER_VOSK_MODEL", "full")
+    assert find_model(lang="hi") == full
+
+
+def test_find_model_ignores_unknown_env_value(monkeypatch, tmp_path):
+    offline, small, _full = _install_both_models(tmp_path)
+    monkeypatch.setattr(offline, "MODEL_BASE", str(tmp_path))
+    monkeypatch.setenv("PETER_VOSK_MODEL", "huge")
+    assert find_model(lang="hi") == small
+
+
+def test_find_model_explicit_dir_wins_over_env(monkeypatch, tmp_path):
+    offline, small, _full = _install_both_models(tmp_path)
+    monkeypatch.setattr(offline, "MODEL_BASE", str(tmp_path))
+    monkeypatch.setenv("PETER_VOSK_MODEL", "full")
+    assert find_model(model_dir=small, lang="hi") == small

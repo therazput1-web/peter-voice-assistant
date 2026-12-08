@@ -38,6 +38,10 @@ _MORE_PHRASES = {
     "dusra wala",
     "aur wo dusra wala",
     "dusra",
+    # "woh bhi batao" ("tell that too") is a follow-up on the last
+    # answer, like "aur batao": after "what is the date today" it
+    # re-runs the date question (rr23).
+    "woh bhi batao",
 }
 
 #: Exact phrases that ask Peter to repeat its last answer.
@@ -48,7 +52,7 @@ _MORE_PHRASES = {
 #: ("say_again", last_peter()) — the literal last answer — falling
 #: back to re-running the last user command when no reply was
 #: recorded. "Tell me another one" is deliberately NOT here: it
-#: asks for a NEW instance, not a repeat.
+#: asks for a NEW instance, not a repeat (see _ANOTHER_PHRASES).
 _SAY_AGAIN_PHRASES = {
     "repeat that",
     "say that again",
@@ -59,6 +63,35 @@ _SAY_AGAIN_PHRASES = {
     "yeh phir se batao",
     "phir se batao",
     "dobara batao",
+}
+
+#: Exact phrases that ask for ANOTHER instance of the last thing
+#: ("tell me another one please" after a quote, a joke, a song).
+#: Exact match only, like the sets above. These resolve to
+#: ("repeat", last_user()) — RE-RUNNING the last user command,
+#: not re-saying the last answer: re-running a joke/quote command
+#: produces a NEW joke/quote (the handler picks a fresh one each
+#: time), which is what "another one" means, while re-running a
+#: deterministic command just repeats its answer (the same
+#: behaviour as "aur batao"). PETER 6.0 Phase 3, F6: without this
+#: the follow-up fell through to the LLM, which hallucinated an
+#: unrelated answer ("tell me another one please" -> July weather).
+_ANOTHER_PHRASES = {
+    "tell me another one please",
+    "tell me another one",
+    "give me another one",
+    "another one please",
+    "another one",
+    "one more please",
+    "one more",
+    # "do it again" re-runs the last command (a NEW coin flip, a
+    # NEW quote) — the same repeat semantics as "aur batao", which
+    # already re-runs the last command. Like "aur batao", this
+    # repeats a side-effecting command if that was the last one;
+    # the confirmation-gated flows (tool calls, deletes) still
+    # need their own yes/nonce on the re-run.
+    "do it again",
+    "do that again",
 }
 
 #: Exact phrases that ask Peter to remember the last mentioned thing.
@@ -142,6 +175,16 @@ class ConversationContext:
         latest = max(e["turn"] for e in fresh)
         return [e for e in fresh if e["turn"] == latest]
 
+    def turn_number(self) -> int:
+        """Count of turns recorded so far (user + Peter).
+
+        Lets a caller tell whether a value noted on an earlier turn
+        is still the immediately preceding one: the count grows by
+        one per recorded turn, so a value noted N turns ago is
+        ``turn_number() - N`` behind.
+        """
+        return self._turn_no
+
     def last_user(self) -> str | None:
         """The last real user command (follow-ups themselves are skipped,
         so "aur batao" twice still repeats the original question)."""
@@ -150,7 +193,8 @@ class ConversationContext:
                 continue
             text = (turn["text"] or "").strip().lower().rstrip("?!. ")
             if (text in _MORE_PHRASES or text in _REMEMBER_PHRASES
-                    or text in _SAY_AGAIN_PHRASES):
+                    or text in _SAY_AGAIN_PHRASES
+                    or text in _ANOTHER_PHRASES):
                 continue
             return turn["text"]
         return None
@@ -193,7 +237,7 @@ class ConversationContext:
             return ("remember", self.last_topic or None)
         if low in _SAY_AGAIN_PHRASES:
             return ("say_again", self.last_peter())
-        if low in _MORE_PHRASES:
+        if low in _MORE_PHRASES or low in _ANOTHER_PHRASES:
             return ("repeat", self.last_user())
         if _WEATHER_PRONOUN_RE.search(low) and self.last_city:
             return ("weather", self.last_city)

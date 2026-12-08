@@ -229,6 +229,69 @@ fluent speaker judges real sentences.
   only. MMS-TTS `facebook/mms-tts-bho` still **HTTP 401**;
   control `facebook/mms-tts-hin` still **HTTP 200**.
 
+**Re-verified 8 Dec 2026 (PETER 6.0 Phase 3) — VERIFIED SYNTHESISING,
+still NOT listening-verified.** Both checkpoints downloaded to
+``~/.peter/models/bhojpuri-vits/`` (NOT in the repo) and synthesised
+through Coqui TTS 0.27.0 (CPU, separate venv — the test venv was
+not touched):
+
+* **Download verification (exact).**
+  ``bho_female/checkpoint_340000.pth`` — 997,764,677 bytes,
+  SHA-256
+  ``2182258024b05f739bf79002cb52cfa863605d54ee2eee5b4a5cd1fbaac797ab``;
+  ``bho_male/checkpoint_200000.pth`` — 997,766,981 bytes, SHA-256
+  ``c4fb6ce54092c79ab526d4e9bc70514d7ea7f820b0184ef99e6ad3a7b9b72abc``.
+  Configs: female 8,034 bytes, male 8,033 bytes (both ``model:
+  vits``, ``run_name: vits_Bhojpuri_Female/Male_30hrs``, 22050 Hz).
+  Both checkpoints load with torch (``weights_only=True``): dict
+  with ``config`` (105 keys), ``model`` (949 tensors),
+  ``optimizer`` (step 339998 / 199999), ``step`` 340000 / 200000,
+  ``epoch`` 762 / 468, March 2024. The ~998 MB is mostly optimizer
+  state.
+* **Synthesis (10/10 sentences, real audio).** Five everyday
+  Bhojpuri sentences from ``bhojpuri_phrases.json`` per voice
+  (greeting, time, weather, name, exam), written to
+  ``~/workspace/peter-phase60-3/bhojpuri-tts/audio/``:
+
+  | Voice | Duration | RMS | Speech-band energy |
+  |---|---|---|---|
+  | female | 1.64–2.46 s | 4,461–5,647 | 0.72–0.92 |
+  | male | 1.50–2.30 s | 4,252–5,767 | 0.84–0.97 |
+
+  All 10 WAVs are distinct files, non-silent (RMS 3,900–5,800,
+  peak 32767, zero-crossing 0.05–0.15, silence fraction 0.34–0.51),
+  plausible duration for the text, 2–4 s to synthesise each on
+  this VM. A repeat run reproduced all 10 with slightly different
+  durations/RMS (VITS is stochastic — expected).
+* **Independent round-trip check (no human ear).** Each WAV was
+  recognised by the Hindi Vosk small model
+  (``verify_audio.py``). All 10 returned real Devanagari words,
+  0 empty: female "समय का बा" → "समय काबा"; female "कल हमार
+  परीक्षा बा" → **"कल हमार परीक्षा बा" (exact, full sentence)**;
+  female "हमार नाम राम बा" → "हमार नाम जाम बा"; male "हमार नाम
+  राम बा" → "हमार नाम राम" (final बा dropped — the known Hindi-LM
+  behaviour, §10.2). The audio contains real Bhojpuri words the
+  independent model can recover.
+* **Two distinct voices.** Mean F0 (autocorrelation, voiced
+  frames): female 230–251 Hz, male 156–193 Hz.
+* **What was NOT verified.** No fluent Bhojpuri speaker has
+  listened to any of it. Synthesis stats + STT recovery are
+  proxies, not a verdict on pronunciation or naturalness. The
+  item stays MISSING as a *verified* voice until a human fluent
+  speaker judges real sentences (§7).
+* **Wiring (opt-in, default OFF, laptop-only).**
+  ``peter/voice/bhojpuri.py`` now has a VITS path:
+  ``PETER_BHOJPURI_VITS_MODEL`` + ``PETER_BHOJPURI_VITS_CONFIG``
+  (or ``PETER_BHOJPURI_VOICE`` at a ``.pth``) → label
+  ``"real-bhojpuri-vits"``; anything missing falls back to the
+  labelled Hindi voice. Coqui TTS + torch is ~4 GB of
+  dependencies and each checkpoint is ~1 GB — it cannot ship on
+  the phone. The female checkpoint verified marginally better in
+  the round-trip (one exact sentence vs none for male) and is the
+  recommended one. Tests: ``tests/test_bhojpuri_vits.py``
+  (6 passed in the experiment venv, 5 passed + 1 skipped in the
+  test venv).
+
 Item stays MISSING as a verified voice. The unblock path is
 now narrower: download one confirmed checkpoint (~998 MB) +
 load test + a fluent Bhojpuri speaker judging real sentences
@@ -439,3 +502,168 @@ Roman Hindi far worse than the Hindi voice does) and then
 REMOVED again, because the repo's own tests assert it is not
 installed. The Marathi/Bengali/Tamil voices stay installed —
 they violate no existing test's assumptions.
+
+## 10. PETER 6.0 Phase 3 — multilingual follow-up (8 Dec 2026)
+
+The two worst numbers from §1 (Tamil WER 0.222, Bhojpuri WER
+0.391) were re-attacked. Both experiments are clean A/Bs with
+the numbers measured this day; nothing here is a human listening
+test, and no number is invented.
+
+### 10.1 Tamil — word-gap pauses: small gain, not shippable
+
+**Why this lever.** Sherpa-onnx 2.0.3
+`OfflineRecognizer.from_nemo_ctc` (the engine behind §6) offers
+only `greedy_search` decoding — no beam search, no hotwords for
+this CTC path. There is no decoder knob to turn. The §1 Tamil
+errors are dominated by word-boundary merges ("எப்படிிருக்கிறது",
+"டைமர்வைை", "பெயர்ராம்"), so the lever tried was uniform
+inter-word pauses at synthesis: every phrase rendered with a
+real `<break>` between every word (`peter/piper_tts.py`
+`synthesize_ssml`), same phrases, same voice, same recogniser,
+same WER code. Script: `evals/voice/measure_tamil_wordgap.py`.
+
+| Run | Mean WER | Exact | Mean duration |
+|---|---|---|---|
+| Baseline, 2 Dec 2026 | 0.222 | 6/12 | 1.65 s |
+| Baseline, re-run 8 Dec 2026 | 0.236 | 6/12 | — |
+| Word-gap 150 ms | **0.192** | 7/12 | 2.70 s |
+| Word-gap 80 ms | **0.196** | 8/12 | 2.51 s |
+
+* The 150 ms run was repeated and reproduced 0.192 exactly.
+* What the pauses fixed: **all four boundary merges** (t02, t04,
+  t12; t01's "நேரம்"→"நேர" too).
+* What the pauses broke: t05 (0.0 → 1.0 in BOTH gap runs:
+  "என் வீட்டுப்பாடத்தை" → "ஏன் வீட்டு படத்தை") and t06
+  (0.0 → 0.6 in BOTH gap runs: "ஏழு … அலாரம் வை" →
+  "ஏ … அலார வாய்"). Same failures at both gap sizes — the
+  pause itself disrupts word-initial phonemes in these phrases
+  (each SSML segment is synthesised separately by Piper, so
+  coarticulation changes).
+* **Noise check matters.** The plain baseline re-run on 8 Dec
+  gives WER 0.236, not 0.222 — 4 of 12 phrases differ between
+  the two plain runs (`tamil_stt_indic_rerun_2026-12-08.json`).
+  Piper synthesis jitters ±5–8% per call, so the 12-phrase mean
+  carries a noise band of roughly ±0.02.
+* **Verdict: DO NOT ship.** The gain (0.192–0.196 vs plain
+  0.222–0.236) is small, sits near the noise band, breaks two
+  phrases outright, and costs +52–63% speech duration. The real
+  fix needs a better Tamil STT model or real-speaker data, not a
+  pause hack. No code in `peter/` was changed for this.
+
+### 10.2 Bhojpuri STT — full Vosk Hindi model: helps Hindi, hurts Bhojpuri
+
+**Question.** Does the full Vosk Hindi model (`vosk-model-hi-0.22`,
+zip 1,561,909,274 bytes, 2.8 GB extracted) recognise the same
+audio better than the small model (`vosk-model-small-hi-0.22`,
+~40 MB) Peter ships? Same 16 kHz Piper WAVs as the §4 run, same
+phrases, same WER code — only the model differs. Script:
+`evals/voice/measure_vosk_full.py`.
+
+| Set | Small model | Full model |
+|---|---|---|
+| Hindi (15 phrases) | WER 0.067, exact 11/15 | **WER 0.017, exact 14/15** |
+| Bhojpuri (24 phrases) | WER 0.391, exact 2/24 | **WER 0.480, exact 1/24** |
+
+* **Hindi improves a lot** (0.067 → 0.017). The full model is
+  genuinely better Hindi.
+* **Bhojpuri gets worse** (0.391 → 0.480). Read from the
+  per-phrase hypotheses: the full model's stronger Hindi language
+  model (G.fst + RNNLM rescoring) "Hindi-fies" Bhojpuri harder
+  than the small one — it drops the sentence-final Bhojpuri "बा"
+  (b04 "समय का बा" → "समय"; b03/b12/b23 the same), rewrites
+  हमार→हमारा/हमारी, and hallucinates "रघुराज भाई" for रउरा.
+  The small model's weaker LM stays closer to the acoustics.
+  **A bigger Hindi model is not a Bhojpuri model.**
+* **Verdict: do NOT switch Peter to the full Vosk model for
+  Bhojpuri.** The Hindi gain (0.067 → 0.017) is real, but the
+  model is 2.8 GB extracted versus 40 MB — not shippable on the
+  phone in any case — and it does not help Bhojpuri. Whether the
+  Hindi gain alone justifies an optional full-model download is a
+  coordinator decision; `peter/offline.py` was not touched.
+  Results: `evals/voice/hindi_stt_vosk_full_results.json`,
+  `evals/voice/bhojpuri_stt_vosk_full_results.json`.
+  (Side note: the full-model run measured mean RTF 0.099 versus
+  the small model's 2.06 on 2 Dec — RTF depends on host load that
+  day, so the two RTFs are not directly comparable; the WERs are
+  the measurement.)
+
+## 11. PETER 6.0 Phase 4 — multilingual decisions (8 Dec 2026)
+
+### 11.1 Hindi full Vosk model — DECISION: no as default, yes as laptop-only opt-in
+
+**Measured this day** (3 fresh-process runs each, peak RSS from
+`resource.getrusage(RUSAGE_SELF).ru_maxrss`):
+
+| Model | Load time (3 runs) | Peak RSS (3 runs) | On-disk size |
+|---|---|---|---|
+| Small `vosk-model-small-hi-0.22` | 1.07 / 0.81 / 0.81 s | 178 MB | 79 MB extracted |
+| Full `vosk-model-hi-0.22` | 46.01 / 48.52 / 45.59 s | 3523 / 3539 / 3541 MB | 2.8 GB extracted (zip 1,561,909,274 B) |
+
+Accuracy (Phase 3, same 15 Piper WAVs, same WER code):
+full WER **0.017** (exact 14/15) vs small 0.067 (exact 11/15) —
+a real −0.050 gain. Bhojpuri goes the other way (0.391 → 0.480),
+so the full model is not a Bhojpuri model (§10.2).
+
+* **Phone (Galaxy A15, 6 GB RAM): NO, unconditionally.** The full
+  model peaks at ~3.5 GB RSS at load, before the OS, the app, TTS
+  and the LLM take anything.
+* **Default anywhere: NO.** A 46–49 s load for a voice assistant
+  that must answer quickly is a start-up penalty no default can
+  carry, for a 0.050 WER gain on 15 synthetic phrases.
+* **Laptop opt-in: YES, shipped.** The gain is real, so it is
+  preserved for a capable laptop whose user explicitly opts in:
+  `PETER_VOSK_MODEL=full` makes `peter/offline.py` `find_model`
+  prefer the full model when it is installed; unset, `small`, or
+  any other value keeps the small model first, and an explicit
+  `model_dir` still wins. No default behaviour changed. Tests:
+  `tests/test_offline.py` (4 new tests). The full model stays an
+  experiment download in `~/.peter/vosk-model-hi-0.22/` — never in
+  the repo, never auto-downloaded.
+
+### 11.2 Tamil — no safe improvement path exists on this stack
+
+Baseline (2 Dec 2026): WER **0.222**, exact 6/12; re-run noise
+band ±0.02. Errors: 4 boundary merges (t02, t04, t11, t12) and 2
+substitutions (t01 நேரம்→நேர, t08 எங்கே→எங்கு). Three further
+levers were tried on the SAME 12-phrase set with the same harness;
+all failed the ship bar (improve WER, break no correct phrase, no
+large duration cost). Nothing in `peter/` was changed for Tamil.
+
+| Lever | Result | Verdict |
+|---|---|---|
+| Beam search (`modified_beam_search`) | sherpa-onnx 2.0.3 CTC logs "Only greedy_search is supported at present" and **aborts the process (exit 255)** | No decoder knob exists — confirmed empirically, not just from the signature |
+| Slow Piper render, rate 0.8 (`evals/voice/measure_tamil_slow.py`) | WER **0.222**, exact 6/12 — fixed t12 (0.667→0.0), broke t05 (0.0→0.667). The lever barely moved: mean TTS duration 1.73 s vs 1.65 s baseline (+5%, not the +25% `length_scale` 1.25 implies) | No net gain; do not ship |
+| Slow Piper render, rate 0.6 | WER **0.361**, exact 4/12 — breaks t01 (0.5→1.0) and t10 (0.0→0.5); duration +32% (2.18 s) | Clearly worse; direction dead |
+
+Two more angles were investigated, not shipped:
+
+* **Dictionary post-processing (split merged words).** Offline
+  diagnostic on the baseline hypotheses: splitting merged tokens
+  where both parts are in the test-set lexicon (33 words) fixes
+  ONLY t12 (ceiling WER 0.222 → 0.167). t02/t11 cannot be split
+  back — the merge fuses characters (e.g. "எப்படிிருக்கிறது":
+  the இ of இருக்கிறது is absorbed as a vowel sign, so no split
+  recovers it). And the lexicon IS the test set — any shipped
+  version would be overfit by construction. No Tamil wordlist
+  exists offline on this host (`/usr/share/dict` is empty).
+* **Other Tamil STT models.** None offline on this host: only
+  `indicconformer-ta.int8.onnx` (~659 MB) exists. SraVaani
+  (`sravaani-streaming/model-la13.onnx`) is a Hindi streaming
+  model, not Tamil. The publisher's HF repo
+  (`Docglasses-AI/indic-conformer-600m-sherpa-onnx-int8`, listed
+  8 Dec 2026) contains ONLY int8 models — no fp32 sibling to try.
+  A Whisper-based Tamil path would be a new engine, not a safe
+  incremental fix.
+
+Note: t04's hypothesis "எனக்குத் தேர்வு" is correct Tamil sandhi
+— the reference itself lacks sandhi. "Fixing" it by WER
+normalisation would be metric gaming, not a model improvement.
+
+**Verdict: Tamil stays at WER 0.222 / exact 6/12.** The real fix
+needs a better Tamil STT model or real-speaker data — both outside
+this workstream. Results:
+`evals/voice/tamil_stt_indic_slow_2026-12-08.json` (rate 0.8),
+`evals/voice/tamil_stt_indic_slow_0p6_2026-12-08.json` (rate 0.6);
+WAVs in `evals/voice/audio/indic-ta-slow/`. The baseline results
+JSON was never overwritten.

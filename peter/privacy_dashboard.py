@@ -48,7 +48,7 @@ def privacy_summary(project_root: str, store: PeterStore | None = None) -> dict:
                       "alarms", "schedules", "contacts", "audit_log", "jobs"):
             try:
                 db_counts[table] = store.conn.execute(
-                    f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+                    f"SELECT COUNT(*) FROM {table}").fetchone()[0]  # nosec B608 -- table is a fixed literal in this function, never user input
             except (sqlite3.Error, AttributeError, TypeError, ValueError):
                 db_counts[table] = None
         summary["database"] = {"path": store.db_path, "tables": db_counts}

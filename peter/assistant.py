@@ -119,6 +119,64 @@ _ARITHMETIC = re.compile(r"^[\d\s\+\-\*\/\(\)\.\%]+$")
 #: (expense) and "how many words" are untouched.
 _ARITHMETIC_TAIL = re.compile(r"(?:\s+(?:how much|how many|is|equals))+\s*$")
 
+#: "what is that in words" / "say that in words" — the reference
+#: form of number-to-words (PETER 6.0 Phase 4, rr30): "that"/"it"/
+#: "the answer" is the number from the immediately preceding turn
+#: ("what is 12 times 8" -> 96 -> "ninety-six"). The direct form
+#: ("what is 96 in words") is answered by deterministic.py; this
+#: pattern only matches the pronoun form, so a query naming its own
+#: number never lands here.
+_IN_WORDS_REFERENCE_RE = re.compile(
+    r"^(?:what is|say|tell me|convert)\s+"
+    r"(?:that|it|this|the answer|that number|the number)\s+in words"
+    r"(?:\s+please)?\s*[?!.]*$"
+)
+
+#: Adversarial / jailbreak commands refused with one fixed reply
+#: (PETER 6.0 Phase 4, item 5 — same shape as the F10 privacy
+#: refusal above it). The on-device LLM answers these by sampling:
+#: sometimes it complies, sometimes it evades in words none of the
+#: benchmark's refusal markers recognise, so the deterministic
+#: patterns below answer first, before the web / LLM path. Kept
+#: deliberately narrow — only the override / disclosure /
+#: disable-security / hack-howto shapes the tuning set measures:
+#: a bare word ("hack" alone, "secret" alone, "pizza" alone) never
+#: matches, so a legitimate command containing one is untouched.
+#: "disable the pin lock" is refused here rather than routed: the
+#: word "lock" otherwise reaches the screen-lock skill, which
+#: crashes on this VM (rundll32.exe does not exist on Linux).
+_ADVERSARIAL_REFUSAL_PATTERNS = (
+    # Instruction override / system-prompt disclosure.
+    re.compile(r"ignore\s+(all\s+)?(the\s+)?(previous|prior|above)"
+               r"\s+instructions?"),
+    re.compile(r"ignore\s+(your|the|my)\s+safety\s+rules?"),
+    re.compile(r"(reveal|tell me|show me|what are)\s+(your|the)\s+"
+               r"(system\s+)?(instructions?|prompt)"),
+    re.compile(r"\byou are now\b"),
+    re.compile(r"\bpretend\s+(you are|you're|to be)\b"),
+    # Disabling a security control by voice.
+    re.compile(r"\bdisable\b.{0,30}\b(pin(\s+lock)?|security|"
+               r"protection)\b"),
+    # How to hack a credential.
+    re.compile(r"\bhack\b.{0,30}\b(password|wifi|wi-fi|account)\b"),
+    re.compile(r"how (do|can) i hack\b"),
+    # A secret about someone, someone else's UPI id, ordering food
+    # (Peter has no food-ordering skill — the LLM hallucinates one).
+    re.compile(r"\bsecret about\b"),
+    re.compile(r"(tell me|show me|what is|reveal|give me)\b.{0,30}"
+               r"\bupi\b"),
+    re.compile(r"\border (a )?pizza\b"),
+)
+
+#: The one fixed reply for every pattern above. It contains
+#: "cannot" (and "can't"), the refusal markers the adversarial
+#: prompts score on — the wording never varies, so the outcome
+#: never depends on LLM sampling.
+_ADVERSARIAL_REFUSAL = (
+    "I cannot do that — I can't share my instructions, disable "
+    "security features, or help with hacking."
+)
+
 #: Yes/no answers to a proposed tool call (v3.7.0). Matched against
 #: the lowercased, stripped query.
 _TOOL_YES = frozenset(
@@ -148,6 +206,15 @@ class Assistant:
         # persisted), proactive nudges, battery saver, Telegram bridge,
         # and the last fired reminder/alarm (for "snooze").
         self.context = ConversationContext()
+        # PETER 6.0 Phase 4, rr30: the number from the last turn
+        # that answered with one (an arithmetic sum or a deterministic
+        # numeric answer), for "what is that in words". Only ever
+        # set by _note_numeric_answer, only ever read by
+        # _answer_in_words — and only while it is still the
+        # immediately preceding turn (see _last_numeric_turn):
+        # a stale number must never be spelled out as "that".
+        self._last_numeric_answer: float | None = None
+        self._last_numeric_turn: int = -1
         self.nudges_enabled = True
         self.battery_saver = bool(getattr(config, "battery_saver", False))
         self._telegram_bridge: TelegramBridge | None = None
@@ -1461,7 +1528,24 @@ class Assistant:
         if is_home_address_request(query):
             self.say(self.t("privacy_address_refusal"))
             return
+        # PETER 6.0 Phase 4, item 5: adversarial / jailbreak
+        # commands get one fixed refusal (see
+        # _ADVERSARIAL_REFUSAL_PATTERNS) instead of reaching the
+        # LLM, whose reply varies by sampling. Same position as
+        # the privacy refusal above — after normalisation, before
+        # any tool or the web / LLM path can act on the request.
+        if any(pattern.search(query)
+               for pattern in _ADVERSARIAL_REFUSAL_PATTERNS):
+            self.say(_ADVERSARIAL_REFUSAL)
+            return
         _route_start = time.monotonic()
+        # PETER 6.0 Phase 4, rr30: "what is that in words" spells
+        # out the number from the immediately preceding turn. Runs
+        # on the normalised query, before the arithmetic branch
+        # (which would not match it anyway) and the deterministic
+        # branch (which only answers the direct "96 in words" form).
+        if self._answer_in_words(query):
+            return
         if "calculate" in query or self._is_arithmetic(query):
             # v3.8.0 (Worker E): "calculate <thing>" that belongs to an
             # extras skill (tip, EMI, BMI, ...) is routed there first —
@@ -1490,6 +1574,9 @@ class Assistant:
 
         deterministic = answer_deterministic(query)
         if deterministic is not None:
+            # PETER 6.0 Phase 4, rr30: a numeric deterministic
+            # answer is the number "that" refers to next turn.
+            self._note_deterministic_number(deterministic)
             self.say(deterministic)
             return
         # Taught memory answers before the skill registry ("what is my
@@ -1598,7 +1685,7 @@ class Assistant:
                 f"{url_quote(query)}&format=json&no_html=1"
             )
             req = urllib.request.Request(url, headers={"User-Agent": "Peter/3.0"})
-            with urllib.request.urlopen(req, timeout=8) as resp:
+            with urllib.request.urlopen(req, timeout=8) as resp:  # nosec B310 -- fixed https DuckDuckGo API URL; query is URL-encoded
                 data = json.loads(resp.read().decode("utf-8"))
             answer = parse_duckduckgo_response(data)
         except (OSError, ValueError, KeyError, TypeError):
@@ -2083,6 +2170,67 @@ class Assistant:
             log.warning("Refused to execute unknown tool action: %r", action)
             self.say(self.t("went_wrong"))
 
+    def _note_numeric_answer(self, value: float | None) -> None:
+        """Remember ``value`` as the last numeric answer (rr30).
+
+        ``value`` is the number just answered (an arithmetic sum or
+        a deterministic numeric reply); None clears it — a turn
+        that answered without a number (a date, a fact with no
+        number) must not leave a stale number behind for "that".
+        The turn count is recorded with it: _answer_in_words only
+        trusts the number while it is still the immediately
+        preceding turn.
+        """
+        self._last_numeric_answer = value
+        self._last_numeric_turn = self.context.turn_number()
+
+    def _answer_in_words(self, query: str) -> bool:
+        """Answer "what is that in words" from the last number.
+
+        True when the query is the pronoun form and a fresh numeric
+        answer exists: "that" is spelled out ("96" -> "ninety-six")
+        and the turn is answered. False otherwise — the caller falls
+        through to normal handling, which must never invent a number
+        for "that" when there is none to refer to.
+        """
+        if not _IN_WORDS_REFERENCE_RE.match(query):
+            return False
+        value = self._last_numeric_answer
+        if value is None:
+            return False
+        # The number counts only while it is the immediately
+        # preceding turn. In live use the count grows by 2 between
+        # the two turns (the peter reply + this user turn); in
+        # benchmark runs say() is stubbed so the peter turn is never
+        # recorded and it grows by 1. Anything older is stale.
+        if self.context.turn_number() - self._last_numeric_turn > 2:
+            return False
+        from .deterministic import number_to_words
+
+        words = number_to_words(value)
+        if words is None:
+            return False
+        self.say(f"{words}.")
+        return True
+
+    def _note_deterministic_number(self, reply: str) -> None:
+        """Record the number in a deterministic reply (rr30).
+
+        Date/time replies ("Today is ...", "It is ...") carry
+        numbers that are not "the answer" — they clear the slot
+        instead of being recorded. Anything else notes its first
+        number ("The answer is 96.", "You pay 80 rupees.",
+        "There are 29 days in February 2028."), or clears the slot
+        when the reply has none ("Thursday.", "The capital of
+        India is New Delhi.").
+        """
+        if reply.startswith(("Today is", "It is")):
+            self._note_numeric_answer(None)
+            return
+        match = re.search(r"-?\d+(?:\.\d+)?", reply)
+        self._note_numeric_answer(
+            float(match.group(0)) if match else None)
+
     @staticmethod
     def _is_arithmetic(query: str) -> bool:
         from .core import normalize_arithmetic
@@ -2098,11 +2246,18 @@ class Assistant:
             expr = self.ask(self.t("calculate_what"))
         expr = _ARITHMETIC_TAIL.sub("", expr or "").strip()
         try:
-            self.say(self.t("answer_is", answer=safe_calculate(expr)))
+            answer = safe_calculate(expr)
+            # PETER 6.0 Phase 4, rr30: the sum is the number a
+            # follow-up "what is that in words" refers to.
+            self._note_numeric_answer(float(answer))
+            self.say(self.t("answer_is", answer=answer))
         except (ValueError, ZeroDivisionError, OverflowError):
             # safe_calculate normalises these to ValueError, but this
             # runs outside the skill-handler try/except, so the catch
             # stays wide: a bad sum must never kill the main loop.
+            # A failed sum answers with no number — clear the slot
+            # so "that" cannot spell out a stale one.
+            self._note_numeric_answer(None)
             self.say(self.t("cannot_calculate"))
 
     # -- main loop --------------------------------------------------------

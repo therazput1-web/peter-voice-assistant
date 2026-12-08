@@ -720,7 +720,7 @@ def _urllib_json(
     request = urllib.request.Request(
         url, data=body, method=method, headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as resp:
+        with urllib.request.urlopen(request, timeout=timeout) as resp:  # nosec B310 -- URLs are built only from fixed https Google API base constants
             data = json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         detail = ""

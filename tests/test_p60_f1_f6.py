@@ -18,9 +18,12 @@ intent: re-say the last assistant answer (``ConversationContext.
 last_peter()`` — the existing last-response state), falling back to
 re-running the last user command when no last reply was recorded
 (the benchmark harness stubs ``say``, so the context never sees
-Peter's turns there). "Tell me another one" (a NEW instance, not a
-repeat) is deliberately NOT in this fix — see the PARTIAL note in
-the Phase 2 report.
+Peter's turns there). Phase 3 completes the Phase 2 PARTIAL:
+"tell me another one (please)" now resolves to RE-RUNNING the last
+user command — re-running a joke/quote command produces a NEW
+instance (the handler picks a fresh one each time), which is what
+"another one" means, while re-running a deterministic command
+just repeats its answer (same as "aur batao").
 """
 
 import os
@@ -186,15 +189,27 @@ def test_f6_repeat_with_no_last_reply() -> None:
     assert context.resolve("repeat that") == ("say_again", None)
 
 
-def test_f6_another_one_is_not_a_repeat() -> None:
-    # "Tell me another one" asks for a NEW instance (another joke /
-    # quote), not a repeat of the last answer — deliberately out of
-    # this bounded fix (PARTIAL, see the Phase 2 report).
+def test_f6_another_one_reruns_last_command() -> None:
+    # Phase 3, F6 (completes the Phase 2 PARTIAL): "tell me
+    # another one" asks for a NEW instance (another joke / quote),
+    # which re-running the last user command produces — the
+    # joke/quote handler picks a fresh one each time — so it
+    # resolves to ("repeat", last_user), NOT to ("say_again",
+    # last_peter) (which would re-say the SAME joke/quote).
     context = ConversationContext()
     context.add("user", "tell me a joke")
     context.add("peter", "Why did the chicken cross the road?")
-    assert context.resolve("tell me another one") is None
-    assert context.resolve("tell me another one please") is None
+    assert context.resolve("tell me another one") == (
+        "repeat", "tell me a joke")
+    assert context.resolve("tell me another one please") == (
+        "repeat", "tell me a joke")
+    assert context.resolve("another one") == ("repeat", "tell me a joke")
+    assert context.resolve("one more") == ("repeat", "tell me a joke")
+    # A bare "another one" twice still refers to the original
+    # command, not to the follow-up itself.
+    context.add("user", "tell me another one please")
+    assert context.last_user() == "tell me a joke"
+    # Non-"another one" follow-ups are untouched by the new set.
     assert context.resolve("ek aur sunao") is None
 
 

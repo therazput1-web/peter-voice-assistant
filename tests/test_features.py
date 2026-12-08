@@ -115,6 +115,31 @@ def test_parse_news_rss():
     assert parse_news_rss("not xml at all") == []
 
 
+def test_parse_news_rss_refuses_dtd_entity_payloads():
+    """PETER 6.0 Phase 4, Bandit B314: a network-fetched RSS feed is
+    untrusted, so a DOCTYPE/ENTITY payload must be refused, not parsed."""
+    billion_laughs = (
+        '<?xml version="1.0"?>'
+        '<!DOCTYPE rss [<!ENTITY a "xxxxxxxxxx"><!ENTITY b "&a;&a;&a;&a;&a;">]>'
+        "<rss><channel>"
+        "<item><title>&b;</title></item>"
+        "</channel></rss>"
+    )
+    assert parse_news_rss(billion_laughs) == []
+    entity_only = (
+        '<?xml version="1.0"?>'
+        '<!DOCTYPE rss [<!ENTITY x "boom">]>'
+        "<rss><channel><item><title>&x;</title></item></channel></rss>"
+    )
+    assert parse_news_rss(entity_only) == []
+    doctype_only = (
+        '<?xml version="1.0"?>'
+        "<!DOCTYPE rss>"
+        "<rss><channel><item><title>Real headline</title></item></channel></rss>"
+    )
+    assert parse_news_rss(doctype_only) == []
+
+
 def test_random_quote_comes_from_the_list():
     assert random_quote() in QUOTES
     assert len(QUOTES) >= 10
@@ -349,9 +374,9 @@ def test_parse_window_command():
 
 
 def test_build_directions_url():
-    url = build_directions_url("Noida International University")
+    url = build_directions_url("Example University")
     assert url.startswith("https://www.google.com/maps/dir/?api=1&destination=")
-    assert "Noida+International+University" in url
+    assert "Example+University" in url
 
 
 def test_parse_translate_and_mymemory():

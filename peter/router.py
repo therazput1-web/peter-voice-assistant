@@ -964,6 +964,13 @@ _EXIT_WORDS = frozenset({
 })
 
 
+#: Things "stop <noun>" can stop: a timer or an alarm. Any other bare
+#: word after "stop" ("stop time", "stop the news") names a topic,
+#: not something stoppable — see :func:`_route_attempt`
+#: (PETER 6.0 Phase 5, offline-eval #184).
+_STOPPABLE_WORDS = frozenset({"timer", "alarm"})
+
+
 def is_exit_command(query: str) -> bool:
     """True only when ``query`` is (essentially) just an exit command.
 
@@ -1027,6 +1034,33 @@ def _convert_fallback(query: str, tools: list[Tool]) -> tuple[Tool, float] | Non
         if tool.name == "convert":
             return (tool, 0.9)
     return None
+
+
+#: The remainder of a "remind me ..." request, if any.
+_REMIND_ME_RE = re.compile(r"remind me(?:\s+to)?\s+(.+)", re.IGNORECASE)
+
+
+def _remind_me_has_content(query: str) -> bool:
+    """True when a "remind me ..." request names something to do.
+
+    Bare "remind me" (no remainder) counts as content: the handler
+    asks what to remind about. A remainder that parses to a reminder
+    counts too. A remainder that does not parse — "remind me at
+    6 pm", whose only "content" is the time phrase itself — does
+    not: there is nothing to be reminded about, so the router must
+    not fire the tool. When the parser cannot be imported the check
+    is skipped and routing is unchanged.
+    """
+    match = _REMIND_ME_RE.search(query or "")
+    if match is None:
+        return True
+    if not match.group(1).strip():
+        return True
+    try:
+        from .proactive.service import parse_reminder_request
+    except (ImportError, AttributeError, TypeError, KeyError):
+        return True
+    return parse_reminder_request(query) is not None
 
 
 # Grammatical glue for :func:`_legacy_shadow`: words that attach to a
@@ -1178,6 +1212,36 @@ def _route_attempt(query: str, tools: list[Tool]) -> RouteResult:
         matched.pop("stop", None)
         if not scored:
             return RouteResult(None, 0.0, False)
+    # "stop <topic>" is a stop command, not a topic question:
+    # "stop time" is two-way (stop the timer? what time is it?)
+    # and must not fire a topic tool on its bare word. Only a
+    # stoppable thing keeps its tool ("stop the timer" -> timer,
+    # "stop the alarm" -> alarm); a phrase match is a specific
+    # intent and keeps the query too. Anything else abstains and
+    # the recovery path asks for clarification. PETER 6.0 Phase 5,
+    # offline-eval #184.
+    if query.startswith("stop "):
+        scored = [(tool, score) for tool, score in scored
+                  if any(" " in kw for kw in matched.get(tool.name, []))
+                  or any(kw in _STOPPABLE_WORDS
+                         for kw in matched.get(tool.name, []))]
+        if not scored:
+            return RouteResult(None, 0.0, False)
+    # A reminder needs content: "remind me at 6 pm" names a time
+    # but nothing to be reminded about, so the smart_reminder tool
+    # must not fire on it — the recovery path asks for
+    # clarification instead. A bare "remind me" (no remainder)
+    # still routes: its handler asks "Tell me what to remind you
+    # about and when". Management forms ("snooze reminder 2", "my
+    # smart reminders") never contain "remind me" and are
+    # untouched. PETER 6.0 Phase 5, offline-eval #114.
+    if any(tool.name == "smart_reminder" for tool, _ in scored):
+        if not _remind_me_has_content(query):
+            scored = [(tool, score) for tool, score in scored
+                      if tool.name != "smart_reminder"]
+            matched.pop("smart_reminder", None)
+            if not scored:
+                return RouteResult(None, 0.0, False)
     # Generic-question demotion (see _GENERIC_QUESTION): wiki matched
     # only "what is"/"who is" while another tool matched a topic word
     # ("weather" in "what is the weather in London") — drop wiki so
@@ -1194,6 +1258,29 @@ def _route_attempt(query: str, tools: list[Tool]) -> RouteResult:
             scored = [c for c in scored if c[0].name != "wiki"]
             if not scored:
                 return RouteResult(None, 0.0, False)
+    # A web search names its OBJECT, not a topic tool (PETER 6.0
+    # Phase 3): "search for weather today" is a Google search, but
+    # the weather tool reads "weather" and treats "search for" as
+    # the city (wttr.in about "search for"), and the train tool
+    # answers a status request it cannot fulfil without an API key.
+    # When the query starts with "search for" / "search the web
+    # for", those two tools are dropped so the legacy search
+    # handler answers; every other tool keeps the query ("search
+    # for latest news" still reaches the news tool, whose headlines
+    # are the answer).
+    if re.match(r"search\s+(for|the web for)\b", query):
+        scored = [c for c in scored
+                  if c[0].name not in ("weather", "train")]
+        if not scored:
+            return RouteResult(None, 0.0, False)
+    # "open X" is an open command, never a Wikipedia question:
+    # "open wikipedia" matched the wiki tool ("wikipedia"), which
+    # looked up "open" and found nothing, while the legacy open
+    # handler would have said "Opening wikipedia.".
+    if re.match(r"open\s", query):
+        scored = [c for c in scored if c[0].name != "wiki"]
+        if not scored:
+            return RouteResult(None, 0.0, False)
     best_tool, best_score = scored[0]
     ambiguous = (
         len(scored) > 1

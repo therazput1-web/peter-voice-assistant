@@ -97,7 +97,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--dashboard-host",
         default="127.0.0.1",
-        choices=["127.0.0.1", "localhost", "0.0.0.0"],
+        choices=["127.0.0.1", "localhost", "0.0.0.0"],  # nosec B104 -- 0.0.0.0 is an explicit opt-in; default is localhost
         help="Dashboard bind address (Phase 7): 127.0.0.1 by default "
         "(localhost only). 0.0.0.0 binds the LAN — needed for Docker's "
         "published port 8765 — and only makes sense with the dashboard "
@@ -1044,7 +1044,7 @@ def run_db(action: str) -> int:
         print(f"schema version: {store.meta_get('schema_version')}")
         for table in ("memories", "expenses", "deadlines", "audit_log", "jobs"):
             count = store.conn.execute(
-                f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+                f"SELECT COUNT(*) FROM {table}").fetchone()[0]  # nosec B608 -- table is a fixed literal in this function, never user input
             print(f"  {table}: {count}")
         return 0
     if action == "purge":

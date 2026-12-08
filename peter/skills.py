@@ -304,7 +304,7 @@ def news(ctx, query):
             "https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en",
             headers={"User-Agent": "Peter/3.0"},
         )
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        with urllib.request.urlopen(req, timeout=10) as resp:  # nosec B310 -- fixed https URL literal
             titles = parse_news_rss(resp.read().decode("utf-8", "replace"))
     except (OSError, ValueError):
         ctx.say(ctx.t("news_fail"))
@@ -388,7 +388,7 @@ def convert(ctx, query):
         return
     amount, src, dst = currency
     try:
-        with urllib.request.urlopen(
+        with urllib.request.urlopen(  # nosec B310 -- fixed https host; path is a regex-validated currency code
             f"https://open.er-api.com/v6/latest/{src}", timeout=10
         ) as resp:
             data = json.loads(resp.read().decode("utf-8"))
@@ -416,7 +416,7 @@ def dictionary(ctx, query):
     if not word:
         return
     try:
-        with urllib.request.urlopen(
+        with urllib.request.urlopen(  # nosec B310 -- fixed https host; word is URL-encoded
             f"https://api.dictionaryapi.dev/api/v2/entries/en/{quote_plus(word)}",
             timeout=10,
         ) as resp:
@@ -557,7 +557,7 @@ def speed_test(ctx, query):
         url = "https://speed.cloudflare.com/__down?bytes=1000000"
         req = urllib.request.Request(url, headers={"User-Agent": "Peter/3.0"})
         start = time.monotonic()
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        with urllib.request.urlopen(req, timeout=15) as resp:  # nosec B310 -- fixed https URL literal
             data = resp.read()
         seconds = time.monotonic() - start
         speed = format_speed(len(data), seconds)
@@ -667,7 +667,7 @@ def translate(ctx, query):
             "https://api.mymemory.translated.net/get"
             f"?q={quote_plus(text)}&langpair=en|{code}"
         )
-        with urllib.request.urlopen(url, timeout=10) as resp:
+        with urllib.request.urlopen(url, timeout=10) as resp:  # nosec B310 -- fixed https host; lang code from a fixed dict, text URL-encoded
             data = json.loads(resp.read().decode("utf-8"))
         translated = parse_mymemory_response(data)
     except (OSError, ValueError, KeyError, TypeError):
@@ -686,7 +686,7 @@ def cricket(ctx, query):
             "https://static.cricinfo.com/rss/livescores.xml",
             headers={"User-Agent": "Peter/3.0"},
         )
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        with urllib.request.urlopen(req, timeout=10) as resp:  # nosec B310 -- fixed https URL literal
             titles = parse_news_rss(resp.read().decode("utf-8", "replace"), limit=3)
     except (OSError, ValueError):
         ctx.say(ctx.t("cricket_fail"))
@@ -1470,7 +1470,7 @@ def _fetch_news_titles(limit: int = 3) -> list[str]:
             "https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en",
             headers={"User-Agent": "Peter/3.0"},
         )
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        with urllib.request.urlopen(req, timeout=10) as resp:  # nosec B310 -- fixed https URL literal
             return parse_news_rss(resp.read().decode("utf-8", "replace"), limit=limit)
     except (OSError, ValueError):
         log.debug("news titles fetch failed", exc_info=True)
@@ -2365,7 +2365,7 @@ def ocr_translate(ctx, query):
     has_devanagari = any("\u0900" <= ch <= "\u097f" for ch in text)
     src, dst = ("hi", "en") if has_devanagari else ("en", "hi")
     try:
-        with urllib.request.urlopen(
+        with urllib.request.urlopen(  # nosec B310 -- fixed https host; src/dst are fixed literals, text URL-encoded
             "https://api.mymemory.translated.net/get?q="
             f"{quote_plus(text[:500])}&langpair={src}|{dst}",
             timeout=10,

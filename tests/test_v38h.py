@@ -157,10 +157,12 @@ def test_safe_calculate_rejects_overlong_expression() -> None:
 def test_safe_calculate_overflow_is_value_error(monkeypatch) -> None:
     # The length cap makes a real float overflow unreachable in
     # practice; pin the normalisation branch directly instead.
+    # (PETER 6.0 Phase 4: safe_calculate no longer uses eval — the
+    # AST evaluator is patched here instead of builtins.eval.)
     def _boom(*args, **kwargs):
         raise OverflowError("int too large to convert to float")
 
-    monkeypatch.setattr("builtins.eval", _boom)
+    monkeypatch.setattr("peter.core._eval_arithmetic", _boom)
     with pytest.raises(ValueError):
         safe_calculate("10 / 3")
 

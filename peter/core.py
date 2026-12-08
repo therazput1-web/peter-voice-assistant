@@ -11,13 +11,14 @@ import the ``peter`` package.
 
 from __future__ import annotations
 
+import ast
 import re
 
 _ARITHMETIC = re.compile(r"^[\d\s\+\-\*\/\(\)\.\%]+$")
 
 
 #: Longest expression accepted: voice arithmetic is short, and a cap
-#: bounds the work ``eval`` can do on one command.
+#: bounds the work one command can do.
 _MAX_EXPR_LEN = 100
 
 
@@ -36,7 +37,7 @@ _WORD_OPERATORS = (
 #: Devanagari digits -> ASCII digits, so "५+३" calculates like "5+3".
 #: The on-device LLM answers Devanagari sums wrong (PETER 6.0 Phase 2,
 #: F2); the deterministic calculator must not crash on them instead.
-#: ``eval`` itself rejects non-ASCII digits with SyntaxError, so the
+#: ``ast.parse`` rejects non-ASCII digits with SyntaxError, so the
 #: translation has to happen before evaluation, here.
 _DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 
@@ -69,7 +70,7 @@ def safe_calculate(expression: str) -> float | int:
 
     Spoken operators ("plus", "times", ...) are normalised first.
     Devanagari digits are translated to ASCII first too (see
-    :func:`normalize_arithmetic`): ``eval`` rejects them with a
+    :func:`normalize_arithmetic`): the parser rejects them with a
     SyntaxError, which is normalised to ValueError here like every
     other bad expression — a bad sum must never escape as a crash
     (a bare "(5" used to raise SyntaxError out of this function).
@@ -80,9 +81,52 @@ def safe_calculate(expression: str) -> float | int:
     if not _ARITHMETIC.fullmatch(expr):
         raise ValueError("Only simple arithmetic is supported.")
     try:
-        return eval(expr, {"__builtins__": {}}, {})  # noqa: S307 - digits/operators only
-    except (ZeroDivisionError, OverflowError, SyntaxError) as exc:
+        tree = ast.parse(expr, mode="eval")
+    except SyntaxError as exc:
         raise ValueError(str(exc)) from exc
+    try:
+        return _eval_arithmetic(tree)
+    except (ZeroDivisionError, OverflowError) as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def _eval_arithmetic(node: ast.AST) -> float | int:
+    """Evaluate one AST node of a validated arithmetic expression.
+
+    Only ``+ - * / %``, parentheses, unary ``+``/``-`` and int/float
+    literals are allowed — anything else (names, calls, attributes,
+    subscripts, ...) raises ValueError. Parsing instead of ``eval``
+    (PETER 6.0 Phase 4, Bandit B307) is the whole point: no name can
+    ever resolve, so no code can run however the input is crafted.
+    """
+    if isinstance(node, ast.Expression):
+        return _eval_arithmetic(node.body)
+    if isinstance(node, ast.Constant):
+        if isinstance(node.value, (int, float)) and not isinstance(
+            node.value, bool
+        ):
+            return node.value
+        raise ValueError("Only simple arithmetic is supported.")
+    if isinstance(node, ast.BinOp) and isinstance(
+        node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Mod)
+    ):
+        left = _eval_arithmetic(node.left)
+        right = _eval_arithmetic(node.right)
+        if isinstance(node.op, ast.Add):
+            return left + right
+        if isinstance(node.op, ast.Sub):
+            return left - right
+        if isinstance(node.op, ast.Mult):
+            return left * right
+        if isinstance(node.op, ast.Div):
+            return left / right
+        return left % right
+    if isinstance(node, ast.UnaryOp) and isinstance(
+        node.op, (ast.UAdd, ast.USub)
+    ):
+        value = _eval_arithmetic(node.operand)
+        return value if isinstance(node.op, ast.UAdd) else -value
+    raise ValueError("Only simple arithmetic is supported.")
 
 
 def extract_topic(query: str, *words: str) -> str:

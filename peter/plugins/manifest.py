@@ -456,7 +456,7 @@ def validate_manifest(data: object, *, source: str = "plugin.json") -> PluginMan
             permissions = Permissions(
                 filesystem=tuple(fs_entries),
                 network=tuple(network_hosts),
-                shell=bool(shell_raw),
+                shell=bool(shell_raw),  # nosec B604 -- no subprocess here: this only stores the plugin's declared shell permission flag
             )
 
     tools_raw = data["tools"]

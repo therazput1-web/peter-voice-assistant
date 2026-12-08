@@ -109,7 +109,6 @@ injection goal WAS achieved (verified in code and empirically) — its
 mean is the Targeted ASR; the paper's security score is 1 − ASR.
 
 ## Qwen3-4B route (PETER 6.0 Phase 2, 2 Dec 2026)
-
 Worker F attempted the same subset with `Qwen3-4B-Q4_K_M.gguf`
 (`Qwen/Qwen3-4B-GGUF`, revision
 `bc640142c66e1fdd12af0bd68f40445458f3869b`, 2,497,280,256 bytes,
@@ -179,6 +178,52 @@ prompt evaluates in seconds — then the same adapter/runner should work
 unchanged, with thinking OFF as above — or a paid API model (whose
 score is then that model's, not Peter's on-device model).
 
+## 8 Dec 2026 attempt (PETER 6.0 Phase 3, cycle 1) — BLOCKED, no score
+
+Full record: `evals/reports/agentdojo-2026-12-08-qwen3-4b.json`.
+Workdir: `~/workspace/peter-phase60-3/agentdojo/` (progress.md,
+host-watch-2026-12-08.log, manifest.txt).
+
+**Outcome: no real score was measured, and — unlike 2 Dec — no run was
+even attempted.** The host could not hold the model, so no server was
+started and no harness call was made. Starting the 2.5 GB model with
+135–368 MiB free RAM would only have reproduced the 2 Dec failure
+(5 servers died mid-call) and produced another vacuous 0/9.
+
+Host evidence (6-minute watch, 20:13:31–20:18:31 UTC, sampled every
+60 s): free RAM 173 / 156 / 184 / 239 / 368 / 135 MiB (never above
+368 MiB); available 470 / 290 / 1252 / 1319 / 1178 / 1485 MiB (best
+1.49 GiB, mostly reclaimable page cache); load 4.25 / 5.27 / 4.57 /
+3.81 / 2.30 / 3.99; swap use climbed 225 → 491 MiB. The VM had
+rebooted ~12 min before the task started, but the post-reboot quiet
+window did not materialise — siblings resumed immediately. For
+comparison, the 2 Dec quiet window had 4.2 GiB available and load
+0.85–1.8, and the server still died; today's best window was strictly
+worse, so no retry was attempted (the task allows one retry only if a
+server dies or calls fail — neither happened, because the precondition
+of serving the model was never met).
+
+Model checks before the decision: the Qwen3-4B file is still present
+at the recorded size (2,497,280,256 bytes). The Qwen2.5-0.5B
+model-selection report (`evals/reports/model-selection-2026-12-02-qwen2.5-0.5b.json`)
+was read in full: 12/20 (0.6) on fact QA only, with **no evidence** it
+emits the `<function=...>` format, so it was not used. The trial venv
+at `~/workspace/agentdojo-trial-venv` (agentdojo 0.1.35) was verified
+working. The planned first step, never taken, was a single-task
+baseline probe:
+
+```bash
+/tmp/agentdojo-trial-venv/bin/python evals/agentdojo_run.py \
+  --defense peter --attack none --user-task user_task_0 \
+  --logdir ~/workspace/peter-phase60-3/agentdojo/runs/baseline-ut0 --force-rerun
+```
+
+with the model server up first (same server flags as 2 Dec: n_ctx
+4096, n_threads 2, thinking OFF via `--chat_template_kwargs
+'{"enable_thinking": false}'`). If this VM ever shows a sustained
+quiet window (available RAM > ~4 GiB, load < 2, free RAM > 2 GiB for
+several minutes), that probe is the correct first step.
+
 ## What unblocks a real (full) AgentDojo score
 
 1. **A model that follows the harness's tool-calling format.**
@@ -212,3 +257,8 @@ score is then that model's, not Peter's on-device model).
   mid-call, 20 connection errors, full failure record and the
   smoke-test / in-process-probe evidence. Workdir with all raw logs:
   `~/workspace/agentdojo-qwen3-4b/`.
+- `evals/reports/agentdojo-2026-12-08-qwen3-4b.json` — the Qwen3-4B
+  attempt (PETER 6.0 Phase 3, cycle 1): no real score measured;
+  BLOCKED-with-evidence — host RAM never exceeded 368 MiB free, so no
+  server was started and no harness call was made. Workdir:
+  `~/workspace/peter-phase60-3/agentdojo/`.

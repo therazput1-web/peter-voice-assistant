@@ -392,7 +392,7 @@ class WorkflowRunner:
             def __init__(self, outer):
                 self._outer = outer
                 self.store = getattr(outer, "store", None)
-                self.project_root = getattr(outer, "project_root", "/tmp")
+                self.project_root = getattr(outer, "project_root", "/tmp")  # nosec B108 -- "/tmp" is only a fallback default for project_root, never a temp file
                 # 10.16: handlers run against a real context, not a
                 # bare shell — they read ``ctx.lang`` and
                 # ``ctx.config`` (display_name, assistant_name, ...).

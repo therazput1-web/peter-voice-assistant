@@ -965,7 +965,7 @@ def table_has_rows(store: "PeterStore", table: str) -> bool:
         if exists is None:
             return False
         return (
-            store.conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            store.conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]  # nosec B608 -- table is regex-validated as an identifier above and existence-checked via a bound param
             > 0
         )
     except sqlite3.Error:
@@ -2408,7 +2408,7 @@ class PeterStore:
             return False
         assignments = ", ".join(f"{k} = ?" for k in updates)
         cur = self.conn.execute(
-            f"UPDATE reminders SET {assignments} WHERE id = ?",
+            f"UPDATE reminders SET {assignments} WHERE id = ?",  # nosec B608 -- column names filtered through the fixed allowlist above; values are bound params
             (*updates.values(), reminder_id))
         self.conn.commit()
         return cur.rowcount > 0

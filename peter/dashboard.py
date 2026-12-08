@@ -900,7 +900,7 @@ def start_dashboard(getter, port: int = 0, command_handler=None, token=None,
     use (the URL becomes https); without them it is plain HTTP on
     localhost only.
     """
-    if host not in ("127.0.0.1", "0.0.0.0", "localhost"):
+    if host not in ("127.0.0.1", "0.0.0.0", "localhost"):  # nosec B104 -- 0.0.0.0 is a deliberate opt-in (phone LAN dashboard); default is localhost
         raise ValueError(
             f"dashboard host must be 127.0.0.1, localhost or 0.0.0.0, got {host!r}")
     server = _Server(

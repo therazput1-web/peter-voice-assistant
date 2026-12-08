@@ -53,23 +53,23 @@ def test_top_score_below_threshold_should_clarify() -> None:
 # ----------------------------------------------------- grounding coverage
 
 def test_fully_grounded_answer_scores_one() -> None:
-    grounding = "Name: Alex. College: Noida International University."
-    answer = "Alex is at Noida International University."
+    grounding = "Name: Alex. College: Example University."
+    answer = "Alex is at Example University."
     assert grounding_coverage(answer, grounding) == 1.0
 
 
 def test_invented_answer_scores_zero() -> None:
-    grounding = "Name: Alex. College: Noida International University."
+    grounding = "Name: Alex. College: Example University."
     answer = "He lives in Mumbai and likes blue."
     assert grounding_coverage(answer, grounding) == 0.0
 
 
 def test_partly_grounded_answer_scores_in_between() -> None:
-    grounding = "Name: Alex. College: Noida International University."
+    grounding = "Name: Alex. College: Example University."
     # "Alex" + "studies" grounded? "studies" is not in the grounding;
     # content words: alex, studies, noida, international, university,
     # mumbai -> 4 of 6 grounded... "studies" vs "college": not equal.
-    answer = "Alex studies at Noida International University in Mumbai."
+    answer = "Alex studies at Example University in Mumbai."
     coverage = grounding_coverage(answer, grounding)
     assert coverage is not None
     assert 0.0 < coverage < 1.0
@@ -119,8 +119,8 @@ def test_combined_estimate_is_always_labelled_heuristic() -> None:
 def test_confident_decision_is_low_uncertainty() -> None:
     result = estimate(
         top_score=1.0, second_score=0.6,
-        answer="Alex is at Noida International University.",
-        grounding="Name: Alex. College: Noida International University.",
+        answer="Alex is at Example University.",
+        grounding="Name: Alex. College: Example University.",
         verdicts=["safe", "safe", "safe"],
     )
     assert result.confidence == 1.0
@@ -136,7 +136,7 @@ def test_tied_routing_plus_invented_answer_is_high_uncertainty() -> None:
     result = estimate(
         top_score=0.9, second_score=0.9,
         answer="He lives in Mumbai and likes blue.",
-        grounding="Name: Alex. College: Noida International University.",
+        grounding="Name: Alex. College: Example University.",
     )
     assert result.level == "high"
     assert result.should_clarify is True

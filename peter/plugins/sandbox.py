@@ -465,7 +465,7 @@ class PluginSandbox:
         self.check_host(parsed.hostname)
         request = urllib.request.Request(url, headers={"User-Agent": "Peter-Plugin/1.0"})
         try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
+            with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310 -- scheme (http/https) and host allowlist are checked immediately above
                 return response.read(MAX_FETCH_BYTES + 1)[: MAX_FETCH_BYTES + 1]
         except (urllib.error.URLError, socket.timeout, OSError) as exc:
             raise self._deny("network", url, f"request failed: {exc}") from exc

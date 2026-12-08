@@ -149,7 +149,7 @@ def default_fetcher(url: str, timeout_s: float = 30.0) -> bytes:
     """
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
-        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+        with urllib.request.urlopen(req, timeout=timeout_s) as resp:  # nosec B310 -- URL always comes from tile_url(): fixed https template + validated int coords
             if resp.status != 200:
                 raise IOError(f"tile server returned HTTP {resp.status} for {url}")
             return resp.read()
