@@ -313,8 +313,9 @@ def test_router_hindi_day_and_introduce_keywords() -> None:
     assert route("today ka din kya").tool.name == "date"
     assert route("tum kaun ho").tool.name == "introduce"
     assert route("apna naam tell").tool.name == "introduce"
-    # "good morning" is the morning routine, not a greeting — no tool.
-    assert route("good morning peter").tool is None
+    # PETER 6.0 Phase 7: "good morning" now routes to the
+    # good_morning registry Tool (the morning routine), not to no tool.
+    assert route("good morning peter").tool.name == "good_morning"
     assert route("hey peter").tool.name == "hello"
     assert route("who wrote the ramayana").tool.name == "wiki"
 

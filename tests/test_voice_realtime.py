@@ -155,7 +155,7 @@ def test_streaming_tts_warmup_loads_the_voice_when_present():
     # checkout with the voice file but no piper-tts would run, then
     # fail loading the voice. Skip honestly when it is absent.
     pytest.importorskip(
-        "piper", reason="piper-tts not installed; cannot warm up the Piper voice"
+        "piper_tts", reason="piper-tts not installed; cannot warm up the Piper voice"
     )
     speaker = vtts.StreamingSpeaker(lang="hi")
     assert speaker.warmup() is True

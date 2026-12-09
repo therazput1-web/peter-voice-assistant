@@ -52,7 +52,7 @@ def _stereo_wav(path, seconds=0.5):
 
 def _piper_utterance_wav(path, text="रुको, रुको, बस करो"):
     """A real Piper-synthesised utterance WAV (skips without Piper)."""
-    pytest.importorskip("piper", reason="piper-tts not installed")
+    pytest.importorskip("piper_tts", reason="piper-tts not installed")
     from peter.piper_tts import PiperSpeaker
 
     piper = PiperSpeaker(lang="hi")

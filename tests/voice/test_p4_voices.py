@@ -35,11 +35,12 @@ def _needs_piper():
     if not os.path.isfile(HI_VOICE):
         pytest.skip("Piper Hindi voice not present")
     pytest.importorskip(
-        "piper", reason="piper-tts not installed; cannot synthesise")
+        "piper_tts", reason="piper-tts not installed; cannot synthesise")
 
 
-def _wav_frames(wav_bytes: bytes) -> tuple[int, int]:
+def _wav_frames(wav_bytes: bytes | None) -> tuple[int, int]:
     """(frame count, sample rate) of 16-bit mono WAV bytes."""
+    assert wav_bytes is not None, "synthesis returned no audio"
     with wave.open(io.BytesIO(wav_bytes), "rb") as wav:
         return wav.getnframes(), wav.getframerate()
 
@@ -53,7 +54,7 @@ def test_clamp_speech_rate_bounds() -> None:
     assert clamp_speech_rate(0.5) == 0.5
     assert clamp_speech_rate(2.0) == 2.0
     assert clamp_speech_rate(float("nan")) == DEFAULT_SPEECH_RATE
-    assert clamp_speech_rate("fast") == DEFAULT_SPEECH_RATE
+    assert clamp_speech_rate("fast") == DEFAULT_SPEECH_RATE  # type: ignore[arg-type]  # deliberate invalid input: must fall back to default
 
 
 def test_speech_rate_to_length_scale_is_inverse() -> None:

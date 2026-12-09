@@ -138,7 +138,12 @@ def test_deterministic_leaves_fact_questions_alone() -> None:
     assert "New Delhi" in (
         answer_deterministic("what is the capital of india") or "")
     assert answer_deterministic("what is the capital of france") is None
-    assert answer_deterministic("what is 2 to the power of 10") is None
+    # Phase 11: "N to the power of M" is now answered by the
+    # deterministic _power_of handler (it used to fall through
+    # to the web / LLM); the bare phrasing is a tuning prompt
+    # (pw02) and the "what is" phrasing is rs63.
+    assert answer_deterministic("what is 2 to the power of 10") == (
+        "The answer is 1024.")
 
 
 def test_assistant_answers_deterministic_prompts(assistant) -> None:

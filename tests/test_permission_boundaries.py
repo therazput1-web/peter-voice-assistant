@@ -5,7 +5,7 @@ these tests enforce them in code, so a registry change, a
 function-calling change, or a doc edit that drifts from the other
 two fails here instead of silently widening what Peter may do.
 
-- The registry holds exactly 77 tools with valid permissions.
+- The registry holds exactly 79 tools with valid permissions.
 - The sensitive set is exactly the five tools the doc names; a
   new sensitive tool fails until the doc and the gates cover it.
 - ``Tool.read_only`` matches the permission sets for every tool.
@@ -93,10 +93,10 @@ def _doc_text() -> str:
         return handle.read()
 
 
-def test_registry_holds_77_tools_with_valid_permissions() -> None:
+def test_registry_holds_79_tools_with_valid_permissions() -> None:
     _load_registry()
     tools = registry.all_tools()
-    assert len(tools) == 77
+    assert len(tools) == 79
     names = [t.name for t in tools]
     assert len(names) == len(set(names))
     for tool in tools:
@@ -165,11 +165,11 @@ def test_doc_tool_counts_match_registry() -> None:
     _load_registry()
     doc = _doc_text()
     tools = registry.all_tools()
-    assert "77 tools" in doc
+    assert "79 tools" in doc
     by_perms = {}
     for tool in tools:
         by_perms.setdefault(tuple(sorted(tool.permissions)), []).append(tool)
-    assert len(by_perms[("read",)]) == 36
+    assert len(by_perms[("read",)]) == 38
     assert len(by_perms[("network", "read")]) == 12
     assert len(by_perms[("read", "write")]) == 17
-    assert "(36)" in doc and "(12)" in doc and "(17)" in doc
+    assert "(38)" in doc and "(12)" in doc and "(17)" in doc

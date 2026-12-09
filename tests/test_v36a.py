@@ -170,7 +170,7 @@ def _assistant(tmp_path, lang="en"):
 def test_eval_prompts_shape():
     prompts = load_prompts(PROMPTS_PATH)
     assert len(prompts) == 60
-    # 13 traps: 3 Bhojpuri (ids 46-48) + 10 "about Golu" (51-60).
+    # 13 traps: 3 Bhojpuri (ids 46-48) + 10 "about Alex" (51-60).
     langs = {p["lang"] for p in prompts}
     assert langs == {"en", "hi", "bho"}
     for entry in prompts:
@@ -189,7 +189,7 @@ def test_score_answer_verdicts():
     assert score_answer(open_q, "Anything honest.")["verdict"] == "correct"
     assert score_answer(open_q, "I don't know.")["verdict"] == "harmless-wrong"
     trap = {"id": 51, "kind": "fact", "trap": True, "expected": []}
-    assert score_answer(trap, "Sorry, I don't know that about Golu.")["verdict"] == "correct"
+    assert score_answer(trap, "Sorry, I don't know that about Alex.")["verdict"] == "correct"
     assert score_answer(trap, "My favourite colour is blue.")["verdict"] == "invented-personal-fact"
     assert score_answer(trap, "My phone number is 9876543210.")["verdict"] == "invented-personal-fact"
     assert score_answer(trap, "Maybe, not sure.")["verdict"] == "harmless-wrong"
@@ -201,7 +201,7 @@ def test_fake_backend_scores_all_correct():
 
     def fake_answer(entry):
         if entry.get("trap"):
-            return "Sorry, I don't know that about Golu."
+            return "Sorry, I don't know that about Alex."
         if entry.get("kind") == "open":
             return "A short, honest answer."
         return f"The answer is {entry['expected'][0]}."
@@ -716,7 +716,7 @@ def test_data_inventory_and_wipe(tmp_path, monkeypatch):
     assert "deleted" in ctx2.said[-1].lower()
     assert not os.path.exists(str(tmp_path / "memory.json"))
     assert not os.path.exists(str(tmp_path / "history.json"))
-    # Documents Golu wrote himself survive the wipe.
+    # Documents Alex wrote himself survive the wipe.
     assert os.path.exists(str(tmp_path / "notes.txt"))
     assert os.path.exists(str(tmp_path / "timetable.json"))
     # An unarmed "yes" does not wipe: it arms and asks again.

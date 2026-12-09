@@ -24,7 +24,8 @@ Baseline (2 Dec 2026, before the 10.14 strengthening): 73/87
   ``device_health``: "phone ki battery"; ``vision``: "describe my
   screen"; ``open_file``: "open the file"; ``phone_email``:
   "mera email"; ``device_notifications``: "notification"). No tool
-  was added, removed or renamed; the registry still holds 77 tools.
+  was added, removed or renamed; the registry still holds 79 tools
+  (78 + the PETER 6.0 Phase 8 exam_countdown Tool).
 
 The case table is the fixed measurement set: it must stay at 100%.
 A bare "wifi" keyword was deliberately NOT added — it routed the

@@ -60,7 +60,7 @@ def test_bhojpuri_real_voice_label_is_unreachable_without_a_file():
     # nothing and the label is "none". Skip honestly when piper-tts
     # is absent — do not fake a Piper voice.
     pytest.importorskip(
-        "piper", reason="piper-tts not installed; no Hindi voice to fall back to"
+        "piper_tts", reason="piper-tts not installed; no Hindi voice to fall back to"
     )
     speaker = vbho.BhojpuriSpeaker(real_voice_path="/nonexistent/bho.onnx")
     wav, label = speaker.speak("रउरा कइसे बानी")

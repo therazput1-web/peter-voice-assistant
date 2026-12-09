@@ -26,7 +26,7 @@ class _Ctx:
 def test_devsec_tool_registers_and_counts() -> None:
     names = {t.name for t in all_tools()}
     assert "devsec" in names
-    assert len(all_tools()) == 77
+    assert len(all_tools()) == 79
     assert get_tool("devsec").read_only is True
     # The coding + security agents gained the tool (3G wiring).
     assert "devsec" in AGENT_SPECS["coding"]["tools"]

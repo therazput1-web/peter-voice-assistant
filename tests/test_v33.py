@@ -256,6 +256,15 @@ def test_parse_date() -> None:
     assert parse_date("no date here", today) is None
 
 
+def test_parse_date_past_day_without_year_rolls_to_next_year() -> None:
+    # Phase 6: ``parse_date("5 december")`` with today 10 Dec 2026 used to
+    # raise UnboundLocalError (``month`` vs ``month_num``) when rolling the
+    # already-passed day into next year. It must return 5 Dec 2027.
+    today = datetime.date(2026, 12, 10)
+    assert parse_date("5 december", today) == datetime.date(2027, 12, 5)
+    assert parse_date("1 january", today) == datetime.date(2027, 1, 1)
+
+
 def test_parse_deadline() -> None:
     subject, date = parse_deadline("assignment dbms 10 december note rakhna")
     assert subject == "dbms"

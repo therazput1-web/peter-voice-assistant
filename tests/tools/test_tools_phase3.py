@@ -24,7 +24,7 @@ class _Ctx:
 
 
 def test_registry_has_50_tools() -> None:
-    assert len(all_tools()) == 77
+    assert len(all_tools()) == 79
     for name in ("desktop", "desktop_control", "browser_automation",
                  "file_intelligence", "coding_agent", "vision",
                  "automation"):

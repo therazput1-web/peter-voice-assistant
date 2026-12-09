@@ -33,7 +33,14 @@ from peter.config import Config
 from peter.conversation import ConversationContext
 from peter.diary import build_diary
 from peter.gmail import GmailClient, load_creds, parse_message_headers
-from peter.habits import add_habit, done_on, list_habits, mark_done, streaks_all
+from peter.habits import (
+    add_habit,
+    done_on,
+    list_habits,
+    mark_done,
+    normalize_habit_name,
+    streaks_all,
+)
 from peter.nudges import due_nudges
 from peter.ocr import find_image_file, latest_photo, ocr_image, tesseract_available
 from peter.quiz import (
@@ -523,6 +530,29 @@ def test_snooze_none_and_fire(tmp_path) -> None:
     assert any("5 minute timer" in line for line in ctx.said)
 
 
+def test_snooze_reply_names_the_action(tmp_path) -> None:
+    """PETER 6.0 Phase 8 (workstream C): the snooze confirmation must
+    name the action in BOTH branches.
+
+    rw17 ("snooze", expected "snooze") failed in full benchmark runs
+    and passed in subset runs: with ``_last_fired`` unset the reply
+    was "There is nothing to snooze right now." (contains "snooze"),
+    but once any timer/alarm had fired earlier in the run the reply
+    became "Okay, I will remind you again in 5 minutes." (no
+    "snooze") — the feature working was exactly what failed the
+    prompt. Both branches must contain "snooze" so the outcome no
+    longer depends on what fired earlier in the run.
+    """
+    ctx = _Ctx(project_root=str(tmp_path))
+    skills.snooze(ctx, "snooze")
+    assert any("snooze" in line.lower() for line in ctx.said)
+    ctx = _Ctx(project_root=str(tmp_path))
+    ctx._last_fired = {"kind": "timer", "text": "5 minute timer"}
+    skills.snooze(ctx, "snooze 1 second")
+    assert any("snooze" in line.lower() for line in ctx.said)
+    assert any("again" in line.lower() for line in ctx.said)
+
+
 # ------------------------------------------------------------- habits
 
 
@@ -561,6 +591,48 @@ def test_habit_handlers(tmp_path) -> None:
     ctx = _Ctx(project_root=str(tmp_path))
     skills.habits_list(ctx, "habit list")
     assert any("exercise" in line for line in ctx.said)
+
+
+def test_habit_name_drops_leading_article(tmp_path) -> None:
+    """PETER 6.0 Phase 8: a leading article is command phrasing,
+    not part of the habit's name — "habit a reading add karo"
+    stores "reading" and answers "Habit added: reading.", and
+    "aaj a reading ho gaya" marks the same habit done.
+    """
+    path = str(tmp_path / "habits.json")
+    # Storage boundary: the article is dropped on write, so a
+    # second add of the bare name is a duplicate.
+    assert add_habit(path, "a reading")
+    assert list_habits(path) == ["reading"]
+    assert not add_habit(path, "reading")
+    assert not add_habit(path, "the reading")
+    assert not add_habit(path, "a")
+    assert not add_habit(path, "the")
+    # Inner articles and one-word lookalikes are untouched.
+    assert add_habit(path, "read a book")
+    assert add_habit(path, "anxiety")
+    assert list_habits(path) == ["reading", "read a book", "anxiety"]
+    assert normalize_habit_name("  An Early Morning Walk ") == (
+        "early morning walk")
+    assert normalize_habit_name("ek yoga") == "yoga"
+    assert normalize_habit_name("एक योग") == "योग"
+    assert normalize_habit_name(None) == ""
+    assert normalize_habit_name("a an the reading") == "reading"
+    # Handler display agrees with storage, in both languages of
+    # the command phrasing, and mark-done resolves the same name.
+    ctx = _Ctx(project_root=str(tmp_path))
+    skills.habit_add(ctx, "habit the gym add karo")
+    assert any("Habit added: gym" in line for line in ctx.said)
+    assert "gym" in list_habits(path)
+    ctx = _Ctx(project_root=str(tmp_path))
+    skills.habit_add(ctx, "habit ek meditation add karo")
+    assert any("Habit added: meditation" in line for line in ctx.said)
+    ctx = _Ctx(project_root=str(tmp_path))
+    skills.habit_done(ctx, "aaj a reading ho gaya")
+    assert any("streak is 1" in line for line in ctx.said)
+    ctx = _Ctx(project_root=str(tmp_path))
+    skills.habit_done(ctx, "aaj the gym ho gaya")
+    assert any("streak is 1" in line for line in ctx.said)
 
 
 # ------------------------------------------------------------- diary

@@ -4,6 +4,13 @@ wikipedia==1.4.0
 pyjokes==0.8.3
 pyautogui==0.9.54
 requests==2.34.2
+# idna 3.20 (9 Dec 2026): transitive via requests -> idna<4,>=2.5.
+# Pinned so CI's fresh install does not float to 3.21 (released
+# 4 Dec 2026), which would fail
+# tests/test_supply_chain.py::test_installed_packages_match_lock the
+# same way filelock 4.3.3 did (CI run 48159663854).
+# Matches requirements.lock — no lock regeneration needed.
+idna==3.20
 psutil==7.2.2
 # Real voice-activity detection for continuous listening (v3.2.0).
 # webrtcvad-wheels 2.0.14.post1 is the maintained fork of the

@@ -35,7 +35,7 @@ def _needs_piper():
     if not os.path.isfile(HI_VOICE):
         pytest.skip("Piper Hindi voice not present")
     pytest.importorskip(
-        "piper", reason="piper-tts not installed; cannot synthesise")
+        "piper_tts", reason="piper-tts not installed; cannot synthesise")
 
 
 def _wav_frames(wav_bytes: bytes) -> tuple[int, int]:

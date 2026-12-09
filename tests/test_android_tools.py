@@ -99,7 +99,7 @@ def test_all_phase5_tools_registered() -> None:
                  "device_health", "calendar", "phone_email", "phone_drive",
                  "pairing", "remote_vision", "sms_autopilot"):
         assert name in names, f"tool {name} is not registered"
-    assert len(all_tools()) == 77
+    assert len(all_tools()) == 79
 
 
 def test_phone_screen_describes_and_proposes(bridge_ctx) -> None:

@@ -27,7 +27,7 @@ def test_new_tools_registered() -> None:
     for expected in ("plugins", "plugin_manage", "custom_agents",
                      "model_selector", "workflow", "analytics"):
         assert expected in names, f"missing tool {expected}"
-    assert len(all_tools()) == 77
+    assert len(all_tools()) == 79
     # Plugin management is write (confirm-gated); listing is read.
     assert get_tool("plugins").read_only is True
     assert get_tool("plugin_manage").read_only is False

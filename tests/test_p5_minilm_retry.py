@@ -153,3 +153,56 @@ def test_minilm_embed_many(minilm_embedder) -> None:
         assert vec is not None
         assert len(vec) == 384
         assert all(math.isfinite(v) for v in vec)
+
+
+class _FakeTransformer:
+    """Stand-in for SentenceTransformer: new API only, no real load."""
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def get_embedding_dimension(self):
+        return 384
+
+    def get_sentence_embedding_dimension(self):  # pragma: no cover
+        raise AssertionError(
+            "deprecated get_sentence_embedding_dimension must not be called")
+
+
+def test_load_uses_renamed_dimension_api(monkeypatch, tmp_path) -> None:
+    """Phase 12 robustness: load() must not call the deprecated
+    ``get_sentence_embedding_dimension`` (removed in a future
+    sentence-transformers release; it already emits a FutureWarning
+    on 6.3.0). The fake raises if the old name is ever touched, so
+    this fails loudly instead of passing on a warning.
+    """
+    import sentence_transformers
+
+    monkeypatch.setattr(sentence_transformers, "SentenceTransformer",
+                        _FakeTransformer)
+    embedder = RealEmbedder(cache_dir=str(tmp_path))
+    assert embedder.load() is True
+    assert embedder.backend == "minilm"
+    assert embedder.dim == 384
+
+
+def test_load_reports_unavailable_when_dimension_is_none(
+        monkeypatch, tmp_path) -> None:
+    """A model that reports no dimension must fall through to the
+    llama-cpp fallback (and report unavailable when that is absent)
+    instead of crashing on ``int(None)``.
+    """
+    import sentence_transformers
+
+    import peter.llm
+
+    class _NoDimTransformer(_FakeTransformer):
+        def get_embedding_dimension(self):
+            return None
+
+    monkeypatch.setattr(sentence_transformers, "SentenceTransformer",
+                        _NoDimTransformer)
+    monkeypatch.setattr(peter.llm, "find_model", lambda *a, **k: None)
+    embedder = RealEmbedder(cache_dir=str(tmp_path))
+    assert embedder.load() is False
+    assert embedder.backend is None

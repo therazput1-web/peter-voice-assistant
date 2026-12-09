@@ -45,7 +45,7 @@ def _seed(ctx):
 
 
 def test_registry_has_76_tools_with_new_phase6_tools() -> None:
-    assert len(all_tools()) == 77
+    assert len(all_tools()) == 79
     for name in ("day_plan", "smart_reminder", "routines_learn",
                  "suggestions", "knowledge_ask", "goal_track",
                  "productivity_report"):

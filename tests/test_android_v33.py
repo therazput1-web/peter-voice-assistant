@@ -107,7 +107,7 @@ def test_android_strings_parity_bho():
 
 
 def test_msg_bho_and_fallback():
-    assert "Hum Peter hain" in ja.msg("greeting", "bho", part="Suprabhat", name="Golu")
+    assert "Hum Peter hain" in ja.msg("greeting", "bho", part="Suprabhat", name="Alex")
     assert "rupiya" in ja.msg("expense_saved", "bho", amount=100, note="chai")
     # Unknown language falls back to Hindi, the phone default.
     assert "समझ नहीं" in ja.msg("unknown", "xx")

@@ -580,6 +580,6 @@ def test_best_model_tool_recommends_downloaded_model(tmp_path, monkeypatch) -> N
 def test_tool_registry_still_has_77_tools() -> None:
     from peter.tools import all_tools
 
-    assert len(all_tools()) == 77
+    assert len(all_tools()) == 79
     assert "best model" in next(
         t for t in all_tools() if t.name == "model_selector").keywords

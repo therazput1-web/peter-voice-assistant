@@ -12,7 +12,7 @@ store whose key file is gone cannot be opened — nothing is
 minted, startup reports ``key_missing``); crash recovery from
 the leftover working file; key rotation re-seals the store;
 encrypted backups are the default (G7); the device key is never
-in a backup; the registry still holds exactly 77 tools and the
+in a backup; the registry still holds exactly 79 tools and the
 function-calling table still holds 34. All data is fictional.
 """
 
@@ -399,13 +399,14 @@ def test_closed_store_refuses_reuse(tmp_path, profile) -> None:
 
 
 def test_registry_counts_unchanged() -> None:
-    """G1 changed no tools: still 77 Agent Tools, still 34
-    function-calling tools (verified from the live registries)."""
+    """G1 changed no tools: still 79 Agent Tools (78 + the PETER 6.0
+    Phase 8 exam_countdown Tool), still 34 function-calling tools
+    (verified from the live registries)."""
     import peter.tools as pkg
 
     for module in pkgutil.iter_modules(pkg.__path__):
         importlib.import_module(f"peter.tools.{module.name}")
     from peter.tools import registry
 
-    assert len(registry.all_tools()) == 77
+    assert len(registry.all_tools()) == 79
     assert len(FC_TOOLS) == 34

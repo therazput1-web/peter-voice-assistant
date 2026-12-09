@@ -56,7 +56,7 @@ def _tool(name, keywords, permissions=("read",), handler=None):
 
 
 def _real_loop(**kwargs):
-    """AgentLoop over the real 77-tool registry (auto_confirm on)."""
+    """AgentLoop over the real 79-tool registry (auto_confirm on)."""
     kwargs.setdefault("auto_confirm", True)
     return AgentLoop(ctx=FakeCtx(), tools=_real_tools(), **kwargs)
 
@@ -413,9 +413,10 @@ def test_s10b_arithmetic_and_coin_flip_are_internal_plan_steps() -> None:
     assert run2.steps[1].reply in ("Heads!", "Tails!")
 
     # The internal steps are NOT registry tools and never enter the
-    # loop's tool list: the 77-tool registry is exactly as it was.
+    # loop's tool list: the 79-tool registry is exactly as it was
+    # (78 + the Phase 8 exam_countdown Tool; the internal steps add none).
     names = [t.name for t in _real_tools()]
-    assert len(names) == 77 and len(set(names)) == 77
+    assert len(names) == 79 and len(set(names)) == 79
     assert "__arithmetic__" not in names
     assert "__coin_flip__" not in names
     assert "__arithmetic__" not in [t.name for t in loop.tools]

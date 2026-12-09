@@ -46,7 +46,7 @@ HI_VOICE = os.path.join(
 def _needs_piper_hi():
     if not os.path.isfile(HI_VOICE):
         pytest.skip("Piper Hindi voice not present")
-    pytest.importorskip("piper", reason="piper-tts not installed")
+    pytest.importorskip("piper_tts", reason="piper-tts not installed")
 
 
 def _wav_seconds(wav_bytes: bytes) -> float:
@@ -164,7 +164,7 @@ def test_english_voice_does_not_transliterate():
         "en_US-lessac-medium.onnx")
     if not os.path.isfile(en_voice):
         pytest.skip("Piper English voice not present")
-    pytest.importorskip("piper", reason="piper-tts not installed")
+    pytest.importorskip("piper_tts", reason="piper-tts not installed")
     speaker = PiperSpeaker(lang="en")
     assert speaker.available()
     assert speaker._prepare_text("time batao") == "time batao"

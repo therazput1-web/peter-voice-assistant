@@ -12,7 +12,7 @@ from peter.tools.registry import PERMISSIONS
 
 
 def test_registry_has_76_tools() -> None:
-    assert len(all_tools()) == 77
+    assert len(all_tools()) == 79
 
 
 def test_every_tool_has_schema_and_handler() -> None:

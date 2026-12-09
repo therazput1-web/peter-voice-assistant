@@ -18,11 +18,24 @@ so the lock cannot silently rot:
 
 The check runs against the live environment, so it enforces the
 lock in CI (``pytest tests/``) as well as locally.
+
+Per-version markers (Phase 11, 9 Dec 2026): the lock carries
+marker-qualified pins — numpy 2.4.6 on Python < 3.12 and 2.5.5 on
+>= 3.12, pillow 13.0.0 on Python == 3.11 only (pyscreeze declares
+Pillow only for 3.11). ``_parse_lock`` therefore returns, per
+package, a {marker: version} map (marker "" for an unqualified
+pin) and hashes per version, and the installed-vs-lock check
+compares against the variant whose marker matches the running
+interpreter. A package with no matching variant on this
+interpreter (pillow on 3.12) is out of the lock's scope here and
+is skipped, exactly like a package that is not installed.
 """
 
 import importlib.metadata as metadata
 import os
 import re
+
+from packaging.markers import Marker
 
 REPO_ROOT = os.path.join(os.path.dirname(__file__), "..")
 
@@ -32,29 +45,39 @@ def _norm(name: str) -> str:
 
 
 def _parse_lock() -> tuple[dict, dict]:
-    """(pins, hashes): name -> version, name -> [sha256, ...].
+    """(pins, hashes).
+
+    pins: name -> {marker: version} — marker "" for an unqualified
+    pin. A package may carry several marker-qualified pins
+    (numpy 2.4.6 / 2.5.5, pillow on 3.11 only); each variant is a
+    separate entry and must carry its own hashes.
+    hashes: name -> {version: [sha256, ...]}.
 
     pip-compile can qualify a pin with extras
     (``cachecontrol[filecache]==0.15.0``) — the name pattern
     allows an optional ``[...]`` so those pins are counted too.
     """
-    pins: dict[str, str] = {}
-    hashes: dict[str, list[str]] = {}
+    pins: dict[str, dict[str, str]] = {}
+    hashes: dict[str, dict[str, list[str]]] = {}
     name = None
+    version = None
     with open(os.path.join(REPO_ROOT, "requirements.lock"),
               encoding="utf-8") as handle:
         for line in handle:
-            line = line.strip()
-            match = re.match(
-                r"^([A-Za-z0-9_.\-]+)(?:\[.*\])?==([^\s;]+)", line)
-            if match:
-                name = _norm(match.group(1))
-                pins[name] = match.group(2)
-                hashes.setdefault(name, [])
+            stripped = line.strip()
+            pin = re.match(
+                r"^([A-Za-z0-9_.\-]+)(?:\[.*\])?==([^\s;]+)"
+                r"(?:\s*;\s*(.+?))?\s*\\?$", stripped)
+            if pin:
+                name = _norm(pin.group(1))
+                version = pin.group(2)
+                marker = (pin.group(3) or "").strip()
+                pins.setdefault(name, {})[marker] = version
+                hashes.setdefault(name, {}).setdefault(version, [])
                 continue
-            digest = re.match(r"^--hash=sha256:([0-9a-f]{64})$", line)
-            if digest and name:
-                hashes[name].append(digest.group(1))
+            digest = re.match(r"^--hash=sha256:([0-9a-f]{64})$", stripped)
+            if digest and name and version:
+                hashes[name][version].append(digest.group(1))
     return pins, hashes
 
 
@@ -88,16 +111,15 @@ ALLOWED_DRIFT = {
     # The installer itself: the venv's pip is whatever created it
     # (24.0); the lock records the pip-compile run's pip (26.3).
     "pip": "26.3",
-    # CI runners resolve soupsieve 4.1.4 (transitive dep, no direct
-    # pin anywhere) while the lock pins 4.1.3; the local test venv
-    # has 4.1.3, so this drift only shows in CI (run 46926867525).
-    # Remove this entry when the lock is regenerated with 4.1.4.
-    "soupsieve": "4.1.3",
-    # numpy 2.5.5 requires Python >=3.12, so the CI 3.11 job
-    # resolves the latest 3.11-compatible release, 2.4.6, while the
-    # lock (generated on 3.12) pins 2.5.5. Same class of drift as
-    # soupsieve; shows only in CI (run 47049687634).
-    "numpy": "2.5.5",
+    # NOTE (Phase 11, 9 Dec 2026): the old "numpy": "2.5.5" drift
+    # entry is GONE — the lock now pins numpy per interpreter
+    # (2.4.6 on Python < 3.12, 2.5.5 on >= 3.12), so there is no
+    # drift any more: the installed-vs-lock check below compares
+    # against the variant whose marker matches the running
+    # interpreter. Removing the entry is what proves the drift
+    # disappeared; if the per-version markers ever regress to a
+    # single numpy pin, the 3.11 CI job will fail this test again
+    # instead of silently passing on an allowlist.
     # NOTE (Phase 5, 8 Dec 2026): the old "setuptools": "80.10.2"
     # drift entry is GONE — setuptools is no longer pinned in the
     # lock at all (the webrtcvad-wheels swap removed the
@@ -114,15 +136,39 @@ ALLOWED_DRIFT = {
 
 def test_lockfile_pins_have_hashes() -> None:
     pins, hashes = _parse_lock()
-    # 66 pins since Phase 5 (8 Dec 2026): 67 minus setuptools, which
-    # is no longer in the requirements closure after the
-    # webrtcvad-wheels swap removed the setuptools<81 cap.
-    assert len(pins) == 66
-    missing = [name for name in pins if not hashes.get(name)]
-    assert missing == [], f"pins without sha256 hashes: {missing}"
-    for name, digests in hashes.items():
-        assert len(digests) >= 1
-        assert len(set(digests)) == len(digests)
+    # 67 pins since Phase 11 (9 Dec 2026): 66 plus pillow, which is
+    # 3.11-only (pyscreeze declares Pillow only for
+    # python_version == "3.11") — 68 pin entries in total, because
+    # numpy carries two marker-qualified variants.
+    assert len(pins) == 67
+    assert sum(len(variants) for variants in pins.values()) == 68
+    for name, variants in pins.items():
+        for version in variants.values():
+            digests = hashes[name][version]
+            assert digests, f"{name} {version} has no sha256 hashes"
+            assert len(set(digests)) == len(digests), (
+                f"{name} {version} has duplicate hashes")
+
+
+def test_lockfile_marker_variants() -> None:
+    """The per-version markers are exactly the intended ones.
+
+    Phase 11 (9 Dec 2026): only numpy and pillow carry markers,
+    and their markers/versions are fixed — a regeneration that
+    silently adds, drops or changes a variant fails here instead
+    of passing on a stale assumption.
+    """
+    pins, _ = _parse_lock()
+    assert pins["numpy"] == {
+        'python_version < "3.12"': "2.4.6",
+        'python_version >= "3.12"': "2.5.5",
+    }
+    assert pins["pillow"] == {'python_version == "3.11"': "13.0.0"}
+    for name, variants in pins.items():
+        if name in ("numpy", "pillow"):
+            continue
+        assert list(variants) == [""], (
+            f"{name} unexpectedly carries a marker: {variants}")
 
 
 def test_lockfile_pins_every_requirement() -> None:
@@ -132,14 +178,32 @@ def test_lockfile_pins_every_requirement() -> None:
     for name, version in reqs.items():
         assert name in pins, f"requirement not pinned in lock: {name}"
         if version is not None:
-            assert pins[name] == version, (
-                f"{name}: lock pins {pins[name]} but requirements "
-                f"state {version}")
+            assert version in pins[name].values(), (
+                f"{name}: lock pins {sorted(pins[name].values())} but "
+                f"requirements state {version}")
 
 
 def test_installed_packages_match_lock() -> None:
     pins, _ = _parse_lock()
-    for name, locked in sorted(pins.items()):
+    for name, variants in sorted(pins.items()):
+        # The variant that applies on this interpreter: an
+        # unqualified pin always applies; a marker-qualified one
+        # applies only when its marker evaluates true here.
+        # Exactly one variant must apply (numpy: one of the two;
+        # pillow: none on 3.12, one on 3.11). Zero applicable
+        # variants means pip would not install this package from
+        # the lock on this interpreter, so it is out of scope here
+        # — skipped, exactly like a package that is not installed.
+        applicable = [
+            version for marker, version in variants.items()
+            if marker == "" or Marker(marker).evaluate()
+        ]
+        assert len(applicable) <= 1, (
+            f"{name}: several lock variants apply on this "
+            f"interpreter: {variants}")
+        if not applicable:
+            continue
+        locked = applicable[0]
         try:
             installed = metadata.version(name)
         except metadata.PackageNotFoundError:
@@ -165,7 +229,7 @@ def test_lockfile_header_carries_the_vad_swap_note() -> None:
     a regeneration that silently drops the note fails here.
     """
     pins, _ = _parse_lock()
-    assert pins["webrtcvad-wheels"] == "2.0.14.post1"
+    assert pins["webrtcvad-wheels"] == {"": "2.0.14.post1"}
     assert "webrtcvad" not in pins
     assert "setuptools" not in pins
     with open(os.path.join(REPO_ROOT, "requirements.lock"),
