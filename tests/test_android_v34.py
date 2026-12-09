@@ -540,6 +540,41 @@ def test_habit_handlers_and_order(tmp_path, monkeypatch):
     assert any("exercise: 1" in line for line in ctx.said)
 
 
+def test_habit_add_strips_leading_article(tmp_path, monkeypatch):
+    """PETER 6.0 Phase 8 (Android mirror): a leading article is
+    command phrasing, not part of the habit's name — "habit a
+    reading add karo" stores "reading" and answers "Habit added:
+    reading.", and "aaj a reading ho gaya" marks the same habit
+    done. Stored name and display must agree.
+    """
+    monkeypatch.setattr(ja, "HABITS_PATH", str(tmp_path / "habits.json"))
+    path = str(tmp_path / "habits.json")
+    # Storage boundary: the article is dropped on write.
+    assert ja.add_habit(path, "a reading") is True
+    assert ja.list_habits(path) == ["reading"]
+    assert ja.add_habit(path, "reading") is False  # already exists
+    assert ja.add_habit(path, "the reading") is False
+    assert ja.add_habit(path, "an") is False
+    # Inner articles and one-word lookalikes are untouched.
+    assert ja.add_habit(path, "read a book") is True
+    assert ja.add_habit(path, "anxiety") is True
+    assert ja.normalize_habit_name("ek yoga") == "yoga"
+    assert ja.normalize_habit_name("एक योग") == "योग"
+    assert ja.normalize_habit_name("a an the reading") == "reading"
+    # Handler display agrees with storage, and mark-done resolves
+    # the same name through the article form.
+    ctx = FakeCtx()
+    ja.habit_add(ctx, "habit the gym add karo")
+    assert any("Habit added: gym" in line for line in ctx.said)
+    assert "gym" in ja.list_habits(path)
+    ctx = FakeCtx()
+    ja.habit_done(ctx, "aaj a reading ho gaya")
+    assert any("streak is 1" in line for line in ctx.said)
+    ctx = FakeCtx()
+    ja.habit_done(ctx, "aaj the gym ho gaya")
+    assert any("streak is 1" in line for line in ctx.said)
+
+
 def test_diary_build_and_handler(tmp_path, monkeypatch):
     today = datetime.date.today()
     expenses = tmp_path / "expenses.json"
@@ -799,7 +834,7 @@ def test_gmail_parse_headers():
 
 
 def test_gmail_client_fake_imap():
-    client = ja.GmailClient("golu@example.com", "fake-app-password",
+    client = ja.GmailClient("alex@example.com", "fake-app-password",
                             imap_factory=_FakeIMAP)
     assert client.unread_count() == 3
     latest = client.latest_unread(2)
@@ -809,7 +844,7 @@ def test_gmail_client_fake_imap():
 
 
 def test_gmail_handler_fake_imap(monkeypatch):
-    monkeypatch.setenv("PETER_GMAIL_EMAIL", "golu@example.com")
+    monkeypatch.setenv("PETER_GMAIL_EMAIL", "alex@example.com")
     monkeypatch.setenv("PETER_GMAIL_APP_PASSWORD", "fake-app-password")
     monkeypatch.setattr(imaplib, "IMAP4_SSL", _FakeIMAP)
     ctx = FakeCtx()

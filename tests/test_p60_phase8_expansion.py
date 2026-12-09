@@ -43,7 +43,7 @@ def test_new_prompts_present_and_unique() -> None:
     # more (fa01-fa04, gc01-gc04, np01-np02, dg01-dg04, rm01-rm02,
     # cv21-cv30); Phase 10 added 28 more; Phase 11 added 42 more;
     # Phase 12 added 10 more.
-    assert len(prompts) == 1443
+    assert len(prompts) == 1467
     by_id = {p["id"]: p for p in prompts}
     assert NEW_PHASE8_IDS <= set(by_id), NEW_PHASE8_IDS - set(by_id)
     texts = [" ".join(p["prompt"].split()).lower() for p in prompts]
@@ -62,13 +62,16 @@ def test_new_prompts_expected_counts() -> None:
     Phase 11 added 42 more math prompts (math 61 -> 103);
     Phase 12 added 10 more math prompts (math 103 -> 113);
     Phase 12 workstream 1 added 43 more math prompts
-    (math 113 -> 156).
+    (math 113 -> 156); Phase 13 workstream 3 added 20 more math
+    prompts (math 156 -> 176); Phase 15 workstream 3 added 16
+    more reasoning prompts (reasoning 135 -> 151) and 8 llm_path
+    prompts (llm_path 33 -> 41).
     """
     prompts = _load_prompts()
     counts = {}
     for p in prompts:
         counts[p["category"]] = counts.get(p["category"], 0) + 1
-    assert counts["reasoning"] == 135
+    assert counts["reasoning"] == 151
     assert counts["time_date"] == 9
     assert counts["help_intro"] == 6
     assert counts["greeting_fun"] == 6

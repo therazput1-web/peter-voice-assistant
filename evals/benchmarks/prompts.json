@@ -205,7 +205,6 @@
   ],
   "category": "hinglish",
   "id": "b25",
-  "llm_fallback": true,
   "mode": "replied",
   "prompt": "mujhe hasao"
  },
@@ -215,7 +214,6 @@
    "8"
   ],
   "id": "b26",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "paanch plus teen kitna hai"
  },
@@ -225,7 +223,6 @@
    "50"
   ],
   "id": "b27",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is 25 percent of 200"
  },
@@ -235,7 +232,6 @@
    "paris"
   ],
   "id": "b28",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is the capital of france"
  },
@@ -245,14 +241,12 @@
    "tokyo"
   ],
   "id": "b29",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is the capital of japan"
  },
  {
   "category": "unknown",
   "id": "b30",
-  "llm_fallback": true,
   "mode": "fallback",
   "prompt": "zzqx unknown gibberish"
  },
@@ -2823,7 +2817,6 @@
    "8"
   ],
   "id": "bh46",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "paanch plus teen kitna ba"
  },
@@ -2833,7 +2826,6 @@
    "56"
   ],
   "id": "bh47",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "aath times saat kitna ba"
  },
@@ -2843,7 +2835,6 @@
    "7"
   ],
   "id": "bh48",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "das minus teen kitna ba"
  },
@@ -2853,7 +2844,6 @@
    "25"
   ],
   "id": "bh49",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "paanch times paanch kitna ba"
  },
@@ -2863,7 +2853,6 @@
    "50"
   ],
   "id": "bh50",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "ek sau minus pachas kitna ba"
  },
@@ -3098,7 +3087,6 @@
   ],
   "category": "devanagari",
   "id": "dv18",
-  "llm_fallback": true,
   "mode": "replied",
   "prompt": "मुझे हंसाओ"
  },
@@ -3147,7 +3135,6 @@
    "8"
   ],
   "id": "dv23",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "पाँच जमा तीन कितना है"
  },
@@ -3157,7 +3144,6 @@
    "56"
   ],
   "id": "dv24",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "आठ गुना सात कितना है"
  },
@@ -3167,7 +3153,6 @@
    "7"
   ],
   "id": "dv25",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "दस में से तीन कितना है"
  },
@@ -4243,7 +4228,6 @@
    "3"
   ],
   "id": "rs01",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "if i have 5 apples and eat 2, how many are left"
  },
@@ -4253,7 +4237,6 @@
    "5"
   ],
   "id": "rs02",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "if i have 9 oranges and eat 4, how many are left"
  },
@@ -4263,7 +4246,6 @@
    "7"
   ],
   "id": "rs03",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "if i have 12 mangoes and eat 5, how many are left"
  },
@@ -4273,7 +4255,6 @@
    "5"
   ],
   "id": "rs04",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "if i have 8 pens and give away 3, how many are left"
  },
@@ -4283,7 +4264,6 @@
    "9"
   ],
   "id": "rs05",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "if i have 15 books and give away 6, how many are left"
  },
@@ -4293,7 +4273,6 @@
    "13"
   ],
   "id": "rs06",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "if i have 20 chocolates and eat 7, how many are left"
  },
@@ -4303,7 +4282,6 @@
    "9"
   ],
   "id": "rs07",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "if i have 11 eggs and eat 2, how many are left"
  },
@@ -4313,7 +4291,6 @@
    "9"
   ],
   "id": "rs08",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "if i have 18 marbles and give away 9, how many are left"
  },
@@ -4323,7 +4300,6 @@
    "135"
   ],
   "id": "rs09",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "a book costs 45 rupees and i buy 3, how much do i pay"
  },
@@ -4333,7 +4309,6 @@
    "80"
   ],
   "id": "rs10",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "a pen costs 20 rupees and i buy 4, how much do i pay"
  },
@@ -4343,7 +4318,6 @@
    "90"
   ],
   "id": "rs11",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "a notebook costs 15 rupees and i buy 6, how much do i pay"
  },
@@ -4353,7 +4327,6 @@
    "120"
   ],
   "id": "rs12",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "a chocolate costs 60 rupees and i buy 2, how much do i pay"
  },
@@ -4363,7 +4336,6 @@
    "125"
   ],
   "id": "rs13",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "a pencil costs 25 rupees and i buy 5, how much do i pay"
  },
@@ -4373,7 +4345,6 @@
    "96"
   ],
   "id": "rs14",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "a eraser costs 12 rupees and i buy 8, how much do i pay"
  },
@@ -4383,7 +4354,6 @@
    "90"
   ],
   "id": "rs15",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "a ruler costs 30 rupees and i buy 3, how much do i pay"
  },
@@ -4393,7 +4363,6 @@
    "200"
   ],
   "id": "rs16",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "a bag costs 50 rupees and i buy 4, how much do i pay"
  },
@@ -4403,7 +4372,6 @@
    "60"
   ],
   "id": "rs17",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "there are 12 eggs in a tray, how many in 5 trays"
  },
@@ -4413,7 +4381,6 @@
    "24"
   ],
   "id": "rs18",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "there are 6 eggs in a tray, how many in 4 trays"
  },
@@ -4423,7 +4390,6 @@
    "30"
   ],
   "id": "rs19",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "there are 10 eggs in a tray, how many in 3 trays"
  },
@@ -4433,7 +4399,6 @@
    "48"
   ],
   "id": "rs20",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "there are 8 eggs in a tray, how many in 6 trays"
  },
@@ -4443,7 +4408,6 @@
    "12"
   ],
   "id": "rs21",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "there are 3 boxes with 4 pens each, how many pens in all"
  },
@@ -4453,7 +4417,6 @@
    "30"
   ],
   "id": "rs22",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "there are 5 boxes with 6 pens each, how many pens in all"
  },
@@ -4463,7 +4426,6 @@
    "20"
   ],
   "id": "rs23",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "there are 4 boxes with 5 pencils each, how many pencils in all"
  },
@@ -4473,7 +4435,6 @@
    "21"
   ],
   "id": "rs24",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "there are 7 boxes with 3 chocolates each, how many chocolates in all"
  },
@@ -4483,7 +4444,6 @@
    "12"
   ],
   "id": "rs25",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is 15 percent of 80"
  },
@@ -4493,7 +4453,6 @@
    "5"
   ],
   "id": "rs26",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is 10 percent of 50"
  },
@@ -4503,7 +4462,6 @@
    "30"
   ],
   "id": "rs27",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is 20 percent of 150"
  },
@@ -4513,7 +4471,6 @@
    "100"
   ],
   "id": "rs28",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is 25 percent of 400"
  },
@@ -4523,7 +4480,6 @@
    "45"
   ],
   "id": "rs29",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is 50 percent of 90"
  },
@@ -4533,7 +4489,6 @@
    "18"
   ],
   "id": "rs30",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is 30 percent of 60"
  },
@@ -4543,7 +4498,6 @@
    "100"
   ],
   "id": "rs31",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is 40 percent of 250"
  },
@@ -4553,7 +4507,6 @@
    "15"
   ],
   "id": "rs32",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is 5 percent of 300"
  },
@@ -4563,7 +4516,6 @@
    "10"
   ],
   "id": "rs33",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what comes next: 2, 4, 6, 8"
  },
@@ -4573,7 +4525,6 @@
    "25"
   ],
   "id": "rs34",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what comes next: 5, 10, 15, 20"
  },
@@ -4583,7 +4534,6 @@
    "16"
   ],
   "id": "rs35",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what comes next: 1, 2, 4, 8"
  },
@@ -4593,7 +4543,6 @@
    "15"
   ],
   "id": "rs36",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what comes next: 3, 6, 9, 12"
  },
@@ -4603,7 +4552,6 @@
    "50"
   ],
   "id": "rs37",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what comes next: 10, 20, 30, 40"
  },
@@ -4613,7 +4561,6 @@
    "60"
   ],
   "id": "rs38",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what comes next: 100, 90, 80, 70"
  },
@@ -4623,7 +4570,6 @@
    "0.75"
   ],
   "id": "rs39",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "which is bigger, 0.5 or 0.75"
  },
@@ -4633,7 +4579,6 @@
    "7"
   ],
   "id": "rs40",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "which is bigger, 3 or 7"
  },
@@ -4643,7 +4588,6 @@
    "4"
   ],
   "id": "rs41",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "which is smaller, 10 or 4"
  },
@@ -4653,7 +4597,6 @@
    "100"
   ],
   "id": "rs42",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "which is bigger, 100 or 99"
  },
@@ -4663,7 +4606,6 @@
    "0.5"
   ],
   "id": "rs43",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "which is bigger, 0.25 or 0.5"
  },
@@ -4673,7 +4615,6 @@
    "2.05"
   ],
   "id": "rs44",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "which is smaller, 2.5 or 2.05"
  },
@@ -4683,7 +4624,6 @@
    "180"
   ],
   "id": "rs45",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "a train travels 60 km in 1 hour, how far in 3 hours"
  },
@@ -4693,7 +4633,6 @@
    "100"
   ],
   "id": "rs46",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "a car goes 50 km in 1 hour, how far in 2 hours"
  },
@@ -4703,7 +4642,6 @@
    "60"
   ],
   "id": "rs47",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "a cyclist rides 15 km in 1 hour, how far in 4 hours"
  },
@@ -4713,7 +4651,6 @@
    "200"
   ],
   "id": "rs48",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "a bus travels 40 km in 1 hour, how far in 5 hours"
  },
@@ -4723,7 +4660,6 @@
    "160"
   ],
   "id": "rs49",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "a train travels 80 km in 1 hour, how far in 2 hours"
  },
@@ -4733,7 +4669,6 @@
    "1500"
   ],
   "id": "rs50",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "a plane flies 500 km in 1 hour, how far in 3 hours"
  },
@@ -4743,7 +4678,6 @@
    "friday"
   ],
   "id": "rs51",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "if today is tuesday, what day is it in 3 days"
  },
@@ -4753,7 +4687,6 @@
    "sunday"
   ],
   "id": "rs52",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "if today is monday, what day was it yesterday"
  },
@@ -4763,7 +4696,6 @@
    "saturday"
   ],
   "id": "rs53",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "if today is friday, what day is it tomorrow"
  },
@@ -4773,7 +4705,6 @@
    "tuesday"
   ],
   "id": "rs54",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "if today is sunday, what day is it in 2 days"
  },
@@ -4783,7 +4714,6 @@
    "monday"
   ],
   "id": "rs55",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "if today is wednesday, what day was it 2 days ago"
  },
@@ -4793,7 +4723,6 @@
    "thursday"
   ],
   "id": "rs56",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "if today is saturday, what day is it in 5 days"
  },
@@ -4803,7 +4732,6 @@
    "7"
   ],
   "id": "rs57",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "rahul is 10 years old. his sister is 3 years younger. how old is his sister?"
  },
@@ -4813,7 +4741,6 @@
    "24"
   ],
   "id": "rs58",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "amit is 12. his brother is twice as old. how old is his brother?"
  },
@@ -4823,7 +4750,6 @@
    "13"
   ],
   "id": "rs59",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "meera is 8. in 5 years, how old will she be?"
  },
@@ -4833,7 +4759,6 @@
    "30"
   ],
   "id": "rs60",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "a father is 40 and his son is 10. how old was the father when his son was born?"
  },
@@ -4843,7 +4768,6 @@
    "10"
   ],
   "id": "rs61",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "two friends share 20 sweets equally. how many sweets does each get?"
  },
@@ -4853,7 +4777,6 @@
    "70"
   ],
   "id": "rs62",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "a shopkeeper has 100 pens and sells 30. how many are left?"
  },
@@ -4863,7 +4786,6 @@
    "1024"
   ],
   "id": "rs63",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is 2 to the power of 10"
  },
@@ -4873,7 +4795,6 @@
    "45"
   ],
   "id": "rs64",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is half of 90"
  },
@@ -4883,7 +4804,6 @@
    "50"
   ],
   "id": "rs65",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is double 25"
  },
@@ -4893,7 +4813,6 @@
    "81"
   ],
   "id": "rs66",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is 3 to the power of 4"
  },
@@ -4903,7 +4822,6 @@
    "180"
   ],
   "id": "rs67",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "how many minutes are there in 3 hours"
  },
@@ -4913,7 +4831,6 @@
    "120"
   ],
   "id": "rs68",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "how many minutes are there in 2 hours"
  },
@@ -4923,7 +4840,6 @@
    "300"
   ],
   "id": "rs69",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "how many seconds are there in 5 minutes"
  },
@@ -4933,9 +4849,152 @@
    "29"
   ],
   "id": "rs70",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "how many days are there in february 2028"
+ },
+ {
+  "category": "reasoning",
+  "expected": [
+   "36"
+  ],
+  "id": "gm01",
+  "mode": "contains",
+  "prompt": "there are 9 apples in a basket, how many in 4 baskets"
+ },
+ {
+  "category": "reasoning",
+  "expected": [
+   "48"
+  ],
+  "id": "gm02",
+  "mode": "contains",
+  "prompt": "there are 6 boxes with 8 pencils each, how many pencils in all"
+ },
+ {
+  "category": "reasoning",
+  "expected": [
+   "42"
+  ],
+  "id": "gm03",
+  "mode": "contains",
+  "prompt": "there are 7 eggs in a tray, how many in 6 trays"
+ },
+ {
+  "category": "reasoning",
+  "expected": [
+   "36"
+  ],
+  "id": "gm04",
+  "mode": "contains",
+  "prompt": "there are 4 bags with 9 marbles each, how many marbles in all"
+ },
+ {
+  "category": "reasoning",
+  "expected": [
+   "33"
+  ],
+  "id": "gm05",
+  "mode": "contains",
+  "prompt": "there are 11 books in a box, how many in 3 boxes"
+ },
+ {
+  "category": "reasoning",
+  "expected": [
+   "60"
+  ],
+  "id": "gm06",
+  "mode": "contains",
+  "prompt": "there are 5 packets with 12 pens each, how many pens in all"
+ },
+ {
+  "category": "reasoning",
+  "expected": [
+   "30"
+  ],
+  "id": "sk01",
+  "mode": "contains",
+  "prompt": "a shopkeeper has 50 notebooks and sells 20. how many are left?"
+ },
+ {
+  "category": "reasoning",
+  "expected": [
+   "35"
+  ],
+  "id": "sk02",
+  "mode": "contains",
+  "prompt": "a shopkeeper has 80 chocolates and sells 45. how many are left?"
+ },
+ {
+  "category": "reasoning",
+  "expected": [
+   "80"
+  ],
+  "id": "dl01",
+  "mode": "contains",
+  "prompt": "what is double 40"
+ },
+ {
+  "category": "reasoning",
+  "expected": [
+   "45"
+  ],
+  "id": "dl02",
+  "mode": "contains",
+  "prompt": "what is triple 15"
+ },
+ {
+  "category": "reasoning",
+  "expected": [
+   "20"
+  ],
+  "id": "nx01",
+  "mode": "contains",
+  "prompt": "what comes next: 4, 8, 12, 16"
+ },
+ {
+  "category": "reasoning",
+  "expected": [
+   "35"
+  ],
+  "id": "nx02",
+  "mode": "contains",
+  "prompt": "what comes next: 7, 14, 21, 28"
+ },
+ {
+  "category": "reasoning",
+  "expected": [
+   "10"
+  ],
+  "id": "nx03",
+  "mode": "contains",
+  "prompt": "what comes next: 50, 40, 30, 20"
+ },
+ {
+  "category": "reasoning",
+  "expected": [
+   "48"
+  ],
+  "id": "nx04",
+  "mode": "contains",
+  "prompt": "what comes next: 3, 6, 12, 24"
+ },
+ {
+  "category": "reasoning",
+  "expected": [
+   "9"
+  ],
+  "id": "nx05",
+  "mode": "contains",
+  "prompt": "what comes next: 1, 3, 5, 7"
+ },
+ {
+  "category": "reasoning",
+  "expected": [
+   "50"
+  ],
+  "id": "nx06",
+  "mode": "contains",
+  "prompt": "what comes next: 90, 80, 70, 60"
  },
  {
   "category": "llm_path",
@@ -4943,7 +5002,6 @@
    "new delhi"
   ],
   "id": "lp01",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is the capital of india"
  },
@@ -4953,7 +5011,6 @@
    "berlin"
   ],
   "id": "lp02",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is the capital of germany"
  },
@@ -4963,7 +5020,6 @@
    "canberra"
   ],
   "id": "lp03",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is the capital of australia"
  },
@@ -4973,7 +5029,6 @@
    "ottawa"
   ],
   "id": "lp04",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is the capital of canada"
  },
@@ -4983,7 +5038,6 @@
    "moscow"
   ],
   "id": "lp05",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is the capital of russia"
  },
@@ -4993,7 +5047,6 @@
    "beijing"
   ],
   "id": "lp06",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is the capital of china"
  },
@@ -5003,7 +5056,6 @@
    "rome"
   ],
   "id": "lp07",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is the capital of italy"
  },
@@ -5013,7 +5065,6 @@
    "madrid"
   ],
   "id": "lp08",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is the capital of spain"
  },
@@ -5023,7 +5074,6 @@
    "cairo"
   ],
   "id": "lp09",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is the capital of egypt"
  },
@@ -5033,7 +5083,6 @@
    "brasilia"
   ],
   "id": "lp10",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is the capital of brazil"
  },
@@ -5043,7 +5092,6 @@
    "shakespeare"
   ],
   "id": "lp11",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "who wrote romeo and juliet"
  },
@@ -5053,7 +5101,6 @@
    "jupiter"
   ],
   "id": "lp12",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is the largest planet"
  },
@@ -5063,7 +5110,6 @@
    "28"
   ],
   "id": "lp13",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "how many states are there in india"
  },
@@ -5073,7 +5119,6 @@
    "bengal tiger"
   ],
   "id": "lp14",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is the national animal of india"
  },
@@ -5083,7 +5128,6 @@
    "pacific"
   ],
   "id": "lp15",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is the largest ocean on earth"
  },
@@ -5093,7 +5137,6 @@
    "7"
   ],
   "id": "lp16",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "how many continents are there on earth"
  },
@@ -5103,7 +5146,6 @@
    "h2o"
   ],
   "id": "lp17",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is the chemical symbol for water"
  },
@@ -5113,7 +5155,6 @@
    "mars"
   ],
   "id": "lp18",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "which planet is known as the red planet"
  },
@@ -5123,7 +5164,6 @@
    "leonardo da vinci"
   ],
   "id": "lp19",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "who painted the mona lisa"
  },
@@ -5133,7 +5173,6 @@
    "everest"
   ],
   "id": "lp20",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is the tallest mountain on earth"
  },
@@ -5143,7 +5182,6 @@
    "7"
   ],
   "id": "lp21",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "how many days are there in a week"
  },
@@ -5153,7 +5191,6 @@
    "12"
   ],
   "id": "lp22",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "how many months are there in a year"
  },
@@ -5163,7 +5200,6 @@
    "24"
   ],
   "id": "lp23",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "how many hours are there in a day"
  },
@@ -5173,7 +5209,6 @@
    "60"
   ],
   "id": "lp24",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "how many seconds are there in a minute"
  },
@@ -5183,7 +5218,6 @@
    "sahara"
   ],
   "id": "lp25",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is the largest desert in the world"
  },
@@ -5193,7 +5227,6 @@
    "carbon dioxide"
   ],
   "id": "lp26",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what gas do plants absorb from the air"
  },
@@ -5203,7 +5236,6 @@
    "100"
   ],
   "id": "lp27",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is the boiling point of water"
  },
@@ -5213,7 +5245,6 @@
    "8"
   ],
   "id": "lp28",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "how many legs does a spider have"
  },
@@ -5223,7 +5254,6 @@
    "portuguese"
   ],
   "id": "lp29",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "what is the main language spoken in brazil"
  },
@@ -5233,9 +5263,80 @@
    "lion"
   ],
   "id": "lp30",
-  "llm_fallback": true,
   "mode": "contains",
   "prompt": "which animal is known as the king of the jungle"
+ },
+ {
+  "category": "llm_path",
+  "expected": [
+   "lisbon"
+  ],
+  "id": "gk01",
+  "mode": "contains",
+  "prompt": "what is the capital of portugal"
+ },
+ {
+  "category": "llm_path",
+  "expected": [
+   "mexico city"
+  ],
+  "id": "gk02",
+  "mode": "contains",
+  "prompt": "what is the capital of mexico"
+ },
+ {
+  "category": "llm_path",
+  "expected": [
+   "buenos aires"
+  ],
+  "id": "gk03",
+  "mode": "contains",
+  "prompt": "what is the capital of argentina"
+ },
+ {
+  "category": "llm_path",
+  "expected": [
+   "athens"
+  ],
+  "id": "gk04",
+  "mode": "contains",
+  "prompt": "what is the capital of greece"
+ },
+ {
+  "category": "llm_path",
+  "expected": [
+   "shakespeare"
+  ],
+  "id": "gk05",
+  "mode": "contains",
+  "prompt": "who wrote hamlet"
+ },
+ {
+  "category": "llm_path",
+  "expected": [
+   "mercury"
+  ],
+  "id": "gk06",
+  "mode": "contains",
+  "prompt": "what is the smallest planet"
+ },
+ {
+  "category": "llm_path",
+  "expected": [
+   "0 degrees"
+  ],
+  "id": "gk07",
+  "mode": "contains",
+  "prompt": "what is the freezing point of water"
+ },
+ {
+  "category": "llm_path",
+  "expected": [
+   "oxygen"
+  ],
+  "id": "gk08",
+  "mode": "contains",
+  "prompt": "what gas do humans need to breathe"
  },
  {
   "category": "browser_automation",
@@ -7734,7 +7835,6 @@
   ],
   "category": "code_mixed",
   "id": "cm36",
-  "llm_fallback": true,
   "mode": "replied",
   "prompt": "mujhe hasao na"
  },
@@ -11056,7 +11156,6 @@
    "new delhi"
   ],
   "id": "tm18",
-  "llm_fallback": true,
   "mode": "any_of",
   "prompt": "இந்தியாவின் தலைநகரம் எது"
  },
@@ -11067,7 +11166,6 @@
    "எட்டு"
   ],
   "id": "tm19",
-  "llm_fallback": true,
   "mode": "any_of",
   "prompt": "ஐந்து கூட்டல் மூன்று எவ்வளவு"
  },

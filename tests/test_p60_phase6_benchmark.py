@@ -32,7 +32,10 @@
 No microphone, speaker, model or internet is needed except the
 morning-briefing headlines (which degrade gracefully) and the
 directions link (webbrowser.open is stubbed): the assistant runs
-in text mode on temp dirs.
+in text mode on temp dirs. The translate skill's MyMemory call is
+stubbed in the tf04 tests below: on a machine with internet the
+live service answers, so the "unreachable" assertion would fail
+(CI run 48278740150 on head 06584633).
 """
 
 from __future__ import annotations
@@ -40,6 +43,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import urllib.request
 import webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -222,12 +226,62 @@ def test_good_morning_routes_to_registry_tool(tmp_path, monkeypatch) -> None:
     assert result.tool is not None and result.tool.name == "good_morning"
 
 
+class _FakeMyMemoryResponse:
+    """Minimal urlopen stand-in: serves a canned MyMemory JSON payload."""
+
+    def __init__(self, payload):
+        self._payload = payload
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def read(self):
+        return json.dumps(self._payload).encode("utf-8")
+
+
+def _raise_unreachable(url, timeout=10):
+    raise OSError("MyMemory unreachable (stubbed for the offline branch)")
+
+
 def test_translate_good_morning_still_reaches_translate(tmp_path,
                                                         monkeypatch) -> None:
-    """tf04 end to end: the translate reply survives the new tool."""
+    """tf04 end to end: the translate reply survives the new tool.
+
+    The translate skill's MyMemory fetch is stubbed to fail, so the
+    test asserts the graceful "unreachable" reply deterministically:
+    on a machine with internet the live service answers ("In hindi:
+    शुभ प्रभात") and the old assertion failed — CI run 48278740150
+    on head 06584633. The success branch is covered by the mocked
+    variant below, so no coverage is lost.
+    """
     made, said = _assistant(tmp_path, monkeypatch)
+    monkeypatch.setattr(urllib.request, "urlopen", _raise_unreachable)
     made.handle("translate good morning to hindi")
     assert "could not reach the translation service" in "\n".join(said)
+
+
+def test_translate_good_morning_mocked_service_replies(tmp_path,
+                                                       monkeypatch) -> None:
+    """tf04 success branch, mocked: a live MyMemory reply is rendered.
+
+    Same routing as the test above (the good_morning tool forwards
+    the translate request to the translate skill); the canned payload
+    is the exact reply CI observed live, so this covers the branch
+    the old test only reached by accident on a networked machine.
+    """
+    made, said = _assistant(tmp_path, monkeypatch)
+    payload = {"responseData": {"translatedText": "शुभ प्रभात"}}
+
+    def _fake_urlopen(url, timeout=10):
+        assert "mymemory.translated.net" in url
+        return _FakeMyMemoryResponse(payload)
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
+    made.handle("translate good morning to hindi")
+    assert "In hindi: शुभ प्रभात" in "\n".join(said)
 
 
 # ----------------------------------------------------------------------
@@ -250,7 +304,7 @@ def test_new_prompts_present_and_unique() -> None:
     # ca01-ca02, cf01-cf02, vc01-vc02, vb01-vb02, mo01-mo02,
     # rg01-rg02, db01-db02, ps01-ps02, cu01-cu02, pb01-pb02,
     # ci01-ci02, em01-em02, pw01-pw02).
-    assert len(prompts) == 1443
+    assert len(prompts) == 1467
     by_id = {p["id"]: p for p in prompts}
     assert NEW_PHASE6_IDS <= set(by_id), NEW_PHASE6_IDS - set(by_id)
     texts = [" ".join(p["prompt"].split()).lower() for p in prompts]

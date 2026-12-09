@@ -201,9 +201,9 @@ def test_link_check_handler_says_verdict():
 def test_password_strength_ratings():
     score, label, _ = ja.password_strength("12345")
     assert label == "Weak" and score <= 1
-    _, label, _ = ja.password_strength("GoluKumar2026")
+    _, label, _ = ja.password_strength("AlexKumar2026")
     assert label in ("Medium", "Strong")
-    score, label, tips = ja.password_strength("Golu@2026!Secure")
+    score, label, tips = ja.password_strength("Alex@2026!Secure")
     assert label == "Strong" and score >= 4 and tips == []
 
 
@@ -687,6 +687,16 @@ def test_wallpaper_voice_wifi_graceful_android():
     assert any("could not check" in line.lower() for line in ctx.said)
 
 
+# Live-network tests are gated behind PETER_LIVE_NETWORK (same
+# pytest.mark.skipif convention as the openssl/agentdojo gates
+# elsewhere in the suite): the default run must stay deterministic
+# offline, and the mocked variant below covers the same handlers
+# without the network.
+@pytest.mark.skipif(
+    not os.environ.get("PETER_LIVE_NETWORK"),
+    reason="live-network test: set PETER_LIVE_NETWORK=1 to run "
+    "(needs speed.cloudflare.com + static.cricinfo.com)",
+)
 def test_speed_and_cricket_live_android():
     ctx = FakeCtx()
     ja.speed_test(ctx, "check my internet speed")
@@ -694,6 +704,68 @@ def test_speed_and_cricket_live_android():
     ctx = FakeCtx()
     ja.cricket(ctx, "cricket score")
     assert any("cricket" in line.lower() for line in ctx.said)
+
+
+def test_speed_and_cricket_mocked_android(monkeypatch):
+    """Same handlers/assertions as the live test, with canned payloads.
+
+    speed.cloudflare.com returned 403 in this VM (Phase 9), so the
+    live test flakes here; the mock serves exactly the 1,000,000 bytes
+    the handler requests plus a realistic Cricinfo RSS feed, and the
+    ping step is stubbed with a realistic reply so the ping branch
+    (only sometimes reached live) is exercised every run.
+    """
+
+    class FakeResponse:
+        def __init__(self, payload):
+            self._payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return self._payload
+
+    def _fake_urlopen(req, *args, **kwargs):
+        url = getattr(req, "full_url", "")
+        if "speed.cloudflare.com" in url:
+            # Exactly the ?bytes=1000000 the handler requests.
+            return FakeResponse(b"x" * 1_000_000)
+        if "static.cricinfo.com" in url:
+            return FakeResponse(
+                b'<?xml version="1.0" encoding="UTF-8"?>'
+                b'<rss version="2.0"><channel>'
+                b"<title>Live Cricket Scores</title>"
+                b"<item><title>India 287/4 (48.2 overs) v Australia, 1st ODI</title></item>"
+                b"<item><title>England 152/3 (20 overs) v Pakistan, 2nd T20I</title></item>"
+                b"</channel></rss>"
+            )
+        raise AssertionError(f"unexpected urlopen call: {url!r}")
+
+    def _fake_run_cmd(args, timeout=15):
+        assert args[:2] == ["ping", "-c"], args
+        return True, "64 bytes from 8.8.8.8: icmp_seq=1 ttl=117 time=12.3 ms\n"
+
+    monkeypatch.setattr("urllib.request.urlopen", _fake_urlopen)
+    monkeypatch.setattr(ja, "run_cmd", _fake_run_cmd)
+
+    ctx = FakeCtx()
+    ja.speed_test(ctx, "check my internet speed")
+    # Same assertion as the live test, plus the formatted speed and the
+    # parsed ping the live run only sometimes reaches.
+    assert any("download speed" in line.lower() for line in ctx.said)
+    spoken = " ".join(ctx.said)
+    assert re.search(r"about \d+\.\d\d Mbps", spoken)
+    assert "Ping is 12.3 milliseconds" in spoken
+    ctx = FakeCtx()
+    ja.cricket(ctx, "cricket score")
+    assert any("cricket" in line.lower() for line in ctx.said)
+    spoken = " ".join(ctx.said)
+    assert "India 287/4" in spoken
+    assert "England 152/3" in spoken
 
 
 def test_translate_mocked_android(monkeypatch):
@@ -826,8 +898,8 @@ def test_recognition_languages():
 
 
 def test_hindi_core_strings():
-    assert "पीटर" in ja.msg("greeting", "hi", part="शुभ रात्रि", name="Golu")
-    assert "अलविदा" in ja.msg("goodbye", "hi", name="Golu")
+    assert "पीटर" in ja.msg("greeting", "hi", part="शुभ रात्रि", name="Alex")
+    assert "अलविदा" in ja.msg("goodbye", "hi", name="Alex")
     assert "समझ नहीं" in ja.msg("unknown", "hi")
     assert "बजे" in ja.msg("time_is", "hi", time="रात 9:15")
     assert "pkg install flac" in ja.msg("flac_missing", "hi")
@@ -1217,6 +1289,10 @@ def test_hindi_joke_android():
 def test_good_morning_handler_android(monkeypatch, tmp_path):
     monkeypatch.setattr(ja, "_fetch_news_titles", lambda limit=3: ["Headline one"])
     monkeypatch.setattr(ja, "_fetch_weather_text", lambda city: "Sunny +28°C")
+    # The briefing only fetches weather when a default city is
+    # configured (PETER_DEFAULT_CITY); set one so the mocked fetch
+    # still runs and the weather line is asserted.
+    monkeypatch.setenv("PETER_DEFAULT_CITY", "Delhi")
     monkeypatch.setattr(ja, "TIMETABLE_PATH", str(tmp_path / "missing.json"))
     ctx = FakeCtx()
     ja.good_morning(ctx, "good morning")
@@ -1225,6 +1301,86 @@ def test_good_morning_handler_android(monkeypatch, tmp_path):
     assert "Sunny +28°C" in joined
     assert "Headline one" in joined
     assert "timetable is empty" in joined
+
+
+def test_default_city_from_env(monkeypatch, tmp_path):
+    monkeypatch.setenv("PETER_PROFILE_DIR", str(tmp_path))
+    monkeypatch.setenv("PETER_DEFAULT_CITY", "Delhi")
+    assert ja.default_city() == "Delhi"
+
+
+def test_default_city_from_profile_config(monkeypatch, tmp_path):
+    monkeypatch.setenv("PETER_PROFILE_DIR", str(tmp_path))
+    monkeypatch.delenv("PETER_DEFAULT_CITY", raising=False)
+    (tmp_path / "config.json").write_text(
+        '{"default_city": "Jaipur"}', encoding="utf-8"
+    )
+    assert ja.default_city() == "Jaipur"
+
+
+def test_default_city_env_beats_profile_config(monkeypatch, tmp_path):
+    monkeypatch.setenv("PETER_PROFILE_DIR", str(tmp_path))
+    monkeypatch.setenv("PETER_DEFAULT_CITY", "Patna")
+    (tmp_path / "config.json").write_text(
+        '{"default_city": "Jaipur"}', encoding="utf-8"
+    )
+    assert ja.default_city() == "Patna"
+
+
+def test_default_city_unset_is_empty(monkeypatch, tmp_path):
+    monkeypatch.setenv("PETER_PROFILE_DIR", str(tmp_path))
+    monkeypatch.delenv("PETER_DEFAULT_CITY", raising=False)
+    assert ja.default_city() == ""
+
+
+def test_default_city_corrupt_profile_falls_back_to_env(monkeypatch, tmp_path):
+    monkeypatch.setenv("PETER_PROFILE_DIR", str(tmp_path))
+    monkeypatch.setenv("PETER_DEFAULT_CITY", "Patna")
+    (tmp_path / "config.json").write_text("{not json", encoding="utf-8")
+    assert ja.default_city() == "Patna"
+
+
+def test_good_morning_skips_weather_without_city(monkeypatch, tmp_path):
+    monkeypatch.setenv("PETER_PROFILE_DIR", str(tmp_path))
+    monkeypatch.delenv("PETER_DEFAULT_CITY", raising=False)
+    calls = []
+
+    def _record(city):
+        calls.append(city)
+        return "Sunny +28°C"
+
+    monkeypatch.setattr(ja, "_fetch_weather_text", _record)
+    monkeypatch.setattr(ja, "_fetch_news_titles", lambda limit=3: ["Headline one"])
+    monkeypatch.setattr(ja, "TIMETABLE_PATH", str(tmp_path / "missing.json"))
+    ctx = FakeCtx()
+    ja.good_morning(ctx, "good morning")
+    assert calls == []
+    assert "Sunny +28°C" not in " ".join(ctx.said)
+
+
+def test_weather_handler_uses_default_city(monkeypatch, tmp_path):
+    class FakeResponse:
+        ok = True
+        text = "Sunny 25°C"
+
+    seen = {}
+
+    class FakeRequests:
+        @staticmethod
+        def get(url, timeout=10):
+            seen["url"] = url
+            return FakeResponse()
+
+    import sys
+
+    monkeypatch.setitem(sys.modules, "requests", FakeRequests())
+    monkeypatch.setenv("PETER_PROFILE_DIR", str(tmp_path))
+    monkeypatch.setenv("PETER_DEFAULT_CITY", "Patna")
+    ctx = FakeCtx()
+    ctx.lang = "hi"
+    ja.weather(ctx, "weather")
+    assert "Patna" in seen["url"]
+    assert any("मौसम" in line and "Sunny" in line for line in ctx.said)
 
 
 def test_gemini_handlers_android(monkeypatch, tmp_path):

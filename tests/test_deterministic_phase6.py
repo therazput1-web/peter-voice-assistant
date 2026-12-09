@@ -127,8 +127,11 @@ def test_deterministic_percent_of() -> None:
 def test_deterministic_leaves_fact_questions_alone() -> None:
     # Phase 3, F2: the tiny verified-facts table answers the India
     # national-symbol questions the LLM gets wrong (Bengal tiger,
-    # not "Asian elephant"). Every other fact question still falls
-    # through to the LLM — the table stays at 7 entries.
+    # not "Asian elephant"). Other fact questions still fall
+    # through to the LLM — the table grows only by adding entries
+    # for attested prompts (7 entries in Phase 3, 15 by Phase 14,
+    # 44 after the Phase 15 world-GK batch, which claimed the
+    # capital of France among others).
     assert "Bengal tiger" in (
         answer_deterministic("what is the national animal of india") or "")
     assert "Indian peafowl" in (
@@ -137,7 +140,7 @@ def test_deterministic_leaves_fact_questions_alone() -> None:
         answer_deterministic("what is the national flower of india") or "")
     assert "New Delhi" in (
         answer_deterministic("what is the capital of india") or "")
-    assert answer_deterministic("what is the capital of france") is None
+    assert answer_deterministic("what is the capital of norway") is None
     # Phase 11: "N to the power of M" is now answered by the
     # deterministic _power_of handler (it used to fall through
     # to the web / LLM); the bare phrasing is a tuning prompt

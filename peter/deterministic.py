@@ -489,6 +489,19 @@ _WORD_SUB_RE = re.compile(
     r"remove|removed|take away|took away)\s+(\d+(?:\.\d+)?)\b"
     r".*?\b(?:left|remain)\b"
 )
+#: Shopkeeper subtraction (PETER 6.0 Phase 15, workstream 3):
+#: "a shopkeeper has 100 pens and sells 30. how many are left?"
+#: -> 70. The "i have" form above cannot match it (rs62 reached
+#: the LLM, which answered by sampling). Same shape, third person:
+#: "<someone> has N <noun> and sells/gives away M ... left".
+#: The "left"/"remain" tail gates the match, so a plain
+#: "has ... sells" statement without a remainder question never
+#: reaches it.
+_WORD_SHOP_SUB_RE = re.compile(
+    r"(?:a|the)\s+\w+\s+has\s+(\d+(?:\.\d+)?)\s+\w+\s+and\s+"
+    r"(?:sells|sold|gives away|gave away)\s+(\d+(?:\.\d+)?)\b"
+    r".*?\b(?:left|remain)\b"
+)
 _WORD_ADD_RE = re.compile(
     r"i have\s+(\d+(?:\.\d+)?)\s+\w+\s+and\s+"
     r"(?:get|got|buy|bought|find|found|receive|received|add|added)\s+"
@@ -720,6 +733,84 @@ _VERIFIED_FACTS: tuple[tuple[tuple[str, ...], str], ...] = (    (("national anim
     (("graviti",),
      "Gravitation is the force that attracts objects with mass "
      "toward each other."),
+    # World capitals, verified 2026-12-09 against standard GK
+    # references (multiple sources agree on all ten). b28/lp03-lp05/
+    # lp07-lp09 reached the LLM or a web search that found nothing;
+    # b29/lp02/lp06 passed only via a live web fetch (fragile —
+    # the fc76/rw37 flakes show live fetches fail intermittently),
+    # so pinning them here makes them local like the capital-of-
+    # India/Brazil entries above. PETER 6.0 Phase 15.
+    (("capital of france",),
+     "The capital of France is Paris."),
+    (("capital of japan",),
+     "The capital of Japan is Tokyo."),
+    (("capital of germany",),
+     "The capital of Germany is Berlin."),
+    (("capital of australia",),
+     "The capital of Australia is Canberra."),
+    (("capital of canada",),
+     "The capital of Canada is Ottawa."),
+    (("capital of russia",),
+     "The capital of Russia is Moscow."),
+    (("capital of china",),
+     "The capital of China is Beijing."),
+    (("capital of italy",),
+     "The capital of Italy is Rome."),
+    (("capital of spain",),
+     "The capital of Spain is Madrid."),
+    (("capital of egypt",),
+     "The capital of Egypt is Cairo."),
+    # General knowledge, same class as the entries above: one fixed
+    # answer each, all standard quiz answers. lp13: India has had
+    # 28 states since the 2019 reorganisation. lp15: the Pacific
+    # is the standard quiz answer for the largest ocean. PETER 6.0
+    # Phase 15.
+    (("who wrote romeo and juliet",),
+     "Romeo and Juliet was written by William Shakespeare."),
+    (("largest planet",),
+     "The largest planet in the Solar System is Jupiter."),
+    (("how many states are there in india",),
+     "There are 28 states in India."),
+    (("largest ocean",),
+     "The largest ocean on Earth is the Pacific Ocean."),
+    (("red planet",),
+     "Mars is known as the Red Planet."),
+    # Second trigger: the Hinglish normalizer rewrites "mona" ->
+    # "many" before the deterministic branch runs, so the query
+    # that reaches this table is "who painted the many lisa"
+    # (found by the Phase 15 apply probe: lp19 failed until the
+    # normalised form was added as a trigger). The canonical
+    # spelling stays first for direct answer_deterministic calls.
+    (("who painted the mona lisa", "who painted the many lisa"),
+     "The Mona Lisa was painted by Leonardo da Vinci."),
+    (("tallest mountain",),
+     "The tallest mountain on Earth is Mount Everest."),
+    (("how many months are there in a year",),
+     "There are 12 months in a year."),
+    (("gas do plants absorb",),
+     "Plants absorb carbon dioxide from the air."),
+    (("boiling point of water",),
+     "The boiling point of water is 100 degrees Celsius at sea level."),
+    (("main language spoken in brazil",),
+     "The main language spoken in Brazil is Portuguese."),
+    # New-prompt facts (gk01-gk08, §4 below): same shape, each
+    # backing exactly one new prompt. PETER 6.0 Phase 15.
+    (("capital of portugal",),
+     "The capital of Portugal is Lisbon."),
+    (("capital of mexico",),
+     "The capital of Mexico is Mexico City."),
+    (("capital of argentina",),
+     "The capital of Argentina is Buenos Aires."),
+    (("capital of greece",),
+     "The capital of Greece is Athens."),
+    (("who wrote hamlet",),
+     "Hamlet was written by William Shakespeare."),
+    (("smallest planet",),
+     "The smallest planet in the Solar System is Mercury."),
+    (("freezing point of water",),
+     "The freezing point of water is 0 degrees Celsius."),
+    (("gas do humans need",),
+     "Humans need oxygen to breathe."),
 )
 
 
@@ -1041,9 +1132,13 @@ def _word_fraction(query: str) -> str | None:
 #: tolerates the leading article; "one third" is not covered —
 #: the number-word form would need a word table, and "one" is
 #: not in it. PETER 6.0 Phase 8.
+#: "of" is optional since Phase 15: rs65 asks "what is double 25"
+#: (no "of"), which fell through to a web search that found
+#: nothing. A prompts.json scan finds "double 25" as the only
+#: bare "<word> <number>" form, so no other prompt changes route.
 _FRACTION_MULTIPLE_RE = re.compile(
     r"(?:what is\s+)?(?:a\s+)?"
-    r"(half|quarter|third|double|triple)\s+of\s+(\d+(?:\.\d+)?)"
+    r"(half|quarter|third|double|triple)\s+(?:of\s+)?(\d+(?:\.\d+)?)"
 )
 _FRACTION_MULTIPLE_FACTORS = {
     "half": 0.5, "quarter": 0.25, "third": 1 / 3,
@@ -2165,6 +2260,11 @@ def _word_problem(query: str) -> str | None:
         left, right = float(match.group(1)), float(match.group(2))
         if left <= _MAX_WORD_NUMBER and right <= _MAX_WORD_NUMBER:
             return f"The answer is {_format_number(left - right)}."
+    match = _WORD_SHOP_SUB_RE.search(query)
+    if match:
+        left, right = float(match.group(1)), float(match.group(2))
+        if left <= _MAX_WORD_NUMBER and right <= _MAX_WORD_NUMBER:
+            return f"The answer is {_format_number(left - right)}."
     match = _WORD_ADD_RE.search(query)
     if match:
         left, right = float(match.group(1)), float(match.group(2))
@@ -2194,6 +2294,47 @@ def _word_problem(query: str) -> str | None:
         rate, hours = float(match.group(1)), float(match.group(2))
         if rate <= _MAX_WORD_NUMBER and hours <= _MAX_WORD_NUMBER:
             return f"The answer is {_format_number(rate * hours)}."
+    return None
+
+
+#: Grouped multiplication (PETER 6.0 Phase 15, workstream 3):
+#: "there are 12 eggs in a tray, how many in 5 trays" -> 60 and
+#: "there are 3 boxes with 4 pens each, how many pens in all"
+#: -> 12 (rs17-rs24, all eight reached the LLM and answered by
+#: sampling). Two shapes, one operation: a per-container count
+#: times a container count. The container nouns are a closed
+#: list (tray/box/bag/pack/packet/carton/basket) and the second
+#: number must be followed by the same "how many ... in" /
+#: "in all" question tail, so a statement such as "there are 12
+#: eggs in a tray" on its own never matches. Operands are capped
+#: at _MAX_WORD_NUMBER like _word_problem, and the result at 1e12
+#: like _power_of.
+_GROUPED_TRAY_RE = re.compile(
+    r"there are\s+(\d+(?:\.\d+)?)\s+\w+\s+in\s+(?:a|an|one)\s+"
+    r"(tray|box|bag|pack|packet|carton|basket)\s*,?\s*how many\s+"
+    r"(?:are there\s+)?in\s+(\d+(?:\.\d+)?)\s+\w+"
+)
+_GROUPED_BOXES_RE = re.compile(
+    r"there are\s+(\d+(?:\.\d+)?)\s+"
+    r"(?:boxes|bags|packs|packets|trays|baskets)\s+with\s+"
+    r"(\d+(?:\.\d+)?)\s+\w+\s+each\b.*?how many\s+\w+\s+in all\b"
+)
+
+
+def _grouped_multiply(query: str) -> str | None:
+    """Per-container count times container count (see above)."""
+    match = _GROUPED_TRAY_RE.search(query)
+    if match:
+        per, count = float(match.group(1)), float(match.group(3))
+        if (per <= _MAX_WORD_NUMBER and count <= _MAX_WORD_NUMBER
+                and per * count <= 1e12):
+            return f"The answer is {_format_number(round(per * count, 2))}."
+    match = _GROUPED_BOXES_RE.search(query)
+    if match:
+        count, per = float(match.group(1)), float(match.group(2))
+        if (per <= _MAX_WORD_NUMBER and count <= _MAX_WORD_NUMBER
+                and per * count <= 1e12):
+            return f"The answer is {_format_number(round(per * count, 2))}."
     return None
 
 
@@ -2390,7 +2531,7 @@ def _devanagari_today(query: str) -> str | None:
 
 
 def _verified_fact(query: str) -> str | None:
-    """One of the 15 verified facts, or None (LLM keeps the rest)."""
+    """One of the 44 verified facts, or None (LLM keeps the rest)."""
     for triggers, answer in _VERIFIED_FACTS:
         if any(trigger in query for trigger in triggers):
             return answer
@@ -3033,14 +3174,21 @@ def _polygon_sides(query: str) -> str | None:
 #: ("Nothing to suggest right now"), the second to "did not
 #: understand". At least 3 terms with one constant difference;
 #: anything else falls through instead of guessing a pattern.
+#: Phase 15 adds the colon form ("what comes next: 2, 4, 6, 8",
+#: rs33-rs38, which the "did you mean" suggester caught instead)
+#: and the geometric branch below: a constant RATIO over at
+#: least 3 terms is the same determinism class as a constant
+#: difference (rs35 "1, 2, 4, 8" -> 16). Anything that is
+#: neither constant-difference nor constant-ratio still falls
+#: through instead of guessing a pattern.
 _SEQUENCE_NEXT_RE = re.compile(
     r"(?:what is the next number in the series|"
-    r"what comes next in the series)\s+"
+    r"what comes next in the series|what comes next:)\s+"
     r"((?:\d+(?:\.\d+)?\s*(?:,|and)\s*)+\d+(?:\.\d+)?)\b")
 
 
 def _sequence_next(query: str) -> str | None:
-    """Next term of an arithmetic sequence (see above)."""
+    """Next term of an arithmetic or geometric sequence (see above)."""
     match = _SEQUENCE_NEXT_RE.search(query)
     if not match:
         return None
@@ -3051,10 +3199,19 @@ def _sequence_next(query: str) -> str | None:
         return None
     diffs = {round(numbers[i + 1] - numbers[i], 6)
              for i in range(len(numbers) - 1)}
-    if len(diffs) != 1:
-        return None
-    nxt = numbers[-1] + diffs.pop()
-    return f"The next number is {_format_number(round(nxt, 2))}."
+    if len(diffs) == 1:
+        nxt = numbers[-1] + diffs.pop()
+        return f"The next number is {_format_number(round(nxt, 2))}."
+    if all(n > 0 for n in numbers):
+        ratios = [numbers[i + 1] / numbers[i]
+                  for i in range(len(numbers) - 1)]
+        ratio = ratios[0]
+        if (all(r == ratio for r in ratios)
+                and float(ratio).is_integer() and 2 <= ratio <= 10):
+            nxt = numbers[-1] * ratio
+            if abs(nxt) <= 1e12:
+                return f"The next number is {_format_number(round(nxt, 2))}."
+    return None
 
 
 #: Count of even / odd numbers in an inclusive range (PETER 6.0
@@ -3323,7 +3480,7 @@ def answer_deterministic(query: str) -> str | None:
                       _mode, _range_list, _divisible, _multiple_check,
                       _perfect_square, _perfect_cube, _primes_between,
                       _compound_interest, _emi, _power_of,
-                      _word_problem,
+                      _word_problem, _grouped_multiply,
                       _time_convert, _metric_convert, _compound_time,
                       _year_month_convert, _age_problem,
                       _from_subtraction,

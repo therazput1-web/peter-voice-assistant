@@ -159,7 +159,8 @@ def test_decimal_comparison_yes_no() -> None:
 
 
 # ----------------------------------------------------------------------
-# F2 — verified facts (tiny table, 7 entries)
+# F2 — verified facts (7 entries in Phase 3; 44 after the
+# Phase 15 world-GK batch — see _VERIFIED_FACTS)
 # ----------------------------------------------------------------------
 
 def test_verified_facts_india_symbols() -> None:
@@ -184,7 +185,9 @@ def test_verified_facts_india_symbols() -> None:
 
 
 def test_verified_facts_do_not_claim_other_facts() -> None:
-    assert answer_deterministic("what is the capital of france") is None
+    # The capital of France IS claimed since Phase 15 (b28), so
+    # the unclaimed-capital probe uses Norway instead.
+    assert answer_deterministic("what is the capital of norway") is None
     assert answer_deterministic("what is the national animal of nepal") \
         is None
     assert answer_deterministic("who wrote the ramayana") is None

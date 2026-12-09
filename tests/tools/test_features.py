@@ -498,7 +498,7 @@ def test_assistant_web_fallback_with_mock(monkeypatch, tmp_path, capsys):
 
         def read(self):
             return json.dumps(
-                {"AbstractText": "Paris is the capital of France."}
+                {"AbstractText": "Oslo is the capital of Norway."}
             ).encode("utf-8")
 
     monkeypatch.setattr(
@@ -513,10 +513,14 @@ def test_assistant_web_fallback_with_mock(monkeypatch, tmp_path, capsys):
     # found nothing" branch so this test deterministically exercises
     # the web fallback with or without the package installed.
     monkeypatch.setattr("peter.skills._wiki_summary", lambda *a, **k: None)
+    # Norway, not France: "capital of France" is answered locally by
+    # _VERIFIED_FACTS since Phase 15, so it never reaches the web
+    # fallback; Norway is still unclaimed (answer_deterministic is
+    # None), which is what this test needs to exercise.
     assistant = Assistant(Config.load(None), project_root=str(tmp_path), text_mode=True)
-    assistant.handle("what is the capital of France")
+    assistant.handle("what is the capital of Norway")
     out = capsys.readouterr().out
-    assert "From the web: Paris is the capital of France." in out
+    assert "From the web: Oslo is the capital of Norway." in out
 
 
 def test_assistant_unknown_non_question(tmp_path, capsys) -> None:

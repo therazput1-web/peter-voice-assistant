@@ -176,10 +176,11 @@ def test_load_uses_renamed_dimension_api(monkeypatch, tmp_path) -> None:
     on 6.3.0). The fake raises if the old name is ever touched, so
     this fails loudly instead of passing on a warning.
     """
-    import sentence_transformers
+    st = pytest.importorskip(
+        "sentence_transformers",
+        reason="sentence-transformers not installed")
 
-    monkeypatch.setattr(sentence_transformers, "SentenceTransformer",
-                        _FakeTransformer)
+    monkeypatch.setattr(st, "SentenceTransformer", _FakeTransformer)
     embedder = RealEmbedder(cache_dir=str(tmp_path))
     assert embedder.load() is True
     assert embedder.backend == "minilm"
@@ -192,7 +193,9 @@ def test_load_reports_unavailable_when_dimension_is_none(
     llama-cpp fallback (and report unavailable when that is absent)
     instead of crashing on ``int(None)``.
     """
-    import sentence_transformers
+    st = pytest.importorskip(
+        "sentence_transformers",
+        reason="sentence-transformers not installed")
 
     import peter.llm
 
@@ -200,8 +203,7 @@ def test_load_reports_unavailable_when_dimension_is_none(
         def get_embedding_dimension(self):
             return None
 
-    monkeypatch.setattr(sentence_transformers, "SentenceTransformer",
-                        _NoDimTransformer)
+    monkeypatch.setattr(st, "SentenceTransformer", _NoDimTransformer)
     monkeypatch.setattr(peter.llm, "find_model", lambda *a, **k: None)
     embedder = RealEmbedder(cache_dir=str(tmp_path))
     assert embedder.load() is False
