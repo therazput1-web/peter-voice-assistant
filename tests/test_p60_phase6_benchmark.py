@@ -304,7 +304,7 @@ def test_new_prompts_present_and_unique() -> None:
     # ca01-ca02, cf01-cf02, vc01-vc02, vb01-vb02, mo01-mo02,
     # rg01-rg02, db01-db02, ps01-ps02, cu01-cu02, pb01-pb02,
     # ci01-ci02, em01-em02, pw01-pw02).
-    assert len(prompts) == 1467
+    assert len(prompts) == 1469
     by_id = {p["id"]: p for p in prompts}
     assert NEW_PHASE6_IDS <= set(by_id), NEW_PHASE6_IDS - set(by_id)
     texts = [" ".join(p["prompt"].split()).lower() for p in prompts]

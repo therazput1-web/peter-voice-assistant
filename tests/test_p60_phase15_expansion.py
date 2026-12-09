@@ -16,7 +16,7 @@ sequences (Opportunity 2), _VERIFIED_FACTS world-GK batch 2
   prompts (gk01-gk08). llm_path 33 -> 41.
 - The 118 un-skips also include the 84 skipped prompts that
   already passed locally; the 5 vacuous Tamil greetings tm13-tm17
-  stay skipped (see tests/test_benchmark_prompts.py).
+  were un-skipped in Phase 16 (see tests/test_benchmark_prompts.py).
 
 No microphone, model or network is needed for the unit-level
 tests: fall-through cases call answer_deterministic directly
@@ -320,7 +320,7 @@ def test_new_prompts_present_and_unique() -> None:
     prompts = _load_prompts()
     # 1443 after the Phase 14 workstream-2 expansion; this
     # workstream added 24 more.
-    assert len(prompts) == 1467
+    assert len(prompts) == 1469
     by_id = {p["id"]: p for p in prompts}
     assert NEW_PHASE15_IDS <= set(by_id), (
         NEW_PHASE15_IDS - set(by_id))
@@ -354,7 +354,7 @@ def test_new_prompts_expected_counts() -> None:
     """Per-category counts after the Phase 15 workstream-3 expansion."""
     prompts = _load_prompts()
     counts: dict[str, int] = {}
-    assert len(prompts) == 1467
+    assert len(prompts) == 1469
     for p in prompts:
         counts[p["category"]] = counts.get(p["category"], 0) + 1
     assert counts["reasoning"] == 151, (
@@ -364,15 +364,17 @@ def test_new_prompts_expected_counts() -> None:
 
 
 def test_unskipped_prompts_now_flag_free() -> None:
-    """The 118 un-skips carry no llm_fallback flag any more; only
-    the 5 vacuous Tamil greetings tm13-tm17 stay skipped."""
+    """The 118 un-skips carry no llm_fallback flag any more; Phase
+    16 un-skipped the last 5 (tm13-tm17) too, so no prompt carries
+    the flag at all."""
     prompts = _load_prompts()
     flagged = {p["id"] for p in prompts if p.get("llm_fallback")}
-    assert flagged == {"tm13", "tm14", "tm15", "tm16", "tm17"}, flagged
+    assert flagged == set(), flagged
     by_id = {p["id"]: p for p in prompts}
     for pid in ("rs17", "rs24", "rs33", "rs38", "rs62", "rs65",
                 "b28", "b29", "lp02", "lp06", "lp13", "lp22", "lp29",
-                "rs01", "rs70", "lp01", "lp30", "tm18", "tm19"):
+                "rs01", "rs70", "lp01", "lp30", "tm18", "tm19",
+                "tm13", "tm14", "tm15", "tm16", "tm17"):
         assert not by_id[pid].get("llm_fallback"), pid
 
 

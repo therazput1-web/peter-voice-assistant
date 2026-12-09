@@ -43,7 +43,7 @@ def test_new_prompts_present_and_unique() -> None:
     # more (fa01-fa04, gc01-gc04, np01-np02, dg01-dg04, rm01-rm02,
     # cv21-cv30); Phase 10 added 28 more; Phase 11 added 42 more;
     # Phase 12 added 10 more.
-    assert len(prompts) == 1467
+    assert len(prompts) == 1469
     by_id = {p["id"]: p for p in prompts}
     assert NEW_PHASE8_IDS <= set(by_id), NEW_PHASE8_IDS - set(by_id)
     texts = [" ".join(p["prompt"].split()).lower() for p in prompts]

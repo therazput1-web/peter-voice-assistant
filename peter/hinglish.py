@@ -271,6 +271,17 @@ _DEVANAGARI_PHRASES = {
     "मुझे हँसाओ": "tell me a joke",
     "हंसाओ": "tell me a joke",
     "हँसाओ": "tell me a joke",
+    # Devanagari good-thought request (dv19, Phase 16) and story
+    # request (dv17, Phase 16): same phrase-level pattern as the
+    # joke entries above.
+    "एक अच्छा विचार सुनाओ": "motivate me",
+    "एक कहानी सुनाओ": "tell me a story",
+    # "एक और कहानी सुनाओ" (st01, Phase 16) is NOT covered by the
+    # entry above: "और" sits between "एक" and "कहानी", so the
+    # shorter phrase is not a substring of it — without its own
+    # entry the normaliser leaves "1 और कहानी tell" and the
+    # request falls through to the LLM.
+    "एक और कहानी सुनाओ": "tell me a story",
     "अलार्म लगाओ": "set alarm",
     "टाइमर लगाओ": "set timer",
     "टाइमर लगाना": "set timer",
@@ -293,6 +304,24 @@ _DEVANAGARI_PHRASES = {
     "उसको कॉल करो": "call",
     "याद रखना": "remember",
     "याद रख": "remember",
+}
+
+#: Tamil phrases that name an intent outright — the Tamil
+#: equivalents of the _DEVANAGARI_PHRASES entries (PETER 6.0
+#: Phase 16, tm13-tm17). Tamil script passes through the Hinglish
+#: normaliser untouched, so these match on the raw phrase before
+#: any word swap. The answers are the existing handlers' English
+#: replies, as for Hinglish/Devanagari joke requests today.
+#: tm15 maps to "hello", not "how are you": the English phrase
+#: routes to the wiki/web path, while "hello" reaches the
+#: greeting skill deterministically (same precedent as Devanagari
+#: "कैसे हो" and Bhojpuri "ka haal ba").
+_TAMIL_PHRASES = {
+    "வணக்கம்": "hello",            # tm13, Vanakkam = greeting
+    "நீ யார்": "who are you",      # tm14
+    "எப்படி இருக்கிறாய்": "hello",  # tm15, how are you -> hello
+    "நன்றி": "thank you",          # tm16
+    "என்னை சிரிக்க வை": "tell me a joke",  # tm17, make me laugh
 }
 
 #: Devanagari words that mark Bhojpuri rather than Hindi.
@@ -342,6 +371,13 @@ _PHRASES = {
     "hasao": "tell me a joke",
     "mujhe hansao": "tell me a joke",
     "hansao": "tell me a joke",
+    # Bhojpuri spelling "hasawa" (bh32/bh73/bh74, PETER 6.0 Phase 16):
+    # same gap as "mujhe hasao" above — without its own mapping the
+    # joke requests fell through to the LLM.
+    "mujhe hasawa": "tell me a joke",
+    "hasawa": "tell me a joke",
+    # Bhojpuri story request (st02, Phase 16): "ek kahani sunawa".
+    "ek kahani sunawa": "tell me a story",
     # "mujhe motivate karo" (motivate me) is the Hinglish motivate
     # request (cm38): without a phrase the word swap turns it into
     # "me motivate do", which matches no keyword of the quote tool
@@ -351,6 +387,10 @@ _PHRASES = {
     "mujhe motivate karo": "motivate me",
     "mujhe motivate": "motivate me",
     "motivate karo": "motivate me",
+    # Bhojpuri "ek achha vichaar sunawa" (bh60, Phase 16): "vichaar"
+    # had no mapping to the quote tool (only "suvichar"/"prerna"
+    # did), so the good-thought request fell through to the LLM.
+    "ek achha vichaar sunawa": "motivate me",
     "alarm lagao": "set alarm",
     "timer lagao": "set timer",
     "kharcha kitna hua": "how much have i spent",
@@ -381,6 +421,11 @@ _PHRASES = {
     # to a suggestion.
     "ka haal hawa": "hello",
     "ka haal ba": "hello",
+    # Bhojpuri greeting variant "kaise ba" (bh76, Phase 16). This
+    # belongs here in _PHRASES, not in _BHOJPURI_PHRASES: the phrase
+    # pass runs before the "kaise" -> "how" word swap, so by the
+    # time translate_bhojpuri runs the query is already "how ba".
+    "kaise ba": "hello",
     # "tell me who you are" is the natural English word order for
     # the question; the introduce tool's keyword is "who are you",
     # which is NOT a substring of it ("who you are" vs "who are
@@ -510,6 +555,13 @@ def normalize(query: str) -> str:
     # before words, longest first — same order as the Roman passes.
     for phrase, english in sorted(
         _DEVANAGARI_PHRASES.items(), key=lambda kv: -len(kv[0])
+    ):
+        if phrase in low:
+            low = low.replace(phrase, english)
+    # Tamil phrases at the same position (Phase 16): substring
+    # replacement, longest first, before the word swap.
+    for phrase, english in sorted(
+        _TAMIL_PHRASES.items(), key=lambda kv: -len(kv[0])
     ):
         if phrase in low:
             low = low.replace(phrase, english)

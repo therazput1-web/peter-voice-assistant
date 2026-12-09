@@ -92,6 +92,12 @@ _ANOTHER_PHRASES = {
     # need their own yes/nonce on the re-run.
     "do it again",
     "do that again",
+    # Bhojpuri "another one" (rr10, Phase 16): the repeat
+    # mechanism itself already works ("tell me another one" after
+    # a joke re-runs the joke command); only the Bhojpuri form
+    # was missing from this exact-match set.
+    "ek aur sunao",
+    "aur sunao",
 }
 
 #: Exact phrases that ask Peter to remember the last mentioned thing.

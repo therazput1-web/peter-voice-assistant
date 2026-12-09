@@ -211,13 +211,16 @@ def test_prompt_set_llm_fallback_flags() -> None:
     # 6.0 Phase 15 workstream 3 un-skipped 118 of the 123 (the 84
     # that already passed locally plus the 34 the new handlers and
     # facts now answer deterministically), leaving only the 5
-    # vacuous Tamil greetings tm13-tm17 flagged. The count is
-    # pinned so an accidental flag change breaks loudly, and every
-    # flagged prompt must sit in an LLM-needing category.
+    # vacuous Tamil greetings tm13-tm17 flagged. PETER 6.0 Phase
+    # 16 workstream 2 un-skipped those last 5 too (the Tamil
+    # phrase map in peter/hinglish.py now answers them), so no
+    # prompt carries the flag. The count is pinned so an
+    # accidental flag change breaks loudly, and every flagged
+    # prompt must sit in an LLM-needing category.
     prompts = load_prompts(PROMPTS_PATH)
     flagged = sorted(p["id"] for p in prompts if p.get("llm_fallback"))
-    assert flagged == ["tm13", "tm14", "tm15", "tm16", "tm17"], flagged
-    assert len(flagged) == 5, f"flagged count changed: {len(flagged)}"
+    assert flagged == [], flagged
+    assert len(flagged) == 0, f"flagged count changed: {len(flagged)}"
     by_id = {p["id"]: p for p in prompts}
     for pid in flagged:
         assert by_id[pid]["category"] in LLM_NEEDING_CATEGORIES, pid

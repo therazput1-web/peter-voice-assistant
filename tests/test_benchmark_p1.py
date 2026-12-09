@@ -119,15 +119,17 @@ def test_llm_fallback_flags_only_llm_needing_categories() -> None:
     # breakdown). PETER 6.0 Phase 3 added 7 more (tamil tm13-tm19),
     # 123 total. PETER 6.0 Phase 15 workstream 3 un-skipped 118
     # of the 123, leaving only tm13-tm17 flagged (see
-    # test_benchmark.py). The old "only the original six" rule is
-    # gone; the rule now is that a flag is allowed ONLY in an
-    # LLM-needing category, and the count is pinned.
+    # test_benchmark.py). PETER 6.0 Phase 16 workstream 2
+    # un-skipped those last 5 too, so no prompt carries the flag.
+    # The old "only the original six" rule is gone; the rule now
+    # is that a flag is allowed ONLY in an LLM-needing category,
+    # and the count is pinned.
     from tests.test_benchmark import LLM_NEEDING_CATEGORIES
 
     prompts = load_prompts(PROMPTS_PATH)
     flagged = sorted(p["id"] for p in prompts if p.get("llm_fallback"))
-    assert flagged == ["tm13", "tm14", "tm15", "tm16", "tm17"], flagged
-    assert len(flagged) == 5, f"flagged count changed: {len(flagged)}"
+    assert flagged == [], flagged
+    assert len(flagged) == 0, f"flagged count changed: {len(flagged)}"
     by_id = {p["id"]: p for p in prompts}
     for pid in flagged:
         assert by_id[pid]["category"] in LLM_NEEDING_CATEGORIES, pid

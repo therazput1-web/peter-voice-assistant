@@ -209,8 +209,12 @@ def test_f6_another_one_reruns_last_command() -> None:
     # command, not to the follow-up itself.
     context.add("user", "tell me another one please")
     assert context.last_user() == "tell me a joke"
-    # Non-"another one" follow-ups are untouched by the new set.
-    assert context.resolve("ek aur sunao") is None
+    # Phase 16 added the Bhojpuri form "ek aur sunao" to the set
+    # (rr10): it now resolves to ("repeat", last_user) too.
+    assert context.resolve("ek aur sunao") == (
+        "repeat", "tell me a joke")
+    assert context.resolve("aur sunao") == (
+        "repeat", "tell me a joke")
 
 
 def test_f6_repeat_does_not_swallow_commands() -> None:

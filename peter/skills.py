@@ -15,6 +15,7 @@ import datetime
 import json
 import logging
 import os
+import random
 import subprocess
 import threading
 import urllib.request
@@ -1264,7 +1265,8 @@ def weather(ctx, query):
 
 # ------------------------------------------------------------- fun & notes
 
-@command(["joke"], "Tell a joke")
+@command(["joke", "make me laugh", "say something funny"],
+          "Tell a joke")
 def joke(ctx, query):
     try:
         import pyjokes
@@ -1272,6 +1274,31 @@ def joke(ctx, query):
         ctx.say(pyjokes.get_joke())
     except ImportError:
         ctx.say(ctx.t("jokes_not_installed"))
+
+
+#: Short original Hindi micro-stories (PETER 6.0 Phase 16, P4):
+#: the Devanagari story request had no local content anywhere in
+#: the repo and fell through to the LLM. ``random.choice`` rotates
+#: them, the same fresh-each-time shape as ``random_quote``.
+_STORIES = (
+    "एक छोटे गाँव में एक लड़का रहता था, जिसका नाम मोहन था। "
+    "उसने अपने घर के पीछे एक आम का बीज बोया और हर दिन उसे पानी दिया। "
+    "सालों बाद जब पेड़ पर आम आए, तो पूरा गाँव उसके धैर्य की कहानी सुनाने लगा।",
+    "एक छोटी चिड़िया बारिश से डरती थी और कभी उड़ने की कोशिश नहीं करती थी। "
+    "एक दिन तेज़ हवा ने उसे घोंसले से गिरा दिया, और डर के मारे उसने पंख फड़फड़ाए। "
+    "तब उसे पता चला कि वह उड़ सकती है — बस उसे एक बार कोशिश करनी थी।",
+    "दो दोस्तों, राधा और सीमा, की पतंग एक दिन पेड़ में अटक गई। "
+    "दोनों ने हार नहीं मानी और एक लंबी लकड़ी से उसे धीरे-धीरे नीचे उतारा। "
+    "उस दिन उन्होंने सीखा कि मुश्किल काम भी दोस्ती से आसान हो जाता है।",
+)
+
+
+@command(["tell me a story"], "Tell a short story")
+def story(ctx, query):
+    # Full phrase trigger, NOT bare "story": bare "story" is a
+    # substring of "history", and rw30 "show my history" must keep
+    # reaching the history handler.
+    ctx.say(random.choice(_STORIES))
 
 
 @command(["take a note", "note"], "Save a note with date and time")

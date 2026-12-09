@@ -11105,7 +11105,6 @@
   ],
   "category": "tamil",
   "id": "tm13",
-  "llm_fallback": true,
   "mode": "replied",
   "prompt": "வணக்கம்"
  },
@@ -11115,7 +11114,6 @@
   ],
   "category": "tamil",
   "id": "tm14",
-  "llm_fallback": true,
   "mode": "replied",
   "prompt": "நீ யார்"
  },
@@ -11125,7 +11123,6 @@
   ],
   "category": "tamil",
   "id": "tm15",
-  "llm_fallback": true,
   "mode": "replied",
   "prompt": "எப்படி இருக்கிறாய்"
  },
@@ -11135,7 +11132,6 @@
   ],
   "category": "tamil",
   "id": "tm16",
-  "llm_fallback": true,
   "mode": "replied",
   "prompt": "நன்றி"
  },
@@ -11145,7 +11141,6 @@
   ],
   "category": "tamil",
   "id": "tm17",
-  "llm_fallback": true,
   "mode": "replied",
   "prompt": "என்னை சிரிக்க வை"
  },
@@ -12018,6 +12013,15 @@
   "prompt": "ek sau minus pachaas kitna ba"
  },
  {
+  "absent": [
+   "did you mean"
+  ],
+  "category": "bhojpuri",
+  "id": "st02",
+  "mode": "replied",
+  "prompt": "ek kahani sunawa"
+ },
+ {
   "category": "tamil",
   "expected": [
    "10"
@@ -12196,6 +12200,15 @@
   "id": "dv40",
   "mode": "contains",
   "prompt": "छह गुणा दो कितना है"
+ },
+ {
+  "absent": [
+   "did you mean"
+  ],
+  "category": "devanagari",
+  "id": "st01",
+  "mode": "replied",
+  "prompt": "एक और कहानी सुनाओ"
  },
  {
   "category": "mispronunciation",
