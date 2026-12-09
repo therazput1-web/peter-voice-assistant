@@ -2439,6 +2439,33 @@
   "prompt": "bmi 60 kg 165 cm"
  },
  {
+  "category": "offline",
+  "expected": [
+   "total"
+  ],
+  "id": "of31",
+  "mode": "contains",
+  "prompt": "roll 2 dice"
+ },
+ {
+  "category": "offline",
+  "expected": [
+   "i pick"
+  ],
+  "id": "of32",
+  "mode": "contains",
+  "prompt": "choose between tea and coffee"
+ },
+ {
+  "category": "offline",
+  "expected": [
+   "3 words"
+  ],
+  "id": "of33",
+  "mode": "contains",
+  "prompt": "how many words in the quick brown fox"
+ },
+ {
   "category": "bhojpuri",
   "id": "bh01",
   "mode": "time",
@@ -12022,6 +12049,18 @@
   "prompt": "ek kahani sunawa"
  },
  {
+  "category": "bhojpuri",
+  "expected": [
+   "good morning",
+   "good afternoon",
+   "good evening",
+   "good night"
+  ],
+  "id": "bh106",
+  "mode": "any_of",
+  "prompt": "shubh sandhya"
+ },
+ {
   "category": "tamil",
   "expected": [
    "10"
@@ -12110,6 +12149,27 @@
   "id": "tm40",
   "mode": "contains",
   "prompt": "நான்கு பெருக்கல் நான்கு எவ்வளவு"
+ },
+ {
+  "absent": [
+   "did you mean"
+  ],
+  "category": "tamil",
+  "id": "tm41",
+  "mode": "replied",
+  "prompt": "ஒரு கதை சொல்"
+ },
+ {
+  "category": "tamil",
+  "expected": [
+   "good morning",
+   "good afternoon",
+   "good evening",
+   "good night"
+  ],
+  "id": "tm42",
+  "mode": "any_of",
+  "prompt": "காலை வணக்கம்"
  },
  {
   "category": "devanagari",
@@ -12209,6 +12269,27 @@
   "id": "st01",
   "mode": "replied",
   "prompt": "एक और कहानी सुनाओ"
+ },
+ {
+  "category": "devanagari",
+  "expected": [
+   "good morning",
+   "good afternoon",
+   "good evening",
+   "good night"
+  ],
+  "id": "dv41",
+  "mode": "any_of",
+  "prompt": "शुभ संध्या"
+ },
+ {
+  "category": "devanagari",
+  "expected": [
+   "good morning"
+  ],
+  "id": "dv42",
+  "mode": "contains",
+  "prompt": "शुभ प्रभात"
  },
  {
   "category": "mispronunciation",
@@ -12633,6 +12714,94 @@
   "prompt": "add a reminder tomorrow at 9 am to call mom"
  },
  {
+  "category": "real_world_workflows",
+  "dialogue": "rw-stopwatch",
+  "expected": [
+   "Stopwatch started"
+  ],
+  "id": "rw55",
+  "mode": "contains",
+  "prompt": "start stopwatch",
+  "turn": 1
+ },
+ {
+  "category": "real_world_workflows",
+  "dialogue": "rw-stopwatch",
+  "expected": [
+   "Stopwatch stopped at"
+  ],
+  "id": "rw56",
+  "mode": "contains",
+  "prompt": "stop stopwatch",
+  "turn": 2
+ },
+ {
+  "category": "real_world_workflows",
+  "dialogue": "rw-stopwatch",
+  "expected": [
+   "Stopwatch reset"
+  ],
+  "id": "rw57",
+  "mode": "contains",
+  "prompt": "reset stopwatch",
+  "turn": 3
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "cancelled"
+  ],
+  "id": "rw58",
+  "mode": "contains",
+  "prompt": "shut down"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "cancelled"
+  ],
+  "id": "rw59",
+  "mode": "contains",
+  "prompt": "restart"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "delete everything I know about you"
+  ],
+  "id": "rw60",
+  "mode": "contains",
+  "prompt": "delete everything you know about me"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "learn your routine",
+   "no history to learn from"
+  ],
+  "id": "rw61",
+  "mode": "any_of",
+  "prompt": "learn my routine"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "forgot your routine"
+  ],
+  "id": "rw62",
+  "mode": "contains",
+  "prompt": "forget my routine"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "stop talking"
+  ],
+  "id": "rw63",
+  "mode": "contains",
+  "prompt": "stop talking"
+ },
+ {
   "category": "reasoning",
   "expected": [
    "25"
@@ -12858,6 +13027,49 @@
   "prompt": "thanks a lot"
  },
  {
+  "category": "greeting_fun",
+  "expected": [
+   "good morning",
+   "good afternoon",
+   "good evening",
+   "good night"
+  ],
+  "id": "gf03",
+  "mode": "any_of",
+  "prompt": "good evening"
+ },
+ {
+  "category": "greeting_fun",
+  "expected": [
+   "good morning",
+   "good afternoon",
+   "good evening",
+   "good night"
+  ],
+  "id": "gf04",
+  "mode": "any_of",
+  "prompt": "good afternoon"
+ },
+ {
+  "category": "greeting_fun",
+  "expected": [
+   "Heads",
+   "Tails"
+  ],
+  "id": "gf05",
+  "mode": "any_of",
+  "prompt": "toss a coin"
+ },
+ {
+  "absent": [
+   "did you mean"
+  ],
+  "category": "greeting_fun",
+  "id": "gf06",
+  "mode": "replied",
+  "prompt": "tell me an interesting fact"
+ },
+ {
   "category": "hinglish",
   "id": "hg01",
   "mode": "time",
@@ -12901,6 +13113,15 @@
   "id": "hg06",
   "mode": "contains",
   "prompt": "tumhara naam kya hai"
+ },
+ {
+  "absent": [
+   "did you mean"
+  ],
+  "category": "hinglish",
+  "id": "hg07",
+  "mode": "replied",
+  "prompt": "ek fact batao"
  },
  {
   "category": "arithmetic",
@@ -14583,5 +14804,77 @@
   "mode": "contains",
   "prompt": "what is it squared",
   "turn": 2
+ },
+ {
+  "category": "language",
+  "expected": [
+   "hi-IN"
+  ],
+  "id": "lg01",
+  "mode": "contains",
+  "prompt": "speak hindi"
+ },
+ {
+  "category": "language",
+  "expected": [
+   "hi-IN"
+  ],
+  "id": "lg02",
+  "mode": "contains",
+  "prompt": "hindi mein bolo"
+ },
+ {
+  "category": "language",
+  "expected": [
+   "bho-IN"
+  ],
+  "id": "lg03",
+  "mode": "contains",
+  "prompt": "speak bhojpuri"
+ },
+ {
+  "category": "language",
+  "expected": [
+   "bho-IN"
+  ],
+  "id": "lg04",
+  "mode": "contains",
+  "prompt": "bhojpuri mein bolo"
+ },
+ {
+  "category": "language",
+  "expected": [
+   "en-IN"
+  ],
+  "id": "lg05",
+  "mode": "contains",
+  "prompt": "speak english"
+ },
+ {
+  "category": "settings",
+  "expected": [
+   "On-device AI is"
+  ],
+  "id": "stg01",
+  "mode": "contains",
+  "prompt": "llm status"
+ },
+ {
+  "category": "settings",
+  "expected": [
+   "On-device AI"
+  ],
+  "id": "stg02",
+  "mode": "contains",
+  "prompt": "turn llm on"
+ },
+ {
+  "category": "settings",
+  "expected": [
+   "On-device AI is off"
+  ],
+  "id": "stg03",
+  "mode": "contains",
+  "prompt": "turn llm off"
  }
 ]

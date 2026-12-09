@@ -28,6 +28,7 @@ import logging
 import os
 import re
 import sqlite3
+import time
 from typing import Any
 
 log = logging.getLogger(__name__)
@@ -202,6 +203,15 @@ class SecondBrain:
         ) or DEFAULT_INDEX_PATH
         self.project_root = project_root or ""
         self._fts5: bool | None = None
+        #: Milliseconds spent in the on-device LLM call of the most
+        #: recent :meth:`answer` (0.0 when the extractive path ran).
+        #: PETER 6.0 Phase 17 (rw14): the benchmark's ``llm_ms``
+        #: metric is only set inside ``Assistant._ask_llm``, so a
+        #: notes question the model answers looked like a slow
+        #: "local" prompt (5.4 s with ``llm_ms`` 0.0). The skill
+        #: copies this onto the context so the cost is attributed
+        #: to the LLM. Observability only.
+        self.last_llm_ms: float = 0.0
 
     # -- sources ---------------------------------------------------------
     def _collect_chunks(self) -> tuple[list[dict], dict]:
@@ -456,6 +466,7 @@ class SecondBrain:
         the best chunks are quoted directly (extractive). (None, [])
         when nothing in the index matches.
         """
+        self.last_llm_ms = 0.0
         hits = self.search(query)
         if not hits:
             return None, []
@@ -481,6 +492,12 @@ class SecondBrain:
                 from .prompt_safety import grounding_from_results
 
                 context = grounding_from_results(hits)
+                # Time the model call itself (not the retrieval):
+                # recorded whether or not the model returns text,
+                # because the call is the cost. The caller
+                # (peter.skills.search_second_brain) surfaces this
+                # as ctx._last_llm_ms for the benchmark.
+                _llm_started = time.monotonic()
                 reply = llm.ask(
                     f"Answer this question using ONLY the notes below. "
                     f"If the notes do not contain the answer, say so.\n\n"
@@ -496,6 +513,9 @@ class SecondBrain:
                     # actually support (and block the rest).
                     grounding=context,
                 )
+                self.last_llm_ms = (
+                    time.monotonic() - _llm_started
+                ) * 1000.0
                 if reply:
                     return reply, sources
         # Extractive fallback: quote the best chunks, trimmed for speech.

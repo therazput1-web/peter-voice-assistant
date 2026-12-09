@@ -41,8 +41,8 @@
       "passed": 29
     }
   },
-  "mean_latency_ms": 1.83,
-  "max_latency_ms": 49.52,
+  "mean_latency_ms": 1.28,
+  "max_latency_ms": 60.11,
   "failures": [],
   "needs_model": [
     1,
@@ -108,7 +108,7 @@
   ],
   "battery": {
     "available": false,
-    "elapsed_s": 0.4,
+    "elapsed_s": 0.3,
     "note": "no battery sensor on this machine"
   }
 }

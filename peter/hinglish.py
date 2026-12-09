@@ -297,6 +297,15 @@ _DEVANAGARI_PHRASES = {
     # through to the LLM like their Roman forms — they route to the
     # hello tool, which answers with the time-of-day greeting.
     "कैसे हो": "hello",
+    # Daypart greetings (PETER 6.0 Phase 17): "शुभ संध्या" (good
+    # evening) and "शुभ प्रभात" (good morning) — the Devanagari
+    # forms of the English daypart greetings. They pass through the
+    # normaliser untouched, so phrase entries are needed (cf.
+    # "कैसे हो" above). "शुभ संध्या" routes to the greeting skill
+    # via the new "good evening" trigger; "शुभ प्रभात" routes to
+    # the good-morning briefing, like English "good morning".
+    "शुभ संध्या": "good evening",
+    "शुभ प्रभात": "good morning",
     "तू कौन बा": "who are you",
     "तू कौन हो": "who are you",
     "अपना नाम बताओ": "what is your name",
@@ -322,6 +331,7 @@ _TAMIL_PHRASES = {
     "எப்படி இருக்கிறாய்": "hello",  # tm15, how are you -> hello
     "நன்றி": "thank you",          # tm16
     "என்னை சிரிக்க வை": "tell me a joke",  # tm17, make me laugh
+    "ஒரு கதை சொல்": "tell me a story",  # tm41, tell me a story
 }
 
 #: Devanagari words that mark Bhojpuri rather than Hindi.
@@ -362,6 +372,12 @@ _PHRASES = {
     "weather kaisa hai": "weather",
     "joke sunao": "tell me a joke",
     "ek joke sunao": "tell me a joke",
+    # Hinglish fact request "ek fact" (hg07, Phase 17): the number
+    # word swap turns "ek" into "1" ("1 fact"), so the "ek fact"
+    # trigger in extras.py never matches — the phrase pass runs
+    # before the swap, so this entry is the fix (same pattern as
+    # "ek achha vichaar sunawa" -> "motivate me", Phase 16).
+    "ek fact": "tell me a fact",
     # "mujhe hasao" (make me laugh) is the Hinglish joke request.
     # Regression (30 Nov 2026): the pronoun map below turned it into
     # "me hasao" while "hasao" had no mapping at all, so the hybrid
@@ -426,6 +442,18 @@ _PHRASES = {
     # pass runs before the "kaise" -> "how" word swap, so by the
     # time translate_bhojpuri runs the query is already "how ba".
     "kaise ba": "hello",
+    # "hindi mein bolo" (lg02, Phase 17): the word swap turns
+    # "mein" into "in" ("hindi in bolo"), so the "hindi mein bolo"
+    # trigger never matches — the phrase pass runs before the swap,
+    # so this entry is the fix (same pattern as "kaise ba" above).
+    # "bhojpuri mein bolo" needs no entry: bare "bhojpuri" is
+    # already a trigger of the Bhojpuri switch.
+    "hindi mein bolo": "speak hindi",
+    # Roman daypart greeting "shubh sandhya" (bh106, Phase 17):
+    # same position as "kaise ba" — the phrase pass runs before any
+    # word swap, so it reaches the greeting skill via the new
+    # "good evening" trigger.
+    "shubh sandhya": "good evening",
     # "tell me who you are" is the natural English word order for
     # the question; the introduce tool's keyword is "who are you",
     # which is NOT a substring of it ("who you are" vs "who are

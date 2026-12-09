@@ -301,9 +301,9 @@ def test_bhojpuri_greeting_normaliser() -> None:
 
 def test_new_prompts_present_and_unique() -> None:
     prompts = _load_prompts()
-    # 1467 after the Phase 15 workstream-3 expansion; this
-    # workstream added 2 more.
-    assert len(prompts) == 1469
+    # 1469 after the Phase 16 workstream-2 expansion; Phase 17
+    # workstream 4 added 30 more.
+    assert len(prompts) == 1499
     by_id = {p["id"]: p for p in prompts}
     assert set(NEW_PHASE16_IDS) <= set(by_id), (
         set(NEW_PHASE16_IDS) - set(by_id))
@@ -322,16 +322,21 @@ def test_new_prompts_present_and_unique() -> None:
 
 
 def test_new_prompts_expected_counts() -> None:
-    """Per-category counts after the Phase 16 workstream-2 expansion."""
+    """Per-category counts after the Phase 17 workstream-4 expansion.
+
+    Phase 17 added 2 more devanagari prompts (devanagari 41 -> 43)
+    and 1 more bhojpuri prompt (bhojpuri 106 -> 107) on top of the
+    Phase 16 counts this test used to pin.
+    """
     prompts = _load_prompts()
     counts: dict[str, int] = {}
-    assert len(prompts) == 1469
+    assert len(prompts) == 1499
     for p in prompts:
         counts[p["category"]] = counts.get(p["category"], 0) + 1
-    assert counts["devanagari"] == 41, (
-        f"devanagari {counts['devanagari']} != 41")
-    assert counts["bhojpuri"] == 106, (
-        f"bhojpuri {counts['bhojpuri']} != 106")
+    assert counts["devanagari"] == 43, (
+        f"devanagari {counts['devanagari']} != 43")
+    assert counts["bhojpuri"] == 107, (
+        f"bhojpuri {counts['bhojpuri']} != 107")
 
 
 def test_no_prompts_flagged_llm_fallback() -> None:

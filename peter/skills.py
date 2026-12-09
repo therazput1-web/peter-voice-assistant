@@ -840,6 +840,22 @@ def search_second_brain(ctx, query):
     if not brain.is_indexed():
         brain.build()
     answer, sources = brain.answer(topic, llm=_get_llm(ctx))
+    # PETER 6.0 Phase 17 (rw14): surface the model time spent inside
+    # answer() on the context. Assistant.handle() resets _last_llm_ms
+    # to 0.0 and the benchmark reads it after handle() returns, so a
+    # notes question the model answers is now reported with its real
+    # llm_ms instead of 0.0. Observability only: no reply, routing
+    # or timing behaviour changes. (When the extractive path ran,
+    # last_llm_ms is 0.0 and nothing is set.)
+    try:
+        llm_ms = float(getattr(brain, "last_llm_ms", 0.0) or 0.0)
+    except (TypeError, ValueError):
+        llm_ms = 0.0
+    if llm_ms:
+        try:
+            ctx._last_llm_ms = llm_ms
+        except (AttributeError, TypeError):
+            pass
     if answer is None:
         ctx.say(ctx.t("brain_empty", topic=topic))
         return
@@ -1448,7 +1464,10 @@ def _power(ctx, restart: bool):
 # Registered last on purpose: "hello" appears inside other commands
 # ("play hello", "open file hello.txt"), so specific skills must win.
 
-@command(["hello", "hi peter", "hey peter"], "Greet Peter")
+@command(
+    ["hello", "hi peter", "hey peter", "good evening", "good afternoon"],
+    "Greet Peter",
+)
 def hello(ctx, query):
     part = daypart(datetime.datetime.now().hour, ctx.lang)
     ctx.say(ctx.t("hello", part=part, name=ctx.config.display_name))

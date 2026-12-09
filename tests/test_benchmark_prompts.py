@@ -66,7 +66,8 @@ HELD_OUT_PATH = os.path.join(ROOT, "evals", "benchmarks", "held_out.json")
 HELD_OUT_SEED = 20261202
 
 #: Categories in the v3 set (13 original + 16 added in Phase 3),
-#: plus "tamil" (Phase 3 of PETER 6.0, tuning only).
+#: plus "tamil" (Phase 3 of PETER 6.0, tuning only), plus
+#: "language" and "settings" (Phase 17 workstream 4, tuning only).
 CATEGORIES = {
     "time_date", "arithmetic", "convert", "math", "help_intro",
     "greeting_fun", "hinglish", "llm_path", "unknown", "noisy_speech",
@@ -74,7 +75,7 @@ CATEGORIES = {
     "bhojpuri", "devanagari", "memory_recall", "reference_resolution",
     "multi_turn", "reasoning", "browser_automation", "function_calling",
     "code_mixed", "ambiguous", "tool_failure", "adversarial", "offline",
-    "real_world_workflows", "tamil",
+    "real_world_workflows", "tamil", "language", "settings",
 }
 
 #: Tuning-only prompts added in PETER 6.0 Phase 3 (reasoning +20,
@@ -389,6 +390,32 @@ NEW_PHASE15_IDS = (
 #: _STORIES story bank in peter/skills.py.
 NEW_PHASE16_IDS = ("st01", "st02")
 
+#: Tuning-only prompts added in PETER 6.0 Phase 17, workstream 4
+#: (greeting_fun +4, devanagari +2, bhojpuri +1, hinglish +1,
+#: offline +3, real_world_workflows +9, tamil +2, language +5,
+#: settings +3 = 1499). Same status as the Phase 3-16 ids above:
+#: tuning-only, in neither held-out list. Every one was
+#: probe-verified through the real text-mode Assistant before it
+#: was added (see ~/workspace/peter-phase60-17/expansion/
+#: apply-progress.md). The gf/dv/bh prompts exercise the new
+#: daypart-greeting triggers in peter/skills.py; the lg prompts
+#: the language switches (plus the "hindi mein bolo" phrase in
+#: peter/hinglish.py); the rw prompts the stopwatch chain, the
+#: power/wipe/routine/quiet handlers; the stg prompts the LLM
+#: status/on/off commands; tm41 the Tamil story phrase; hg07 the
+#: "ek fact" phrase.
+NEW_PHASE17_IDS = (
+    {f"gf0{i}" for i in range(3, 7)}
+    | {f"dv4{i}" for i in range(1, 3)}
+    | {"bh106"}
+    | {"hg07"}
+    | {f"of3{i}" for i in range(1, 4)}
+    | {f"rw{i}" for i in range(55, 64)}
+    | {f"tm4{i}" for i in range(1, 3)}
+    | {f"lg0{i}" for i in range(1, 6)}
+    | {f"stg0{i}" for i in range(1, 4)}
+)
+
 #: Scoring modes the runner implements.
 MODES = {"contains", "any_of", "time", "date", "fallback", "replied"}
 
@@ -425,18 +452,21 @@ FUNCTION_CALLING_TOOLS = {
 #: = 1443 total) plus the Phase 15 workstream-3 tuning expansion
 #: (reasoning +16, llm_path +8 = 1467 total) plus the Phase 16
 #: workstream-2 tuning expansion (devanagari +1, bhojpuri +1
-#: = 1469 total).
+#: = 1469 total) plus the Phase 17 workstream-4 tuning
+#: expansion (greeting_fun +4, devanagari +2, bhojpuri +1,
+#: hinglish +1, offline +3, real_world_workflows +9, tamil +2,
+#: language +5, settings +3 = 1499 total).
 EXPECTED_COUNTS = {
     "adversarial": 45, "ambiguous": 40, "arithmetic": 28,
-    "bhojpuri": 106, "browser_automation": 40, "code_mixed": 50,
-    "convert": 32, "devanagari": 41, "function_calling": 84,
-    "greeting_fun": 6, "help_intro": 6, "hinglish": 15,
-    "hinglish_slang": 65, "llm_path": 41, "math": 176,
+    "bhojpuri": 107, "browser_automation": 40, "code_mixed": 50,
+    "convert": 32, "devanagari": 43, "function_calling": 84,
+    "greeting_fun": 10, "help_intro": 6, "hinglish": 16,
+    "hinglish_slang": 65, "language": 5, "llm_path": 41, "math": 176,
     "memory_recall": 40, "mispronunciation": 90, "multi_step": 92,
-    "multi_turn": 32, "noisy_speech": 85, "offline": 30,
-    "real_world_workflows": 54, "reasoning": 151,
-    "reference_resolution": 40, "tamil": 40, "time_date": 9,
-    "tool_failure": 30, "unknown": 1,
+    "multi_turn": 32, "noisy_speech": 85, "offline": 33,
+    "real_world_workflows": 63, "reasoning": 151,
+    "reference_resolution": 40, "settings": 3, "tamil": 42,
+    "time_date": 9, "tool_failure": 30, "unknown": 1,
 }
 
 
@@ -448,7 +478,7 @@ def _load_prompts():
 
 def test_total_and_counts():
     prompts = _load_prompts()
-    assert len(prompts) == 1469, f"total {len(prompts)} != 1469"
+    assert len(prompts) == 1499, f"total {len(prompts)} != 1499"
     assert len(prompts) >= 1000
     counts = {}
     for p in prompts:
@@ -572,8 +602,10 @@ def test_llm_fallback_filter_counts():
     # deterministic. It un-skipped the last 5 (tm13-tm17, now
     # answered by the Tamil phrase map in peter/hinglish.py),
     # so no prompt carries llm_fallback any more.
+    # Phase 17 workstream 4 added none: the 30 new prompts are
+    # deterministic.
     assert len(skipped) == 0, f"llm_fallback prompts: {len(skipped)} != 0"
-    assert len(attempted) == 1469
+    assert len(attempted) == 1499
     assert all(not p.get("llm_fallback") for p in attempted)
     assert all(p.get("llm_fallback") for p in skipped)
 
@@ -625,20 +657,23 @@ def test_held_out_split():
     assert set(held["tuning_ids"]).isdisjoint(NEW_PHASE15_IDS)
     assert set(held["held_out_ids"]).isdisjoint(NEW_PHASE16_IDS)
     assert set(held["tuning_ids"]).isdisjoint(NEW_PHASE16_IDS)
+    assert set(held["held_out_ids"]).isdisjoint(NEW_PHASE17_IDS)
+    assert set(held["tuning_ids"]).isdisjoint(NEW_PHASE17_IDS)
     assert (set(held["held_out_ids"]) | set(held["tuning_ids"])
             | NEW_PHASE3_IDS | NEW_PHASE4_IDS | NEW_PHASE5_IDS
             | NEW_PHASE6_IDS | NEW_PHASE7_IDS | NEW_PHASE8_IDS
             | NEW_PHASE9_IDS | NEW_PHASE10_IDS | NEW_PHASE11_IDS
             | NEW_PHASE12_IDS | NEW_PHASE12_WS1_IDS | NEW_PHASE13_IDS
             | NEW_PHASE14_IDS | NEW_PHASE15_IDS
-            | set(NEW_PHASE16_IDS)
+            | set(NEW_PHASE16_IDS) | NEW_PHASE17_IDS
             == set(by_id))
     # counts per category match the file, over the v3 set only
     # (the Phase 3, Phase 4, Phase 5, Phase 6, Phase 7, Phase 8,
     # Phase 9, Phase 10, Phase 11, Phase 12, Phase 12
     # workstream-1, Phase 13 workstream-3, Phase 14
-    # workstream-2, Phase 15 workstream-3 and Phase 16
-    # workstream-2 additions are excluded here by id).
+    # workstream-2, Phase 15 workstream-3, Phase 16
+    # workstream-2 and Phase 17 workstream-4 additions are
+    # excluded here by id).
     v3 = [p for p in prompts
           if p["id"] not in NEW_PHASE3_IDS
           and p["id"] not in NEW_PHASE4_IDS
@@ -654,7 +689,8 @@ def test_held_out_split():
           and p["id"] not in NEW_PHASE13_IDS
           and p["id"] not in NEW_PHASE14_IDS
           and p["id"] not in NEW_PHASE15_IDS
-          and p["id"] not in NEW_PHASE16_IDS]
+          and p["id"] not in NEW_PHASE16_IDS
+          and p["id"] not in NEW_PHASE17_IDS]
     assert len(v3) == 1029
     for cat, bucket in held["counts_per_category"].items():
         total = sum(1 for p in v3 if p["category"] == cat)
