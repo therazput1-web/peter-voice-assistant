@@ -299,7 +299,10 @@ class RealEmbedder:
             self._model = SentenceTransformer(
                 model_arg, cache_folder=self.cache_dir,
                 local_files_only=True)
-            self.dim = int(self._model.get_sentence_embedding_dimension())
+            dim = self._model.get_embedding_dimension()
+            if dim is None:  # pragma: no cover - MiniLM always reports one
+                raise RuntimeError("embedding model reports no dimension")
+            self.dim = int(dim)
             self._backend = "minilm"
             return True
         except ImportError:

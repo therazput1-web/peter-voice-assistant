@@ -54,17 +54,23 @@ Plan → act → observe → verify, over the SAME declarative tool layer
   already finished, so a resumed run keeps its clauses), and a
   proposal carries its own clause so :meth:`confirm_and_run`
   re-runs exactly that clause.
-- **Internal plan steps (Phase 3, 3.8).** Arithmetic
+- **Internal plan steps (Phase 3, 3.8; Phase 7, 6.0).** Arithmetic
   (``calculate 45 * 12``) and coin-flip (``flip a coin``) clauses
   are plannable as INTERNAL steps (``__arithmetic__`` /
   ``__coin_flip__``) — deterministic, stdlib-only executors defined
-  in this module. They are NOT registry tools: the 77-tool registry
-  is untouched (no new module, no new ``register`` call), and the
-  internal tools never appear in ``AgentLoop.tools`` or in any
-  agent's tool subset. Arithmetic reuses ``peter.core.safe_calculate``
+  in this module. They are NOT registry tools: the 79-tool registry
+  is untouched by them (no new module, no new ``register`` call for
+  the internal steps), and the internal tools never appear in
+  ``AgentLoop.tools`` or in any agent's tool subset. Arithmetic
+  reuses ``peter.core.safe_calculate``
   (digits/operators only, no code execution); the coin flip uses
   ``random.choice`` over ``heads``/``tails`` with the same reply
-  words as the legacy coin skill.
+  words as the legacy coin skill. Phase 7 adds the same shape for
+  prime checks (``is 17 a prime number`` -> ``__prime__``) and
+  square roots (``square root of 144`` -> ``__sqrt__``): trial
+  division and ``math.sqrt`` / ``math.isqrt``, both deterministic
+  and stdlib-only, verified by the ``_check_number`` shape checker
+  in ``peter.verification`` (both replies name a number).
 - **Chained steps (Phase 3, 3.8).** A handler receives the verified
   replies of the earlier steps in its run on its capturing context
   (``ctx.previous_replies``) — a later step may look up Y from the
@@ -172,6 +178,7 @@ acting — an unknown tool name is refused, never executed.
 from __future__ import annotations
 
 import concurrent.futures
+import math
 import random
 import re
 import time
@@ -312,7 +319,7 @@ def _split_compound(query: str) -> list[str]:
 # Internal plan steps (Phase 3, 3.8) — arithmetic + coin flip.
 #
 # These two clause kinds are plannable by the loop but have NO tool in
-# the 77-tool registry (there is no arithmetic tool and no coin tool
+# the 79-tool registry (there is no arithmetic tool and no coin tool
 # there, by design: the Assistant answers them through its own
 # ``_calculate`` branch / the legacy coin skill, not through the
 # router). Making them registry tools would change the shipped tool
@@ -403,6 +410,95 @@ def _coin_flip_handler(ctx, query: str) -> None:
             else "Tails!")
 
 
+#: A prime-check clause: "is 17 a prime number" / "17 is prime" /
+#: "is 17 prime". The number must come first or right after "is",
+#: and the clause must end at the prime phrase (a trailing "and"
+#: was already split off by :func:`_split_compound`), so "is 17 a
+#: prime minister" never plans as a prime check.
+_PRIME_RE = re.compile(
+    r"(?:^|\bis\s+)(?P<num>\d+)\s+(?:is\s+)?(?:a\s+)?prime"
+    r"(?:\s+number)?\s*[?.!]*$",
+    re.IGNORECASE,
+)
+
+#: A square-root clause: "square root of 144" / "sqrt of 2".
+_SQRT_RE = re.compile(
+    r"(?:square\s+root|sqrt)\s+of\s+(?P<num>\d+(?:\.\d+)?)",
+    re.IGNORECASE,
+)
+
+
+def _extract_prime_number(clause: str) -> int | None:
+    """The integer a prime-check clause asks about, or None."""
+    match = _PRIME_RE.search((clause or "").strip().lower())
+    if match is None:
+        return None
+    try:
+        return int(match.group("num"))
+    except ValueError:
+        return None
+
+
+def _extract_sqrt_number(clause: str) -> float | None:
+    """The number a square-root clause asks about, or None."""
+    match = _SQRT_RE.search((clause or "").strip().lower())
+    if match is None:
+        return None
+    try:
+        return float(match.group("num"))
+    except ValueError:
+        return None
+
+
+def _is_prime(number: int) -> bool:
+    """Deterministic primality check (trial division, stdlib only)."""
+    if number < 2:
+        return False
+    if number % 2 == 0:
+        return number == 2
+    divisor = 3
+    while divisor * divisor <= number:
+        if number % divisor == 0:
+            return False
+        divisor += 2
+    return True
+
+
+def _prime_handler(ctx, query: str) -> None:
+    """Internal step: say whether a number is prime."""
+    number = _extract_prime_number(query)
+    if number is None:
+        # Same normalisation retry as the arithmetic handler: the
+        # Hindi number words only exist after normalisation.
+        number = _extract_prime_number(_normalize_query(query))
+    if number is None:
+        # Unreachable through plan() (the detector already accepted
+        # this clause), but a handler must never crash the loop:
+        # say so honestly instead of inventing an answer.
+        ctx.say("Sorry, I could not check that.")
+        return
+    if _is_prime(number):
+        ctx.say(f"{number} is a prime number.")
+    else:
+        ctx.say(f"{number} is not a prime number.")
+
+
+def _sqrt_handler(ctx, query: str) -> None:
+    """Internal step: say the square root of a number."""
+    number = _extract_sqrt_number(query)
+    if number is None:
+        number = _extract_sqrt_number(_normalize_query(query))
+    if number is None:
+        # Unreachable through plan(); see _prime_handler.
+        ctx.say("Sorry, I could not calculate that.")
+        return
+    root = math.sqrt(number)
+    if root == int(root):
+        ctx.say(f"The square root of {number:g} is {int(root)}.")
+    else:
+        ctx.say(f"The square root of {number:g} is {root:.4f}.")
+
+
 #: Internal plan-step tools. NOT registered — see the block comment
 #: above. ``keywords`` is non-empty only because ``Tool`` requires
 #: it; these tools are never scored by the router.
@@ -420,6 +516,20 @@ _COIN_FLIP_TOOL = Tool(
     permissions=("read",),
     handler=_coin_flip_handler,
 )
+_PRIME_TOOL = Tool(
+    name="__prime__",
+    description="Check whether a number is prime (internal AgentLoop plan step, not a registry tool)",
+    keywords=("prime number",),
+    permissions=("read",),
+    handler=_prime_handler,
+)
+_SQRT_TOOL = Tool(
+    name="__sqrt__",
+    description="Square root of a number (internal AgentLoop plan step, not a registry tool)",
+    keywords=("square root",),
+    permissions=("read",),
+    handler=_sqrt_handler,
+)
 
 #: Internal tools by name (``confirm_and_run`` looks here first, so
 #: a proposed internal step — read-only, so it is never proposed in
@@ -427,6 +537,8 @@ _COIN_FLIP_TOOL = Tool(
 _INTERNAL_TOOLS = {
     _ARITHMETIC_TOOL.name: _ARITHMETIC_TOOL,
     _COIN_FLIP_TOOL.name: _COIN_FLIP_TOOL,
+    _PRIME_TOOL.name: _PRIME_TOOL,
+    _SQRT_TOOL.name: _SQRT_TOOL,
 }
 
 
@@ -435,12 +547,18 @@ def _internal_step_for(clause: str) -> Tool | None:
 
     Checked BEFORE the router in :meth:`AgentLoop.plan`: arithmetic
     wins over a generic ``what is`` (wiki) match, and a coin flip
-    has no router match at all.
+    has no router match at all. Prime and square-root clauses are
+    checked after arithmetic (their text has no arithmetic operator,
+    so there is no overlap) and before the router.
     """
     if _extract_arithmetic_expression(clause) is not None:
         return _ARITHMETIC_TOOL
     if _is_coin_flip(clause):
         return _COIN_FLIP_TOOL
+    if _extract_prime_number(clause) is not None:
+        return _PRIME_TOOL
+    if _extract_sqrt_number(clause) is not None:
+        return _SQRT_TOOL
     return None
 
 

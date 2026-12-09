@@ -794,7 +794,7 @@
     "lang": "en",
     "prompt": "good morning peter",
     "expected": [],
-    "expected_tool": null
+    "expected_tool": "good_morning"
   },
   {
     "id": 89,

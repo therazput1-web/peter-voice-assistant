@@ -231,7 +231,12 @@ def measure_tts(samples: int) -> dict:
         # generator directly and stop at the first yielded chunk.
         first_ms = None
         try:
-            from piper import SynthesisConfig
+            # piper-tts 1.9.0 renamed the package piper -> piper_tts;
+            # fall back to the legacy name for 1.8.x installs.
+            try:
+                from piper_tts import SynthesisConfig
+            except ImportError:
+                from piper import SynthesisConfig
 
             gen_started = time.monotonic()
             for _chunk in speaker._voice.synthesize(  # noqa: SLF001 - harness only: first-chunk timing needs the raw generator

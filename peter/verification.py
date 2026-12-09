@@ -89,6 +89,8 @@ def _check_coin_flip(reply: str, _query: str) -> tuple[bool, str]:
 RESULT_CHECKERS: dict[str, Callable[[str, str], tuple[bool, str]]] = {
     "__arithmetic__": _check_number,
     "__coin_flip__": _check_coin_flip,
+    "__prime__": _check_number,
+    "__sqrt__": _check_number,
 }
 
 

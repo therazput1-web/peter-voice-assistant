@@ -18,6 +18,29 @@ from .features import load_json_file, save_json_file
 
 HABITS_FILE = "habits.json"
 
+#: Leading articles dropped from habit names (PETER 6.0 Phase 8):
+#: "add a habit reading" used to store "a reading" and answer
+#: "Habit added: a reading." — the article is part of the command
+#: phrasing, not the habit's name. English a/an/the plus Hinglish/
+#: Hindi "ek"/"एक" (the same "a" in "ek yoga add karo"). Only a
+#: leading run is dropped, so "read a book" keeps its inner "a"
+#: and "anxiety" (one word) is untouched.
+_LEADING_ARTICLES = frozenset({"a", "an", "the", "ek", "एक"})
+
+
+def normalize_habit_name(name: str | None) -> str:
+    """Habit name as stored and displayed: lowercased, stripped,
+    with any leading article(s) dropped.
+
+    The one place the rule lives: the capture parsers in
+    ``peter/skills.py`` and the storage functions below all use it,
+    so the stored name and every reply naming it always agree.
+    """
+    words = (name or "").strip().lower().split()
+    while words and words[0] in _LEADING_ARTICLES:
+        words.pop(0)
+    return " ".join(words)
+
 
 def _use_store(store, path: str) -> bool:
     """True when the store holds this domain (Phase 2, A2.11)."""
@@ -93,7 +116,7 @@ def list_habits(path: str, store=None) -> list[str]:
 
 def add_habit(path: str, name: str, store=None) -> bool:
     """Add a habit. False when the name is empty or already exists."""
-    name = (name or "").strip().lower()
+    name = normalize_habit_name(name)
     if not name:
         return False
     if _use_store(store, path):
@@ -119,7 +142,7 @@ def mark_done(path: str, name: str, day: datetime.date | None = None,
     Returns the new streak, or None when the habit does not exist.
     """
     day = day or datetime.date.today()
-    name = (name or "").strip().lower()
+    name = normalize_habit_name(name)
     if _use_store(store, path):
         habits = _store_habits(store)
         habit = habits.get(name)
@@ -160,12 +183,12 @@ def streak(path: str, name: str, today: datetime.date | None = None,
     """
     today = today or datetime.date.today()
     if _use_store(store, path):
-        habit = _store_habits(store).get((name or "").strip().lower())
+        habit = _store_habits(store).get(normalize_habit_name(name))
         if habit is None:
             return 0
         return _streak_from_done(set(habit.get("done") or []), today)
     data = _load(path)
-    habit = data["habits"].get((name or "").strip().lower())
+    habit = data["habits"].get(normalize_habit_name(name))
     if habit is None:
         return 0
     done = set(habit.get("done") or [])

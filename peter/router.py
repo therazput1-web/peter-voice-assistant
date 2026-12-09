@@ -784,6 +784,27 @@ def _phrase_correct(query: str, token: str, start: int, end: int) -> str | None:
 _TOKEN_RE = re.compile(r"[a-z']+")
 
 
+def _tion_correction(token: str, targets: frozenset) -> str | None:
+    """ASR phonetic spelling: "direcshuns" for "directions".
+
+    The "ti" in "-tion" is heard as "sh", so a spoken "directions"
+    arrives as "direcshuns" — three edits away, past the fuzzy
+    corrector's distance-2 cap. A token ending in "shun"/"shuns"
+    is tried with "tion"/"tions"; it only counts when the result
+    is a known command word, so a real word ending the same way
+    ("fashion", "passion") is never rewritten — real words never
+    reach this branch anyway — and a nonsense token ("shuns" ->
+    "tions") stays untouched. PETER 6.0 Phase 6, mp75.
+    """
+    if token.endswith("shuns"):
+        candidate = token[:-5] + "tions"
+    elif token.endswith("shun"):
+        candidate = token[:-4] + "tion"
+    else:
+        return None
+    return candidate if candidate in targets else None
+
+
 def fuzzy_normalize(query: str) -> str:
     """Correct misspelled command words in a query (idempotent).
 
@@ -799,7 +820,9 @@ def fuzzy_normalize(query: str) -> str:
     3. **Not a word — fuzzy correction.** A token that is no known
        word is corrected to its best near-miss command word, or
        split into two exact command words ("squareroot" ->
-       "square root").
+       "square root"). A phonetic "-shun" ending is first tried as
+       "-tion" when that is a command word ("direcshuns" ->
+       "directions").
 
     Numbers, operators, punctuation and Devanagari text pass through
     untouched, and correcting an already-correct query changes
@@ -844,6 +867,8 @@ def fuzzy_normalize(query: str) -> str:
                     len(prefix), len(prefix) + len(token),
                 )
             if fixed is None:
+                fixed = _tion_correction(token, targets)
+            if fixed is None:
                 fixed = fuzzy_correct_word(token)
             if fixed is not None:
                 out.append(fixed)
@@ -863,21 +888,84 @@ class RouteResult:
     candidates: tuple[tuple[Tool, float], ...] = ()
 
 
-def _keyword_matches(query: str, keyword: str) -> bool:
-    """Substring match for phrases, whole-word match for single words.
+#: Articles carry no intent. A phrase keyword matches with an
+#: article between its words — "add a habit" names the same tool
+#: as "add habit", "record the task" the same as "record task"
+#: (PETER 6.0 Phase 7). Only articles may sit in the gap: any
+#: other word breaks the match, so "add a new habit" still does
+#: not match "add habit", and a phrase never matches across a
+#: topic word. Single-word keywords are untouched.
+_ARTICLE_WORDS = frozenset({"a", "an", "the"})
 
-    Whole-word matching stops "time" firing on "sometimes"; phrases
-    still match as substrings ("what is the time" contains "time").
-    A single word does NOT match inside a dotted token ("hello" in
-    "hello.py" is a filename, not a greeting — 10.14: "hello.py"
-    used to route to ``hello``; "generate file hello.py" only
-    worked because the phrase tie-break rescued it). A trailing
-    full stop ("hello.") is ordinary punctuation, not a dotted
-    token, so only a dot followed by a letter disqualifies the
-    match.
+
+def _phrase_match_start(query: str, keyword: str) -> int | None:
+    """Char offset where phrase ``keyword`` starts in ``query``.
+
+    Articles carry no intent on either side, so they are ignored
+    in both the keyword and the query: "add a habit", "add habit"
+    and "add the habit" all match the "add habit" keyword, and
+    "add goal" matches "add a goal". The phrase's remaining words
+    must appear in order and contiguously — any other word between
+    them breaks the match, so "add a new habit" still does not
+    match "add habit" (it matches "new habit" instead). Returns
+    None when the phrase does not match.
+    """
+    words = [word for word in keyword.split()
+             if word not in _ARTICLE_WORDS]
+    if len(words) < 2:
+        # A phrase that is only an article plus one content word
+        # ("remember the") must NOT degenerate into a bare-word
+        # match: "remember" alone would claim every recall question
+        # ("what do you remember" tied recall 0.9 with remember
+        # 0.9). Such keywords match by plain substring only (see
+        # _keyword_matches) — "remember the meeting" still matches,
+        # "what do you remember" does not.
+        return None
+    # (word, char offset) pairs, surrounding punctuation stripped
+    # so a trailing full stop or comma does not break a match
+    # ("what is the time?").
+    tokens: list[tuple[str, int]] = []
+    for match in re.finditer(r"\S+", query):
+        word = match.group(0).strip(".,!?;:'\"()[]")
+        if word:
+            tokens.append((word, match.start()))
+    start = None
+    for index, (word, _at) in enumerate(tokens):
+        if word == words[0]:
+            start = index
+            break
+    if start is None:
+        return None
+    pos = start + 1
+    for word in words[1:]:
+        while pos < len(tokens) and tokens[pos][0] in _ARTICLE_WORDS:
+            pos += 1
+        if pos >= len(tokens) or tokens[pos][0] != word:
+            return None
+        pos += 1
+    return tokens[start][1]
+
+
+def _keyword_matches(query: str, keyword: str) -> bool:
+    """Phrase or whole-word match for one keyword.
+
+    Phrases match either as a plain substring — the historical
+    behaviour, which also covers plural spill-over ("meri habit"
+    inside "meri habits dikhao") — or word-by-word with articles
+    ignored on both sides (see :func:`_phrase_match_start`):
+    "add a habit" matches "add habit" and "add goal" matches
+    "add a goal". Whole-word matching stops "time" firing on
+    "sometimes". A single word does NOT match inside a dotted
+    token ("hello" in "hello.py" is a filename, not a greeting —
+    10.14: "hello.py" used to route to ``hello``; "generate file
+    hello.py" only worked because the phrase tie-break rescued
+    it). A trailing full stop ("hello.") is ordinary punctuation,
+    not a dotted token, so only a dot followed by a letter
+    disqualifies the match.
     """
     if " " in keyword:
-        return keyword in query
+        return (keyword in query
+                or _phrase_match_start(query, keyword) is not None)
     match = re.search(r"\b" + re.escape(keyword) + r"\b", query)
     if match is None:
         return False
@@ -903,8 +991,13 @@ def _first_match_pos(query: str, keywords: list[str]) -> int:
     best = len(query)
     for keyword in keywords:
         if " " in keyword:
-            at = query.find(keyword)
-            if at != -1:
+            at = _phrase_match_start(query, keyword)
+            if at is None:
+                # Substring-only match (e.g. "meri habit" inside
+                # "meri habits dikhao"): keep the old position.
+                found = query.find(keyword)
+                at = found if found != -1 else None
+            if at is not None:
                 best = min(best, at)
         else:
             match = re.search(r"\b" + re.escape(keyword) + r"\b", query)

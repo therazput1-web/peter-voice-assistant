@@ -98,3 +98,18 @@ exclude = "(?x)^(tests/|scripts/|evals/|android/|quiz/|installer/)"
 # still have broad catches (F1.12 tracks them); new Phase 1 modules
 # are checked by tests/test_wave6.py instead.
 ignore = ["E402"]
+
+[tool.ruff.lint.per-file-ignores]
+# P7 Ruff F401 scoping decision (9 Dec 2026): android/peter_android.py is a
+# single-file mirror / re-export shim of the pa_* laptop modules, not a normal
+# module — its import surface is deliberately broad and tests consume it via
+# `import peter_android as ja` (41 of the 143 F401s are ja.<name> re-exports
+# used by tests/, e.g. STRINGS, check_link, password_strength, scan_apk_file,
+# and the pa_extra command helpers). The other 102 flagged imports are
+# genuinely unused (no code, string, or external use) and are listed for
+# central removal in workspace/peter-phase60-7/ruff-f401/manifest.txt — they
+# were NOT removed here because the Android-config workstream is editing
+# this file in parallel. F811 is deliberately NOT ignored: the local
+# `weather` in the briefing function shadows the re-exported `weather`
+# command and stays visible.
+"android/peter_android.py" = ["F401"]

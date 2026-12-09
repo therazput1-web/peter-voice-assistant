@@ -33,6 +33,14 @@ diagnostics log (:func:`record_selection_decision`). Measured
 per-model numbers live in the catalogue's ``measured`` field and in
 ``docs/model-selection.md``; a model with no measured numbers says
 so instead of borrowing another model's score.
+
+PETER 6.0 Phase 6 adds an advisory-only consult of the 2026
+small-model catalog (:func:`catalog_2026_advice`): the selection
+path surfaces the catalog's recommendation / fit-check alongside
+the existing selection, but the catalog never changes a default,
+never triggers a download, and loses every disagreement with
+``MODEL_CATALOGUE`` — its sizes are reported, not measured, and no
+2026 model has been run on PETER yet.
 """
 
 from __future__ import annotations
@@ -1005,6 +1013,168 @@ def catalogue_entry(model: str) -> dict[str, Any] | None:
 
 
 # ---------------------------------------------------------------------------
+# 2026 small-model catalog consult (PETER 6.0 Phase 6, advisory only)
+#
+# ``peter/model_catalog_2026.py`` lists 13 small models released in
+# 2026 (Qwen3.5, Gemma 4, SmolLM3, Phi-4-mini, Ministral 3, LFM2)
+# with REPORTED sizes — Peter has not downloaded or run any of them,
+# so no number here is a measurement. The selection path consults
+# it through :func:`catalog_2026_advice` and surfaces the advice
+# alongside the existing selection:
+#
+# * ``phone_fits`` gains a ``catalog_2026`` key: the catalog's
+#   recommendation for that phone's RAM, plus a fit-check for the
+#   queried model when the catalog knows it.
+# * ``select_hardware_aware`` gains the same key in its decision
+#   dict, for the machine's total RAM.
+#
+# Advisory means advisory: the catalog never changes a default
+# selection, never triggers a download, and never overrides a
+# ``MODEL_CATALOGUE`` verdict — where the two disagree (today:
+# Qwen3-4B, which the catalog's fit rule admits on a 6 GB phone
+# but the catalogue marks ``phone_usable=False``), the catalogue
+# entry wins and the disagreement is recorded as info only.
+# The import is lazy and optional: a broken or missing catalog
+# file degrades to the pre-Phase-6 behaviour, with the failure
+# visible in the returned ``error`` field instead of raising.
+# ---------------------------------------------------------------------------
+
+#: Disclaimer attached to every 2026-catalog consult result.
+CATALOG_2026_ADVISORY = (
+    "2026 catalog sizes are reported, not measured, and no 2026 model "
+    "has been run on PETER yet — advice only: it never auto-downloads "
+    "a model and never changes a default selection."
+)
+
+#: Phone RAM (GB) the catalogue's ``phone_usable`` flag is defined
+#: against — the same 6 GB reference the catalog disagreements are
+#: checked at, so both sides answer "does it run on a 6 GB phone".
+CATALOG_2026_REFERENCE_RAM_GB = 6.0
+
+
+def _catalog_2026_key(name: str) -> str:
+    """Normalised name for matching a catalogue file / catalog row.
+
+    Strips the ``.gguf`` suffix and a ``Q4_K_M`` quant suffix, then
+    lower-cases — so ``Qwen3-4B-Q4_K_M.gguf`` and the catalog row
+    ``Qwen3-4B`` match, while unrelated names never collide.
+    """
+    base = name[:-5] if name.endswith(".gguf") else name
+    for suffix in ("-Q4_K_M", "_Q4_K_M"):
+        if base.endswith(suffix):
+            base = base[:-len(suffix)]
+            break
+    return base.lower()
+
+
+def _load_catalog_2026() -> tuple[Any, str | None]:
+    """Import the 2026 catalog lazily; returns ``(module, error)``.
+
+    ``error`` is None on success. Any import failure — missing
+    file, syntax error, anything else — returns ``(None, reason)``
+    instead of raising, so a broken catalog can never break model
+    selection. :func:`importlib.import_module` (not ``from . import``)
+    is used on purpose: the ``from`` form would silently return a
+    stale ``peter.model_catalog_2026`` package attribute even when
+    the module entry is broken or missing.
+    """
+    try:
+        import importlib
+
+        catalog_mod = importlib.import_module("peter.model_catalog_2026")
+    except Exception as exc:  # noqa: BLE001 — fail-open by design
+        return None, f"{type(exc).__name__}: {exc}"
+    return catalog_mod, None
+
+
+def catalog_2026_advice(*, ram_total_gb: float | None = None,
+                        candidate: str | None = None) -> dict[str, Any]:
+    """Advisory-only consult of the 2026 small-model catalog.
+
+    ``ram_total_gb`` — the phone/machine RAM the recommendation is
+    for (``recommend()`` gives the largest fitting 2026 model);
+    ``candidate`` — a model name to fit-check against the catalog
+    (matched by normalised name, so a ``.gguf`` filename works).
+    Returns ``{"available", "error", "recommended",
+    "recommended_for_ram_gb", "candidate", "candidate_fits",
+    "candidate_size_reported", "disagreements", "advisory"}``.
+
+    ``recommended`` is a copy of the catalog row plus
+    ``size_reported`` (True when the source stated a size, False
+    when the size is the 0.6 GB/B parameter-count estimate) and
+    ``estimated_size_gb``. ``candidate_fits`` is the catalog's
+    ``fits_phone`` verdict for the candidate (None when the catalog
+    does not know it, or no RAM was given). ``disagreements`` lists
+    every model where the catalog's 6 GB fit rule and the
+    catalogue's ``phone_usable`` flag differ — the catalogue entry
+    always wins; this only records the difference. When the catalog
+    cannot be loaded or consulted, ``available`` is False, ``error``
+    says why, and every other field degrades to its empty value —
+    the caller keeps its existing behaviour.
+    """
+    result: dict[str, Any] = {
+        "available": False, "error": None,
+        "recommended": None, "recommended_for_ram_gb": ram_total_gb,
+        "candidate": candidate, "candidate_fits": None,
+        "candidate_size_reported": None,
+        "disagreements": [], "advisory": CATALOG_2026_ADVISORY,
+    }
+    catalog_mod, error = _load_catalog_2026()
+    if catalog_mod is None:
+        result["error"] = error or "2026 catalog unavailable"
+        return result
+    try:
+        rows = catalog_mod.catalog()
+        if ram_total_gb is not None:
+            rec = catalog_mod.recommend(ram_total_gb)
+            if rec is not None:
+                row = dict(rec)
+                row["size_reported"] = row.get("size_gb") is not None
+                row["estimated_size_gb"] = catalog_mod.estimated_size_gb(row)
+                result["recommended"] = row
+        if candidate is not None:
+            wanted = _catalog_2026_key(candidate)
+            for row in rows:
+                if _catalog_2026_key(row["name"]) == wanted:
+                    result["candidate_size_reported"] = (
+                        row.get("size_gb") is not None)
+                    if ram_total_gb is not None:
+                        result["candidate_fits"] = catalog_mod.fits_phone(
+                            row, ram_total_gb)
+                    break
+        for row in rows:
+            key = _catalog_2026_key(row["name"])
+            for fname, entry in MODEL_CATALOGUE.items():
+                if _catalog_2026_key(fname) != key:
+                    continue
+                catalog_fits = catalog_mod.fits_phone(
+                    row, CATALOG_2026_REFERENCE_RAM_GB)
+                if catalog_fits == bool(entry["phone_usable"]):
+                    continue
+                if row.get("size_gb") is not None:
+                    size_txt = f"reported size {row['size_gb']} GB"
+                else:
+                    size_txt = ("estimated size "
+                                f"{catalog_mod.estimated_size_gb(row)} GB")
+                result["disagreements"].append(
+                    f"{row['name']}: the 2026 catalog's fit rule "
+                    f"{'admits' if catalog_fits else 'rejects'} it on a "
+                    f"{CATALOG_2026_REFERENCE_RAM_GB:.0f} GB phone "
+                    f"({size_txt} + 1 GB allowance), but MODEL_CATALOGUE "
+                    f"marks it phone_usable={bool(entry['phone_usable'])} "
+                    "— the catalogue entry wins; the catalog is advisory "
+                    "only.")
+        result["available"] = True
+    except Exception as exc:  # noqa: BLE001 — fail-open by design
+        result["available"] = False
+        result["error"] = f"{type(exc).__name__}: {exc}"
+        result["recommended"] = None
+        result["candidate_fits"] = None
+        result["disagreements"] = []
+    return result
+
+
+# ---------------------------------------------------------------------------
 # Hardware detection
 # ---------------------------------------------------------------------------
 
@@ -1222,30 +1392,44 @@ def phone_fits(model: str, total_ram_bytes: int) -> dict[str, Any]:
     free RAM — it may run, but slowly and with other apps killed.
     Ruled-out models are always "no". Unknown models are "no"
     with an honest reason, never a guessed yes.
+
+    The returned dict also carries a ``catalog_2026`` key with the
+    advisory 2026-catalog consult for this phone's RAM (see
+    :func:`catalog_2026_advice`). The catalog never changes the
+    ``fits`` verdict above — for a model the catalogue does not
+    know, the catalog's fit-check is reported there as advice
+    only, and the verdict stays "no".
     """
+    advice = catalog_2026_advice(
+        ram_total_gb=total_ram_bytes / _GB, candidate=model)
     entry = MODEL_CATALOGUE.get(model)
     if entry is None:
         return {"fits": "no",
-                "reason": f"{model!r} is not in the model catalogue"}
+                "reason": f"{model!r} is not in the model catalogue",
+                "catalog_2026": advice}
     if entry["ruled_out"]:
-        return {"fits": "no", "reason": entry["ruled_out_reason"]}
+        return {"fits": "no", "reason": entry["ruled_out_reason"],
+                "catalog_2026": advice}
     free_est = int(total_ram_bytes * PHONE_FREE_RAM_FRACTION)
     need = entry["min_ram_free_bytes"]
     if need <= int(free_est * 0.8):
         return {"fits": "yes",
                 "reason": (f"needs ~{need / _GB:.1f} GB free RAM; "
                            f"~{free_est / _GB:.1f} GB estimated free on a "
-                           f"{total_ram_bytes / _GB:.0f} GB phone")}
+                           f"{total_ram_bytes / _GB:.0f} GB phone"),
+                "catalog_2026": advice}
     if need <= free_est:
         return {"fits": "marginal",
                 "reason": (f"needs ~{need / _GB:.1f} GB free RAM, nearly all "
                            f"of the ~{free_est / _GB:.1f} GB estimated free "
                            f"on a {total_ram_bytes / _GB:.0f} GB phone — "
-                           "expect slow answers and background apps killed")}
+                           "expect slow answers and background apps killed"),
+                "catalog_2026": advice}
     return {"fits": "no",
             "reason": (f"needs ~{need / _GB:.1f} GB free RAM, more than the "
                        f"~{free_est / _GB:.1f} GB estimated free on a "
-                       f"{total_ram_bytes / _GB:.0f} GB phone")}
+                       f"{total_ram_bytes / _GB:.0f} GB phone"),
+            "catalog_2026": advice}
 
 
 # ---------------------------------------------------------------------------
@@ -1373,7 +1557,10 @@ def select_hardware_aware(*, hardware: dict[str, Any] | None = None,
     ``cloud_used`` (always False), ``fallback`` (the next-smaller
     downloaded model, or None), ``alternatives_considered`` (every
     candidate with why it was or was not picked), the latency
-    budget and complexity used, and a hardware summary. It never
+    budget and complexity used, a hardware summary, and a
+    ``catalog_2026`` key with the advisory 2026-catalog consult
+    for this machine's total RAM (see :func:`catalog_2026_advice`
+    — advice only; it never changes the chosen model). It never
     raises for a hardware or model reason — with no downloaded
     model at all it returns ``model: None`` with the reason.
     """
@@ -1554,6 +1741,8 @@ def select_hardware_aware(*, hardware: dict[str, Any] | None = None,
                         f"exceeds the {budget} ms budget (measurement was "
                         "taken on a loaded VM — see docs/model-selection.md)")
         reason = "; ".join(bits)
+    total_bytes = hw.get("ram_total_bytes")
+    total_gb = total_bytes / _GB if total_bytes is not None else None
     return {"model": chosen_name, "fits": fits, "reason": reason,
             "provider": "local", "cloud_used": False,
             "fallback": fallback,
@@ -1562,7 +1751,8 @@ def select_hardware_aware(*, hardware: dict[str, Any] | None = None,
             "battery_saver": bool(battery_saver),
             "low_battery": bool(low_battery),
             "throttled": bool(hw.get("throttled")),
-            "hardware": hardware_summary(hw)}
+            "hardware": hardware_summary(hw),
+            "catalog_2026": catalog_2026_advice(ram_total_gb=total_gb)}
 
 
 def selection_decisions_path(path: str | Path | None = None) -> Path:

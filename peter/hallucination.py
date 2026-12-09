@@ -66,8 +66,8 @@ _STOPWORDS = frozenset(
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+|[\u0900-\u097f]+")
 _NUMBER_RE = re.compile(r"\d[\d,]*(?:\.\d+)?")
-#: Multi-word capitalised sequences ("Main Street", "Noida
-#: International University"). Single capitalised words are usually
+#: Multi-word capitalised sequences ("Main Street", "Example
+#: State University"). Single capitalised words are usually
 #: sentence starts, not names.
 _NAME_RE = re.compile(r"\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)+\b")
 #: Copula + the value after it ("is blue", "hai Mumbai").

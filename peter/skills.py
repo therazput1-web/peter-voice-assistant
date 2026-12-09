@@ -91,6 +91,7 @@ from .habits import (
     add_habit,
     list_habits,
     mark_done,
+    normalize_habit_name,
     streaks_all,
 )
 from .knowledge import answer_about_user, short_bio
@@ -1574,6 +1575,33 @@ def morning_briefing(ctx, query):
     ctx.say(ctx.t("briefing", name=ctx.config.display_name, **parts))
 
 
+@command(["timetable", "my timetable", "what is on my timetable today"],
+         "What is on the timetable today")
+def timetable_today(ctx, query):
+    """Today's classes from timetable.json — real stored data only.
+
+    PETER 6.0 Phase 7 (rw11): "what is on my timetable today" used
+    to reach ``tell_time`` (the legacy matcher is substring-based,
+    so "time" fires inside "timetable") and the answer was the clock,
+    not the timetable. The longer trigger phrase wins in
+    ``find_handler``, so this owns the timetable form. When nothing
+    is stored the reply says so honestly instead of inventing
+    classes; a stored timetable with no class today says that too.
+    """
+    timetable = load_timetable(os.path.join(ctx.project_root, TIMETABLE_FILE))
+    if not timetable:
+        ctx.say(ctx.t("briefing_timetable_empty"))
+        return
+    classes = classes_today(timetable)
+    if not classes:
+        ctx.say(ctx.t("timetable_none_today"))
+        return
+    items = ", ".join(
+        f"{entry['time']} {entry['subject']}" for entry in classes
+    )
+    ctx.say(ctx.t("timetable_today", items=items))
+
+
 @command(["gemini on", "turn gemini on", "enable gemini"], "Turn the optional Gemini AI fallback on (key stays on this device)")
 def gemini_on(ctx, query):
     ctx.gemini_enabled = True
@@ -1945,6 +1973,29 @@ def expenses_handler(ctx, query):
             )
         )
         return
+    if any(word in query for word in ("show", "list", "my expenses",
+                                      "all expenses")):
+        # PETER 6.0 Phase 7 (rw40): "show my expenses" is a list
+        # request, not an add — it used to fall through to the
+        # amount prompt. List what is recorded (most recent first,
+        # capped at 5) with the total spent, or say honestly that
+        # nothing is recorded yet. Runs after the delete / today /
+        # month / question / summary branches above, so those scoped
+        # forms keep their answers.
+        entries = load_json_file(path)
+        if not isinstance(entries, list):
+            entries = []
+        if not entries:
+            ctx.say(ctx.t("expense_list_empty"))
+            return
+        amount = total(entries)
+        items = ", ".join(
+            f"{entry.get('note') or 'expense'}: {entry.get('amount')}"
+            for entry in entries[-5:]
+        )
+        ctx.say(ctx.t("expense_list", amount=amount,
+                      count=len(entries), items=items))
+        return
     parsed = parse_expense(query)
     if parsed:
         amount, note = parsed
@@ -2098,19 +2149,29 @@ def sos_emergency(ctx, query):
 
 
 def _parse_habit_name(query: str) -> str:
-    """Habit name from "habit exercise add karo" -> "exercise"."""
+    """Habit name from "habit exercise add karo" -> "exercise".
+
+    A leading article is part of the command phrasing, not the
+    name: "habit a reading add karo" -> "reading" (see
+    ``habits.normalize_habit_name``) — the stored name and the
+    "Habit added: ..." reply must agree.
+    """
     text = query
     for word in ("habit", "aadat", "add karo", "track karo", "shuru karo", "add", "karo", "start"):
         text = text.replace(word, " ")
-    return " ".join(text.split())
+    return normalize_habit_name(" ".join(text.split()))
 
 
 def _parse_habit_done_name(query: str) -> str:
-    """Habit name from "aaj exercise ho gaya" -> "exercise"."""
+    """Habit name from "aaj exercise ho gaya" -> "exercise".
+
+    Same article rule as :func:`_parse_habit_name`: "aaj a reading
+    ho gaya" must resolve to the stored "reading".
+    """
     text = query
     for word in ("aaj", "today", "ho gaya", "ho gya", "done", "ho"):
         text = text.replace(word, " ")
-    return " ".join(text.split())
+    return normalize_habit_name(" ".join(text.split()))
 
 
 @command(["habit list", "meri habit", "my habits"], "List your habits and streaks")
@@ -2142,7 +2203,7 @@ def habits_streaks(ctx, query):
 def habit_done(ctx, query):
     name = _parse_habit_done_name(query)
     if not name:
-        name = ctx.ask("Which habit is done?").strip().lower()
+        name = normalize_habit_name(ctx.ask("Which habit is done?"))
     if not name:
         return
     result = mark_done(os.path.join(ctx.project_root, HABITS_FILE), name,
@@ -2157,7 +2218,7 @@ def habit_done(ctx, query):
 def habit_add(ctx, query):
     name = _parse_habit_name(query)
     if not name:
-        name = ctx.ask("Which habit should I add?").strip().lower()
+        name = normalize_habit_name(ctx.ask("Which habit should I add?"))
     if not name:
         return
     if add_habit(os.path.join(ctx.project_root, HABITS_FILE), name,

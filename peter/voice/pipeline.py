@@ -33,6 +33,15 @@ without a microphone, a model or a speaker:
   from a :class:`peter.voice.latency.FirstChunkCache` instead of
   being re-synthesised.
 
+* Slow-turn acknowledgement (PETER 6.0 Phase 6): when the agent
+  reply has not arrived within ``ack_delay_s`` (default 0.7 s,
+  inside the 1,000 ms response-start budget), one short fixed
+  phrase ("Checking…", "Ek minute…") is spoken while the reply is
+  still being generated, so the user is never left in silence.
+  The acknowledgement is filler speech only: it performs no action
+  and touches no gate. See :meth:`VoicePipeline._answer_with_ack`
+  for the threading and race reasoning.
+
 **Continuation mode (3C.14) is opt-in only.** After a reply, the
 pipeline listens for a follow-up *without* the wake word only when
 ``continuation=True`` was explicitly passed (``--conversation`` on
@@ -53,6 +62,7 @@ import logging
 import threading
 import time
 
+from .acknowledge import DEFAULT_COOLDOWN_S, pick_acknowledgement
 from .bargein import BargeInController
 from .latency import (
     FirstChunkCache,
@@ -70,6 +80,12 @@ log = logging.getLogger(__name__)
 DEFAULT_CONTINUATION_WINDOW_S = 8.0
 
 
+#: Default delay before a slow-turn acknowledgement is spoken:
+#: inside the 1,000 ms response-start budget, with margin left for
+#: the acknowledgement's own synthesis to start.
+DEFAULT_ACK_DELAY_S = 0.7
+
+
 class VoiceTurn:
     """Everything about one voice turn, for the trace log and reports."""
 
@@ -77,7 +93,9 @@ class VoiceTurn:
                  language: str, interrupted: bool = False,
                  continuation: bool = False, trace_id: str | None = None,
                  first_chunk_cache: str = "disabled",
-                 had_audio: bool = False):
+                 had_audio: bool = False,
+                 acknowledged: bool = False,
+                 ack_phrase: str | None = None):
         self.query = query
         self.reply = reply
         self.stages = stages
@@ -87,6 +105,11 @@ class VoiceTurn:
         self.trace_id = trace_id
         self.first_chunk_cache = first_chunk_cache
         self.budgets = check_voice_budgets(stages, had_audio=had_audio)
+        #: True when a slow-turn acknowledgement was spoken on this
+        #: turn (filler speech while the reply was generated).
+        self.acknowledged = acknowledged
+        #: The acknowledgement phrase spoken, or None.
+        self.ack_phrase = ack_phrase
 
     def to_dict(self) -> dict:
         return {
@@ -99,6 +122,8 @@ class VoiceTurn:
             "continuation": self.continuation,
             "trace_id": self.trace_id,
             "first_chunk_cache": self.first_chunk_cache,
+            "acknowledged": self.acknowledged,
+            "ack_phrase": self.ack_phrase,
             "voice": True,
         }
 
@@ -147,7 +172,11 @@ class VoicePipeline:
                  continuation: ContinuationSession | None = None,
                  lang: str = "hi",
                  first_chunk_cache: FirstChunkCache | None = None,
-                 cache_first_chunk: bool = True):
+                 cache_first_chunk: bool = True,
+                 ack_enabled: bool = True,
+                 ack_delay_s: float = DEFAULT_ACK_DELAY_S,
+                 ack_cooldown_s: float = DEFAULT_COOLDOWN_S,
+                 clock=None, confirmation_pending=None):
         self.answer = answer or (lambda query: query)
         self._stt = stt
         self._speaker = speaker
@@ -164,6 +193,30 @@ class VoicePipeline:
         )
         self.last_first_chunk_cache = "disabled"
         self.last_turn: VoiceTurn | None = None
+        # Slow-turn acknowledgement (PETER 6.0 Phase 6): ``ack_delay_s``
+        # is how long the reply may take before one filler phrase is
+        # spoken; ``ack_cooldown_s`` is the minimum gap between two
+        # acknowledgements in one session. ``clock`` is ``() -> float``
+        # (default :func:`time.monotonic`) and exists so tests can
+        # drive the cooldown deterministically. ``confirmation_pending``
+        # is an optional ``() -> bool`` hook: when it returns True the
+        # turn is a pending PIN/confirmation turn and is never
+        # acknowledged. The pipeline itself cannot tell a
+        # PIN/confirmation turn from any other turn before the agent
+        # answers (``answer`` is opaque), so without the hook the only
+        # protection is the delay: a PIN turn is a fast local turn and
+        # finishes before the acknowledgement fires. The production
+        # caller (``Assistant.voice_pipeline``) must wire the hook to
+        # its confirm manager for the hard guarantee.
+        self.ack_enabled = ack_enabled
+        self.ack_delay_s = ack_delay_s
+        self.ack_cooldown_s = ack_cooldown_s
+        self._clock = clock or time.monotonic
+        self.confirmation_pending = confirmation_pending
+        #: Last acknowledgement phrase spoken, and when (``clock()``).
+        #: Instance state, so the cooldown is honoured across turns.
+        self.last_ack: str | None = None
+        self.last_ack_at: float | None = None
 
     @property
     def stt(self):
@@ -215,7 +268,9 @@ class VoicePipeline:
                      chunks: int | None = None,
                      tts_engine: str | None = None,
                      first_chunk_cache: str = "disabled",
-                     had_audio: bool = False) -> VoiceTurn:
+                     had_audio: bool = False,
+                     acknowledged: bool = False,
+                     ack_phrase: str | None = None) -> VoiceTurn:
         """Build the VoiceTurn and record it in the trace log."""
         stages = timer.as_dict()
         trace_id = None
@@ -231,6 +286,8 @@ class VoicePipeline:
                 "interrupted": interrupted,
                 "continuation": continuation,
                 "first_chunk_cache": first_chunk_cache,
+                "acknowledged": acknowledged,
+                "ack_phrase": ack_phrase,
             }
             if chunks is not None:
                 entry["chunks"] = chunks
@@ -241,7 +298,8 @@ class VoicePipeline:
             query=query, reply=reply, stages=stages, language=language,
             interrupted=interrupted, continuation=continuation,
             trace_id=trace_id, first_chunk_cache=first_chunk_cache,
-            had_audio=had_audio,
+            had_audio=had_audio, acknowledged=acknowledged,
+            ack_phrase=ack_phrase,
         )
         self.last_turn = turn
         if self.continuation.enabled:
@@ -343,6 +401,119 @@ class VoicePipeline:
         self.last_first_chunk_cache = cache_status
         return chunks, cache_status
 
+    def _speak_acknowledgement(self, phrase: str,
+                               timer: VoiceStageTimer) -> bool:
+        """Speak one acknowledgement phrase; True when it was spoken.
+
+        The phrase is filler speech, spoken straight through the
+        speaker (no first-chunk cache, no barge-in monitor — it is
+        one short phrase). It never raises: a missing or failing
+        speaker means silence, not a failed turn. The acknowledgement
+        is timed as its own ``acknowledgement`` stage, and the moment
+        its first audio leaves the speaker is recorded on the timer
+        (``first_audible_ms``) — but the response-start / first-audio
+        budgets keep measuring the reply path exactly as before, so
+        no budget semantics change. In particular an acknowledgement
+        does NOT satisfy 1C.3 (PETER 6.0 Phase 7 ack-budget
+        decision): 1C.3 still measures end-of-speech to the first
+        audio of the real reply.
+        """
+        from ..speech import STOP_SPEAKING  # shared stop flag
+
+        if STOP_SPEAKING.is_set():
+            return False
+        timer.mark("acknowledgement")
+        try:
+            for chunk in self.speaker.speak_streaming(phrase):
+                if chunk.has_audio:
+                    timer.mark_ack_audio()
+                if STOP_SPEAKING.is_set():
+                    break
+        except Exception:  # noqa: BLE001 - DELIBERATE broad: the ack is best-effort filler; ANY speaker failure means "stay silent", never fail the turn
+            log.exception("Acknowledgement failed; continuing silently.")
+            return False
+        finally:
+            timer.stop("acknowledgement")
+        return True
+
+    def _answer_with_ack(self, query: str, language: str,
+                         timer: VoiceStageTimer) -> tuple[str, str | None]:
+        """Run ``answer`` and acknowledge it when it is slow.
+
+        Returns ``(reply, ack_phrase)`` where ``ack_phrase`` is the
+        phrase spoken while waiting, or None.
+
+        Threading / race reasoning — why this cannot speak over the
+        reply, race the speaker, or acknowledge a fast reply:
+
+        * The reply is generated in a worker thread; the main thread
+          only waits. The acknowledgement fires only after
+          ``ack_delay_s`` has elapsed *without* a reply, so a fast
+          local-skill reply (which returns inside the delay) is
+          never acknowledged — proven by construction, whatever the
+          route was. The pipeline cannot know the route before
+          calling the opaque ``answer`` callable, so measured
+          slowness, not a route guess, is the trigger.
+        * The acknowledgement is spoken synchronously on the main
+          thread while the worker keeps generating, so it cannot
+          delay reply generation; and the reply is spoken only after
+          the worker is joined, so acknowledgement audio and reply
+          audio are strictly sequential — the speaker is ever used
+          from one thread at a time.
+        * An exception in the worker is captured and re-raised on
+          the main thread, so a failing ``answer`` behaves exactly
+          as it did when called synchronously.
+        * The acknowledgement touches no gate: it is a fixed phrase,
+          it cannot confirm, authorise, or enter a PIN. When the
+          optional ``confirmation_pending`` hook reports a pending
+          PIN/confirmation turn, no acknowledgement fires at all.
+        * Cooldown state (``last_ack`` / ``last_ack_at``) is updated
+          only after a phrase was actually spoken, so a suppressed
+          or failed acknowledgement does not consume the cooldown.
+        """
+        box: dict[str, object] = {}
+        done = threading.Event()
+
+        def _work() -> None:
+            try:
+                box["reply"] = self.answer(query)
+            except Exception as exc:  # noqa: BLE001 - DELIBERATE broad: re-raised on the main thread below
+                box["error"] = exc
+            finally:
+                done.set()
+
+        worker = threading.Thread(target=_work, daemon=True)
+        worker.start()
+        ack_phrase: str | None = None
+        if not done.wait(timeout=self.ack_delay_s):
+            # Slow turn: acknowledge once, while the reply is still
+            # being generated — unless this is a pending
+            # PIN/confirmation turn, which is never acknowledged.
+            pending = False
+            if self.confirmation_pending is not None:
+                try:
+                    pending = bool(self.confirmation_pending())
+                except Exception:  # noqa: BLE001 - DELIBERATE broad: a broken hook must not crash the turn; fail closed (do not acknowledge)
+                    log.exception("confirmation_pending hook failed.")
+                    pending = True
+            if not pending:
+                phrase = pick_acknowledgement(
+                    language, last_ack=self.last_ack,
+                    last_ack_at=self.last_ack_at, now=self._clock(),
+                    cooldown_s=self.ack_cooldown_s,
+                )
+                if phrase is not None and self._speak_acknowledgement(
+                        phrase, timer):
+                    self.last_ack = phrase
+                    self.last_ack_at = self._clock()
+                    ack_phrase = phrase
+            done.wait()
+        worker.join()
+        if "error" in box:
+            raise box["error"]  # type: ignore[misc]
+        # The box holds the answer contract (str); typed as object.
+        return box["reply"], ack_phrase  # type: ignore[return-value]
+
     def handle_voice_text(self, query: str, timer: VoiceStageTimer | None = None,
                           continuation: bool = False,
                           stt_backend: str | None = None,
@@ -364,7 +535,16 @@ class VoicePipeline:
         timer = timer or VoiceStageTimer()
         language = detect_language(query) if query else self.lang
         timer.mark("agent_local")
-        reply = self.answer(query)
+        if self.ack_enabled:
+            # Slow-turn acknowledgement (PETER 6.0 Phase 6): the reply
+            # is generated in a worker thread and one filler phrase is
+            # spoken when it is slow — see _answer_with_ack. With acks
+            # disabled the answer runs synchronously, exactly as before.
+            reply, ack_phrase = self._answer_with_ack(
+                query, language, timer)
+        else:
+            reply = self.answer(query)
+            ack_phrase = None
         timer.stop("agent_local")
         timer.mark_reply_ready()
         # PETER 6.0 Phase 5 (landscape): shape the reply for speech —
@@ -392,5 +572,6 @@ class VoicePipeline:
             interrupted=interrupted, chunks=len(chunks),
             tts_engine=tts_engine, first_chunk_cache=cache_status,
             had_audio=any(chunk.has_audio for chunk in chunks),
+            acknowledged=ack_phrase is not None, ack_phrase=ack_phrase,
         )
         return turn

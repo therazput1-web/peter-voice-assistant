@@ -1369,13 +1369,22 @@ def describe_proposal(action: str, args: dict, lang: str = "en") -> str:
             f"Add a deadline for {args['subject']} on {args['date']}?"
         )
     if action == "add_habit":
+        # PETER 6.0 Phase 8: the confirmation names the habit
+        # exactly as it will be stored — no leading article (see
+        # ``peter.habits.normalize_habit_name``).
+        from .habits import normalize_habit_name
+
+        name = normalize_habit_name(args["name"])
         if lang in ("hi", "bho"):
-            return f"{args['name']} aadat shuru karu?"
-        return f"Add a habit called {args['name']}?"
+            return f"{name} aadat shuru karu?"
+        return f"Add a habit called {name}?"
     if action == "mark_habit_done":
+        from .habits import normalize_habit_name
+
+        name = normalize_habit_name(args["name"])
         if lang in ("hi", "bho"):
-            return f"{args['name']} aaj poori hui, likh du?"
-        return f"Mark the habit {args['name']} as done for today?"
+            return f"{name} aaj poori hui, likh du?"
+        return f"Mark the habit {name} as done for today?"
     if action == "take_note":
         if lang in ("hi", "bho"):
             return f"Note likh du: {args['text']}?"

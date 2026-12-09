@@ -809,6 +809,13 @@ class Assistant:
                 continuation=ContinuationSession(
                     enabled=self.conversation_mode),
                 lang=self.lang,
+                # Phase 6: never speak a filler acknowledgement while a
+                # consequential action awaits confirmation. The hook is
+                # advisory only — the ack is filler speech, never a gate —
+                # and a broken hook fails closed (no ack) in the pipeline.
+                confirmation_pending=lambda: (
+                    self._confirmations.pending is not None
+                ),
             )
             self._voice_pipeline = pipeline
         return self._voice_pipeline

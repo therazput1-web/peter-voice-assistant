@@ -89,6 +89,17 @@ _WEIGHT_TO_GRAM = {
 
 _TEMPERATURE = {"c", "celsius", "f", "fahrenheit", "k", "kelvin"}
 
+#: Data sizes (binary, 1 KB = 1024 B — the OS convention, not the
+#: SI 1000). PETER 6.0 Phase 9: "convert 2 gigabytes to
+#: megabytes" had no table and fell through to the currency path.
+_DATA_TO_BYTE = {
+    "b": 1.0, "byte": 1.0, "bytes": 1.0,
+    "kb": 1024.0, "kilobyte": 1024.0, "kilobytes": 1024.0,
+    "mb": 1024.0 ** 2, "megabyte": 1024.0 ** 2, "megabytes": 1024.0 ** 2,
+    "gb": 1024.0 ** 3, "gigabyte": 1024.0 ** 3, "gigabytes": 1024.0 ** 3,
+    "tb": 1024.0 ** 4, "terabyte": 1024.0 ** 4, "terabytes": 1024.0 ** 4,
+}
+
 _UNIT_RE = re.compile(r"([\d.]+)\s*([a-z]+)\s*(?:to|in)\s*([a-z]+)")
 
 
@@ -111,6 +122,8 @@ def convert_units(value: float, from_unit: str, to_unit: str) -> float | None:
         return value * _LENGTH_TO_METRE[src] / _LENGTH_TO_METRE[dst]
     if src in _WEIGHT_TO_GRAM and dst in _WEIGHT_TO_GRAM:
         return value * _WEIGHT_TO_GRAM[src] / _WEIGHT_TO_GRAM[dst]
+    if src in _DATA_TO_BYTE and dst in _DATA_TO_BYTE:
+        return value * _DATA_TO_BYTE[src] / _DATA_TO_BYTE[dst]
     if src in _TEMPERATURE and dst in _TEMPERATURE:
         return _convert_temperature(value, src, dst)
     return None

@@ -101,7 +101,9 @@ def deadline_list(ctx, query):
     ctx.say(ctx.t("deadlines_list", items=text))
 
 
-@command(["exam countdown", "exam kitne din"], "Days left to the exam")
+@command(["exam countdown", "exam kitne din", "my exam date",
+          "what is my exam date"],
+         "Days left to the exam")
 def exam_countdown_handler(ctx, query):
     result = exam_countdown(os.path.join(ctx.project_root, DEADLINES_FILE),
                             store=getattr(ctx, "store", None))

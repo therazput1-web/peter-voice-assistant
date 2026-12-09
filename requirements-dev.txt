@@ -5,6 +5,19 @@ mypy==2.4.1
 pytest-cov==7.1.0
 # pip-audit: dependency vulnerability scanning (P6 item 143), CI step.
 pip-audit==2.10.1
+# filelock 4.3.2 (9 Dec 2026): transitive via pip-audit ->
+# cachecontrol[filecache] -> filelock>=3.8.0. Pinned so CI's fresh
+# `pip install -r requirements-dev.txt` resolves deterministically:
+# filelock 4.3.3 (4 Dec 2026) broke CI run 48159663854
+# (test_installed_packages_match_lock) and 4.4.1 is now latest.
+# Matches requirements.lock — no lock regeneration needed.
+filelock==4.3.2
+# platformdirs 4.14.9 (9 Dec 2026): transitive via pip-audit ->
+# platformdirs>=4.2.0. Pinned for the same reason as filelock above:
+# 4.14.10 was released 9 Dec 2026 and a fresh CI install would resolve
+# it, failing test_installed_packages_match_lock the same way.
+# Matches requirements.lock — no lock regeneration needed.
+platformdirs==4.14.9
 # bandit: static security scanning (PETER 5.0 Phase 7.3), CI step.
 # Baseline 2 Dec 2026: 113 findings (88 LOW, 25 MEDIUM, 0 HIGH).
 bandit==1.9.4
@@ -13,7 +26,11 @@ bandit==1.9.4
 # for the system/network tests. A bare checkout could not run the
 # suite green without them.
 numpy
-pypdf
+# pypdf pinned 7.2.0 (9 Dec 2026): it was unpinned and floated — 7.3.1
+# was released 8 Dec 2026, so a fresh CI install would resolve 7.3.1
+# and fail test_installed_packages_match_lock the same way filelock
+# did. Matches requirements.lock — no lock regeneration needed.
+pypdf==7.2.0
 psutil==7.2.2
 requests==2.34.2
 # soundfile: the STT eval harness evals/voice/measure_stt_bhojpuri.py

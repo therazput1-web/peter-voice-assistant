@@ -12,7 +12,9 @@ the reply language is English), then ``models/piper/`` in the project.
 The model file is never in the repo — the user downloads it once (see
 README). ``available()`` is False until both the ``piper`` package and
 a voice model are present, so the caller can fall back plainly instead
-of pretending Piper spoke.
+of pretending Piper spoke. The ``piper-tts`` package is imported as
+``piper_tts`` on 1.9.x with a fallback to the legacy ``piper`` name on
+1.8.x (see :func:`_import_piper_classes`); either version works.
 """
 
 from __future__ import annotations
@@ -23,6 +25,24 @@ import re
 import wave
 
 log = logging.getLogger(__name__)
+
+
+def _import_piper_classes():
+    """Import Piper's classes, trying the new package name first.
+
+    piper-tts 1.9.0 renamed the importable package ``piper`` to
+    ``piper_tts`` (``import piper`` still works there with a
+    DeprecationWarning, removed in 2.0). Try ``piper_tts`` first so
+    1.9.x users never see the warning; fall back to the legacy
+    ``piper`` name for 1.8.x installs. Raises ImportError when
+    neither package is installed.
+    """
+    try:
+        from piper_tts import PiperVoice, SynthesisConfig
+    except ImportError:
+        from piper import PiperVoice, SynthesisConfig
+    return PiperVoice, SynthesisConfig
+
 
 VOICE_DIR = os.path.join(os.path.expanduser("~"), ".peter", "piper")
 VOICE_NAMES = {
@@ -702,7 +722,7 @@ class PiperSpeaker:
         if self.voice_path is None:
             return
         try:
-            from piper import PiperVoice
+            PiperVoice, _ = _import_piper_classes()
 
             self._voice = PiperVoice.load(self.voice_path)
         except (ImportError, OSError, RuntimeError, ValueError, AttributeError, TypeError) as exc:
@@ -731,7 +751,7 @@ class PiperSpeaker:
         runs (verified: same frame count 3/3 runs) and keeps
         cached first-chunk audio exact.
         """
-        from piper import SynthesisConfig
+        _PiperVoice, SynthesisConfig = _import_piper_classes()
 
         return SynthesisConfig(
             length_scale=speech_rate_to_length_scale(

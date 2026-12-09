@@ -96,7 +96,7 @@ def parse_date(text: str, today: datetime.date | None = None) -> datetime.date |
         if not match.group(3) and parsed < today:
             # No year given and the day already passed: next year.
             try:
-                parsed = datetime.date(year + 1, month, day)
+                parsed = datetime.date(year + 1, month_num, day)
             except ValueError:
                 return None
         return parsed

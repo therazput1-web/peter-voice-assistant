@@ -14,6 +14,21 @@ and confusing them was a flagged ambiguity (tracker, audit note (a)):
   TTS-only budget: synthesis of the first sentence must not block on
   synthesising the whole reply.
 
+Ack-budget decision (PETER 6.0 Phase 7, 9 Dec 2026): a slow-turn
+acknowledgement (see :mod:`peter.voice.acknowledge`) does NOT
+satisfy 1C.3. 1C.3 measures end-of-speech to the first audio of
+the *real reply*; the acknowledgement is filler speech, not the
+response, and counting it would turn a measured miss (Phase 4:
+2,641/4,094 ms, ``docs/voice/phase4-eval.md`` §5) into a pass by
+redefinition instead of by engineering. The acknowledgement's own
+first audio is recorded separately as ``first_audible_ms`` (see
+:class:`VoiceStageTimer`): the user-heard-something time, with no
+budget threshold and never judged by :func:`check_voice_budgets`.
+A turn can therefore show both "the user heard something at
+700 ms" and "the real reply started at 3,000 ms — 1C.3 MISSED",
+and neither number hides the other. Tracker: ``docs/v40-tracker.md``
+1C.3 row.
+
 The per-stage engineering budgets below are *measurement* budgets,
 not brief requirements: they exist so a missed top-level budget can
 be blamed on a stage instead of on "voice is slow". They were set
@@ -75,8 +90,10 @@ class VoiceStageTimer:
 
     Usage: create at end-of-speech, :meth:`mark` each stage as it
     starts, :meth:`stop` it when it ends. :meth:`response_start_ms`
-    is the whole turn up to first audio; :meth:`first_audio_ms` is
-    reply-ready to first-audio-out.
+    is the whole turn up to first audio of the real reply;
+    :meth:`first_audio_ms` is reply-ready to first-audio-out;
+    :meth:`first_audible_ms` is end-of-speech to the first audio of
+    any kind (acknowledgement included) — informational only.
     """
 
     def __init__(self) -> None:
@@ -85,6 +102,7 @@ class VoiceStageTimer:
         self._started_at = time.monotonic()
         self._reply_ready_at: float | None = None
         self._first_audio_at: float | None = None
+        self._ack_audio_at: float | None = None
 
     def mark(self, stage: str) -> None:
         """Remember the current time under ``stage``."""
@@ -104,14 +122,49 @@ class VoiceStageTimer:
         self._reply_ready_at = time.monotonic()
 
     def mark_first_audio(self) -> None:
-        """The first audio chunk left the speaker."""
+        """The first audio chunk of the real reply left the speaker."""
         self._first_audio_at = time.monotonic()
 
+    def mark_ack_audio(self) -> None:
+        """The first acknowledgement audio left the speaker.
+
+        First call wins: only the earliest acknowledgement audio
+        counts. This feeds :meth:`first_audible_ms` only — it never
+        touches :meth:`response_start_ms` (1C.3), which measures
+        the real reply.
+        """
+        if self._ack_audio_at is None:
+            self._ack_audio_at = time.monotonic()
+
     def response_start_ms(self) -> float:
-        """End-of-speech to first audio (the 1C.3 budget)."""
+        """End-of-speech to first audio of the REAL reply (1C.3).
+
+        An acknowledgement spoken while the reply is generated does
+        NOT count here: 1C.3 is about the response starting, and the
+        acknowledgement is filler speech, not the response (PETER
+        6.0 Phase 7 ack-budget decision). See
+        :meth:`first_audible_ms` for the ack-inclusive timing.
+        """
         if self._first_audio_at is None:
             return 0.0
         return (self._first_audio_at - self._started_at) * 1000.0
+
+    def first_audible_ms(self) -> float:
+        """End-of-speech to the first audio of any kind (informational).
+
+        The earliest of acknowledgement audio and real-reply audio,
+        or 0.0 when nothing was spoken. This is the user-experience
+        number — when the user first heard *something* — and it is
+        deliberately NOT a budget: no threshold, never judged by
+        :func:`check_voice_budgets`. A turn can have a fast
+        ``first_audible_ms`` and still MISS 1C.3 when the real reply
+        is slow; both numbers are reported so neither hides the other.
+        """
+        times = [t for t in (self._ack_audio_at, self._first_audio_at)
+                 if t is not None]
+        if not times:
+            return 0.0
+        return (min(times) - self._started_at) * 1000.0
 
     def first_audio_ms(self) -> float:
         """Reply-ready to first audio (the 2E.28 budget)."""
@@ -120,10 +173,16 @@ class VoiceStageTimer:
         return (self._first_audio_at - self._reply_ready_at) * 1000.0
 
     def as_dict(self) -> dict[str, float]:
-        """All recorded stages plus the two brief-budget timings."""
+        """All recorded stages plus the brief-budget timings.
+
+        ``first_audible_ms`` is included alongside them; it is an
+        informational measurement, not a budget, and
+        :func:`check_voice_budgets` ignores it.
+        """
         out = dict(self.stages)
         out["response_start_ms"] = self.response_start_ms()
         out["first_audio_ms"] = self.first_audio_ms()
+        out["first_audible_ms"] = self.first_audible_ms()
         return out
 
 
@@ -161,7 +220,12 @@ def check_voice_budgets(stages: dict, had_audio: bool = False) -> dict:
 
 
 def format_voice_latency(stages: dict) -> str:
-    """One-line human summary of a voice turn's timings."""
+    """One-line human summary of a voice turn's timings.
+
+    ``first_audible_ms`` is reported only when the turn recorded
+    it, and labelled informational: it is the ack-inclusive
+    user-heard-something time, not the 1C.3 response start.
+    """
     check = check_voice_budgets(stages)
     parts = [
         f"response_start={stages.get('response_start_ms', 0.0):.0f}ms"
@@ -171,8 +235,14 @@ def format_voice_latency(stages: dict) -> str:
         f" (budget {FIRST_AUDIO_MS:.0f}ms, "
         f"{'met' if check['first_audio'] else 'MISSED'})",
     ]
+    if "first_audible_ms" in stages:
+        parts.append(
+            f"first_audible={stages['first_audible_ms']:.0f}ms"
+            " (ack-inclusive, informational — not 1C.3)",
+        )
     for name in sorted(stages):
-        if name in ("response_start_ms", "first_audio_ms"):
+        if name in ("response_start_ms", "first_audio_ms",
+                    "first_audible_ms"):
             continue
         parts.append(f"{name}={stages[name]:.0f}ms")
     return "; ".join(parts)

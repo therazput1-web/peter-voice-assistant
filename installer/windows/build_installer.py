@@ -43,8 +43,12 @@ import urllib.request
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 STAGING = os.path.join(os.path.dirname(__file__), "staging")
 SKIP_DIRS = {".git", ".github", "tests", "docs", "installer", "__pycache__",
-             ".pytest_cache", ".mypy_cache", "android", "android-app",
-             "evals", "build", "website", "peter_voice_assistant.egg-info"}
+             ".ruff_cache", ".pytest_cache", ".mypy_cache", "android",
+             "android-app", "evals", "build", "website",
+             "peter_voice_assistant.egg-info"}
+# Phase 9 (9 Dec 2026): .ruff_cache was missing from SKIP_DIRS, so the
+# ruff cache (2.3 MB, regenerated on every lint run) was staged into
+# the installer. It is a cache, never shipped.
 # NEVER ship personal data in the installer. The working copy holds the
 # user's real profile (my_info_private.json: date of birth, emails,
 # phone; knowledge.json: name, hometown, college, GID; config.json;
@@ -73,8 +77,13 @@ def stage_repo() -> None:
         src = os.path.join(REPO_ROOT, name)
         dst = os.path.join(STAGING, name)
         if os.path.isdir(src):
+            # Phase 9 (9 Dec 2026): exclude cache dirs at every depth,
+            # not just top level — .ruff_cache (and .pytest_cache /
+            # .mypy_cache, for consistency with SKIP_DIRS) can appear
+            # nested too, e.g. if a tool is ever run inside a subdir.
             shutil.copytree(src, dst, ignore=shutil.ignore_patterns(
-                "__pycache__", "*.pyc"))
+                "__pycache__", ".ruff_cache", ".pytest_cache",
+                ".mypy_cache", "*.pyc"))
         else:
             shutil.copy2(src, dst)
 
