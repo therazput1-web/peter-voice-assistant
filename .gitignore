@@ -105,3 +105,7 @@ config.json
 telemetry.jsonl
 telemetry_consent.json
 crash_reporting_consent.json
+# PETER 6.0 Phase 13 (segfault mitigation): the benchmark run lock is
+# a 0-byte runtime file, never committed.
+evals/benchmarks/reports/.benchmark.lock
+

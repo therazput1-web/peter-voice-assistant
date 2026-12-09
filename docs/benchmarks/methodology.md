@@ -263,6 +263,32 @@ A prompt is "over budget" when its median latency exceeds
 - **Battery:** measured with `evals/battery.py` around the whole run.
   On a machine with no battery sensor (this VM, a desktop) the report
   says `available: false` — a missing sensor is not zero drain.
+- **One run at a time (Phase 13).** Never run two benchmarks
+  concurrently, and do not run a benchmark while the full test suite
+  (or another heavy model-loading process) runs. On this VM (8 GB RAM,
+  4 shared CPUs) concurrent heavy runs segfault: 3 of 4 full-benchmark
+  invocations died with SIGSEGV (exit 139, no report) in Phase 12,
+  and the pattern reproduced in Phase 13 — one of two concurrent
+  runs died the same way, right after the embedding weights finished
+  loading, while the survivor took 534 s instead of 337 s. The crash
+  is in native model-load/inference code (sentence-transformers /
+  onnxruntime / torch / llama-cpp); the faulting library was never
+  identified (no core dumps on this VM, no `dmesg` access, and the
+  crashing process ran without a fault handler), so the harness
+  defends against the condition instead of claiming a root-cause fix.
+  The harness enforces the discipline two ways: (1) a lock file,
+  `evals/benchmarks/reports/.benchmark.lock`, serialises CLI runs
+  that share this checkout — a second invocation waits up to
+  `--lock-timeout` seconds (default 1800) instead of running
+  concurrently (the lock is released when its holder exits, including
+  on a segfault, so a crashed run never leaves a stale lock); (2) a
+  supervisor runs the benchmark in a worker child and retries it once
+  (`--max-segfault-retries`, default 1) if the child dies with
+  SIGSEGV, and the completed report records `segfault_retries` (0
+  normally) plus a note when a retry happened. A retried run's numbers
+  are from the completed run, not the crashed attempt. The lock does
+  NOT serialise against the test suite or other processes — that part
+  remains operator discipline, and the retry guard is the backstop.
 
 ## 6. Environment disclosure
 
@@ -293,7 +319,13 @@ Honest about the limits — the benchmark runs in text mode in this VM:
   from runs on a quiet machine, and `--skip-llm-fallback` exists for
   runs that cannot wait. Adding a per-prompt timeout to the harness
   (and to the product's LLM path) is Phase 6 work, not a change to
-  make inside a measurement.
+  make inside a measurement. **Update 9 Dec 2026 (Phase 6): the
+  harness timeout now exists** — `run_benchmark.py` has a
+  thread-based per-attempt timeout (`--prompt-timeout` /
+  `PETER_BENCHMARK_PROMPT_TIMEOUT_S`, default 120 s); a timed-out
+  attempt is recorded with `detail == "timeout"` and `timed_out:
+  true` and the run continues. The product's LLM path itself still
+  has no wall-clock timeout — that remains future work.
 - Task success for text commands, including Hinglish text commands.
 - Battery-sensor presence (absent here → reported unavailable).
 
