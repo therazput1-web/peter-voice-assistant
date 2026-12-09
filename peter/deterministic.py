@@ -709,6 +709,17 @@ _VERIFIED_FACTS: tuple[tuple[tuple[str, ...], str], ...] = (    (("national anim
      "Photosynthesis is the process by which green plants use "
      "sunlight, water and carbon dioxide to make food, releasing "
      "oxygen."),
+    # "what is graviti" — the ASR phonetic spelling of gravity
+    # (final y heard as i), same shape as "fotosynthesis" above
+    # and the same reason: the correct spelling already routes to
+    # the wiki tool, while the misspelled form falls through to a
+    # web search that finds nothing for "graviti" (mp85, which
+    # passed only via LLM sampling). The definition names the
+    # force "Gravitation", which the benchmark accepts alongside
+    # "gravity" (mp85 note). PETER 6.0 Phase 14.
+    (("graviti",),
+     "Gravitation is the force that attracts objects with mass "
+     "toward each other."),
 )
 
 
@@ -2379,7 +2390,7 @@ def _devanagari_today(query: str) -> str | None:
 
 
 def _verified_fact(query: str) -> str | None:
-    """One of the 14 verified facts, or None (LLM keeps the rest)."""
+    """One of the 15 verified facts, or None (LLM keeps the rest)."""
     for triggers, answer in _VERIFIED_FACTS:
         if any(trigger in query for trigger in triggers):
             return answer

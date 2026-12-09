@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 from typing import Any
 
 from .grounding import (
@@ -268,6 +269,25 @@ class LocalLLM:
         self._llm = None
         self._load_error: str | None = None
         self.verbose = verbose
+        #: Serialises every call into the shared ``llama_cpp.Llama``
+        #: instance (PETER 6.0 Phase 14, workstream 1). A llama.cpp
+        #: context is NOT thread-safe: two threads calling
+        #: ``llama_decode`` on the same context concurrently corrupt
+        #: its KV-cache/batch state and die with SIGSEGV — caught
+        #: twice on 9 Dec 2026, both times with two benchmark worker
+        #: threads inside ``llama_cpp/_internals.py:329 decode``
+        #: (an attempt abandoned by the benchmark's 120 s timeout
+        #: keeps generating while the next prompt starts a second
+        #: call on the same instance). ``llama-cpp-python`` 0.3.38
+        #: holds no lock of its own, so this one is the guard. An
+        #: ``RLock`` (not ``Lock``) because :meth:`ask` /
+        #: :meth:`ask_stream` call :meth:`load` while holding it.
+        #: A waiting caller blocks until the running generation
+        #: finishes — it never enters native code concurrently, so
+        #: the worst case under load is a slow/timeout answer, never
+        #: a segfault. Single-threaded callers are unaffected (an
+        #: uncontended lock costs ~100 ns).
+        self._lock = threading.RLock()
         if self.model_path is None:
             self._load_error = "no-model"
 
@@ -293,32 +313,41 @@ class LocalLLM:
         return backend_available()
 
     def load(self) -> bool:
-        """Load the model into memory (once). Returns success."""
+        """Load the model into memory (once). Returns success.
+
+        The creation itself runs under :attr:`_lock`: two threads
+        loading at once must not build two ``Llama`` instances and
+        race on ``self._llm`` (Phase 14 — same shared-state hazard
+        as the concurrent-decode segfault).
+        """
         if self._llm is not None:
             return True
-        if not self.available():
-            if self.model_path is None:
-                self._load_error = "no-model"
-            elif self._llama_cls is None:
-                self._load_error = "no-backend"
-            return False
-        try:
-            cls = self._llama_cls
-            if cls is None:
-                from llama_cpp import Llama
+        with self._lock:
+            if self._llm is not None:
+                return True
+            if not self.available():
+                if self.model_path is None:
+                    self._load_error = "no-model"
+                elif self._llama_cls is None:
+                    self._load_error = "no-backend"
+                return False
+            try:
+                cls = self._llama_cls
+                if cls is None:
+                    from llama_cpp import Llama
 
-                cls = Llama
-            self._llm = cls(
-                model_path=self.model_path,
-                n_ctx=self.n_ctx,
-                n_threads=self.n_threads,
-                verbose=self.verbose,
-            )
-        except (OSError, RuntimeError, ValueError, AttributeError, TypeError) as exc:
-            self._load_error = f"load-failed: {exc}"
-            log.warning("Could not load the on-device model: %s", exc)
-            return False
-        return True
+                    cls = Llama
+                self._llm = cls(
+                    model_path=self.model_path,
+                    n_ctx=self.n_ctx,
+                    n_threads=self.n_threads,
+                    verbose=self.verbose,
+                )
+            except (OSError, RuntimeError, ValueError, AttributeError, TypeError) as exc:
+                self._load_error = f"load-failed: {exc}"
+                log.warning("Could not load the on-device model: %s", exc)
+                return False
+            return True
 
     def build_prompt(
         self,
@@ -409,27 +438,31 @@ class LocalLLM:
             # is the honest reply, and it keeps the caller from
             # falling through to Gemini for the same nonsense.
             return GIBBERISH_CLARIFICATION
-        if not self.load():
-            return None
-        llm = self._llm
-        if llm is None:
-            # Unreachable: load() returning True means _llm is set.
-            return None
-        try:
-            result = llm(
-                self.build_prompt(
-                    prompt, system=system, grounding=grounding, history=history
-                ),
-                max_tokens=max_tokens,
-                temperature=temperature,
-                stop=STOP_TOKENS,
-                echo=False,
-            )
-            choices = (result or {}).get("choices") or []
-            text = (choices[0].get("text") or "").strip() if choices else ""
-        except (RuntimeError, OSError, ValueError, AttributeError, TypeError):
-            log.exception("On-device LLM failed.")
-            return None
+        # The whole call runs under _lock (Phase 14): the shared
+        # Llama instance must never be entered by two threads at
+        # once — concurrent llama_decode segfaults (see _lock).
+        with self._lock:
+            if not self.load():
+                return None
+            llm = self._llm
+            if llm is None:
+                # Unreachable: load() returning True means _llm is set.
+                return None
+            try:
+                result = llm(
+                    self.build_prompt(
+                        prompt, system=system, grounding=grounding, history=history
+                    ),
+                    max_tokens=max_tokens,
+                    temperature=temperature,
+                    stop=STOP_TOKENS,
+                    echo=False,
+                )
+                choices = (result or {}).get("choices") or []
+                text = (choices[0].get("text") or "").strip() if choices else ""
+            except (RuntimeError, OSError, ValueError, AttributeError, TypeError):
+                log.exception("On-device LLM failed.")
+                return None
         if not text:
             return None
         # Drop a prompt echo if the backend returned one anyway.
@@ -576,40 +609,52 @@ class LocalLLM:
             # so the guard must live here too, not only in ask().
             yield GIBBERISH_CLARIFICATION
             return
-        if not self.load():
-            return
-        llm = self._llm
-        if llm is None:
-            # Unreachable: load() returning True means _llm is set.
-            return
+        # Held for the WHOLE stream (Phase 14): generation happens
+        # lazily as chunks are consumed, so releasing after the
+        # ``llm(...)`` call would let a second thread enter
+        # llama_decode while this one is still generating — the
+        # exact concurrent-decode segfault (see _lock). The
+        # try/finally also releases it if the caller abandons the
+        # generator mid-stream (GeneratorExit at the yield) or the
+        # generator is garbage-collected.
+        self._lock.acquire()
         try:
-            stream = llm(
-                self.build_prompt(
-                    prompt, system=system, grounding=grounding, history=history
-                ),
-                max_tokens=max_tokens,
-                temperature=temperature,
-                stop=STOP_TOKENS,
-                echo=False,
-                stream=True,
-            )
-        except (RuntimeError, OSError, ValueError, AttributeError, TypeError):
-            log.exception("On-device LLM streaming failed.")
-            return
-        try:
-            for chunk in stream:
-                choices = (chunk or {}).get("choices") or []
-                if not choices:
-                    continue
-                delta = choices[0].get("text") or choices[0].get("delta") or {}
-                if isinstance(delta, dict):
-                    text = delta.get("content") or ""
-                else:
-                    text = delta
-                if text:
-                    yield text
-        except (AttributeError, TypeError, KeyError, IndexError, ValueError, RuntimeError):
-            log.exception("On-device LLM streaming failed.")
+            if not self.load():
+                return
+            llm = self._llm
+            if llm is None:
+                # Unreachable: load() returning True means _llm is set.
+                return
+            try:
+                stream = llm(
+                    self.build_prompt(
+                        prompt, system=system, grounding=grounding, history=history
+                    ),
+                    max_tokens=max_tokens,
+                    temperature=temperature,
+                    stop=STOP_TOKENS,
+                    echo=False,
+                    stream=True,
+                )
+            except (RuntimeError, OSError, ValueError, AttributeError, TypeError):
+                log.exception("On-device LLM streaming failed.")
+                return
+            try:
+                for chunk in stream:
+                    choices = (chunk or {}).get("choices") or []
+                    if not choices:
+                        continue
+                    delta = choices[0].get("text") or choices[0].get("delta") or {}
+                    if isinstance(delta, dict):
+                        text = delta.get("content") or ""
+                    else:
+                        text = delta
+                    if text:
+                        yield text
+            except (AttributeError, TypeError, KeyError, IndexError, ValueError, RuntimeError):
+                log.exception("On-device LLM streaming failed.")
+        finally:
+            self._lock.release()
 
     def stream_sentences(
         self,

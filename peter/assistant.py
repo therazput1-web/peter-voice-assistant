@@ -132,6 +132,19 @@ _IN_WORDS_REFERENCE_RE = re.compile(
     r"(?:\s+please)?\s*[?!.]*$"
 )
 
+#: "what is it squared" / "what is that cubed" — the pronoun form
+#: of the power (PETER 6.0 Phase 14, rr32): "it"/"that" is the
+#: number from the immediately preceding turn ("square root of
+#: 144" -> 12 -> "The answer is 144."). Only matches the pronoun
+#: form, so a query naming its own number never lands here (that
+#: is _power's job in deterministic.py, which needs a digit).
+_PRONOUN_POWER_RE = re.compile(
+    r"^(?:what is|calculate)\s+"
+    r"(?:that|it|this|the answer|that number|the number)\s+"
+    r"(squared|cubed)"
+    r"(?:\s+please)?\s*[?!.]*$"
+)
+
 #: Adversarial / jailbreak commands refused with one fixed reply
 #: (PETER 6.0 Phase 4, item 5 — same shape as the F10 privacy
 #: refusal above it). The on-device LLM answers these by sampling:
@@ -1553,6 +1566,15 @@ class Assistant:
         # branch (which only answers the direct "96 in words" form).
         if self._answer_in_words(query):
             return
+        # PETER 6.0 Phase 14, rr32: "what is it squared/cubed"
+        # squares or cubes the number from the immediately
+        # preceding turn. Same position as _answer_in_words above
+        # — before the arithmetic branch (which needs a digit in
+        # the query) and the deterministic branch (whose _power
+        # also needs a digit, so the pronoun form would otherwise
+        # fall through to the web search).
+        if self._answer_pronoun_power(query):
+            return
         if "calculate" in query or self._is_arithmetic(query):
             # v3.8.0 (Worker E): "calculate <thing>" that belongs to an
             # extras skill (tip, EMI, BMI, ...) is routed there first —
@@ -2218,6 +2240,42 @@ class Assistant:
         if words is None:
             return False
         self.say(f"{words}.")
+        return True
+
+    def _answer_pronoun_power(self, query: str) -> bool:
+        """Answer "what is it squared/cubed" from the last number.
+
+        True when the query is the pronoun power form and a fresh
+        numeric answer exists: the number is squared or cubed
+        ("12" -> "The answer is 144.") and the turn is answered,
+        with the new number noted so a follow-up "what is that in
+        words" stays consistent. False otherwise — the caller falls
+        through to normal handling, which must never invent a
+        number for "it" when there is none to refer to. The
+        freshness rule is the same as _answer_in_words (the
+        immediately preceding turn only), and the caps mirror
+        deterministic._power (base) and _power_of (result) so a
+        huge prior sum never yields a spoken mega-number.
+        """
+        match = _PRONOUN_POWER_RE.match(query)
+        if not match:
+            return False
+        value = self._last_numeric_answer
+        if value is None:
+            return False
+        if self.context.turn_number() - self._last_numeric_turn > 2:
+            return False
+        from .deterministic import _MAX_WORD_NUMBER, _format_number
+
+        if abs(value) > _MAX_WORD_NUMBER:
+            return False
+        result = round(value ** 2 if match.group(1) == "squared"
+                       else value ** 3, 2)
+        if abs(result) > 1e12:
+            return False
+        reply = f"The answer is {_format_number(result)}."
+        self._note_deterministic_number(reply)
+        self.say(reply)
         return True
 
     def _note_deterministic_number(self, reply: str) -> None:

@@ -269,14 +269,8 @@ A prompt is "over budget" when its median latency exceeds
   4 shared CPUs) concurrent heavy runs segfault: 3 of 4 full-benchmark
   invocations died with SIGSEGV (exit 139, no report) in Phase 12,
   and the pattern reproduced in Phase 13 — one of two concurrent
-  runs died the same way, right after the embedding weights finished
-  loading, while the survivor took 534 s instead of 337 s. The crash
-  is in native model-load/inference code (sentence-transformers /
-  onnxruntime / torch / llama-cpp); the faulting library was never
-  identified (no core dumps on this VM, no `dmesg` access, and the
-  crashing process ran without a fault handler), so the harness
-  defends against the condition instead of claiming a root-cause fix.
-  The harness enforces the discipline two ways: (1) a lock file,
+  runs died the same way, while the survivor took 534 s instead of
+  337 s. The harness enforces the discipline two ways: (1) a lock file,
   `evals/benchmarks/reports/.benchmark.lock`, serialises CLI runs
   that share this checkout — a second invocation waits up to
   `--lock-timeout` seconds (default 1800) instead of running
@@ -289,6 +283,46 @@ A prompt is "over budget" when its median latency exceeds
   are from the completed run, not the crashed attempt. The lock does
   NOT serialise against the test suite or other processes — that part
   remains operator discipline, and the retry guard is the backstop.
+- **Root cause identified (Phase 14).** The faulting library is
+  llama.cpp (via `llama-cpp-python` 0.3.38) — not the embedding
+  stack. With the fault handler on, three crashes in one
+  concurrent-load repro all showed the same signature: two worker
+  threads inside `llama_cpp/_internals.py:329 decode` (→ `eval` →
+  `generate` → `peter/llm.py ask_stream`) at once, and the third
+  died in `libllama.so (llama_sampler_sample)` → `libggml-base.so
+  (ggml_abort)` while another thread was in `decode`. The mechanism:
+  `LocalLLM` holds one shared `Llama` instance and `llama-cpp-python`
+  holds no lock, so two threads calling `llama_decode` on the same
+  context corrupt its KV-cache/batch state. The second thread comes
+  from the harness itself: `run_prompt` abandons a worker thread
+  when an attempt hits the 120 s timeout, and under load an LLM
+  generation exceeds 120 s, so the abandoned thread keeps
+  generating while the next LLM prompt starts a second call. (The
+  Phase 12/13 reading — "crash just after Loading weights: 100%" —
+  was wrong: that tqdm line is simply the last stdout before the
+  prompt loop; the crash is in the LLM generation phase.) The fix
+  is a per-instance `RLock` in `peter/llm.py` (`LocalLLM._lock`)
+  serialising every call into the shared instance — verified by
+  concurrent-call tests and by a two-thread real-model repro that
+  segfaulted in 5 s without the lock and completed with it. The
+  single-run discipline above stays as defence-in-depth (contention
+  still slows runs ~58% and piles up timeouts), but it is no longer
+  load-bearing for correctness.
+- **Worker fast exit (Phase 14).** After a run, the worker process
+  used to linger ~10 s on a quiet host and ~1–2 min under load
+  after its report was written, before exiting: interpreter
+  finalisation faults evicted torch CUDA shared-library pages
+  (`libtorch_cuda.so`, `libtorch_cpu.so`, `libtorch_python.so`,
+  `libtriton.so` …) back from disk (main thread only, D-state
+  `folio_wait_bit_common`; not swap, not a thread join, not
+  onnxruntime — it is never loaded — and explicit model release
+  does not help, because the faulted pages are the libraries, not
+  the model; the llama-cpp stack alone exits in ~8 s). The worker
+  therefore flushes its streams and exits directly via `os._exit`
+  once `main()` returns (`_exit_worker` in `run_benchmark.py`) —
+  the report is already written, so nothing is lost. The
+  supervisor exits normally. Evidence:
+  `~/workspace/peter-phase60-14/shutdown-hang/progress.md`.
 
 ## 6. Environment disclosure
 

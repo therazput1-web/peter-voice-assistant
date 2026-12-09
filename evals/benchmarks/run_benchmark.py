@@ -40,7 +40,10 @@ lock file (``reports/.benchmark.lock``) and supervised — the CLI runs
 the benchmark in a worker child and retries it once if the child dies
 with SIGSEGV (exit 139), a crash seen under concurrent load on this VM
 (see methodology §5). A run that recovered from a crash records
-``segfault_retries`` in its report.
+``segfault_retries`` in its report. (Phase 14: the worker runs with
+the CPython fault handler on — ``PYTHONFAULTHANDLER=1`` in the
+worker's env, plus :func:`_enable_fault_handler` — so a future crash
+prints the faulting frames into the log instead of dying silently.)
 """
 
 from __future__ import annotations
@@ -48,6 +51,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime
+import faulthandler
 import json
 import os
 import platform
@@ -61,6 +65,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable
+from typing import NoReturn
 
 try:
     import fcntl
@@ -152,6 +157,17 @@ DEFAULT_MAX_SEGFAULT_RETRIES = 1
 #: ``segfault_retries`` so a run that recovered from a crash is
 #: visible in its own report, not silent.
 SEGFAULT_ATTEMPT_ENV_VAR = "PETER_BENCHMARK_ATTEMPT"
+
+#: Env var that makes CPython print the faulting Python frames (and
+#: the native frame addresses) on SIGSEGV / SIGABRT instead of dying
+#: silently (PETER 6.0 Phase 14, workstream 1). The supervisor sets
+#: it to "1" in the worker child's env unless the operator already
+#: set it explicitly (an explicit "0" is respected); the worker also
+#: enables the handler directly via :func:`_enable_fault_handler`
+#: so a direct ``--no-supervisor`` run gets it too. Verified with a
+#: ctypes null-deref: the handler prints "Fatal Python error:
+#: Segmentation fault" + the current-thread frames before dying.
+FAULT_HANDLER_ENV_VAR = "PYTHONFAULTHANDLER"
 
 #: Lock file serialising benchmark runs that share this checkout
 #: (PETER 6.0 Phase 13, workstream 1 — see methodology §5).
@@ -250,6 +266,37 @@ def benchmark_lock(reports_dir: str = REPORTS_DIR, timeout_s: float | None = Non
         handle.close()
 
 
+def _enable_fault_handler() -> None:
+    """Enable CPython's fault handler in this process (Phase 14).
+
+    A fatal signal (SIGSEGV, SIGABRT, ...) then prints the faulting
+    Python frames to stderr before the process dies, instead of the
+    silent exit 139 the Phase 12/13 crashes showed. Harmless when
+    no crash happens; also set via :data:`FAULT_HANDLER_ENV_VAR` in
+    the supervisor-spawned worker's env (see :func:`supervise`), so
+    this is the belt-and-braces path for a direct ``--no-supervisor``
+    run.
+
+    Coordinator close-out: ``faulthandler.enable()`` raises
+    ``io.UnsupportedOperation: fileno`` when ``sys.stderr`` has no
+    file descriptor — pytest's capsys replaces it with a capture
+    object, which is exactly how ``test_main_cli_flag_end_to_end``
+    runs the worker in-process. Fall back to the real stderr
+    (``sys.__stderr__``) there; if even that is unavailable, skip
+    silently — a missing crash report is better than crashing the
+    benchmark itself.
+    """
+    try:
+        faulthandler.enable()
+    except (OSError, ValueError):
+        try:
+            err = sys.__stderr__
+            if err is not None:
+                faulthandler.enable(file=err)
+        except (OSError, ValueError):
+            pass
+
+
 def run_child_process(argv: list[str], env: dict[str, str]) -> int:
     """Run the benchmark worker as a subprocess; return its exit code."""
     proc = subprocess.run([sys.executable, os.path.abspath(__file__), *argv], env=env, check=False)
@@ -268,9 +315,14 @@ def supervise(
     supervisor can retry it up to ``max_retries`` times; any other
     exit code is returned as-is. Each attempt's number is passed in
     :data:`SEGFAULT_ATTEMPT_ENV_VAR` so the worker records it in the
-    report as ``segfault_retries``. Returns the worker's exit code
-    (139 when every attempt segfaults). ``run_child`` is injectable so
-    tests can fake a segfaulting child without spawning a real run.
+    report as ``segfault_retries``. The worker child's env also gets
+    :data:`FAULT_HANDLER_ENV_VAR` = "1" (unless the operator set it
+    explicitly), so a crash prints the faulting frames into the
+    supervisor's log instead of dying silently — that is how the
+    Phase 12/13 faulting library is meant to be identified (Phase
+    14, workstream 1). Returns the worker's exit code (139 when
+    every attempt segfaults). ``run_child`` is injectable so tests
+    can fake a segfaulting child without spawning a real run.
     """
     if max_retries < 0:
         raise ValueError(f"--max-segfault-retries must be >= 0, got {max_retries!r}")
@@ -280,6 +332,7 @@ def supervise(
     for attempt in range(max_retries + 1):
         env = dict(os.environ)
         env[SEGFAULT_ATTEMPT_ENV_VAR] = str(attempt)
+        env.setdefault(FAULT_HANDLER_ENV_VAR, "1")
         code = run_child(base_argv, env)
         if code in SEGFAULT_EXIT_CODES and attempt < max_retries:
             print(
@@ -996,6 +1049,11 @@ def main(argv: list[str] | None = None) -> int:
         # flag, not for direct use.
         return supervise(argv, args.max_segfault_retries)
 
+    # Worker: enable the fault handler directly as well (Phase 14) —
+    # the supervisor also sets PYTHONFAULTHANDLER=1 in our env, but
+    # a direct --no-supervisor run would otherwise have no handler.
+    _enable_fault_handler()
+
     prompts = load_prompts(args.prompts)
     report: dict = {}
 
@@ -1056,5 +1114,42 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+def _exit_worker(code: int) -> "NoReturn":
+    """Exit the benchmark worker without interpreter finalisation.
+
+    PETER 6.0 Phase 14 (shutdown-hang): after the worker loads
+    torch / transformers, CPython finalisation spends ~10 s on a
+    quiet host and ~1–2 min under load before the process exits —
+    the main thread faults evicted torch CUDA shared-library pages
+    (``libtorch_cuda.so``, ``libtorch_cpu.so``, ``libtorch_python.so``,
+    ``libtriton.so`` …) back from disk while tearing modules down
+    (``folio_wait_bit_common``, D-state; not swap, not a thread
+    join, not onnxruntime — it is never loaded here — and explicit
+    model release does not help, because the faulted pages are the
+    libraries, not the model). The report is already written and
+    the summary printed by the time :func:`main` returns, so the
+    worker has no more work: flush the streams and exit directly.
+    The supervisor (which never loads models) still exits
+    normally, the benchmark lock is an flock released on any
+    process exit, and the exit code (0/1) and the segfault-retry
+    path (139/-11) are unchanged. The only atexit handler in this
+    stack is huggingface_hub's httpx session close — skipping it
+    loses nothing (downloads are done). Full evidence:
+    ``~/workspace/peter-phase60-14/shutdown-hang/progress.md``.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.flush()
+        except (OSError, ValueError):
+            pass
+    os._exit(code)
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    _code = main()
+    if "--no-supervisor" in sys.argv:
+        # Worker child (spawned by supervise()): exit fast, see
+        # _exit_worker. The supervisor path below keeps the normal
+        # sys.exit so its own (light) finalisation still runs.
+        _exit_worker(_code)
+    sys.exit(_code)

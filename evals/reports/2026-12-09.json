@@ -41,8 +41,8 @@
       "passed": 29
     }
   },
-  "mean_latency_ms": 1.08,
-  "max_latency_ms": 31.45,
+  "mean_latency_ms": 1.0,
+  "max_latency_ms": 38.2,
   "failures": [],
   "needs_model": [
     1,

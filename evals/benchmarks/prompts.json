@@ -14384,5 +14384,93 @@
   "id": "wf06",
   "mode": "contains",
   "prompt": "what is three fourths of 80"
+ },
+ {
+  "category": "reference_resolution",
+  "dialogue": "rr-it-cubed",
+  "expected": [
+   "7"
+  ],
+  "id": "rr33",
+  "mode": "contains",
+  "prompt": "what is 5 plus 2",
+  "turn": 1
+ },
+ {
+  "category": "reference_resolution",
+  "dialogue": "rr-it-cubed",
+  "expected": [
+   "343"
+  ],
+  "id": "rr34",
+  "mode": "contains",
+  "prompt": "what is it cubed",
+  "turn": 2
+ },
+ {
+  "category": "reference_resolution",
+  "dialogue": "rr-it-squared-decimal",
+  "expected": [
+   "3.5"
+  ],
+  "id": "rr35",
+  "mode": "contains",
+  "prompt": "what is 7 divided by 2",
+  "turn": 1
+ },
+ {
+  "category": "reference_resolution",
+  "dialogue": "rr-it-squared-decimal",
+  "expected": [
+   "12.25"
+  ],
+  "id": "rr36",
+  "mode": "contains",
+  "prompt": "what is it squared",
+  "turn": 2
+ },
+ {
+  "category": "reference_resolution",
+  "dialogue": "rr-that-squared",
+  "expected": [
+   "9"
+  ],
+  "id": "rr37",
+  "mode": "contains",
+  "prompt": "square root of 81",
+  "turn": 1
+ },
+ {
+  "category": "reference_resolution",
+  "dialogue": "rr-that-squared",
+  "expected": [
+   "81"
+  ],
+  "id": "rr38",
+  "mode": "contains",
+  "prompt": "what is that squared",
+  "turn": 2
+ },
+ {
+  "category": "reference_resolution",
+  "dialogue": "rr-it-squared-negative",
+  "expected": [
+   "-3"
+  ],
+  "id": "rr39",
+  "mode": "contains",
+  "prompt": "what is 0 minus 3",
+  "turn": 1
+ },
+ {
+  "category": "reference_resolution",
+  "dialogue": "rr-it-squared-negative",
+  "expected": [
+   "9"
+  ],
+  "id": "rr40",
+  "mode": "contains",
+  "prompt": "what is it squared",
+  "turn": 2
  }
 ]
