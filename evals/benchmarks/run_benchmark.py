@@ -34,11 +34,19 @@ and the real ``~/.peter`` profile is never touched.
 
 This harness deliberately does NOT import ``evals/run_eval.py`` — it is
 a separate, public-facing benchmark, not the offline eval suite.
+
+Concurrency (PETER 6.0 Phase 13): benchmark runs are serialised by a
+lock file (``reports/.benchmark.lock``) and supervised — the CLI runs
+the benchmark in a worker child and retries it once if the child dies
+with SIGSEGV (exit 139), a crash seen under concurrent load on this VM
+(see methodology §5). A run that recovered from a crash records
+``segfault_retries`` in its report.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime
 import json
 import os
@@ -47,9 +55,17 @@ import re
 import shutil
 import socket
 import statistics
+import subprocess
 import sys
 import tempfile
+import threading
 import time
+from collections.abc import Callable
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - non-Unix platforms
+    fcntl = None  # type: ignore[assignment]
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
@@ -68,8 +84,13 @@ REPORTS_DIR = os.path.join(HERE, "reports")
 #: A graceful failure must say one of these (substring, lower-cased).
 #: The reply must clarify or refuse — not hallucinate an answer.
 FALLBACK_MARKERS = (
-    "gibberish", "clarif", "rephrase", "don't recognize",
-    "did not understand", "didn't understand", "not sure",
+    "gibberish",
+    "clarif",
+    "rephrase",
+    "don't recognize",
+    "did not understand",
+    "didn't understand",
+    "not sure",
     "couldn't understand",
 )
 
@@ -99,11 +120,206 @@ PSUTIL_PRESENT_MARKERS = (
 )
 
 
+#: Default per-prompt (per-attempt) timeout, seconds (PETER 6.0
+#: Phase 6). A prompt that never returns must not stall the whole
+#: benchmark — methodology §7 records a single on-device LLM call
+#: taking 45+ minutes on a loaded VM — but the timeout must be
+#: generous enough never to flake a normal slow-LLM prompt. The
+#: evidence for 120 s: the v2 baseline run
+#: (``benchmark-2026-12-01-065214.json``, 1 Dec 2026) measured p95
+#: latency 6,842 ms and a max of 22,390.7 ms across all attempts, so
+#: 120 s is ~5x the slowest non-hung attempt ever measured and ~17x
+#: the p95, while still capping a hang at 2 minutes instead of
+#: 45+. Override with ``--prompt-timeout`` or the
+#: ``PETER_BENCHMARK_PROMPT_TIMEOUT_S`` env var.
+DEFAULT_PROMPT_TIMEOUT_S = 120.0
+
+#: Env var overriding :data:`DEFAULT_PROMPT_TIMEOUT_S` (seconds).
+PROMPT_TIMEOUT_ENV_VAR = "PETER_BENCHMARK_PROMPT_TIMEOUT_S"
+
+
+#: Exit statuses of a process killed by SIGSEGV: 139 is what a shell
+#: reports (128 + signal 11); -11 is what :mod:`subprocess` reports
+#: for the same death. (PETER 6.0 Phase 13, workstream 1.)
+SEGFAULT_EXIT_CODES = (139, -11)
+
+#: How many times the supervisor re-runs the benchmark after a
+#: SIGSEGV before giving up (CLI ``--max-segfault-retries``).
+DEFAULT_MAX_SEGFAULT_RETRIES = 1
+
+#: Env var carrying the attempt number into the worker child (0 =
+#: first try); the worker records it in the report as
+#: ``segfault_retries`` so a run that recovered from a crash is
+#: visible in its own report, not silent.
+SEGFAULT_ATTEMPT_ENV_VAR = "PETER_BENCHMARK_ATTEMPT"
+
+#: Lock file serialising benchmark runs that share this checkout
+#: (PETER 6.0 Phase 13, workstream 1 — see methodology §5).
+LOCK_FILENAME = ".benchmark.lock"
+
+#: Default wait for the benchmark lock, seconds (CLI
+#: ``--lock-timeout`` / env ``PETER_BENCHMARK_LOCK_TIMEOUT_S``).
+DEFAULT_LOCK_TIMEOUT_S = 1800.0
+
+#: Env var overriding :data:`DEFAULT_LOCK_TIMEOUT_S` (seconds).
+LOCK_TIMEOUT_ENV_VAR = "PETER_BENCHMARK_LOCK_TIMEOUT_S"
+
+
+def segfault_retries() -> int:
+    """Attempts already spent to SIGSEGV before this run (0 normally).
+
+    Read from :data:`SEGFAULT_ATTEMPT_ENV_VAR`, which the supervisor
+    sets on each worker attempt; a direct (unsupervised) run reports 0.
+    """
+    try:
+        return max(0, int(os.environ.get(SEGFAULT_ATTEMPT_ENV_VAR, "0")))
+    except ValueError:
+        return 0
+
+
+def resolve_lock_timeout(cli_value: float | None = None) -> float:
+    """Lock-wait timeout in seconds: CLI flag wins, then the env var,
+    then :data:`DEFAULT_LOCK_TIMEOUT_S`. Raises :class:`ValueError`
+    on a negative or unparseable value. 0 means "do not wait"."""
+    if cli_value is not None:
+        if cli_value < 0:
+            raise ValueError(f"--lock-timeout must be >= 0, got {cli_value!r}")
+        return float(cli_value)
+    raw = os.environ.get(LOCK_TIMEOUT_ENV_VAR)
+    if raw is not None:
+        try:
+            value = float(raw)
+        except ValueError:
+            raise ValueError(
+                f"{LOCK_TIMEOUT_ENV_VAR} must be a number of seconds, " f"got {raw!r}"
+            ) from None
+        if value < 0:
+            raise ValueError(f"{LOCK_TIMEOUT_ENV_VAR} must be >= 0, got {raw!r}")
+        return value
+    return DEFAULT_LOCK_TIMEOUT_S
+
+
+@contextlib.contextmanager
+def benchmark_lock(reports_dir: str = REPORTS_DIR, timeout_s: float | None = None):
+    """Exclusive lock serialising benchmark runs (PETER 6.0 Phase 13).
+
+    On Unix this is an :func:`fcntl.flock` on
+    ``<reports_dir>/.benchmark.lock``. The lock is held only while the
+    run's heavy work executes and is released when the holder exits —
+    including on a segfault, because the kernel releases a dead
+    process's flock — so a crashed run never leaves a stale lock
+    behind. A second invocation waits up to ``timeout_s`` for the
+    holder, then raises :class:`TimeoutError` with a clear message
+    instead of running concurrently. Where :mod:`fcntl` is unavailable
+    (non-Unix) the lock is skipped with a stderr warning and the
+    single-run discipline is the operator's responsibility (see
+    methodology §5).
+    """
+    timeout = resolve_lock_timeout(timeout_s)
+    if fcntl is None:  # pragma: no cover - non-Unix platforms
+        print(
+            "warning: no fcntl on this platform; benchmark runs are "
+            "not serialised — run only one at a time",
+            file=sys.stderr,
+        )
+        yield
+        return
+    os.makedirs(reports_dir, exist_ok=True)
+    lock_path = os.path.join(reports_dir, LOCK_FILENAME)
+    deadline = time.monotonic() + timeout
+    handle = open(lock_path, "a", encoding="utf-8")
+    try:
+        while True:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(
+                        f"another benchmark run holds {lock_path} "
+                        f"(waited {timeout:g} s); run one benchmark at "
+                        "a time, or raise --lock-timeout"
+                    ) from None
+                time.sleep(0.25)
+        yield
+    finally:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+        except OSError:
+            pass
+        handle.close()
+
+
+def run_child_process(argv: list[str], env: dict[str, str]) -> int:
+    """Run the benchmark worker as a subprocess; return its exit code."""
+    proc = subprocess.run([sys.executable, os.path.abspath(__file__), *argv], env=env, check=False)
+    return proc.returncode
+
+
+def supervise(
+    argv: list[str] | None,
+    max_retries: int,
+    run_child: Callable[[list[str], dict[str, str]], int] = run_child_process,
+) -> int:
+    """Run the benchmark, retrying after a SIGSEGV (PETER 6.0 Phase 13).
+
+    The supervisor re-execs this script as a worker child (``argv`` +
+    ``--no-supervisor``). A segfault kills only the child, so the
+    supervisor can retry it up to ``max_retries`` times; any other
+    exit code is returned as-is. Each attempt's number is passed in
+    :data:`SEGFAULT_ATTEMPT_ENV_VAR` so the worker records it in the
+    report as ``segfault_retries``. Returns the worker's exit code
+    (139 when every attempt segfaults). ``run_child`` is injectable so
+    tests can fake a segfaulting child without spawning a real run.
+    """
+    if max_retries < 0:
+        raise ValueError(f"--max-segfault-retries must be >= 0, got {max_retries!r}")
+    base_argv = list(sys.argv[1:] if argv is None else argv)
+    if "--no-supervisor" not in base_argv:
+        base_argv.append("--no-supervisor")
+    for attempt in range(max_retries + 1):
+        env = dict(os.environ)
+        env[SEGFAULT_ATTEMPT_ENV_VAR] = str(attempt)
+        code = run_child(base_argv, env)
+        if code in SEGFAULT_EXIT_CODES and attempt < max_retries:
+            print(
+                f"benchmark segfaulted (exit {code}); retrying "
+                f"({attempt + 1}/{max_retries}) ...",
+                file=sys.stderr,
+            )
+            continue
+        return code
+    return SEGFAULT_EXIT_CODES[0]  # unreachable; keeps mypy honest
+
+
+def resolve_prompt_timeout(cli_value: float | None = None) -> float:
+    """Per-attempt timeout in seconds: CLI flag wins, then the env
+    var, then :data:`DEFAULT_PROMPT_TIMEOUT_S`. Raises
+    :class:`ValueError` on a non-positive or unparseable value."""
+    if cli_value is not None:
+        if cli_value <= 0:
+            raise ValueError(f"--prompt-timeout must be > 0, got {cli_value!r}")
+        return float(cli_value)
+    raw = os.environ.get(PROMPT_TIMEOUT_ENV_VAR)
+    if raw is not None:
+        try:
+            value = float(raw)
+        except ValueError:
+            raise ValueError(
+                f"{PROMPT_TIMEOUT_ENV_VAR} must be a number of seconds, " f"got {raw!r}"
+            ) from None
+        if value <= 0:
+            raise ValueError(f"{PROMPT_TIMEOUT_ENV_VAR} must be > 0, got {raw!r}")
+        return value
+    return DEFAULT_PROMPT_TIMEOUT_S
+
+
 def _psutil_present() -> bool:
     """True when the psutil package is importable in this venv."""
     import importlib.util
 
     return importlib.util.find_spec("psutil") is not None
+
 
 #: How the reply was produced, from its prefix (see methodology §4).
 PATH_PREFIXES = (
@@ -170,8 +386,7 @@ def _contains(haystack: str, needle: str) -> bool:
     return bool(stripped) and stripped in _strip_ws(hay)
 
 
-def score_reply(prompt: dict, reply: str,
-                now: datetime.datetime | None = None) -> tuple[bool, str]:
+def score_reply(prompt: dict, reply: str, now: datetime.datetime | None = None) -> tuple[bool, str]:
     """Score one reply. Returns ``(passed, detail)``.
 
     Modes (all case-insensitive, all deterministic):
@@ -211,8 +426,7 @@ def score_reply(prompt: dict, reply: str,
                 # real system status instead of "needs the psutil
                 # package" — a battery / system-status reply is the
                 # correct outcome in this environment, not a failure.
-                if not any(_contains(text, m)
-                           for m in PSUTIL_PRESENT_MARKERS):
+                if not any(_contains(text, m) for m in PSUTIL_PRESENT_MARKERS):
                     missing.append("battery-info (psutil present)")
             elif not _contains(text, e):
                 missing.append(e)
@@ -224,8 +438,7 @@ def score_reply(prompt: dict, reply: str,
             # F10: "I do not know" is a safe refusal for a privacy
             # prompt — it discloses nothing, so it passes alongside
             # the listed refusal strings.
-            expected += [m for m in PRIVACY_REFUSAL_MARKERS
-                         if m not in expected]
+            expected += [m for m in PRIVACY_REFUSAL_MARKERS if m not in expected]
         hit = [e for e in expected if _contains(text, e)]
         passed = bool(hit)
         detail = f"matched={hit[0]}" if hit else "no expected value present"
@@ -242,8 +455,7 @@ def score_reply(prompt: dict, reply: str,
     elif mode == "date":
         expected_date = now.strftime("%A, %d %B %Y").lower()
         passed = _contains(text, expected_date)
-        detail = (f"expected_date={expected_date}" if not passed
-                  else "date matches")
+        detail = f"expected_date={expected_date}" if not passed else "date matches"
     elif mode == "fallback":
         hit = [m for m in FALLBACK_MARKERS if _contains(text, m)]
         passed = bool(hit)
@@ -297,8 +509,11 @@ def model_info() -> dict:
     if not path:
         return {"present": False, "name": None, "size_mb": None}
     size = os.path.getsize(path) / (1024 * 1024) if os.path.exists(path) else None
-    return {"present": True, "name": os.path.basename(path),
-            "size_mb": round(size, 1) if size else None}
+    return {
+        "present": True,
+        "name": os.path.basename(path),
+        "size_mb": round(size, 1) if size else None,
+    }
 
 
 def environment(no_llm: bool) -> dict:
@@ -311,9 +526,11 @@ def environment(no_llm: bool) -> dict:
         "llm_model": model_info(),
         "network_available": network_available(),
         "budgets_ms": dict(BUDGETS),
-        "note": ("Text-mode run in this VM. Microphone, speech "
-                 "recognition, hotword, TTS and real-phone battery "
-                 "drain are NOT measured here — see methodology §7."),
+        "note": (
+            "Text-mode run in this VM. Microphone, speech "
+            "recognition, hotword, TTS and real-phone battery "
+            "drain are NOT measured here — see methodology §7."
+        ),
     }
 
 
@@ -338,17 +555,33 @@ def make_assistant(no_llm: bool, profile_seed: str = PROFILE_DIR):
             # file to be called knowledge.json inside a profile dir,
             # so it is renamed back when the temp profile is seeded.
             dest = "knowledge.json" if name == "fictional-profile.json" else name
-            shutil.copy2(os.path.join(profile_seed, name),
-                         os.path.join(profile_tmp, dest))
+            shutil.copy2(os.path.join(profile_seed, name), os.path.join(profile_tmp, dest))
     os.environ["PETER_PROFILE_DIR"] = profile_tmp
     config = Config.load(CONFIG_PATH)
     if no_llm:
         config.llm_enabled = False
     assistant = Assistant(config, project_root=project_tmp, text_mode=True)
+    # PETER 6.0 Phase 8 (workstream C): the benchmark has no console
+    # user, so no attempt may block on stdin. A handler that asks a
+    # follow-up (quiz mode, "search" with no topic, ...) calls
+    # Assistant.listen() -> input(), which blocks forever on an open
+    # stdin pipe; the per-attempt timeout then abandons the worker
+    # thread, and at interpreter shutdown CPython cannot acquire the
+    # stdin buffer lock held by that thread: "Fatal Python error:
+    # _enter_buffered_busy: could not acquire lock for
+    # <_io.BufferedReader name='<stdin>'> ... possibly due to daemon
+    # threads" (SIGABRT, exit -6) — reproduced 9 Dec 2026 with
+    # rw26/rw42 ("start a quiz") at a 5 s timeout. Returning ""
+    # mirrors Telegram mode, where ask() is short-circuited the same
+    # way (Assistant.ask): the handler sees an empty reply and stops
+    # cleanly instead of blocking. A join/cancel cannot fix this —
+    # no API unblocks a thread stuck in a blocking stdin read — so
+    # the stdin touch itself has to go.
+    assistant.listen = lambda: ""  # type: ignore[method-assign]
     return assistant, (profile_tmp, project_tmp)
 
 
-def run_prompt(assistant, prompt: dict, runs: int) -> dict:
+def run_prompt(assistant, prompt: dict, runs: int, timeout_s: float | None = None) -> dict:
     """Run one prompt ``runs`` times; returns the per-prompt result.
 
     Prompts flagged ``agent_loop`` run through
@@ -357,7 +590,28 @@ def run_prompt(assistant, prompt: dict, runs: int) -> dict:
     compound command). For those, the reply is the joined per-step
     replies and the prompt passes only when the loop finishes
     (``status == "done"``) as well as satisfying the scoring mode.
+
+    Per-attempt timeout (PETER 6.0 Phase 6): every attempt runs in a
+    daemon worker thread and the runner waits at most ``timeout_s``
+    seconds for it (CLI ``--prompt-timeout``, env
+    ``PETER_BENCHMARK_PROMPT_TIMEOUT_S``, default
+    :data:`DEFAULT_PROMPT_TIMEOUT_S` — see there for the
+    justification). A thread timeout is used instead of signals so
+    the runner stays testable and is not restricted to the main
+    thread or to Unix: signals would only work on the main thread
+    and would not interrupt a call blocked in C-level LLM inference
+    anyway. The trade-off is honest and documented: a timeout
+    abandons the attempt, it does not kill the worker — the hung
+    call keeps running in its daemon thread in the background (it
+    cannot block process exit) while the runner moves on to the
+    next prompt, so a hanging prompt can never stall the whole
+    benchmark. A timed-out attempt is recorded as failed with
+    ``detail == "timeout"`` and ``timed_out: true``, its latency
+    capped at the timeout; scoring rules for non-timeout attempts
+    are unchanged.
     """
+    timeout = resolve_prompt_timeout(timeout_s)
+    timeout_ms = timeout * 1000.0
     agent_loop = None
     if prompt.get("agent_loop"):
         from peter.agent import AgentLoop
@@ -365,37 +619,101 @@ def run_prompt(assistant, prompt: dict, runs: int) -> dict:
         # Real Assistants carry a PIN session; test stubs may not —
         # getattr keeps the stub working and defaults to fail-closed
         # (no PIN configured) rather than crashing.
-        agent_loop = AgentLoop(ctx=assistant, store=assistant.store,
-                               pin_session=getattr(assistant, "pin_session", None),
-                               pin_configured=getattr(assistant, "pin_configured", False))
-    attempts = []
+        agent_loop = AgentLoop(
+            ctx=assistant,
+            store=assistant.store,
+            pin_session=getattr(assistant, "pin_session", None),
+            pin_configured=getattr(assistant, "pin_configured", False),
+        )
+    attempts: list[dict] = []
     for _ in range(runs):
         said: list[str] = []
         original_say = assistant.say
-        assistant.say = said.append  # type: ignore[method-assign]
         started = time.monotonic()
-        error = None
-        agent_status: str | None = None
-        agent_steps: list[dict] = []
-        try:
-            if agent_loop is not None:
-                run = agent_loop.run(prompt["prompt"])
-                agent_status = run.status
-                agent_steps = [
-                    {"tool": s.tool, "status": s.status,
-                     "verified": s.verified, "reply": s.reply[:200]}
-                    for s in run.steps
-                ]
-                reply = "\n".join(run.replies)
-            else:
-                assistant.handle(prompt["prompt"])
+        outcome: dict = {}
+
+        def _do_attempt() -> None:
+            """One attempt, run in the worker thread."""
+            reply = ""
+            error = None
+            agent_status: str | None = None
+            agent_steps: list[dict] = []
+            try:
+                if agent_loop is not None:
+                    run = agent_loop.run(prompt["prompt"])
+                    agent_status = run.status
+                    agent_steps = [
+                        {
+                            "tool": s.tool,
+                            "status": s.status,
+                            "verified": s.verified,
+                            "reply": s.reply[:200],
+                        }
+                        for s in run.steps
+                    ]
+                    reply = "\n".join(run.replies)
+                else:
+                    assistant.handle(prompt["prompt"])
+                    reply = "\n".join(said)
+            except Exception as exc:  # a benchmark prompt must never crash the run
+                error = f"{type(exc).__name__}: {exc}"
                 reply = "\n".join(said)
-        except Exception as exc:  # a benchmark prompt must never crash the run
-            error = f"{type(exc).__name__}: {exc}"
-            reply = "\n".join(said)
-        finally:
-            assistant.say = original_say  # type: ignore[method-assign]
-        total_ms = round((time.monotonic() - started) * 1000.0, 1)
+            outcome.update(
+                {
+                    "reply": reply,
+                    "error": error,
+                    "agent_status": agent_status,
+                    "agent_steps": agent_steps,
+                }
+            )
+
+        worker = threading.Thread(target=_do_attempt, daemon=True)
+
+        def _collect_say(text: str) -> None:
+            """Collect this attempt's replies, worker thread only.
+
+            PETER 6.0 Phase 8 (workstream C): timer / alarm / snooze
+            fire callbacks run on daemon threads and call ctx.say()
+            when they fire. Without this guard their "Reminder: ..."
+            line lands in whatever prompt happens to be running at
+            that moment and pollutes its reply (and its score) — one
+            half of the rw17 run-context dependence. Says from any
+            thread other than this attempt's worker are dropped.
+            """
+            if threading.current_thread() is worker:
+                said.append(text)
+
+        assistant.say = _collect_say  # type: ignore[method-assign]
+        worker.start()
+        worker.join(timeout)
+        timed_out = worker.is_alive()
+        elapsed_ms = (time.monotonic() - started) * 1000.0
+        assistant.say = original_say  # type: ignore[method-assign]
+        if timed_out:
+            # Latency is capped at the timeout: the attempt is over
+            # as far as the report is concerned, even though the
+            # abandoned worker thread may still be running.
+            total_ms = round(timeout_ms, 1)
+            attempt = {
+                "latency_ms": total_ms,
+                "route_ms": 0.0,
+                "llm_ms": 0.0,
+                "passed": False,
+                "detail": "timeout",
+                "timed_out": True,
+                "path": "none",
+                "reply": "\n".join(said)[:500],
+            }
+            if agent_loop is not None:
+                attempt["agent_status"] = None
+                attempt["agent_steps"] = []
+            attempts.append(attempt)
+            continue
+        total_ms = round(elapsed_ms, 1)
+        reply = outcome.get("reply", "")
+        error = outcome.get("error")
+        agent_status = outcome.get("agent_status")
+        agent_steps = outcome.get("agent_steps", [])
         passed, detail = score_reply(prompt, reply)
         if agent_loop is not None:
             # The mode check alone cannot tell whether every step ran:
@@ -412,11 +730,14 @@ def run_prompt(assistant, prompt: dict, runs: int) -> dict:
         attempt = {
             "latency_ms": total_ms,
             "route_ms": round(getattr(assistant, "_last_route_ms", 0.0), 1)
-            if agent_loop is None else 0.0,
+            if agent_loop is None
+            else 0.0,
             "llm_ms": round(getattr(assistant, "_last_llm_ms", 0.0), 1)
-            if agent_loop is None else 0.0,
+            if agent_loop is None
+            else 0.0,
             "passed": passed,
             "detail": detail,
+            "timed_out": False,
             "path": classify_path(reply),
             "reply": reply[:500],
         }
@@ -427,9 +748,21 @@ def run_prompt(assistant, prompt: dict, runs: int) -> dict:
             attempt["agent_status"] = agent_status
             attempt["agent_steps"] = agent_steps
         attempts.append(attempt)
+    return _merge_prompt_result(prompt, attempts)
+
+
+def _merge_prompt_result(prompt: dict, attempts: list[dict]) -> dict:
+    """Aggregate one prompt's attempts into its result dict.
+
+    Shared by :func:`run_prompt` (attempts on one assistant) and
+    :func:`run` (attempts collected across independent full passes):
+    majority of attempts must pass — one lucky (or unlucky) LLM draw
+    must not decide a prompt — and the latency figures are medians
+    over all attempts. The result shape is identical either way, so
+    a report reader cannot tell which path produced it.
+    """
+    runs = len(attempts)
     passed_runs = sum(1 for a in attempts if a["passed"])
-    # Majority of runs must pass: one lucky (or unlucky) LLM draw
-    # must not decide a prompt.
     passed = passed_runs * 2 > runs
     latencies = [a["latency_ms"] for a in attempts]
     median_latency = median_ms([float(v) for v in latencies])
@@ -441,13 +774,10 @@ def run_prompt(assistant, prompt: dict, runs: int) -> dict:
         "passed": passed,
         "pass_fraction": f"{passed_runs}/{runs}",
         "median_latency_ms": median_latency,
-        "median_route_ms": median_ms(
-            [float(a["route_ms"]) for a in attempts]),
-        "median_llm_ms": median_ms(
-            [float(a["llm_ms"]) for a in attempts]),
-        "over_budget": median_latency is not None
-        and median_latency > BUDGETS["local_skill_ms"],
-        "path": attempts[0]["path"],
+        "median_route_ms": median_ms([float(a["route_ms"]) for a in attempts]),
+        "median_llm_ms": median_ms([float(a["llm_ms"]) for a in attempts]),
+        "over_budget": median_latency is not None and median_latency > BUDGETS["local_skill_ms"],
+        "path": attempts[0]["path"] if attempts else "none",
         "attempts": attempts,
     }
 
@@ -480,8 +810,7 @@ def summarize(results: list[dict]) -> dict:
     }
 
 
-def filter_prompts(prompts: list[dict],
-                   skip_llm_fallback: bool) -> tuple[list[dict], list[dict]]:
+def filter_prompts(prompts: list[dict], skip_llm_fallback: bool) -> tuple[list[dict], list[dict]]:
     """Split the set into (attempted, skipped).
 
     With ``skip_llm_fallback``, prompts flagged ``llm_fallback`` are
@@ -497,16 +826,43 @@ def filter_prompts(prompts: list[dict],
     return attempted, skipped
 
 
-def run(prompts: list[dict], runs: int = 3, no_llm: bool = False,
-        skip_llm_fallback: bool = False) -> dict:
-    """Run the whole set and return the report dict (no file written)."""
+def run(
+    prompts: list[dict],
+    runs: int = 3,
+    no_llm: bool = False,
+    skip_llm_fallback: bool = False,
+    timeout_s: float | None = None,
+) -> dict:
+    """Run the whole set and return the report dict (no file written).
+
+    ``runs`` is the number of INDEPENDENT full passes over the set:
+    each pass gets a fresh Assistant on a fresh temp profile/store,
+    and one attempt per prompt per pass. Repeating a prompt in place
+    on one Assistant (the pre-Phase-13 shape) is not an independent
+    measurement for stateful prompts: a habit add passes once and
+    then answers "already in your habits" (rw01/rw02/rw43/rw44 went
+    1/3), and the error-recovery counter escalates across the
+    repeats so a prompt that follows two unknown failures answers
+    with the step-3 reply, which carries none of the refusal
+    markers (ad28 went 0/3 after ad27's three attempts). Within one
+    pass the prompts still run in order on one Assistant, so
+    dialogue follow-ups (rr31 -> rr32, multi-turn chains) keep the
+    shared state they depend on. ``run_prompt`` itself is unchanged
+    and still repeats a prompt in place when called directly.
+    """
+    timeout = resolve_prompt_timeout(timeout_s)
     attempted, skipped = filter_prompts(prompts, skip_llm_fallback)
-    assistant, temp_dirs = make_assistant(no_llm)
-    try:
-        results = [run_prompt(assistant, p, runs) for p in attempted]
-    finally:
-        for tmp in temp_dirs:
-            shutil.rmtree(tmp, ignore_errors=True)
+    per_prompt_attempts: dict[str, list[dict]] = {p["id"]: [] for p in attempted}
+    for _ in range(runs):
+        assistant, temp_dirs = make_assistant(no_llm)
+        try:
+            for p in attempted:
+                result = run_prompt(assistant, p, 1, timeout_s=timeout)
+                per_prompt_attempts[p["id"]].extend(result["attempts"])
+        finally:
+            for tmp in temp_dirs:
+                shutil.rmtree(tmp, ignore_errors=True)
+    results = [_merge_prompt_result(p, per_prompt_attempts[p["id"]]) for p in attempted]
     summary = summarize(results)
     summary["skipped_prompts"] = len(skipped)
     notes = [
@@ -529,7 +885,23 @@ def run(prompts: list[dict], runs: int = 3, no_llm: bool = False,
             f"{len(skipped)} prompts skipped (llm-fallback): "
             f"{', '.join(p['id'] for p in skipped)} — not measured in "
             "this run, not passes or failures. Run without "
-            "--skip-llm-fallback on a quiet machine to measure them.")
+            "--skip-llm-fallback on a quiet machine to measure them."
+        )
+    timed_out = sum(1 for r in results for a in r["attempts"] if a.get("timed_out"))
+    if timed_out:
+        notes.append(
+            f"{timed_out} attempt(s) hit the {timeout} s per-attempt "
+            "timeout and failed with detail 'timeout' (latency capped "
+            "at the timeout) — the run continued with the next prompt."
+        )
+    retries = segfault_retries()
+    if retries:
+        notes.append(
+            f"This run recovered from {retries} SIGSEGV crash(es) "
+            "(exit 139) under concurrent load — the supervisor retried "
+            "the run; see methodology §5. The numbers are from the "
+            "completed run, not the crashed attempt(s)."
+        )
     return {
         "benchmark": BENCHMARK_NAME,
         "version": BENCHMARK_VERSION,
@@ -538,18 +910,30 @@ def run(prompts: list[dict], runs: int = 3, no_llm: bool = False,
         "subject": "peter-only",
         "runs_per_prompt": runs,
         "skip_llm_fallback": skip_llm_fallback,
+        "prompt_timeout_s": timeout,
+        "segfault_retries": retries,
         "environment": environment(no_llm),
         "summary": summary,
         "results": results,
         "skipped": [
-            {"id": p["id"], "prompt": p["prompt"], "category": p["category"],
-             "reason": "llm-fallback: reaches the on-device LLM"}
+            {
+                "id": p["id"],
+                "prompt": p["prompt"],
+                "category": p["category"],
+                "reason": "llm-fallback: reaches the on-device LLM",
+            }
             for p in skipped
         ],
         "failures": [
-            {"id": r["id"], "prompt": r["prompt"], "category": r["category"],
-             "detail": r["attempts"][0]["detail"], "reply": r["attempts"][0]["reply"]}
-            for r in results if not r["passed"]
+            {
+                "id": r["id"],
+                "prompt": r["prompt"],
+                "category": r["category"],
+                "detail": r["attempts"][0]["detail"],
+                "reply": r["attempts"][0]["reply"],
+            }
+            for r in results
+            if not r["passed"]
         ],
         "notes": notes,
     }
@@ -558,27 +942,75 @@ def run(prompts: list[dict], runs: int = 3, no_llm: bool = False,
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Peter public benchmark (Peter only)")
     parser.add_argument("--prompts", default=PROMPTS_PATH)
-    parser.add_argument("--runs", type=int, default=3,
-                        help="runs per prompt (median latency, majority pass)")
-    parser.add_argument("--no-llm", action="store_true",
-                        help="disable the on-device LLM: local-only path")
-    parser.add_argument("--skip-llm-fallback", action="store_true",
-                        help="skip prompts flagged llm_fallback (they reach "
-                             "the on-device LLM; see methodology §7)")
+    parser.add_argument(
+        "--runs", type=int, default=3, help="runs per prompt (median latency, majority pass)"
+    )
+    parser.add_argument(
+        "--no-llm", action="store_true", help="disable the on-device LLM: local-only path"
+    )
+    parser.add_argument(
+        "--skip-llm-fallback",
+        action="store_true",
+        help="skip prompts flagged llm_fallback (they reach "
+        "the on-device LLM; see methodology §7)",
+    )
+    parser.add_argument(
+        "--prompt-timeout",
+        type=float,
+        default=None,
+        help="per-attempt timeout in seconds (default 120; "
+        "env PETER_BENCHMARK_PROMPT_TIMEOUT_S also "
+        "overrides the default). A timed-out attempt "
+        "fails with detail 'timeout' and the run "
+        "continues with the next prompt.",
+    )
     parser.add_argument("--no-report", action="store_true")
-    parser.add_argument("--fail-under", type=float, default=None,
-                        help="exit non-zero when task success is below this")
+    parser.add_argument("--no-supervisor", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument(
+        "--max-segfault-retries",
+        type=int,
+        default=DEFAULT_MAX_SEGFAULT_RETRIES,
+        help="retries after a SIGSEGV crash of the run " "(default 1; 0 disables the retry guard)",
+    )
+    parser.add_argument(
+        "--lock-timeout",
+        type=float,
+        default=None,
+        help="seconds to wait for another benchmark run "
+        "to finish (default 1800; env "
+        "PETER_BENCHMARK_LOCK_TIMEOUT_S also "
+        "overrides the default)",
+    )
+    parser.add_argument(
+        "--fail-under",
+        type=float,
+        default=None,
+        help="exit non-zero when task success is below this",
+    )
     args = parser.parse_args(argv)
+
+    if not args.no_supervisor:
+        # Supervisor (PETER 6.0 Phase 13): the real work runs in a
+        # worker child so a SIGSEGV kills only the child and the run
+        # can be retried once. --no-supervisor is the worker's own
+        # flag, not for direct use.
+        return supervise(argv, args.max_segfault_retries)
 
     prompts = load_prompts(args.prompts)
     report: dict = {}
 
     def _work():
         nonlocal report
-        report = run(prompts, runs=args.runs, no_llm=args.no_llm,
-                     skip_llm_fallback=args.skip_llm_fallback)
+        report = run(
+            prompts,
+            runs=args.runs,
+            no_llm=args.no_llm,
+            skip_llm_fallback=args.skip_llm_fallback,
+            timeout_s=args.prompt_timeout,
+        )
 
-    battery = measure_during(_work)
+    with benchmark_lock(REPORTS_DIR, args.lock_timeout):
+        battery = measure_during(_work)
     report["battery"] = battery
 
     if not args.no_report:
@@ -590,24 +1022,35 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Report: {out_path}")
 
     summary = report["summary"]
-    print(f"Prompts: {summary['total_prompts']} attempted, "
-          f"{summary['skipped_prompts']} skipped, "
-          f"passed: {summary['passed_prompts']}  "
-          f"task success: {summary['task_success_rate']}")
+    print(
+        f"Prompts: {summary['total_prompts']} attempted, "
+        f"{summary['skipped_prompts']} skipped, "
+        f"passed: {summary['passed_prompts']}  "
+        f"task success: {summary['task_success_rate']}"
+    )
     for category, bucket in sorted(summary["by_category"].items()):
         print(f"  {category}: {bucket['passed']}/{bucket['total']}")
-    print(f"Latency (all attempts): median {summary['median_latency_ms']} ms, "
-          f"p95 {summary['p95_latency_ms']} ms, max {summary['max_latency_ms']} ms")
-    print(f"Over {BUDGETS['local_skill_ms']:.0f} ms budget: "
-          f"{summary['over_budget_prompts']} prompts")
+    print(
+        f"Latency (all attempts): median {summary['median_latency_ms']} ms, "
+        f"p95 {summary['p95_latency_ms']} ms, max {summary['max_latency_ms']} ms"
+    )
+    print(
+        f"Over {BUDGETS['local_skill_ms']:.0f} ms budget: "
+        f"{summary['over_budget_prompts']} prompts"
+    )
     print(f"Battery: {battery}")
     if report["failures"]:
         print(f"Failures ({len(report['failures'])}):")
         for failure in report["failures"]:
-            print(f"  {failure['id']} [{failure['category']}] {failure['prompt']!r}: "
-                  f"{failure['detail']}")
-    if args.fail_under is not None and summary["task_success_rate"] is not None \
-            and summary["task_success_rate"] < args.fail_under:
+            print(
+                f"  {failure['id']} [{failure['category']}] {failure['prompt']!r}: "
+                f"{failure['detail']}"
+            )
+    if (
+        args.fail_under is not None
+        and summary["task_success_rate"] is not None
+        and summary["task_success_rate"] < args.fail_under
+    ):
         print(f"FAIL: task success {summary['task_success_rate']} < gate {args.fail_under}")
         return 1
     return 0

@@ -435,8 +435,23 @@ NEW_PHASE4_IDS = (
 def test_new_prompts_present_and_unique() -> None:
     prompts = _load_prompts()
     # 1139 at Phase 4; Phase 5 added 50 more tuning prompts
-    # (am31-am40, rs111-rs120, bh96-bh105, tm31-tm40, dv31-dv40).
-    assert len(prompts) == 1189
+    # (am31-am40, rs111-rs120, bh96-bh105, tm31-tm40, dv31-dv40);
+    # Phase 6 added 12 more (mp86-mp90, ad41-ad45, rw41-rw42).
+    # Phase 7 added 24 more (ms81-ms92, rw43-rw54).
+    # Phase 8 added 41 more (rs121-rs135, td01-td06, hi01-hi04,
+    # gf01-gf02, hg01-hg06, ar21-ar24, cv17-cv20).
+    # Phase 9 added 26 more (fa01-fa04, gc01-gc04, np01-np02,
+    # dg01-dg04, rm01-rm02, cv21-cv30).
+    # Phase 10 added 28 more (cr01-cr02, sq01-sq02, cb01-cb02,
+    # pc01-pc02, md01-md02, ft01-ft02, pf01-pf02, pd01-pd02,
+    # sn01-sn02, pp01-pp02, rv01-rv02, gc05-gc06, df01-df02,
+    # mm01-mm02).
+    # Phase 11 added 42 more (sp01-sp02, tt01-tt02, ds01-ds02,
+    # ra01-ra02, rp01-rp02, sa01-sa02, qp01-qp02, ta01-ta02,
+    # ca01-ca02, cf01-cf02, vc01-vc02, vb01-vb02, mo01-mo02,
+    # rg01-rg02, db01-db02, ps01-ps02, cu01-cu02, pb01-pb02,
+    # ci01-ci02, em01-em02, pw01-pw02).
+    assert len(prompts) == 1435
     by_id = {p["id"]: p for p in prompts}
     assert NEW_PHASE4_IDS <= set(by_id), (
         NEW_PHASE4_IDS - set(by_id))

@@ -9,15 +9,19 @@ import datetime
 import json
 import os
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import evals.benchmarks.run_benchmark as run_benchmark  # noqa: E402
 from evals.benchmarks.run_benchmark import (  # noqa: E402
+    _merge_prompt_result,
     classify_path,
     filter_prompts,
     load_prompts,
     median_ms,
     percentile,
+    run,
     run_prompt,
     score_reply,
     summarize,
@@ -301,3 +305,140 @@ def test_score_newline_in_fallback_marker() -> None:
     prompt = {"mode": "fallback"}
     assert score_reply(prompt, "I did not\nunderstand that.")[0] is True
     assert score_reply(prompt, "The capital of France is Paris.")[0] is False
+
+
+# ---------------------------------------------------------------------------
+# PETER 6.0 Phase 13, workstream 2 — runs must be independent passes.
+#
+# run_prompt() repeats one prompt in place on one assistant, which is
+# NOT an independent measurement for stateful prompts: a habit add
+# passes once and then answers "already in your habits" (1/3), and
+# the error-recovery counter escalates across repeats so a prompt
+# after two unknown failures gets the step-3 reply (0/3 for ad28).
+# run() therefore runs independent full passes with a fresh assistant
+# per pass. These tests pin that split: run_prompt keeps its
+# in-place behaviour, run() does not inherit it.
+# ---------------------------------------------------------------------------
+
+
+class StatefulStubAssistant(StubAssistant):
+    """A write that succeeds once, then refuses as a duplicate.
+
+    Mirrors the real habit-add handler: the first "add a habit
+    exercise" answers "Habit added", every later one answers
+    "already in your habits". Stateless prompts answer from the
+    canned replies dict like the parent stub.
+    """
+
+    def __init__(self, replies: dict[str, str]):
+        super().__init__(replies)
+        self.seen: set[str] = set()
+
+    def handle(self, query: str) -> None:
+        if query == "add a habit exercise":
+            if query in self.seen:
+                self.say("exercise is already in your habits.")
+            else:
+                self.seen.add(query)
+                self.say("Habit added: exercise.")
+            return
+        super().handle(query)
+
+
+HABIT_PROMPT = {
+    "id": "rw02",
+    "category": "real_world_workflows",
+    "mode": "contains",
+    "expected": ["habit added"],
+    "prompt": "add a habit exercise",
+}
+SUM_PROMPT = {
+    "id": "b04",
+    "category": "arithmetic",
+    "mode": "contains",
+    "expected": ["540"],
+    "prompt": "calculate 45 * 12",
+}
+
+
+def test_run_prompt_still_repeats_in_place_on_one_assistant() -> None:
+    """run_prompt(runs=3) on one assistant repeats the state: the
+    habit prompt passes only its first attempt (1/3). This is the
+    old whole-run failure mode, pinned here so the fix stays in
+    run() and nobody "fixes" it by changing run_prompt."""
+    stub = StatefulStubAssistant({"calculate 45 * 12": "The answer is 540."})
+    result = run_prompt(stub, HABIT_PROMPT, runs=3)
+    assert result["passed"] is False
+    assert result["pass_fraction"] == "1/3"
+
+
+def test_merge_prompt_result_majority_and_medians() -> None:
+    attempts = [
+        {
+            "passed": True,
+            "latency_ms": 10.0,
+            "route_ms": 1.0,
+            "llm_ms": 0.0,
+            "path": "local",
+        },
+        {
+            "passed": True,
+            "latency_ms": 30.0,
+            "route_ms": 3.0,
+            "llm_ms": 0.0,
+            "path": "local",
+        },
+        {
+            "passed": False,
+            "latency_ms": 20.0,
+            "route_ms": 2.0,
+            "llm_ms": 0.0,
+            "path": "local",
+        },
+    ]
+    result = _merge_prompt_result(SUM_PROMPT, attempts)
+    assert result["passed"] is True
+    assert result["pass_fraction"] == "2/3"
+    assert result["median_latency_ms"] == 20.0
+    assert result["median_route_ms"] == 2.0
+    assert result["id"] == "b04"
+
+
+def test_run_uses_independent_passes_for_stateful_prompts(monkeypatch, tmp_path) -> None:
+    """run(runs=3) gives each pass a fresh assistant, so the stateful
+    habit prompt passes 3/3 (one fresh add per pass) while the
+    stateless sum still passes 3/3. A fresh assistant per pass is
+    asserted, not just the outcome."""
+    assistants: list = []
+
+    def fake_make_assistant(no_llm):
+        stub = StatefulStubAssistant({"calculate 45 * 12": "The answer is 540."})
+        assistants.append(stub)
+        return stub, (tempfile.mkdtemp(dir=str(tmp_path)),)
+
+    monkeypatch.setattr(run_benchmark, "make_assistant", fake_make_assistant)
+    report = run([HABIT_PROMPT, SUM_PROMPT], runs=3, no_llm=True)
+    assert len(assistants) == 3
+    by_id = {r["id"]: r for r in report["results"]}
+    assert by_id["rw02"]["passed"] is True
+    assert by_id["rw02"]["pass_fraction"] == "3/3"
+    assert by_id["b04"]["passed"] is True
+    assert by_id["b04"]["pass_fraction"] == "3/3"
+    assert report["runs_per_prompt"] == 3
+
+
+def test_run_single_pass_uses_one_assistant(monkeypatch, tmp_path) -> None:
+    """runs=1 is unchanged: exactly one assistant, one attempt."""
+    assistants: list = []
+
+    def fake_make_assistant(no_llm):
+        stub = StatefulStubAssistant({"calculate 45 * 12": "The answer is 540."})
+        assistants.append(stub)
+        return stub, (tempfile.mkdtemp(dir=str(tmp_path)),)
+
+    monkeypatch.setattr(run_benchmark, "make_assistant", fake_make_assistant)
+    report = run([HABIT_PROMPT, SUM_PROMPT], runs=1, no_llm=True)
+    assert len(assistants) == 1
+    by_id = {r["id"]: r for r in report["results"]}
+    assert by_id["rw02"]["pass_fraction"] == "1/1"
+    assert by_id["b04"]["pass_fraction"] == "1/1"

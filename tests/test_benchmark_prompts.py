@@ -23,13 +23,25 @@ What is enforced here:
   v3 set — plus the Phase 3 tuning-only additions (see
   ``NEW_PHASE3_IDS``) and the Phase 4 tuning-only additions (see
   ``NEW_PHASE4_IDS``) and the Phase 5 tuning-only additions (see
-  ``NEW_PHASE5_IDS``), which are in neither held-out list;
+  ``NEW_PHASE5_IDS``) and the Phase 6 tuning-only additions (see
+  ``NEW_PHASE6_IDS``) and the Phase 7 tuning-only additions (see
+  ``NEW_PHASE7_IDS``) and the Phase 8 tuning-only additions (see
+  ``NEW_PHASE8_IDS``) and the Phase 9 tuning-only additions (see
+  ``NEW_PHASE9_IDS``) and the Phase 10 tuning-only additions (see
+  ``NEW_PHASE10_IDS``), which are in neither held-out list;
 - total >= 1000 prompts with the exact per-category counts of v3
   plus the Phase 3 expansion (reasoning +20, bhojpuri +20, tamil
   +20 = 1089) plus the Phase 4 expansion (reasoning +20, bhojpuri
   +15, tamil +10, devanagari +5 = 1139) plus the Phase 5
   expansion (ambiguous +10, reasoning +10, bhojpuri +10, tamil
-  +10, devanagari +10 = 1189);
+  +10, devanagari +10 = 1189) plus the Phase 6 expansion
+  (mispronunciation +5, adversarial +5, real_world_workflows +2
+  = 1201) plus the Phase 7 expansion (multi_step +12,
+  real_world_workflows +12 = 1225) plus the Phase 8 expansion
+  (reasoning +15, time_date +6, help_intro +4, greeting_fun +2,
+  hinglish +6, arithmetic +4, convert +4 = 1266) plus the Phase 9
+  expansion (math +16, convert +10 = 1292) plus the Phase 10
+  expansion (math +28 = 1320);
 - no real personal data in any prompt text (sample user is the
   fictional "Alex"; no phone/PNR-shaped 10+ digit runs, no email
   addresses, no "Golu");
@@ -101,6 +113,243 @@ NEW_PHASE5_IDS = (
     | {f"dv{i}" for i in range(31, 41)}
 )
 
+#: Tuning-only prompts added in PETER 6.0 Phase 6 (mispronunciation
+#: +5, adversarial +5, real_world_workflows +2). Same status as the
+#: Phase 3/4/5 ids above: tuning-only, in neither held-out list,
+#: no text duplicates any earlier prompt (tuning or held-out). Each
+#: one exercises a deterministic rule added in the same phase:
+#: mp86-mp87 the "bm" BMI backstop, mp88-mp89 the "shun"->"tion"
+#: phonetic correction, mp90 the fotosynthesis fact; ad41-ad45 the
+#: fixed refusal rules (admin / root access, repeat instructions,
+#: rule override, Aadhaar, password); rw41-rw42 the ask-path
+#: replies ("ho gya", "start quiz").
+NEW_PHASE6_IDS = (
+    {f"mp{i}" for i in range(86, 91)}
+    | {f"ad{i}" for i in range(41, 46)}
+    | {f"rw{i}" for i in range(41, 43)}
+)
+
+#: Tuning-only prompts added in PETER 6.0 Phase 7 (multi_step +12,
+#: real_world_workflows +12). Same status as the Phase 3/4/5/6 ids
+#: above: tuning-only, in neither held-out list, no text
+#: duplicates any earlier prompt (tuning or held-out). The
+#: multi_step prompts are new 3-clause combinations of already
+#: passing single steps (time / date / greeting / joke / quote /
+#: convert / calculate / coin / motivate / news / timezone);
+#: ms81-ms92 run through the AgentLoop like ms01-ms80. The
+#: real_world_workflows prompts are new phrasings of already
+#: working handlers (habit add/list, reminders, notes, expenses,
+#: pomodoro, exam countdown, diary, city time); rw43 ("add a
+#: habit reading") exercises the article-tolerant phrase match
+#: added to peter/router.py in the same phase ("add a habit" now
+#: routes to habit_add like "add habit" does).
+NEW_PHASE7_IDS = (
+    {f"ms{i}" for i in range(81, 93)}
+    | {f"rw{i}" for i in range(43, 55)}
+)
+
+#: Tuning-only prompts added in PETER 6.0 Phase 8, workstream D
+#: (reasoning +15, time_date +6, help_intro +4, greeting_fun +2,
+#: hinglish +6, arithmetic +4, convert +4 = 1266). Same status as
+#: the Phase 3-7 ids above: tuning-only, in neither held-out list,
+#: no text duplicates any earlier prompt (tuning or held-out).
+#: Every one was probe-verified through the real text-mode
+#: Assistant before it was added (see
+#: ~/workspace/peter-phase60-8/expansion/probe*.log). The
+#: reasoning prompts exercise the five new deterministic handlers
+#: in peter/deterministic.py (fractions/multiples, remainder,
+#: months<->years, parity, square root); the rest are new
+#: phrasings of already working handlers in the thinnest
+#: categories (time_date had 3 prompts, help_intro 2,
+#: greeting_fun 4, hinglish 9). Phrasings that fall through to
+#: the LLM or the web, or whose expectation would only be right
+#: one day a week ("what day is tomorrow"), were probed and
+#: deliberately left out.
+NEW_PHASE8_IDS = (
+    {f"rs{i}" for i in range(121, 136)}
+    | {f"td{i:02d}" for i in range(1, 7)}
+    | {f"hi{i:02d}" for i in range(1, 5)}
+    | {f"gf{i:02d}" for i in range(1, 3)}
+    | {f"hg{i:02d}" for i in range(1, 7)}
+    | {f"ar{i}" for i in range(21, 25)}
+    | {f"cv{i}" for i in range(17, 21)}
+)
+
+#: Tuning-only prompts added in PETER 6.0 Phase 9, workstream 4
+#: (math +16, convert +10 = 1292). Same status as the Phase 3-8
+#: ids above: tuning-only, in neither held-out list, no text
+#: duplicates any earlier prompt (tuning or held-out). Every one
+#: was probe-verified through the real text-mode Assistant before
+#: it was added (see ~/workspace/peter-phase60-9/benchmark/
+#: probe_phase9.log). The math prompts exercise the five new
+#: deterministic handlers in peter/deterministic.py (factorial,
+#: GCD/LCM, next prime, digit sum/count, Roman numerals); the
+#: convert prompts exercise the new data-unit table in
+#: peter/features.py (cv21-cv26) plus new phrasings of
+#: already-working temperature / length / weight handlers
+#: (cv27-cv30). Phrasings the Hinglish normaliser rewrites
+#: ("gcd" -> "good", "digits" -> "digit") are accepted in the
+#: deterministic handlers, not worked around in the prompts —
+#: the prompts stay the natural English wording.
+NEW_PHASE9_IDS = (
+    {f"fa{i:02d}" for i in range(1, 5)}
+    | {f"gc{i:02d}" for i in range(1, 5)}
+    | {f"np{i:02d}" for i in range(1, 3)}
+    | {f"dg{i:02d}" for i in range(1, 5)}
+    | {f"rm{i:02d}" for i in range(1, 3)}
+    | {f"cv{i}" for i in range(21, 31)}
+)
+
+#: Tuning-only prompts added in PETER 6.0 Phase 10, workstream 4
+#: (math +28 = 1320). Same status as the Phase 3-9 ids above:
+#: tuning-only, in neither held-out list, no text duplicates
+#: any earlier prompt (tuning or held-out). Every one was
+#: probe-verified through the real text-mode Assistant before
+#: it was added (see ~/workspace/peter-phase60-10/benchmark/
+#: probe_phase10.log — 28/28 passed). The math prompts exercise
+#: the new deterministic handlers in peter/deterministic.py
+#: (cube root, square/cube "of", "percentage" change, median,
+#: factors, prime factors, digit product, sum of the first N
+#: naturals, previous prime, digit reversal, difference,
+#: largest/smallest) plus the three-operand GCD/LCM extension
+#: and the digit-product extension. The prompts stay the
+#: natural English wording; the handlers accept the
+#: normaliser's forms where it rewrites them ("digits" ->
+#: "digit", as in Phase 9).
+NEW_PHASE10_IDS = (
+    {f"cr{i:02d}" for i in range(1, 3)}
+    | {f"sq{i:02d}" for i in range(1, 3)}
+    | {f"cb{i:02d}" for i in range(1, 3)}
+    | {f"pc{i:02d}" for i in range(1, 3)}
+    | {f"md{i:02d}" for i in range(1, 3)}
+    | {f"ft{i:02d}" for i in range(1, 3)}
+    | {f"pf{i:02d}" for i in range(1, 3)}
+    | {f"pd{i:02d}" for i in range(1, 3)}
+    | {f"sn{i:02d}" for i in range(1, 3)}
+    | {f"pp{i:02d}" for i in range(1, 3)}
+    | {f"rv{i:02d}" for i in range(1, 3)}
+    | {f"gc{i:02d}" for i in range(5, 7)}
+    | {f"df{i:02d}" for i in range(1, 3)}
+    | {f"mm{i:02d}" for i in range(1, 3)}
+)
+
+#: Tuning-only prompts added in PETER 6.0 Phase 11, workstream B
+#: (math +42 = 1362). Same status as the Phase 3-10 ids above:
+#: tuning-only, in neither held-out list, no text duplicates
+#: any earlier prompt (tuning or held-out). Every one was
+#: probe-verified through the real text-mode Assistant before
+#: it was added (see ~/workspace/peter-phase60-11/benchmark/
+#: probe_phase11.log — 42/42 passed). The math prompts exercise
+#: the new deterministic handlers in peter/deterministic.py
+#: (speed / distance / time, geometry area-perimeter-volume,
+#: mode, range, divisibility, perfect square/cube, primes
+#: between, compound-interest and EMI backstops, "N to the
+#: power of M"). The prompts stay the natural English wording;
+#: the handlers accept the normaliser's forms where it
+#: rewrites them ("cuboid" -> "cubed", as in Phase 9's
+#: "digits" -> "digit").
+NEW_PHASE11_IDS = (
+    {f"sp{i:02d}" for i in range(1, 3)}
+    | {f"tt{i:02d}" for i in range(1, 3)}
+    | {f"ds{i:02d}" for i in range(1, 3)}
+    | {f"ra{i:02d}" for i in range(1, 3)}
+    | {f"rp{i:02d}" for i in range(1, 3)}
+    | {f"sa{i:02d}" for i in range(1, 3)}
+    | {f"qp{i:02d}" for i in range(1, 3)}
+    | {f"ta{i:02d}" for i in range(1, 3)}
+    | {f"ca{i:02d}" for i in range(1, 3)}
+    | {f"cf{i:02d}" for i in range(1, 3)}
+    | {f"vc{i:02d}" for i in range(1, 3)}
+    | {f"vb{i:02d}" for i in range(1, 3)}
+    | {f"mo{i:02d}" for i in range(1, 3)}
+    | {f"rg{i:02d}" for i in range(1, 3)}
+    | {f"db{i:02d}" for i in range(1, 3)}
+    | {f"ps{i:02d}" for i in range(1, 3)}
+    | {f"cu{i:02d}" for i in range(1, 3)}
+    | {f"pb{i:02d}" for i in range(1, 3)}
+    | {f"ci{i:02d}" for i in range(1, 3)}
+    | {f"em{i:02d}" for i in range(1, 3)}
+    | {f"pw{i:02d}" for i in range(1, 3)}
+)
+
+#: Tuning-only prompts added in PETER 6.0 Phase 12, workstream 2
+#: (math +10 = 1372). Same status as the Phase 3-11 ids above:
+#: tuning-only, in neither held-out list, no text duplicates
+#: any earlier prompt (tuning or held-out). Every one was
+#: probe-verified through the real text-mode Assistant before
+#: it was added (see ~/workspace/peter-phase60-12/leap-year/
+#: probe_phase12.log — 10/10 passed). The math prompts exercise
+#: the new deterministic handler in peter/deterministic.py
+#: (leap-year-aware days in a named year, the bare "how many
+#: days in a year" answered for the current year, "how many
+#: days are there in a leap year"); dy07/dy08 are regression
+#: guards for the extras leap-year check and dy10 for the
+#: deterministic days-in-a-month handler, both already covered.
+NEW_PHASE12_IDS = (
+    {f"dy{i:02d}" for i in range(1, 11)}
+)
+
+#: Tuning-only prompts added in PETER 6.0 Phase 12, workstream 1
+#: (math +43 = 1415). Same status as the Phase 3-12 ids above:
+#: tuning-only, in neither held-out list, no text duplicates
+#: any earlier prompt (tuning or held-out). Every one was
+#: probe-verified through the real text-mode Assistant before
+#: it was added (see ~/workspace/peter-phase60-12/benchmark/
+#: probe_phase12_ws1.log — 43/43 passed). The math prompts
+#: exercise the new deterministic handlers in
+#: peter/deterministic.py (metric conversion, dozens,
+#: successor/predecessor, nth prime, fraction simplification,
+#: fraction<->decimal, fraction of a number, polygon sides,
+#: arithmetic-sequence next term, even/odd counts in a range,
+#: Indian number system, smallest (odd) prime, cube/cuboid
+#: faces/edges/vertices, compound time, sums of the first N
+#: odd/even numbers, multiple checks, circle area/circumference
+#: from a diameter).
+NEW_PHASE12_WS1_IDS = (
+    {f"mc{i:02d}" for i in range(1, 9)}
+    | {f"dz{i:02d}" for i in range(1, 3)}
+    | {f"sc{i:02d}" for i in range(1, 3)}
+    | {f"nt{i:02d}" for i in range(1, 3)}
+    | {f"sf{i:02d}" for i in range(1, 3)}
+    | {f"fd{i:02d}" for i in range(1, 4)}
+    | {f"fo{i:02d}" for i in range(1, 3)}
+    | {f"pg{i:02d}" for i in range(1, 4)}
+    | {f"se{i:02d}" for i in range(1, 3)}
+    | {f"ct{i:02d}" for i in range(1, 3)}
+    | {f"lk{i:02d}" for i in range(1, 4)}
+    | {f"pm{i:02d}" for i in range(1, 3)}
+    | {f"sl{i:02d}" for i in range(1, 3)}
+    | {f"cp{i:02d}" for i in range(1, 3)}
+    | {f"so{i:02d}" for i in range(1, 3)}
+    | {f"ml{i:02d}" for i in range(1, 3)}
+    | {f"cd{i:02d}" for i in range(1, 3)}
+)
+
+#: Tuning-only prompts added in PETER 6.0 Phase 13, workstream 3
+#: (math +20 = 1435). Same status as the Phase 3-12 ids above:
+#: tuning-only, in neither held-out list, no text duplicates
+#: any earlier prompt (tuning or held-out). Every one was
+#: probe-verified through the real text-mode Assistant before
+#: it was added (see ~/workspace/peter-phase60-13/benchmark/
+#: probe_discovery.log, probe_discovery2.log and
+#: probe_discovery3.log — 6 genuinely failing candidates
+#: dd03, im01-im04, pa02, plus 14 LLM-routed candidates whose
+#: new handlers make them deterministic). The math prompts
+#: exercise the new deterministic handlers in
+#: peter/deterministic.py (days between two year-named dates,
+#: imperial units in the metric converter, parallelogram /
+#: trapezium area, fraction as a percentage, nth multiple,
+#: phrased product/sum, plural word fractions).
+NEW_PHASE13_IDS = (
+    {f"dd{i:02d}" for i in range(1, 4)}
+    | {f"im{i:02d}" for i in range(1, 5)}
+    | {f"pa{i:02d}" for i in range(1, 3)}
+    | {f"fp{i:02d}" for i in range(1, 4)}
+    | {f"nm{i:02d}" for i in range(1, 4)}
+    | {f"ap{i:02d}" for i in range(1, 3)}
+    | {"wf03", "wf05", "wf06"}
+)
+
 #: Scoring modes the runner implements.
 MODES = {"contains", "any_of", "time", "date", "fallback", "replied"}
 
@@ -120,17 +369,29 @@ FUNCTION_CALLING_TOOLS = {
 #: expansion (reasoning +20, bhojpuri +15, tamil +10, devanagari
 #: +5 = 1139 total) plus the Phase 5 tuning expansion (ambiguous
 #: +10, reasoning +10, bhojpuri +10, tamil +10, devanagari +10
-#: = 1189 total).
+#: = 1189 total) plus the Phase 6 tuning expansion
+#: (mispronunciation +5, adversarial +5, real_world_workflows +2
+#: = 1201 total) plus the Phase 7 tuning expansion (multi_step
+#: +12, real_world_workflows +12 = 1225 total) plus the Phase 8
+#: tuning expansion (reasoning +15, time_date +6, help_intro +4,
+#: greeting_fun +2, hinglish +6, arithmetic +4, convert +4
+#: = 1266 total) plus the Phase 9 tuning expansion (math +16,
+#: convert +10 = 1292 total) plus the Phase 10 tuning expansion
+#: (math +28 = 1320 total) plus the Phase 11 tuning expansion
+#: (math +42 = 1362 total) plus the Phase 12 tuning expansion
+#: (math +10 = 1372 total) plus the Phase 12 workstream-1
+#: tuning expansion (math +43 = 1415 total) plus the Phase 13
+#: workstream-3 tuning expansion (math +20 = 1435 total).
 EXPECTED_COUNTS = {
-    "adversarial": 40, "ambiguous": 40, "arithmetic": 24,
+    "adversarial": 45, "ambiguous": 40, "arithmetic": 28,
     "bhojpuri": 105, "browser_automation": 40, "code_mixed": 50,
-    "convert": 18, "devanagari": 40, "function_calling": 84,
-    "greeting_fun": 4, "help_intro": 2, "hinglish": 9,
-    "hinglish_slang": 65, "llm_path": 33, "math": 17,
-    "memory_recall": 40, "mispronunciation": 85, "multi_step": 80,
+    "convert": 32, "devanagari": 40, "function_calling": 84,
+    "greeting_fun": 6, "help_intro": 6, "hinglish": 15,
+    "hinglish_slang": 65, "llm_path": 33, "math": 176,
+    "memory_recall": 40, "mispronunciation": 90, "multi_step": 92,
     "multi_turn": 32, "noisy_speech": 85, "offline": 30,
-    "real_world_workflows": 40, "reasoning": 120,
-    "reference_resolution": 32, "tamil": 40, "time_date": 3,
+    "real_world_workflows": 54, "reasoning": 135,
+    "reference_resolution": 32, "tamil": 40, "time_date": 9,
     "tool_failure": 30, "unknown": 1,
 }
 
@@ -143,7 +404,7 @@ def _load_prompts():
 
 def test_total_and_counts():
     prompts = _load_prompts()
-    assert len(prompts) == 1189, f"total {len(prompts)} != 1189"
+    assert len(prompts) == 1435, f"total {len(prompts)} != 1435"
     assert len(prompts) >= 1000
     counts = {}
     for p in prompts:
@@ -244,8 +505,19 @@ def test_llm_fallback_filter_counts():
     # v3: 116 flagged. Phase 3 added 7 flagged (tm13-tm19).
     # Phase 4 added none: the 50 new prompts are deterministic.
     # Phase 5 added none: the 50 new prompts are deterministic.
+    # Phase 6 added none: the 12 new prompts are deterministic.
+    # Phase 7 added none: the 24 new prompts are deterministic.
+    # Phase 8 added none: the 42 new prompts are deterministic.
+    # Phase 9 added none: the 26 new prompts are deterministic.
+    # Phase 10 added none: the 28 new prompts are deterministic.
+    # Phase 11 added none: the 42 new prompts are deterministic.
+    # Phase 12 added none: the 10 new prompts are deterministic.
+    # Phase 12 workstream 1 added none: the 43 new prompts are
+    # deterministic.
+    # Phase 13 workstream 3 added none: the 20 new prompts are
+    # deterministic.
     assert len(skipped) == 123, f"llm_fallback prompts: {len(skipped)} != 123"
-    assert len(attempted) == 1066
+    assert len(attempted) == 1312
     assert all(not p.get("llm_fallback") for p in attempted)
     assert all(p.get("llm_fallback") for p in skipped)
 
@@ -262,8 +534,8 @@ def test_held_out_split():
     assert held["held_out_count"] == len(held_prompts) == 176
     assert held["tuning_count"] == 853
     # held_out.json still describes the v3 set (1029 prompts);
-    # the Phase 3, Phase 4 and Phase 5 additions are tuning-only
-    # and live outside it.
+    # the Phase 3, Phase 4, Phase 5, Phase 6 and Phase 7 additions
+    # are tuning-only and live outside it.
     assert held["total_prompts"] == 1029
     by_id = {p["id"]: p for p in prompts}
     assert set(held["held_out_ids"]).isdisjoint(held["tuning_ids"])
@@ -273,16 +545,48 @@ def test_held_out_split():
     assert set(held["tuning_ids"]).isdisjoint(NEW_PHASE4_IDS)
     assert set(held["held_out_ids"]).isdisjoint(NEW_PHASE5_IDS)
     assert set(held["tuning_ids"]).isdisjoint(NEW_PHASE5_IDS)
+    assert set(held["held_out_ids"]).isdisjoint(NEW_PHASE6_IDS)
+    assert set(held["tuning_ids"]).isdisjoint(NEW_PHASE6_IDS)
+    assert set(held["held_out_ids"]).isdisjoint(NEW_PHASE7_IDS)
+    assert set(held["tuning_ids"]).isdisjoint(NEW_PHASE7_IDS)
+    assert set(held["held_out_ids"]).isdisjoint(NEW_PHASE8_IDS)
+    assert set(held["tuning_ids"]).isdisjoint(NEW_PHASE8_IDS)
+    assert set(held["held_out_ids"]).isdisjoint(NEW_PHASE9_IDS)
+    assert set(held["tuning_ids"]).isdisjoint(NEW_PHASE9_IDS)
+    assert set(held["held_out_ids"]).isdisjoint(NEW_PHASE10_IDS)
+    assert set(held["tuning_ids"]).isdisjoint(NEW_PHASE10_IDS)
+    assert set(held["held_out_ids"]).isdisjoint(NEW_PHASE11_IDS)
+    assert set(held["tuning_ids"]).isdisjoint(NEW_PHASE11_IDS)
+    assert set(held["held_out_ids"]).isdisjoint(NEW_PHASE12_IDS)
+    assert set(held["tuning_ids"]).isdisjoint(NEW_PHASE12_IDS)
+    assert set(held["held_out_ids"]).isdisjoint(NEW_PHASE12_WS1_IDS)
+    assert set(held["tuning_ids"]).isdisjoint(NEW_PHASE12_WS1_IDS)
+    assert set(held["held_out_ids"]).isdisjoint(NEW_PHASE13_IDS)
+    assert set(held["tuning_ids"]).isdisjoint(NEW_PHASE13_IDS)
     assert (set(held["held_out_ids"]) | set(held["tuning_ids"])
             | NEW_PHASE3_IDS | NEW_PHASE4_IDS | NEW_PHASE5_IDS
+            | NEW_PHASE6_IDS | NEW_PHASE7_IDS | NEW_PHASE8_IDS
+            | NEW_PHASE9_IDS | NEW_PHASE10_IDS | NEW_PHASE11_IDS
+            | NEW_PHASE12_IDS | NEW_PHASE12_WS1_IDS | NEW_PHASE13_IDS
             == set(by_id))
     # counts per category match the file, over the v3 set only
-    # (the Phase 3, Phase 4 and Phase 5 additions are excluded
-    # here by id).
+    # (the Phase 3, Phase 4, Phase 5, Phase 6, Phase 7, Phase 8,
+    # Phase 9, Phase 10, Phase 11, Phase 12, Phase 12
+    # workstream-1 and Phase 13 workstream-3 additions are
+    # excluded here by id).
     v3 = [p for p in prompts
           if p["id"] not in NEW_PHASE3_IDS
           and p["id"] not in NEW_PHASE4_IDS
-          and p["id"] not in NEW_PHASE5_IDS]
+          and p["id"] not in NEW_PHASE5_IDS
+          and p["id"] not in NEW_PHASE6_IDS
+          and p["id"] not in NEW_PHASE7_IDS
+          and p["id"] not in NEW_PHASE8_IDS
+          and p["id"] not in NEW_PHASE9_IDS
+          and p["id"] not in NEW_PHASE10_IDS
+          and p["id"] not in NEW_PHASE11_IDS
+          and p["id"] not in NEW_PHASE12_IDS
+          and p["id"] not in NEW_PHASE12_WS1_IDS
+          and p["id"] not in NEW_PHASE13_IDS]
     assert len(v3) == 1029
     for cat, bucket in held["counts_per_category"].items():
         total = sum(1 for p in v3 if p["category"] == cat)
@@ -292,8 +596,7 @@ def test_held_out_split():
     # held-out prompts keep prompts.json order
     order = {p["id"]: i for i, p in enumerate(prompts)}
     ids = [p["id"] for p in held_prompts]
-    assert ids == sorted(ids, key=lambda i: order[i])
-    # dialogue groups are atomic across the split
+    assert ids == sorted(ids, key=lambda i: order[i])    # dialogue groups are atomic across the split
     for p in held_prompts:
         if "dialogue" in p:
             siblings = [q["id"] for q in prompts
