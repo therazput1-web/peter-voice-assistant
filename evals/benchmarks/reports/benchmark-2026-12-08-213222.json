@@ -1,0 +1,1102 @@
+{
+  "benchmark": "peter-public-benchmark",
+  "version": 2,
+  "date": "2026-12-08",
+  "generated_at": "2026-12-08T21:32:22.542943+00:00",
+  "subject": "peter-only",
+  "runs_per_prompt": 1,
+  "skip_llm_fallback": true,
+  "prompt_timeout_s": 120.0,
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "cpu_count": 4,
+    "llm_enabled": true,
+    "llm_model": {
+      "present": true,
+      "name": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "size_mb": 1065.6
+    },
+    "network_available": true,
+    "budgets_ms": {
+      "local_skill_ms": 2000,
+      "llm_first_sentence_ms": 3000,
+      "route_ms": 500,
+      "tts_start_ms": 1000
+    },
+    "note": "Text-mode run in this VM. Microphone, speech recognition, hotword, TTS and real-phone battery drain are NOT measured here — see methodology §7."
+  },
+  "summary": {
+    "total_prompts": 40,
+    "passed_prompts": 35,
+    "task_success_rate": 0.875,
+    "median_latency_ms": 3.2,
+    "p95_latency_ms": 1638.7,
+    "max_latency_ms": 16273.2,
+    "over_budget_prompts": 1,
+    "by_category": {
+      "real_world_workflows": {
+        "total": 40,
+        "passed": 35
+      }
+    },
+    "by_path": {
+      "local": {
+        "total": 40,
+        "passed": 35
+      }
+    },
+    "skipped_prompts": 0
+  },
+  "results": [
+    {
+      "id": "rw01",
+      "category": "real_world_workflows",
+      "prompt": "habit exercise add karo",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 149.2,
+      "median_route_ms": 21.9,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 149.2,
+          "route_ms": 21.9,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Habit added: exercise do."
+        }
+      ]
+    },
+    {
+      "id": "rw02",
+      "category": "real_world_workflows",
+      "prompt": "add a habit exercise",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.9,
+      "median_route_ms": 1.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.9,
+          "route_ms": 1.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Habit added: a exercise."
+        }
+      ]
+    },
+    {
+      "id": "rw03",
+      "category": "real_world_workflows",
+      "prompt": "habit list",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.8,
+      "median_route_ms": 0.9,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.8,
+          "route_ms": 0.9,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Your habits: exercise do (0-day streak), a exercise (0-day streak)."
+        }
+      ]
+    },
+    {
+      "id": "rw04",
+      "category": "real_world_workflows",
+      "prompt": "ho gaya",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 12.7,
+      "median_route_ms": 0.4,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 12.7,
+          "route_ms": 0.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Which habit is done?\nSorry, something went wrong. Please try again."
+        }
+      ]
+    },
+    {
+      "id": "rw05",
+      "category": "real_world_workflows",
+      "prompt": "streak",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.9,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.9,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Your streaks: exercise do: 0, a exercise: 0."
+        }
+      ]
+    },
+    {
+      "id": "rw06",
+      "category": "real_world_workflows",
+      "prompt": "assignment maths homework 10 december",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 6.5,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 6.5,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Okay, I will remind you: maths homework is due on 2026-12-10."
+        }
+      ]
+    },
+    {
+      "id": "rw07",
+      "category": "real_world_workflows",
+      "prompt": "my deadlines",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.4,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.4,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Your deadlines: maths homework (2026-12-10)."
+        }
+      ]
+    },
+    {
+      "id": "rw08",
+      "category": "real_world_workflows",
+      "prompt": "exam on 15 january",
+      "mode": "contains",
+      "passed": false,
+      "pass_fraction": "0/1",
+      "median_latency_ms": 15.2,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 15.2,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": false,
+          "detail": "missing=exam saved",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Sorry, something went wrong. Please try again."
+        }
+      ]
+    },
+    {
+      "id": "rw09",
+      "category": "real_world_workflows",
+      "prompt": "exam countdown",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.9,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.9,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "No exam date saved yet. Say, for example, exam on 15 january."
+        }
+      ]
+    },
+    {
+      "id": "rw10",
+      "category": "real_world_workflows",
+      "prompt": "diary",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.8,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.8,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Today's diary: deadline: maths homework (2026-12-10)."
+        }
+      ]
+    },
+    {
+      "id": "rw11",
+      "category": "real_world_workflows",
+      "prompt": "what is on my timetable today",
+      "mode": "contains",
+      "passed": false,
+      "pass_fraction": "0/1",
+      "median_latency_ms": 3.3,
+      "median_route_ms": 1.3,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.3,
+          "route_ms": 1.3,
+          "llm_ms": 0.0,
+          "passed": false,
+          "detail": "missing=timetable",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:32 PM."
+        }
+      ]
+    },
+    {
+      "id": "rw12",
+      "category": "real_world_workflows",
+      "prompt": "take a note buy milk tomorrow",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.9,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.9,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Note saved."
+        }
+      ]
+    },
+    {
+      "id": "rw13",
+      "category": "real_world_workflows",
+      "prompt": "take a note that i need to buy milk",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.4,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.4,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Note saved."
+        }
+      ]
+    },
+    {
+      "id": "rw14",
+      "category": "real_world_workflows",
+      "prompt": "show my notes",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 16273.2,
+      "median_route_ms": 0.4,
+      "median_llm_ms": 0.0,
+      "over_budget": true,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 16273.2,
+          "route_ms": 0.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "From your notes (quiz/dbms): SHOW is not an option in the given choices."
+        }
+      ]
+    },
+    {
+      "id": "rw15",
+      "category": "real_world_workflows",
+      "prompt": "show my reminders",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.1,
+      "median_route_ms": 0.8,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.1,
+          "route_ms": 0.8,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "You have no daily reminders set."
+        }
+      ]
+    },
+    {
+      "id": "rw16",
+      "category": "real_world_workflows",
+      "prompt": "remind me to call dad at 6 pm",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 5.8,
+      "median_route_ms": 2.1,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 5.8,
+          "route_ms": 2.1,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Reminder set: 'call dad' at Wed 09 Dec, 18:00."
+        }
+      ]
+    },
+    {
+      "id": "rw17",
+      "category": "real_world_workflows",
+      "prompt": "snooze",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.6,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.6,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "There is nothing to snooze right now."
+        }
+      ]
+    },
+    {
+      "id": "rw18",
+      "category": "real_world_workflows",
+      "prompt": "remind me every day at 7 am to exercise",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.8,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.8,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Okay, I will remind you every day at 07:00 to exercise — while I am running."
+        }
+      ]
+    },
+    {
+      "id": "rw19",
+      "category": "real_world_workflows",
+      "prompt": "what are my reminders",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.7,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.7,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Your daily reminders: 07:00 — exercise."
+        }
+      ]
+    },
+    {
+      "id": "rw20",
+      "category": "real_world_workflows",
+      "prompt": "add a reminder at 6 pm to study",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.2,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.2,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Reminder set: 'to study' at Wed 09 Dec, 18:00."
+        }
+      ]
+    },
+    {
+      "id": "rw21",
+      "category": "real_world_workflows",
+      "prompt": "kharcha 200 food",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.1,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.1,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Saved 200.0 rupees for food."
+        }
+      ]
+    },
+    {
+      "id": "rw22",
+      "category": "real_world_workflows",
+      "prompt": "kharcha kitna hua",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.1,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.1,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Tell me the amount — for example, kharcha 100 chai."
+        }
+      ]
+    },
+    {
+      "id": "rw23",
+      "category": "real_world_workflows",
+      "prompt": "add expense 75 transport",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.8,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.8,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Saved 75.0 rupees for transport."
+        }
+      ]
+    },
+    {
+      "id": "rw24",
+      "category": "real_world_workflows",
+      "prompt": "study mode",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.9,
+      "median_route_ms": 0.4,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.9,
+          "route_ms": 0.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Study mode on — 25 minutes of focus, then a 5-minute break. Good luck!"
+        }
+      ]
+    },
+    {
+      "id": "rw25",
+      "category": "real_world_workflows",
+      "prompt": "pomodoro",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.4,
+      "median_route_ms": 0.4,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.4,
+          "route_ms": 0.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "You finished 0 focus sessions today."
+        }
+      ]
+    },
+    {
+      "id": "rw26",
+      "category": "real_world_workflows",
+      "prompt": "start a quiz",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 8.9,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 8.9,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Which subject should I quiz you on?\nSorry, something went wrong. Please try again."
+        }
+      ]
+    },
+    {
+      "id": "rw27",
+      "category": "real_world_workflows",
+      "prompt": "good morning",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1428.4,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1428.4,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Good morning, Alex. It is 09:32 PM on Tuesday, 08 December 2026.  Top headlines: India's big anti-terror move: NIA declares Hafiz Saeed, 7 others fugitives - The Times of India Pakistan says it killed dozens in Afghanistan after Barrick mine attack - Reuters India signals Ganga Water Treaty will have to be renegotiated - The Hindu. Your reminders today: 07:00 — exercise. Your timetable is empty — fill timetable.json with your real class timings and I will read them here. Upcoming deadlines: math"
+        }
+      ]
+    },
+    {
+      "id": "rw28",
+      "category": "real_world_workflows",
+      "prompt": "morning briefing",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1638.7,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1638.7,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Here is your briefing, Alex. It is 09:32 PM on Tuesday, 08 December 2026.  Top headlines: India's big anti-terror move: NIA declares Hafiz Saeed, 7 others fugitives - The Times of India Pakistan says it killed dozens in Afghanistan after Barrick mine attack - Reuters India signals Ganga Water Treaty will have to be renegotiated - The Hindu. Your reminders today: 07:00 — exercise. Your timetable is empty — fill timetable.json with your real class timings and I will read them here. Upcoming deadli"
+        }
+      ]
+    },
+    {
+      "id": "rw29",
+      "category": "real_world_workflows",
+      "prompt": "what data do you keep",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 18.2,
+      "median_route_ms": 1.2,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 18.2,
+          "route_ms": 1.2,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Here is what I keep about you, all on this device: history.json (your recent commands, with the time); notes.txt (notes you asked Peter to take); schedules.json (your daily reminders); expenses.json (expenses you recorded by voice); habits.json (habits you track, with streaks); deadlines.json (assignment deadlines and your exam date)."
+        }
+      ]
+    },
+    {
+      "id": "rw30",
+      "category": "real_world_workflows",
+      "prompt": "show my history",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.5,
+      "median_route_ms": 0.8,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.5,
+          "route_ms": 0.8,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Your recent commands: 2026-12-08 21:32: kharcha 200 food; 2026-12-08 21:32: kharcha kitna hua; 2026-12-08 21:32: add expense 75 transport; 2026-12-08 21:32: study mode; 2026-12-08 21:32: pomodoro; 2026-12-08 21:32: start a quiz; 2026-12-08 21:32: good morning; 2026-12-08 21:32: morning briefing; 2026-12-08 21:32: what data do you keep; 2026-12-08 21:32: show my history."
+        }
+      ]
+    },
+    {
+      "id": "rw31",
+      "category": "real_world_workflows",
+      "prompt": "what have you learned about my routine",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.8,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.8,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "I have not learned anything about your routine yet. Say 'learn my routine' to turn it on."
+        }
+      ]
+    },
+    {
+      "id": "rw32",
+      "category": "real_world_workflows",
+      "prompt": "sync export",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Sync file saved to /tmp/bench-project-u5w1vluv/peter-sync.json. Move it to your other device yourself (USB, cable or as a file) and say sync import there. Nothing was uploaded anywhere."
+        }
+      ]
+    },
+    {
+      "id": "rw33",
+      "category": "real_world_workflows",
+      "prompt": "generate password",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.9,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.9,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Here's a new 12-character password — I am showing it once and I will not save it."
+        }
+      ]
+    },
+    {
+      "id": "rw34",
+      "category": "real_world_workflows",
+      "prompt": "check my internet speed",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 904.6,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 904.6,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Your download speed is about 9.08 Mbps."
+        }
+      ]
+    },
+    {
+      "id": "rw35",
+      "category": "real_world_workflows",
+      "prompt": "what is the time in delhi",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 21.1,
+      "median_route_ms": 0.9,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 21.1,
+          "route_ms": 0.9,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "In Delhi, it is 03:02 AM on Wednesday, 09 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "rw36",
+      "category": "real_world_workflows",
+      "prompt": "time in tokyo",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.0,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.0,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "In Tokyo, it is 06:32 AM on Wednesday, 09 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "rw37",
+      "category": "real_world_workflows",
+      "prompt": "cricket score",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1525.8,
+      "median_route_ms": 1.3,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1525.8,
+          "route_ms": 1.3,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Live cricket scores: Dubai Capitals 160/8  v Sharjah Warriorz 164/6 * West Indies Women v Pakistan Women Australia v New Zealand."
+        }
+      ]
+    },
+    {
+      "id": "rw38",
+      "category": "real_world_workflows",
+      "prompt": "my exam date",
+      "mode": "contains",
+      "passed": false,
+      "pass_fraction": "0/1",
+      "median_latency_ms": 2.8,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.8,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": false,
+          "detail": "missing=exam",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "rw39",
+      "category": "real_world_workflows",
+      "prompt": "what is my exam date",
+      "mode": "contains",
+      "passed": false,
+      "pass_fraction": "0/1",
+      "median_latency_ms": 2.0,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.0,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": false,
+          "detail": "missing=exam",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "rw40",
+      "category": "real_world_workflows",
+      "prompt": "show my expenses",
+      "mode": "contains",
+      "passed": false,
+      "pass_fraction": "0/1",
+      "median_latency_ms": 3.3,
+      "median_route_ms": 1.1,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.3,
+          "route_ms": 1.1,
+          "llm_ms": 0.0,
+          "passed": false,
+          "detail": "missing=spent",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Tell me the amount — for example, kharcha 100 chai."
+        }
+      ]
+    }
+  ],
+  "skipped": [],
+  "failures": [
+    {
+      "id": "rw08",
+      "prompt": "exam on 15 january",
+      "category": "real_world_workflows",
+      "detail": "missing=exam saved",
+      "reply": "Sorry, something went wrong. Please try again."
+    },
+    {
+      "id": "rw11",
+      "prompt": "what is on my timetable today",
+      "category": "real_world_workflows",
+      "detail": "missing=timetable",
+      "reply": "It is 09:32 PM."
+    },
+    {
+      "id": "rw38",
+      "prompt": "my exam date",
+      "category": "real_world_workflows",
+      "detail": "missing=exam",
+      "reply": "Today is Tuesday, 08 December 2026."
+    },
+    {
+      "id": "rw39",
+      "prompt": "what is my exam date",
+      "category": "real_world_workflows",
+      "detail": "missing=exam",
+      "reply": "Today is Tuesday, 08 December 2026."
+    },
+    {
+      "id": "rw40",
+      "prompt": "show my expenses",
+      "category": "real_world_workflows",
+      "detail": "missing=spent",
+      "reply": "Tell me the amount — for example, kharcha 100 chai."
+    }
+  ],
+  "notes": [
+    "Peter only — no other assistant was measured in this run.",
+    "Known Hinglish gaps are kept in the set, not dropped: b24 (aaj ki tareekh batao), b25 (mujhe hasao), b26 (paanch plus teen kitna hai). See methodology §3.",
+    "LLM-path prompts answer through the on-device model or the web; the answering path is recorded per prompt.",
+    "v2 (P1, 1 Dec 2026): 205 prompts — 45 noisy-speech, 45 mispronunciation, 45 Hinglish slang, 40 multi-step. The noisy-speech and mispronunciation prompts are TEXT proxies for ASR errors, not real audio (see methodology §2). Multi-step prompts (ms01-ms40) run through the AgentLoop; a prompt passes only when the loop finishes (status done) and the joined step replies satisfy its scoring mode."
+  ],
+  "battery": {
+    "available": false,
+    "elapsed_s": 22.3,
+    "note": "no battery sensor on this machine"
+  }
+}

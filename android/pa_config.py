@@ -8,6 +8,7 @@ every moved name.
 from __future__ import annotations
 
 import os
+import sys
 
 
 
@@ -249,3 +250,38 @@ __version__ = "3.8.1"
 
 
 __author__ = "the user Kumar"
+
+
+def default_city() -> str:
+    """Default city for weather, from the laptop config plumbing.
+
+    Single source of truth is ``peter.config``: the profile
+    ``config.json`` value, with ``PETER_DEFAULT_CITY`` applied as an
+    env override by :meth:`peter.config.Config.load` itself — so the
+    env var keeps working exactly as before, through config's own
+    mapping, and there are no two competing sources.
+
+    The load deliberately passes no ``project_root``: with one, a
+    phone without a real config file would resolve the shipped
+    ``config.example.json`` placeholder (``"Your City"``) and start
+    fetching weather for a nonsense city. With no project root only
+    the user's profile config is read, and an unconfigured phone
+    gets "" (the briefing skips weather; the weather command falls
+    back to its neutral "Delhi").
+
+    The Android app stays standalone: when ``peter`` is not
+    importable (no repo root on ``sys.path``) the env var is
+    honoured directly, exactly as before. Any config problem
+    (missing/corrupt/invalid file) falls back the same way instead
+    of breaking the command.
+    """
+    try:
+        if REPO_ROOT not in sys.path:
+            sys.path.insert(0, REPO_ROOT)
+        from peter.config import Config
+
+        return Config.load().default_city.strip()
+    except Exception:
+        # Config unreadable or peter/ unavailable: the env var alone
+        # decides, exactly as the pre-wiring code did.
+        return os.environ.get("PETER_DEFAULT_CITY", "").strip()

@@ -52,38 +52,25 @@ from __future__ import annotations
 
 import argparse
 import datetime
-import difflib
 import email
 import email.header
-import email.utils
-import hashlib
-import hmac
-import imaplib
-import html
 import http.client
 import http.server
 import json
 import logging
-import math
 import os
-import random
 import re
-import secrets
 import shutil
-import socketserver
-import struct
 import subprocess
 import sys
 import threading
 import time
 import urllib.request
-import xml.etree.ElementTree as ET
-from logging.handlers import RotatingFileHandler
-from urllib.parse import quote_plus, urlencode
+from urllib.parse import quote_plus
 
 from pa_config import (__version__, __author__)  # noqa: E402,F401  (7.1 re-export)
 from pa_data import (PIPER_VOICE_NAMES, RECOGNITION_LANGUAGES, _TIME_UNITS, _TIMER_RE, _UNIT_RE, _CURRENCY_ALIASES, _CURRENCY_RE, QUOTES, BHOJPURI_QUOTES, HINDI_QUOTES, HINDI_JOKES, HINDI_WORDS, _HINDI_WORD_RE, BHOJPURI_WORDS, _BHOJPURI_PHRASES, DEVANAGARI_WORDS, _DEVANAGARI_WORD_RE, _REMEMBER_RE, _SCHEDULE_RE, _QUESTION_WORDS, _PING_RE, LANG_CODES, _TRANSLATE_RE, _ALARM_RE, PNR_RE, TRAIN_NO_RE, _SOS_NUMBER_RE, _MORE_PHRASES, _REMEMBER_PHRASES, _WEATHER_PRONOUN_RE, ACTIVE_TIMERS, ACTIVE_ALARMS, SITES, APP_INTENTS)  # noqa: E402,F401  (7.1 re-export)
-from pa_config import (BASE_DIR, NOTES_PATH, REMINDERS_PATH, DRAFTS_PATH, REC_PATH, REC_PATH_16K, LOG_PATH, PROFILE_DIR, REPO_ROOT, PIN_CONFIG_PATH, PAYEES_PATH, EXPENSES_PATH, DEADLINES_PATH, CONTACTS_PATH, STUDY_PATH, VOICEPRINT_PATH, PETER_HOME, HOTWORD_MODEL_NAMES, PIPER_VOICE_DIR, VOICEPRINT_MODEL_NAMES, USER_NAME, ASSISTANT_NAME, LANGUAGE, RECORD_SECONDS, MAX_RECORD_SECONDS, SPEECH_WAIT_SECONDS, SILENCE_AFTER_SPEECH_SECONDS, SPEECH_RMS_THRESHOLD, TTS_TIMEOUT, MEMORY_PATH, HISTORY_PATH, SCHEDULES_PATH, TIMETABLE_PATH, GEMINI_KEY_FILE, SYNC_DEFAULT_FILE, SYNC_APP, SYNC_VERSION, HABITS_PATH, ALARMS_PATH, SOS_PATH, MY_TRAIN_PATH, TRAIN_KEY_FILE, TELEGRAM_TOKEN_FILE, YOUTUBE_KEY_FILE, GMAIL_CREDS_FILE, QUIZ_DIR, YOUTUBE_CHANNEL_ID, TRAIN_PNR_URL, TRAIN_LIVE_URL, IMAGE_EXTS, TELEGRAM_API_BASE, GMAIL_IMAP_HOST, GMAIL_IMAP_PORT, MAX_TURNS, VOSK_MODEL_DIR_NAMES, SUGGEST_MIN_RATIO, SUGGEST_MIN_WORD_RATIO, SUGGEST_MAX_WORD_LEN_DIFF, CONTACT_MIN_RATIO, HOTWORD_MODEL_FRAMES, HOTWORD_MODEL_FEATURES, HOTWORD_DEFAULT_THRESHOLD, VOICEPRINT_EMBEDDING_DIM, VOICEPRINT_VERIFY_THRESHOLD, VOICEPRINT_ENROLL_SAMPLES, DASHBOARD_PORT, MAX_COMMAND_LENGTH, MAX_COMMAND_BODY, DEFAULT_TOKEN_PATH, TOKEN_HEADER, RATE_LIMIT_PER_SECOND, RATE_LIMIT_WINDOW_S)  # noqa: E402,F401  (7.1 re-export)
+from pa_config import (BASE_DIR, NOTES_PATH, REMINDERS_PATH, DRAFTS_PATH, REC_PATH, REC_PATH_16K, LOG_PATH, PROFILE_DIR, REPO_ROOT, PIN_CONFIG_PATH, PAYEES_PATH, EXPENSES_PATH, DEADLINES_PATH, CONTACTS_PATH, STUDY_PATH, VOICEPRINT_PATH, PETER_HOME, HOTWORD_MODEL_NAMES, PIPER_VOICE_DIR, VOICEPRINT_MODEL_NAMES, USER_NAME, ASSISTANT_NAME, LANGUAGE, RECORD_SECONDS, MAX_RECORD_SECONDS, SPEECH_WAIT_SECONDS, SILENCE_AFTER_SPEECH_SECONDS, SPEECH_RMS_THRESHOLD, TTS_TIMEOUT, MEMORY_PATH, HISTORY_PATH, SCHEDULES_PATH, TIMETABLE_PATH, GEMINI_KEY_FILE, SYNC_DEFAULT_FILE, SYNC_APP, SYNC_VERSION, HABITS_PATH, ALARMS_PATH, SOS_PATH, MY_TRAIN_PATH, TRAIN_KEY_FILE, TELEGRAM_TOKEN_FILE, YOUTUBE_KEY_FILE, GMAIL_CREDS_FILE, QUIZ_DIR, YOUTUBE_CHANNEL_ID, TRAIN_PNR_URL, TRAIN_LIVE_URL, IMAGE_EXTS, TELEGRAM_API_BASE, GMAIL_IMAP_HOST, GMAIL_IMAP_PORT, MAX_TURNS, VOSK_MODEL_DIR_NAMES, SUGGEST_MIN_RATIO, SUGGEST_MIN_WORD_RATIO, SUGGEST_MAX_WORD_LEN_DIFF, CONTACT_MIN_RATIO, HOTWORD_MODEL_FRAMES, HOTWORD_MODEL_FEATURES, HOTWORD_DEFAULT_THRESHOLD, VOICEPRINT_EMBEDDING_DIM, VOICEPRINT_VERIFY_THRESHOLD, VOICEPRINT_ENROLL_SAMPLES, DASHBOARD_PORT, MAX_COMMAND_LENGTH, MAX_COMMAND_BODY, DEFAULT_TOKEN_PATH, TOKEN_HEADER, RATE_LIMIT_PER_SECOND, RATE_LIMIT_WINDOW_S, default_city)  # noqa: E402,F401  (7.1 re-export)
 
 
 # Personal knowledge: per-user local profile first, then the repo root
@@ -132,16 +119,6 @@ from pa_core.strings_data import STRINGS
 # Pure helpers used by the extra commands live in pa_extra
 # (moved verbatim, P6 item 129).
 from pa_extra import (
-    _BHOJPURI_MONTHS,
-    _BHOJPURI_WEEKDAYS,
-    _HINDI_MONTHS,
-    _HINDI_WEEKDAYS,
-    _LENGTH_TO_METRE,
-    _TEMPERATURE,
-    _WEIGHT_TO_GRAM,
-    _bhojpuri_daypart,
-    _convert_temperature,
-    _hindi_daypart,
     _lang_of,
     convert_units,
     format_duration,
@@ -224,7 +201,6 @@ from pa_core.knowledge import (
     PRIVATE_PATH,
     answer_about_user,
     load_knowledge_file,
-    short_bio,
 )
 
 
@@ -252,7 +228,6 @@ PRIVATE_INFO = load_private_info()
 
 # --------------------------------------------------------------------------
 from pa_core.security import (
-    URL_RE,
     check_link,
     password_strength,
 )
@@ -264,7 +239,6 @@ from pa_core.security import (
 # --------------------------------------------------------------------------
 
 from pa_core.pin import PIN_ATTEMPTS_FILENAME, PinSession, hash_pin, needs_rehash
-from pa_core.pin import verify_pin as _verify_pin_new
 
 
 
@@ -283,12 +257,6 @@ def load_pin_hash() -> str:
 
 # Malware scan lives in pa_core.apk_scan (moved verbatim, P6 item 129).
 from pa_core.apk_scan import (
-    DANGEROUS_COMBOS,
-    SUSPICIOUS_PACKAGE_WORDS,
-    _apk_strings,
-    _guess_package,
-    _manifest_tokens,
-    default_downloads_folder,
     scan_apk_file,
     scan_apks_in_folder,
 )
@@ -1294,36 +1262,20 @@ def load_termux_contacts() -> list[dict]:
 # Expenses / deadlines / study stores live in pa_core.local_stores
 # (moved verbatim, P6 item 129).
 from pa_core.local_stores import (
-    STUDY_BREAK_SECONDS,
-    STUDY_FOCUS_SECONDS,
-    _DEADLINE_DATE_RE,
-    _DEADLINE_DMY_RE,
-    _DEADLINE_ISO_RE,
-    _DEADLINE_MONTHS,
-    _DEADLINE_WEEKDAYS,
-    _EXPENSE_AMOUNT_RE,
-    _RUPEE_WORDS,
     Pomodoro,
-    _load_deadlines,
-    _load_expenses,
-    _load_study,
     add_deadline,
     add_expense,
-    days_until,
     delete_expense,
     exam_countdown,
     expense_summary,
     expenses_month,
     expenses_on,
-    list_deadlines,
     parse_date,
     parse_deadline,
     parse_expense,
     pomodoros_today,
-    record_pomodoro,
     set_exam,
     total_expenses,
-    totals_by_note,
     upcoming_deadlines,
 )
 
@@ -1476,7 +1428,12 @@ class PiperSpeaker:
         if self.voice_path is None:
             return
         try:
-            from piper import PiperVoice
+            # piper-tts ships the new ``piper_tts`` module name; older
+            # installs only have the legacy ``piper`` package.
+            try:
+                from piper_tts import PiperVoice
+            except ImportError:
+                from piper import PiperVoice
 
             self._voice = PiperVoice.load(self.voice_path)
         except (ImportError, OSError, RuntimeError, ValueError, AttributeError, TypeError) as exc:
@@ -1740,7 +1697,7 @@ def read_battery_percent() -> int | None:
 # --------------------------------------------------------------------------
 
 from pa_registry import COMMANDS, command, find_handler, StopAssistant, reorder_commands  # noqa: E402,F401  (7.1 re-export)
-from pa_commands import decide_listening_stop, random_quote, greeting_for_hour, append_history, read_history, due_schedules, build_directions_url, search_notes, _note, QuizSession, _load_habits, list_habits, add_habit, mark_done, streak, done_on, streaks_all, introduce, thanks, set_timer, news, convert, dictionary, quote, help_command, rebuild_second_brain, search_second_brain, battery_announcements_on, battery_announcements_off, tell_time, tell_date, wiki, weather, joke, public_ip, check_link_command, password_check, malware_scan, translate, cricket, lock_explainer, power_off_explainer, gemini_off, llm_on, llm_off, llm_status, offline_on, offline_off, switch_bhojpuri, switch_hindi, switch_english, hotword_off, study_stop, piper_off, web_dashboard, hello, nudges_toggle, telegram_toggle, stop, palindrome_cmd, word_count_cmd, ascii_cmd  # noqa: E402,F401  (7.1 re-export)
+from pa_commands import decide_listening_stop, random_quote, greeting_for_hour, append_history, read_history, due_schedules, build_directions_url, search_notes, _note, QuizSession, _load_habits, list_habits, add_habit, mark_done, streak, done_on, streaks_all, normalize_habit_name, introduce, thanks, set_timer, news, convert, dictionary, quote, help_command, rebuild_second_brain, search_second_brain, battery_announcements_on, battery_announcements_off, tell_time, tell_date, wiki, weather, joke, public_ip, check_link_command, password_check, malware_scan, translate, cricket, lock_explainer, power_off_explainer, gemini_off, llm_on, llm_off, llm_status, offline_on, offline_off, switch_bhojpuri, switch_hindi, switch_english, hotword_off, study_stop, piper_off, web_dashboard, hello, nudges_toggle, telegram_toggle, stop, palindrome_cmd, word_count_cmd, ascii_cmd  # noqa: E402,F401  (7.1 re-export)
 from pa_services import GmailClient, _contact_score, _fetch_train_json, _sms_is_unread, build_sync_data, fetch_channel_stats, fetch_live_status, fetch_pnr_status, find_contact, find_contacts, find_image_file, find_phone_file, latest_photo, latest_unread_sms, load_contacts, merge_alarm_lists, merge_habit_data, merge_sync_data, pick_wallpaper, wallpaper_folders  # noqa: E402,F401  (7.1 re-export)
 from pa_notify import collect_dashboard, make_dashboard_handler, serve_dashboard_in_background, start_dashboard  # noqa: E402,F401  (7.1 re-export)
 from pa_notify import _DashboardServer, _battery_saver_command, _dashboard_esc, _load_alarms, _nudges_toggle, _save_alarms, add_daily_alarm, battery_announcement_text, cancel_alarm, due_alarms, due_nudges, list_alarms, next_alarm_time, render_dashboard, seconds_until_alarm  # noqa: E402,F401  (7.1 re-export)
@@ -3957,12 +3914,18 @@ def _briefing_parts(ctx) -> dict:
     else:
         time_str = now.strftime("%I:%M %p")
         date_str = now.strftime("%A, %d %B %Y")
-    city = "Noida"
-    weather = _fetch_weather_text(city)
+    # Default city comes from the laptop config plumbing
+    # (peter.config: profile config.json, PETER_DEFAULT_CITY env
+    # override) via pa_config.default_city(); the Android app stays
+    # standalone — when peter/ is not importable the env var is
+    # honoured directly. An unset default means the briefing simply
+    # skips weather instead of guessing a city.
+    city = default_city()
+    weather_text = _fetch_weather_text(city) if city else None
     weather_part = (
-        ctx._msg("briefing_weather", city=city, condition=weather)
-        if weather
-        else ctx._msg("briefing_weather_fail")
+        ctx._msg("briefing_weather", city=city, condition=weather_text)
+        if weather_text
+        else (ctx._msg("briefing_weather_fail") if city else "")
     )
     titles = _fetch_news_titles(limit=3)
     news_part = (
@@ -4513,7 +4476,7 @@ def habits_streaks(ctx, query):
 def habit_done(ctx, query):
     name = _parse_habit_done_name(query)
     if not name:
-        name = ctx.ask("Which habit is done?").strip().lower()
+        name = normalize_habit_name(ctx.ask("Which habit is done?"))
     if not name:
         return
     result = mark_done(HABITS_PATH, name)
@@ -4527,7 +4490,7 @@ def habit_done(ctx, query):
 def habit_add(ctx, query):
     name = _parse_habit_name(query)
     if not name:
-        name = ctx.ask("Which habit should I add?").strip().lower()
+        name = normalize_habit_name(ctx.ask("Which habit should I add?"))
     if not name:
         return
     if add_habit(HABITS_PATH, name):
@@ -4924,95 +4887,42 @@ def _alarm_cancel(ctx, query):
 # Extra commands live in pa_extra (moved verbatim, P6 item 129).
 # The three wiki-delegating wrappers stay here: they call wiki().
 from pa_extra import (
-    CITY_TIMEZONES,
     EXTRA_COMMANDS,
     FACTS,
-    Stopwatch,
-    _ASCII_MAX,
-    _ASCII_MIN,
-    _DATE_RE,
-    _DEFINITION_PREFIXES,
-    _DMY_RE,
     _EXTRA_STOPWATCH,
-    _ISO_RE,
-    _MAX_PRIME,
-    _MONTHS,
-    _NUMBER_RE,
-    _PASSWORD_SYMBOLS,
-    _PERCENT_CHANGE_RE,
-    _PERCENT_OF_RE,
     _PRIORITY_COMMANDS,
-    _TEMP_NAMES,
-    _TEMP_RE,
-    _WHAT_PERCENT_RE,
-    _find_dates,
-    _first_int,
-    _fmt,
-    _fmt_date,
-    _format_city_time,
-    _is_definition_question,
-    _numbers,
-    _parse_bmi,
-    _parse_month,
-    _say_password,
-    _strip_triggers,
-    _years_from_query,
-    age_cmd,
     age_on,
     ascii_code,
     bmi,
-    bmi_category,
     bmi_cmd,
     cbrt,
     char_from_code,
-    coin_flip,
-    compound_interest,
     convert_temperature,
     count_words,
-    cube,
     days_in_month,
     days_in_month_cmd,
-    days_until_cmd,
-    dice_roll,
     emi,
     emi_cmd,
     even_odd_cmd,
-    extra_command,
-    extra_command_first,
-    find_city,
     find_extras_handler,
-    flip_coin,
     generate_password,
-    interest_cmd,
-    is_even,
     is_leap_year,
     is_palindrome,
     is_prime,
     leap_year_cmd,
     password_generator,
-    percent_change,
-    percent_of,
     percentage_cmd,
     power_cmd,
     prime_cmd,
-    random_choice,
-    random_choice_cmd,
-    random_fact,
     random_fact_cmd,
-    random_number,
-    random_number_cmd,
-    roll_dice,
     simple_interest,
     sqrt,
-    square,
     stopwatch_cmd,
     temperature_cmd,
-    time_in_city,
     time_in_city_cmd,
     tip,
     tip_cmd,
     weekday_cmd,
-    what_percent,
 )
 
 

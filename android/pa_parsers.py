@@ -458,20 +458,54 @@ def _timer_fired(ctx, label: str) -> None:
     ctx.say(ctx._msg("timer_finished", label=label))
 
 
+#: Leading articles dropped from habit names (PETER 6.0 Phase 8)
+#: — the Android mirror of ``peter.habits.normalize_habit_name``:
+#: "add a habit reading" used to store "a reading" and answer
+#: "Habit added: a reading." The article is part of the command
+#: phrasing, not the habit's name. English a/an/the plus Hinglish/
+#: Hindi "ek"/"एक". Only a leading run is dropped, so "read a book"
+#: keeps its inner "a" and "anxiety" (one word) is untouched.
+_LEADING_ARTICLES = frozenset({"a", "an", "the", "ek", "एक"})
+
+
+def normalize_habit_name(name: str | None) -> str:
+    """Habit name as stored and displayed: lowercased, stripped,
+    with any leading article(s) dropped.
+
+    The one place the rule lives on this side: the capture parsers
+    below and the storage functions in ``pa_commands.py`` all use
+    it, so the stored name and every reply naming it always agree.
+    """
+    words = (name or "").strip().lower().split()
+    while words and words[0] in _LEADING_ARTICLES:
+        words.pop(0)
+    return " ".join(words)
+
+
 def _parse_habit_name(query: str) -> str:
-    """Habit name from "habit exercise add karo" -> "exercise"."""
+    """Habit name from "habit exercise add karo" -> "exercise".
+
+    A leading article is part of the command phrasing, not the
+    name: "habit a reading add karo" -> "reading" (see
+    ``normalize_habit_name`` above) — the stored name and the
+    "Habit added: ..." reply must agree.
+    """
     text = query
     for word in ("habit", "aadat", "add karo", "track karo", "shuru karo", "add", "karo", "start"):
         text = text.replace(word, " ")
-    return " ".join(text.split())
+    return normalize_habit_name(" ".join(text.split()))
 
 
 def _parse_habit_done_name(query: str) -> str:
-    """Habit name from "aaj exercise ho gaya" -> "exercise"."""
+    """Habit name from "aaj exercise ho gaya" -> "exercise".
+
+    Same article rule as :func:`_parse_habit_name`: "aaj a reading
+    ho gaya" must resolve to the stored "reading".
+    """
     text = query
     for word in ("aaj", "today", "ho gaya", "ho gya", "done", "ho"):
         text = text.replace(word, " ")
-    return " ".join(text.split())
+    return normalize_habit_name(" ".join(text.split()))
 
 
 def ocr_translate(ctx, query):

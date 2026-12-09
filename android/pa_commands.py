@@ -7,7 +7,7 @@ every moved name.
 
 from __future__ import annotations
 
-from pa_config import SILENCE_AFTER_SPEECH_SECONDS, SPEECH_WAIT_SECONDS, USER_NAME
+from pa_config import SILENCE_AFTER_SPEECH_SECONDS, SPEECH_WAIT_SECONDS, USER_NAME, default_city
 from pa_data import ACTIVE_TIMERS, BHOJPURI_QUOTES, HINDI_JOKES, HINDI_QUOTES, LANG_CODES, QUOTES
 from pa_registry import COMMANDS, StopAssistant, command
 from pa_extra import _first_int, _is_definition_question, _lang_of, _strip_triggers, ascii_code, char_from_code, convert_units, count_words, extra_command_first, format_date_bhojpuri, format_date_hindi, format_duration, format_time_bhojpuri, format_time_hindi, is_palindrome
@@ -17,7 +17,7 @@ from pa_core.core import extract_topic
 from pa_core.knowledge import short_bio
 from pa_core.local_stores import load_json_file, save_json_file
 from pa_utils import _clean_brain_topic, _phone_llm, _phone_repo_root, _set_language, check_answer, msg
-from pa_parsers import _timer_fired, format_currency, format_help, ocr_translate, parse_currency_command, parse_dictionary_response, parse_mymemory_response, parse_news_rss, parse_timer, parse_translate_command, parse_unit_command
+from pa_parsers import _timer_fired, format_currency, format_help, normalize_habit_name, ocr_translate, parse_currency_command, parse_dictionary_response, parse_mymemory_response, parse_news_rss, parse_timer, parse_translate_command, parse_unit_command
 from pa_notify import _nudges_toggle
 from pa_memory import _phone_brain
 import datetime
@@ -217,7 +217,7 @@ def list_habits(path: str) -> list[str]:
 
 def add_habit(path: str, name: str) -> bool:
     """Add a habit. False when the name is empty or already exists."""
-    name = (name or "").strip().lower()
+    name = normalize_habit_name(name)
     if not name:
         return False
     data = _load_habits(path)
@@ -234,7 +234,7 @@ def mark_done(path: str, name: str, day: datetime.date | None = None) -> int | N
     """
     day = day or datetime.date.today()
     data = _load_habits(path)
-    name = (name or "").strip().lower()
+    name = normalize_habit_name(name)
     habit = data["habits"].get(name)
     if habit is None:
         return None
@@ -257,7 +257,7 @@ def streak(path: str, name: str, today: datetime.date | None = None) -> int:
     """
     today = today or datetime.date.today()
     data = _load_habits(path)
-    habit = data["habits"].get((name or "").strip().lower())
+    habit = data["habits"].get(normalize_habit_name(name))
     if habit is None:
         return 0
     done = set(habit.get("done") or [])
@@ -529,7 +529,17 @@ def wiki(ctx, query):
 @command(["weather"], "Current weather for a city (no API key needed)")
 def weather(ctx, query):
     lang = _lang_of(ctx)
-    city = extract_topic(query, "weather in", "weather", "of") or "Noida"
+    # Fallback city comes from the laptop config plumbing
+    # (peter.config: profile config.json, PETER_DEFAULT_CITY env
+    # override) via pa_config.default_city(); the Android app stays
+    # standalone — when peter/ is not importable the env var is
+    # honoured directly. "Delhi" is only the neutral generic
+    # fallback when neither the query nor the config names a city.
+    city = (
+        extract_topic(query, "weather in", "weather", "of")
+        or default_city()
+        or "Delhi"
+    )
     try:
         import requests
 

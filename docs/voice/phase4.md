@@ -45,6 +45,14 @@ Per-stage engineering budgets: wake 500 ms, endpoint decision
 `no_audio` per stage; a turn with no audio never reports a fake
 "1 ms" first-audio win.
 
+Slow-turn acknowledgements (PETER 6.0 Phase 6) do **not** satisfy
+1C.3 (Phase 7 decision, 9 Dec 2026): 1C.3 still measures
+end-of-speech → first audio of the real reply, so a turn whose
+reply starts at 3,000 ms still reads MISSED even though the user
+heard "Checking…" at ~700 ms. That user-heard-something time is
+recorded separately as `first_audible_ms` in the turn's stages —
+informational only, no budget — so neither number hides the other.
+
 ## 3. STT — defaults and candidates (`peter/voice/stt.py`)
 
 - **Default:** sherpa-onnx + IndicConformer Hindi int8

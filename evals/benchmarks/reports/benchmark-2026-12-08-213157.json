@@ -1,0 +1,3307 @@
+{
+  "benchmark": "peter-public-benchmark",
+  "version": 2,
+  "date": "2026-12-08",
+  "generated_at": "2026-12-08T21:31:57.897062+00:00",
+  "subject": "peter-only",
+  "runs_per_prompt": 1,
+  "skip_llm_fallback": true,
+  "prompt_timeout_s": 120.0,
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "cpu_count": 4,
+    "llm_enabled": true,
+    "llm_model": {
+      "present": true,
+      "name": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "size_mb": 1065.6
+    },
+    "network_available": true,
+    "budgets_ms": {
+      "local_skill_ms": 2000,
+      "llm_first_sentence_ms": 3000,
+      "route_ms": 500,
+      "tts_start_ms": 1000
+    },
+    "note": "Text-mode run in this VM. Microphone, speech recognition, hotword, TTS and real-phone battery drain are NOT measured here — see methodology §7."
+  },
+  "summary": {
+    "total_prompts": 80,
+    "passed_prompts": 76,
+    "task_success_rate": 0.95,
+    "median_latency_ms": 3.0,
+    "p95_latency_ms": 15.3,
+    "max_latency_ms": 1688.0,
+    "over_budget_prompts": 0,
+    "by_category": {
+      "multi_step": {
+        "total": 80,
+        "passed": 76
+      }
+    },
+    "by_path": {
+      "local": {
+        "total": 76,
+        "passed": 76
+      },
+      "none": {
+        "total": 4,
+        "passed": 0
+      }
+    },
+    "skipped_prompts": 0
+  },
+  "results": [
+    {
+      "id": "ms01",
+      "category": "multi_step",
+      "prompt": "tell me the time and tell me the date",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 33.1,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 33.1,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:31 PM.\nToday is Tuesday, 08 December 2026.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            },
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms02",
+      "category": "multi_step",
+      "prompt": "tell me the date and tell me the time",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.8,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.8,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026.\nIt is 09:31 PM.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            },
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms03",
+      "category": "multi_step",
+      "prompt": "hello and what is the time",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.7,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.7,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Good night, Alex. How can I help you?\nIt is 09:31 PM.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "hello",
+              "status": "done",
+              "verified": true,
+              "reply": "Good night, Alex. How can I help you?"
+            },
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms04",
+      "category": "multi_step",
+      "prompt": "what is the time and hello",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:31 PM.\nGood night, Alex. How can I help you?",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            },
+            {
+              "tool": "hello",
+              "status": "done",
+              "verified": true,
+              "reply": "Good night, Alex. How can I help you?"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms05",
+      "category": "multi_step",
+      "prompt": "what can you do and who are you",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 9.0,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 9.0,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "I can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check whether a word reads the same backwards; word count — Count the words (and characters) in a phrase; ascii — ASCII code of a character, or the character for a code; your name — Introduce Peter; thank you — Say you are welcome; mera naam — Answer questions about the user from their profile; set a timer",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "help",
+              "status": "done",
+              "verified": true,
+              "reply": "I can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check w"
+            },
+            {
+              "tool": "introduce",
+              "status": "done",
+              "verified": true,
+              "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms06",
+      "category": "multi_step",
+      "prompt": "who are you and what can you do",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.3,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.3,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town.\nI can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check whether a word reads the same backwards; word count — Count the words (and characters) in a phrase; ascii — ASCII code of a character, or the c",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "introduce",
+              "status": "done",
+              "verified": true,
+              "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town."
+            },
+            {
+              "tool": "help",
+              "status": "done",
+              "verified": true,
+              "reply": "I can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check w"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms07",
+      "category": "multi_step",
+      "prompt": "hello and tell me the date",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Good night, Alex. How can I help you?\nToday is Tuesday, 08 December 2026.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "hello",
+              "status": "done",
+              "verified": true,
+              "reply": "Good night, Alex. How can I help you?"
+            },
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms08",
+      "category": "multi_step",
+      "prompt": "tell me the date and hello",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.3,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.3,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026.\nGood night, Alex. How can I help you?",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            },
+            {
+              "tool": "hello",
+              "status": "done",
+              "verified": true,
+              "reply": "Good night, Alex. How can I help you?"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms09",
+      "category": "multi_step",
+      "prompt": "tell me the time and tell me a joke",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 32.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 32.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:31 PM.\nHow do you generate a random string? Put a first year Computer Science student in Vim and ask them to save and exit.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            },
+            {
+              "tool": "joke",
+              "status": "done",
+              "verified": true,
+              "reply": "How do you generate a random string? Put a first year Computer Science student in Vim and ask them to save and exit."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms10",
+      "category": "multi_step",
+      "prompt": "tell me a joke and tell me the time",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.0,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.0,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Child: Dad, why does the sun rise in the east and set in the west? Dad: Son, it's working, don't touch it.\nIt is 09:31 PM.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "joke",
+              "status": "done",
+              "verified": true,
+              "reply": "Child: Dad, why does the sun rise in the east and set in the west? Dad: Son, it's working, don't touch it."
+            },
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms11",
+      "category": "multi_step",
+      "prompt": "tell me the date and tell me a joke",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026.\nIf you play a Windows CD backwards, you'll hear satanic chanting ... worse still, if you play it forwards, it installs Windows.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            },
+            {
+              "tool": "joke",
+              "status": "done",
+              "verified": true,
+              "reply": "If you play a Windows CD backwards, you'll hear satanic chanting ... worse still, if you play it forwards, it installs Windows."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms12",
+      "category": "multi_step",
+      "prompt": "tell me a joke and tell me the date",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "When your code does not change color automatically, Something's wrong, I can feel it.\nToday is Tuesday, 08 December 2026.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "joke",
+              "status": "done",
+              "verified": true,
+              "reply": "When your code does not change color automatically, Something's wrong, I can feel it."
+            },
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms13",
+      "category": "multi_step",
+      "prompt": "hello and tell me a joke",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.5,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.5,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Good night, Alex. How can I help you?\nWhy do they call this a word processor? It's simple, ... you've seen what food processors do to food, right?",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "hello",
+              "status": "done",
+              "verified": true,
+              "reply": "Good night, Alex. How can I help you?"
+            },
+            {
+              "tool": "joke",
+              "status": "done",
+              "verified": true,
+              "reply": "Why do they call this a word processor? It's simple, ... you've seen what food processors do to food, right?"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms14",
+      "category": "multi_step",
+      "prompt": "tell me a joke and hello",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.4,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.4,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "How do you know whether a person is a Vim user? Don't worry, they'll tell you.\nGood night, Alex. How can I help you?",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "joke",
+              "status": "done",
+              "verified": true,
+              "reply": "How do you know whether a person is a Vim user? Don't worry, they'll tell you."
+            },
+            {
+              "tool": "hello",
+              "status": "done",
+              "verified": true,
+              "reply": "Good night, Alex. How can I help you?"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms15",
+      "category": "multi_step",
+      "prompt": "what can you do and tell me the time",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.0,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.0,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "I can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check whether a word reads the same backwards; word count — Count the words (and characters) in a phrase; ascii — ASCII code of a character, or the character for a code; your name — Introduce Peter; thank you — Say you are welcome; mera naam — Answer questions about the user from their profile; set a timer",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "help",
+              "status": "done",
+              "verified": true,
+              "reply": "I can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check w"
+            },
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms16",
+      "category": "multi_step",
+      "prompt": "tell me the time and what can you do",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.8,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.8,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:31 PM.\nI can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check whether a word reads the same backwards; word count — Count the words (and characters) in a phrase; ascii — ASCII code of a character, or the character for a code; your name — Introduce Peter; thank you — Say you are welcome; mera naam — Answer questions about the user from their prof",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            },
+            {
+              "tool": "help",
+              "status": "done",
+              "verified": true,
+              "reply": "I can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check w"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms17",
+      "category": "multi_step",
+      "prompt": "who are you and tell me the time",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.5,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.5,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town.\nIt is 09:31 PM.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "introduce",
+              "status": "done",
+              "verified": true,
+              "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town."
+            },
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms18",
+      "category": "multi_step",
+      "prompt": "tell me the time and who are you",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.7,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.7,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:31 PM.\nI am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            },
+            {
+              "tool": "introduce",
+              "status": "done",
+              "verified": true,
+              "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms19",
+      "category": "multi_step",
+      "prompt": "what can you do and tell me the date",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.8,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.8,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "I can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check whether a word reads the same backwards; word count — Count the words (and characters) in a phrase; ascii — ASCII code of a character, or the character for a code; your name — Introduce Peter; thank you — Say you are welcome; mera naam — Answer questions about the user from their profile; set a timer",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "help",
+              "status": "done",
+              "verified": true,
+              "reply": "I can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check w"
+            },
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms20",
+      "category": "multi_step",
+      "prompt": "tell me the date and what can you do",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026.\nI can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check whether a word reads the same backwards; word count — Count the words (and characters) in a phrase; ascii — ASCII code of a character, or the character for a code; your name — Introduce Peter; thank you — Say you are welcome; mera naam — Answer questions about the ",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            },
+            {
+              "tool": "help",
+              "status": "done",
+              "verified": true,
+              "reply": "I can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check w"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms21",
+      "category": "multi_step",
+      "prompt": "who are you and tell me the date",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.7,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.7,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town.\nToday is Tuesday, 08 December 2026.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "introduce",
+              "status": "done",
+              "verified": true,
+              "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town."
+            },
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms22",
+      "category": "multi_step",
+      "prompt": "tell me the date and who are you",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026.\nI am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            },
+            {
+              "tool": "introduce",
+              "status": "done",
+              "verified": true,
+              "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms23",
+      "category": "multi_step",
+      "prompt": "tell me the time and tell me the date and tell me a joke",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.2,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.2,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:31 PM.\nToday is Tuesday, 08 December 2026.\nIf at first you don't succeed, call it version 1.0.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            },
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            },
+            {
+              "tool": "joke",
+              "status": "done",
+              "verified": true,
+              "reply": "If at first you don't succeed, call it version 1.0."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms24",
+      "category": "multi_step",
+      "prompt": "hello and what is the time and what is the date today",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Good night, Alex. How can I help you?\nIt is 09:31 PM.\nToday is Tuesday, 08 December 2026.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "hello",
+              "status": "done",
+              "verified": true,
+              "reply": "Good night, Alex. How can I help you?"
+            },
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            },
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms25",
+      "category": "multi_step",
+      "prompt": "convert 5 kilometers to miles and tell me the time",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "5 kilometers is 3.11 miles.\nIt is 09:31 PM.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "convert",
+              "status": "done",
+              "verified": true,
+              "reply": "5 kilometers is 3.11 miles."
+            },
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms26",
+      "category": "multi_step",
+      "prompt": "tell me the time and convert 5 kilometers to miles",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:31 PM.\n5 kilometers is 3.11 miles.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            },
+            {
+              "tool": "convert",
+              "status": "done",
+              "verified": true,
+              "reply": "5 kilometers is 3.11 miles."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms27",
+      "category": "multi_step",
+      "prompt": "convert 100 celsius to fahrenheit and tell me the date",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "100 celsius is 212.00 fahrenheit.\nToday is Tuesday, 08 December 2026.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "convert",
+              "status": "done",
+              "verified": true,
+              "reply": "100 celsius is 212.00 fahrenheit."
+            },
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms28",
+      "category": "multi_step",
+      "prompt": "tell me the date and convert 100 celsius to fahrenheit",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.8,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.8,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026.\n100 celsius is 212.00 fahrenheit.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            },
+            {
+              "tool": "convert",
+              "status": "done",
+              "verified": true,
+              "reply": "100 celsius is 212.00 fahrenheit."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms29",
+      "category": "multi_step",
+      "prompt": "motivate me and tell me the time",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.8,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.8,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "A little progress each day adds up to big results.\nIt is 09:31 PM.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "quote",
+              "status": "done",
+              "verified": true,
+              "reply": "A little progress each day adds up to big results."
+            },
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms30",
+      "category": "multi_step",
+      "prompt": "tell me the time and motivate me",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 11.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 11.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:31 PM.\nBelieve you can and you are halfway there. — Theodore Roosevelt",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            },
+            {
+              "tool": "quote",
+              "status": "done",
+              "verified": true,
+              "reply": "Believe you can and you are halfway there. — Theodore Roosevelt"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms31",
+      "category": "multi_step",
+      "prompt": "convert 5 kilometers to miles and convert 5 kilometers to miles",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.4,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.4,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "5 kilometers is 3.11 miles.\n5 kilometers is 3.11 miles.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "convert",
+              "status": "done",
+              "verified": true,
+              "reply": "5 kilometers is 3.11 miles."
+            },
+            {
+              "tool": "convert",
+              "status": "done",
+              "verified": true,
+              "reply": "5 kilometers is 3.11 miles."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms32",
+      "category": "multi_step",
+      "prompt": "convert 100 celsius to fahrenheit and convert 100 celsius to fahrenheit",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.4,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.4,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "100 celsius is 212.00 fahrenheit.\n100 celsius is 212.00 fahrenheit.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "convert",
+              "status": "done",
+              "verified": true,
+              "reply": "100 celsius is 212.00 fahrenheit."
+            },
+            {
+              "tool": "convert",
+              "status": "done",
+              "verified": true,
+              "reply": "100 celsius is 212.00 fahrenheit."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms33",
+      "category": "multi_step",
+      "prompt": "time batao aur joke sunao",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 5.3,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 5.3,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:31 PM.\nThe best thing about a Boolean is that even if you are wrong, you are only off by a bit.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            },
+            {
+              "tool": "joke",
+              "status": "done",
+              "verified": true,
+              "reply": "The best thing about a Boolean is that even if you are wrong, you are only off by a bit."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms34",
+      "category": "multi_step",
+      "prompt": "samay kya hai aur joke sunao",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.8,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.8,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:31 PM.\nBuy a Pentium 586/200 so you can reboot faster.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            },
+            {
+              "tool": "joke",
+              "status": "done",
+              "verified": true,
+              "reply": "Buy a Pentium 586/200 so you can reboot faster."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms35",
+      "category": "multi_step",
+      "prompt": "namaste and tell me the time",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.8,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.8,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Good night, Alex. How can I help you?\nIt is 09:31 PM.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "hello",
+              "status": "done",
+              "verified": true,
+              "reply": "Good night, Alex. How can I help you?"
+            },
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms36",
+      "category": "multi_step",
+      "prompt": "time batao aur aaj ki date kya hai",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.2,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.2,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:31 PM.\nToday is Tuesday, 08 December 2026.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            },
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms37",
+      "category": "multi_step",
+      "prompt": "convert 5 kilometers to miles and convert 100 celsius to fahrenheit",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.3,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.3,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "5 kilometers is 3.11 miles.\n100 celsius is 212.00 fahrenheit.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "convert",
+              "status": "done",
+              "verified": true,
+              "reply": "5 kilometers is 3.11 miles."
+            },
+            {
+              "tool": "convert",
+              "status": "done",
+              "verified": true,
+              "reply": "100 celsius is 212.00 fahrenheit."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms38",
+      "category": "multi_step",
+      "prompt": "convert 100 celsius to fahrenheit and convert 5 kilometers to miles",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.0,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.0,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "100 celsius is 212.00 fahrenheit.\n5 kilometers is 3.11 miles.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "convert",
+              "status": "done",
+              "verified": true,
+              "reply": "100 celsius is 212.00 fahrenheit."
+            },
+            {
+              "tool": "convert",
+              "status": "done",
+              "verified": true,
+              "reply": "5 kilometers is 3.11 miles."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms39",
+      "category": "multi_step",
+      "prompt": "calculate 45 * 12 and tell me the time",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.0,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.0,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "The answer is 540.\nIt is 09:31 PM.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "__arithmetic__",
+              "status": "done",
+              "verified": true,
+              "reply": "The answer is 540."
+            },
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms40",
+      "category": "multi_step",
+      "prompt": "tell me the time and flip a coin",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.5,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.5,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:31 PM.\nTails!",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            },
+            {
+              "tool": "__coin_flip__",
+              "status": "done",
+              "verified": true,
+              "reply": "Tails!"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms41",
+      "category": "multi_step",
+      "prompt": "tell me the date and tell me the time and tell me a joke",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.5,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.5,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026.\nIt is 09:31 PM.\nOptimist: The glass is half full. Pessimist: The glass is half empty. Programmer: The glass is twice as large as necessary.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            },
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            },
+            {
+              "tool": "joke",
+              "status": "done",
+              "verified": true,
+              "reply": "Optimist: The glass is half full. Pessimist: The glass is half empty. Programmer: The glass is twice as large as necessary."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms42",
+      "category": "multi_step",
+      "prompt": "tell me the date and tell me the time and hello",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.3,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.3,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026.\nIt is 09:31 PM.\nGood night, Alex. How can I help you?",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            },
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            },
+            {
+              "tool": "hello",
+              "status": "done",
+              "verified": true,
+              "reply": "Good night, Alex. How can I help you?"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms43",
+      "category": "multi_step",
+      "prompt": "what can you do and who are you and what is the time",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 5.2,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 5.2,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "I can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check whether a word reads the same backwards; word count — Count the words (and characters) in a phrase; ascii — ASCII code of a character, or the character for a code; your name — Introduce Peter; thank you — Say you are welcome; mera naam — Answer questions about the user from their profile; set a timer",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "help",
+              "status": "done",
+              "verified": true,
+              "reply": "I can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check w"
+            },
+            {
+              "tool": "introduce",
+              "status": "done",
+              "verified": true,
+              "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town."
+            },
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms44",
+      "category": "multi_step",
+      "prompt": "hello and what is the time and what is the date",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Good night, Alex. How can I help you?\nIt is 09:31 PM.\nToday is Tuesday, 08 December 2026.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "hello",
+              "status": "done",
+              "verified": true,
+              "reply": "Good night, Alex. How can I help you?"
+            },
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            },
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms45",
+      "category": "multi_step",
+      "prompt": "convert 5 kilometers to miles and tell me the date",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.7,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.7,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "5 kilometers is 3.11 miles.\nToday is Tuesday, 08 December 2026.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "convert",
+              "status": "done",
+              "verified": true,
+              "reply": "5 kilometers is 3.11 miles."
+            },
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms46",
+      "category": "multi_step",
+      "prompt": "tell me the date and convert 5 kilometers to miles",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.8,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.8,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026.\n5 kilometers is 3.11 miles.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            },
+            {
+              "tool": "convert",
+              "status": "done",
+              "verified": true,
+              "reply": "5 kilometers is 3.11 miles."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms47",
+      "category": "multi_step",
+      "prompt": "tell me a joke and what can you do",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.3,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.3,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "There are 10 types of people: those who understand binary and those who don't.\nI can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check whether a word reads the same backwards; word count — Count the words (and characters) in a phrase; ascii — ASCII code of a character, or the character for a code; your name — Introduce Peter; thank you — Say you are welco",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "joke",
+              "status": "done",
+              "verified": true,
+              "reply": "There are 10 types of people: those who understand binary and those who don't."
+            },
+            {
+              "tool": "help",
+              "status": "done",
+              "verified": true,
+              "reply": "I can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check w"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms48",
+      "category": "multi_step",
+      "prompt": "what can you do and tell me a joke",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.8,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.8,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "I can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check whether a word reads the same backwards; word count — Count the words (and characters) in a phrase; ascii — ASCII code of a character, or the character for a code; your name — Introduce Peter; thank you — Say you are welcome; mera naam — Answer questions about the user from their profile; set a timer",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "help",
+              "status": "done",
+              "verified": true,
+              "reply": "I can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check w"
+            },
+            {
+              "tool": "joke",
+              "status": "done",
+              "verified": true,
+              "reply": "Have you heard about the new Cray super computer? It's so fast, it executes an infinite loop in 6 seconds."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms49",
+      "category": "multi_step",
+      "prompt": "give me a quote and tell me the date",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Do not wait to strike till the iron is hot, but make it hot by striking. — William Butler Yeats\nToday is Tuesday, 08 December 2026.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "quote",
+              "status": "done",
+              "verified": true,
+              "reply": "Do not wait to strike till the iron is hot, but make it hot by striking. — William Butler Yeats"
+            },
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms50",
+      "category": "multi_step",
+      "prompt": "tell me the date and give me a quote",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.4,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.4,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026.\nThe only way to do great work is to love what you do. — Steve Jobs",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            },
+            {
+              "tool": "quote",
+              "status": "done",
+              "verified": true,
+              "reply": "The only way to do great work is to love what you do. — Steve Jobs"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms51",
+      "category": "multi_step",
+      "prompt": "what is the time and what is the date and what can you do",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.7,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.7,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:31 PM.\nToday is Tuesday, 08 December 2026.\nI can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check whether a word reads the same backwards; word count — Count the words (and characters) in a phrase; ascii — ASCII code of a character, or the character for a code; your name — Introduce Peter; thank you — Say you are welcome; mera naam — Answer ques",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            },
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            },
+            {
+              "tool": "help",
+              "status": "done",
+              "verified": true,
+              "reply": "I can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check w"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms52",
+      "category": "multi_step",
+      "prompt": "who are you and tell me a joke",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town.\nI haven't lost my mind; it's backed up on tape somewhere.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "introduce",
+              "status": "done",
+              "verified": true,
+              "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town."
+            },
+            {
+              "tool": "joke",
+              "status": "done",
+              "verified": true,
+              "reply": "I haven't lost my mind; it's backed up on tape somewhere."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms53",
+      "category": "multi_step",
+      "prompt": "tell me a joke and who are you",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.7,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.7,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Two threads walk into a bar. The barkeeper looks up and yells, 'Hey, I want don't any conditions race like time last!'\nI am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "joke",
+              "status": "done",
+              "verified": true,
+              "reply": "Two threads walk into a bar. The barkeeper looks up and yells, 'Hey, I want don't any conditions race like time last!'"
+            },
+            {
+              "tool": "introduce",
+              "status": "done",
+              "verified": true,
+              "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms54",
+      "category": "multi_step",
+      "prompt": "hello and motivate me",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Good night, Alex. How can I help you?\nThe only way to do great work is to love what you do. — Steve Jobs",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "hello",
+              "status": "done",
+              "verified": true,
+              "reply": "Good night, Alex. How can I help you?"
+            },
+            {
+              "tool": "quote",
+              "status": "done",
+              "verified": true,
+              "reply": "The only way to do great work is to love what you do. — Steve Jobs"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms55",
+      "category": "multi_step",
+      "prompt": "motivate me and hello",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.8,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.8,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Your time is limited, so do not waste it living someone else's life. — Steve Jobs\nGood night, Alex. How can I help you?",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "quote",
+              "status": "done",
+              "verified": true,
+              "reply": "Your time is limited, so do not waste it living someone else's life. — Steve Jobs"
+            },
+            {
+              "tool": "hello",
+              "status": "done",
+              "verified": true,
+              "reply": "Good night, Alex. How can I help you?"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms56",
+      "category": "multi_step",
+      "prompt": "time batao aur date batao",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.5,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.5,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:31 PM.\nToday is Tuesday, 08 December 2026.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            },
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms57",
+      "category": "multi_step",
+      "prompt": "aaj ki date batao aur time batao",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.8,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.8,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026.\nIt is 09:31 PM.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            },
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms58",
+      "category": "multi_step",
+      "prompt": "namaste aur time batao",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.5,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.5,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Good night, Alex. How can I help you?\nIt is 09:31 PM.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "hello",
+              "status": "done",
+              "verified": true,
+              "reply": "Good night, Alex. How can I help you?"
+            },
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms59",
+      "category": "multi_step",
+      "prompt": "tum kaun ho aur time batao",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town.\nIt is 09:31 PM.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "introduce",
+              "status": "done",
+              "verified": true,
+              "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town."
+            },
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms60",
+      "category": "multi_step",
+      "prompt": "what can you do aur who are you",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "I can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check whether a word reads the same backwards; word count — Count the words (and characters) in a phrase; ascii — ASCII code of a character, or the character for a code; your name — Introduce Peter; thank you — Say you are welcome; mera naam — Answer questions about the user from their profile; set a timer",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "help",
+              "status": "done",
+              "verified": true,
+              "reply": "I can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check w"
+            },
+            {
+              "tool": "introduce",
+              "status": "done",
+              "verified": true,
+              "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms61",
+      "category": "multi_step",
+      "prompt": "convert 100 celsius to fahrenheit and tell me the time",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "100 celsius is 212.00 fahrenheit.\nIt is 09:31 PM.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "convert",
+              "status": "done",
+              "verified": true,
+              "reply": "100 celsius is 212.00 fahrenheit."
+            },
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms62",
+      "category": "multi_step",
+      "prompt": "tell me the time and convert 100 celsius to fahrenheit",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 15.3,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 15.3,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:31 PM.\n100 celsius is 212.00 fahrenheit.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            },
+            {
+              "tool": "convert",
+              "status": "done",
+              "verified": true,
+              "reply": "100 celsius is 212.00 fahrenheit."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms63",
+      "category": "multi_step",
+      "prompt": "convert 10 miles to kilometers and convert 30 celsius to fahrenheit",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.7,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.7,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "10 miles is 16.09 kilometers.\n30 celsius is 86.00 fahrenheit.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "convert",
+              "status": "done",
+              "verified": true,
+              "reply": "10 miles is 16.09 kilometers."
+            },
+            {
+              "tool": "convert",
+              "status": "done",
+              "verified": true,
+              "reply": "30 celsius is 86.00 fahrenheit."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms64",
+      "category": "multi_step",
+      "prompt": "convert 5 km to miles and convert 10 miles to kilometers",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.7,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.7,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "5 km is 3.11 miles.\n10 miles is 16.09 kilometers.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "convert",
+              "status": "done",
+              "verified": true,
+              "reply": "5 km is 3.11 miles."
+            },
+            {
+              "tool": "convert",
+              "status": "done",
+              "verified": true,
+              "reply": "10 miles is 16.09 kilometers."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms65",
+      "category": "multi_step",
+      "prompt": "calculate 7 * 8 + 2 and tell me the date",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "The answer is 58.\nToday is Tuesday, 08 December 2026.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "__arithmetic__",
+              "status": "done",
+              "verified": true,
+              "reply": "The answer is 58."
+            },
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms66",
+      "category": "multi_step",
+      "prompt": "flip a coin and tell me the date",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.4,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.4,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Tails!\nToday is Tuesday, 08 December 2026.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "__coin_flip__",
+              "status": "done",
+              "verified": true,
+              "reply": "Tails!"
+            },
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms67",
+      "category": "multi_step",
+      "prompt": "is 17 a prime number and tell me the time",
+      "mode": "contains",
+      "passed": false,
+      "pass_fraction": "0/1",
+      "median_latency_ms": 1.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "none",
+      "attempts": [
+        {
+          "latency_ms": 1.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": false,
+          "detail": "agent_loop status=needs_clarification | missing=it is",
+          "timed_out": false,
+          "path": "none",
+          "reply": "",
+          "agent_status": "needs_clarification",
+          "agent_steps": []
+        }
+      ]
+    },
+    {
+      "id": "ms68",
+      "category": "multi_step",
+      "prompt": "square root of 144 and tell me the date",
+      "mode": "contains",
+      "passed": false,
+      "pass_fraction": "0/1",
+      "median_latency_ms": 1.7,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "none",
+      "attempts": [
+        {
+          "latency_ms": 1.7,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": false,
+          "detail": "agent_loop status=needs_clarification | missing=today is",
+          "timed_out": false,
+          "path": "none",
+          "reply": "",
+          "agent_status": "needs_clarification",
+          "agent_steps": []
+        }
+      ]
+    },
+    {
+      "id": "ms69",
+      "category": "multi_step",
+      "prompt": "tell me the time and tell me the date and tell me the time",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.5,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.5,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:31 PM.\nToday is Tuesday, 08 December 2026.\nIt is 09:31 PM.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            },
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            },
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms70",
+      "category": "multi_step",
+      "prompt": "what is the date and what is the time and what is the date",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.1,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.1,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026.\nIt is 09:31 PM.\nToday is Tuesday, 08 December 2026.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            },
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            },
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms71",
+      "category": "multi_step",
+      "prompt": "hello and hello",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.3,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.3,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Good night, Alex. How can I help you?\nGood night, Alex. How can I help you?",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "hello",
+              "status": "done",
+              "verified": true,
+              "reply": "Good night, Alex. How can I help you?"
+            },
+            {
+              "tool": "hello",
+              "status": "done",
+              "verified": true,
+              "reply": "Good night, Alex. How can I help you?"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms72",
+      "category": "multi_step",
+      "prompt": "what can you do and what can you do",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 5.0,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 5.0,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "I can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check whether a word reads the same backwards; word count — Count the words (and characters) in a phrase; ascii — ASCII code of a character, or the character for a code; your name — Introduce Peter; thank you — Say you are welcome; mera naam — Answer questions about the user from their profile; set a timer",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "help",
+              "status": "done",
+              "verified": true,
+              "reply": "I can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check w"
+            },
+            {
+              "tool": "help",
+              "status": "done",
+              "verified": true,
+              "reply": "I can do these things: pick between — Pick one option at random from a list; stopwatch — Stopwatch: start / stop / reset; time in — The time in another city (real time-zone math); palindrome — Check w"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms73",
+      "category": "multi_step",
+      "prompt": "tell me a joke and tell me a joke",
+      "mode": "replied",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.8,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.8,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | replied",
+          "timed_out": false,
+          "path": "local",
+          "reply": "What did the Java code say to the C code? A: You've got no class.\nI haven't lost my mind; it's backed up on tape somewhere.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "joke",
+              "status": "done",
+              "verified": true,
+              "reply": "What did the Java code say to the C code? A: You've got no class."
+            },
+            {
+              "tool": "joke",
+              "status": "done",
+              "verified": true,
+              "reply": "I haven't lost my mind; it's backed up on tape somewhere."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms74",
+      "category": "multi_step",
+      "prompt": "give me a quote and give me a quote",
+      "mode": "replied",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | replied",
+          "timed_out": false,
+          "path": "local",
+          "reply": "The best way to predict the future is to create it. — Abraham Lincoln\nHard work beats talent when talent does not work hard. — Tim Notke",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "quote",
+              "status": "done",
+              "verified": true,
+              "reply": "The best way to predict the future is to create it. — Abraham Lincoln"
+            },
+            {
+              "tool": "quote",
+              "status": "done",
+              "verified": true,
+              "reply": "Hard work beats talent when talent does not work hard. — Tim Notke"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms75",
+      "category": "multi_step",
+      "prompt": "good morning and tell me the time",
+      "mode": "contains",
+      "passed": false,
+      "pass_fraction": "0/1",
+      "median_latency_ms": 1.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "none",
+      "attempts": [
+        {
+          "latency_ms": 1.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": false,
+          "detail": "agent_loop status=needs_clarification | missing=good morning,it is",
+          "timed_out": false,
+          "path": "none",
+          "reply": "",
+          "agent_status": "needs_clarification",
+          "agent_steps": []
+        }
+      ]
+    },
+    {
+      "id": "ms76",
+      "category": "multi_step",
+      "prompt": "tell me the time and good morning",
+      "mode": "contains",
+      "passed": false,
+      "pass_fraction": "0/1",
+      "median_latency_ms": 1.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "none",
+      "attempts": [
+        {
+          "latency_ms": 1.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": false,
+          "detail": "agent_loop status=needs_clarification | missing=it is,good morning",
+          "timed_out": false,
+          "path": "none",
+          "reply": "",
+          "agent_status": "needs_clarification",
+          "agent_steps": []
+        }
+      ]
+    },
+    {
+      "id": "ms77",
+      "category": "multi_step",
+      "prompt": "what is the time in delhi and what is the date",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 14.5,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 14.5,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "In Delhi, it is 03:01 AM on Wednesday, 09 December 2026.\nToday is Tuesday, 08 December 2026.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "In Delhi, it is 03:01 AM on Wednesday, 09 December 2026."
+            },
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms78",
+      "category": "multi_step",
+      "prompt": "tell me the news and tell me the time",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1688.0,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1688.0,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Here are the latest headlines: India's big anti-terror move: NIA declares Hafiz Saeed, 7 others fugitives - The Times of India Pakistan says it killed dozens in Afghanistan after Barrick mine attack - Reuters India signals Ganga Water Treaty will have to be renegotiated - The Hindu India-Canada trade deal talks may miss Modi visit deadline - The Hindu No hunting of elusive tiger without tranquilisation efforts: Madras High Court to Tamil Nadu forest department - The Hindu.\nIt is 09:31 PM.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "news",
+              "status": "done",
+              "verified": true,
+              "reply": "Here are the latest headlines: India's big anti-terror move: NIA declares Hafiz Saeed, 7 others fugitives - The Times of India Pakistan says it killed dozens in Afghanistan after Barrick mine attack -"
+            },
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms79",
+      "category": "multi_step",
+      "prompt": "motivate me and tell me the date",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.1,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.1,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It always seems impossible until it is done. — Nelson Mandela\nToday is Tuesday, 08 December 2026.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "quote",
+              "status": "done",
+              "verified": true,
+              "reply": "It always seems impossible until it is done. — Nelson Mandela"
+            },
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ms80",
+      "category": "multi_step",
+      "prompt": "tell me the time and motivate me and tell me the date",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "agent_loop status=done | all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:31 PM.\nHard work beats talent when talent does not work hard. — Tim Notke\nToday is Tuesday, 08 December 2026.",
+          "agent_status": "done",
+          "agent_steps": [
+            {
+              "tool": "time",
+              "status": "done",
+              "verified": true,
+              "reply": "It is 09:31 PM."
+            },
+            {
+              "tool": "quote",
+              "status": "done",
+              "verified": true,
+              "reply": "Hard work beats talent when talent does not work hard. — Tim Notke"
+            },
+            {
+              "tool": "date",
+              "status": "done",
+              "verified": true,
+              "reply": "Today is Tuesday, 08 December 2026."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "skipped": [],
+  "failures": [
+    {
+      "id": "ms67",
+      "prompt": "is 17 a prime number and tell me the time",
+      "category": "multi_step",
+      "detail": "agent_loop status=needs_clarification | missing=it is",
+      "reply": ""
+    },
+    {
+      "id": "ms68",
+      "prompt": "square root of 144 and tell me the date",
+      "category": "multi_step",
+      "detail": "agent_loop status=needs_clarification | missing=today is",
+      "reply": ""
+    },
+    {
+      "id": "ms75",
+      "prompt": "good morning and tell me the time",
+      "category": "multi_step",
+      "detail": "agent_loop status=needs_clarification | missing=good morning,it is",
+      "reply": ""
+    },
+    {
+      "id": "ms76",
+      "prompt": "tell me the time and good morning",
+      "category": "multi_step",
+      "detail": "agent_loop status=needs_clarification | missing=it is,good morning",
+      "reply": ""
+    }
+  ],
+  "notes": [
+    "Peter only — no other assistant was measured in this run.",
+    "Known Hinglish gaps are kept in the set, not dropped: b24 (aaj ki tareekh batao), b25 (mujhe hasao), b26 (paanch plus teen kitna hai). See methodology §3.",
+    "LLM-path prompts answer through the on-device model or the web; the answering path is recorded per prompt.",
+    "v2 (P1, 1 Dec 2026): 205 prompts — 45 noisy-speech, 45 mispronunciation, 45 Hinglish slang, 40 multi-step. The noisy-speech and mispronunciation prompts are TEXT proxies for ASR errors, not real audio (see methodology §2). Multi-step prompts (ms01-ms40) run through the AgentLoop; a prompt passes only when the loop finishes (status done) and the joined step replies satisfy its scoring mode."
+  ],
+  "battery": {
+    "available": false,
+    "elapsed_s": 3.2,
+    "note": "no battery sensor on this machine"
+  }
+}

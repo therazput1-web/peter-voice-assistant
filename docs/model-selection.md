@@ -145,8 +145,42 @@ and source URLs, verified 8 Dec 2026, plus `fits_phone()` /
 reported, not measured, and no 2026 model has been run on Peter
 yet** — the catalog is advisory only: it never auto-downloads a
 model and never changes a default until a model is measured on
-the A15 (RAM, tokens/s, tool-call format). The selector does not
-consult it yet; wiring it in is a Phase 6 candidate.
+the A15 (RAM, tokens/s, tool-call format).
+
+### Catalog consult in the selection path (Phase 6)
+
+`peter/model_selector.py` consults the catalog in the selection
+path — `phone_fits()` and `select_hardware_aware()` both carry a
+`catalog_2026` key in their returned dict, produced by
+`catalog_2026_advice()`: the catalog's recommendation for that
+phone/machine's RAM (the largest fitting 2026 model, e.g.
+Qwen3.5-4B at 3.4 GB reported for a 6 GB phone), a fit-check for
+the queried model when the catalog knows it, and any disagreement
+with the catalogue. The consult is advisory only:
+
+- It never changes a selection: `phone_fits()` keeps its
+  catalogue verdict and `select_hardware_aware()` keeps its
+  chosen model; the catalog's advice rides alongside, never
+  instead of, the existing decision.
+- Where the catalog disagrees with the catalogue, the catalogue
+  entry wins and the disagreement is recorded as info only. The
+  one disagreement today is Qwen3-4B: the catalog's fit rule
+  admits it on a 6 GB phone (2.6 GB reported + 1 GB allowance),
+  but the catalogue marks it `phone_usable=False` (it needs
+  ~3.5 GB free RAM against ~3 GB typically free), so it stays
+  "no" on the A15.
+- It never triggers a download. `recommend_model()` /
+  `select_resource_aware()` are deliberately not wired: they
+  choose among *downloaded* models only, and the catalog
+  recommends models Peter does not have.
+- The import is lazy and optional: a broken or missing catalog
+  file degrades to the pre-Phase-6 behaviour, with the failure
+  visible in the returned `error` field instead of raising.
+
+No 2026 model has been run on PETER yet — the first step before
+any catalog recommendation can become a default is measuring a
+candidate on the A15 (RAM, tokens/s, tool-call format), the same
+way the 2 Dec 2026 runs measured the Qwen2.5/Gemma models above.
 
 ## Measured results
 

@@ -35,13 +35,13 @@ weaker gate.
 | `network` | Leaves the device (web, phone sync). A read-only network tool (weather, news) runs without confirmation; a network write still needs the write gate. |
 | `sensitive` | Needs a PIN **and** a confirmation. PIN first, at execution time, fail closed: no PIN configured, or a locked / expired session, refuses outright. A voice match never satisfies it. |
 
-## Per-category table (77 tools, verified 2 Dec 2026)
+## Per-category table (79 tools, verified 9 Dec 2026)
 
-### Read-only — run on the user's command, no confirmation (36)
+### Read-only — run on the user's command, no confirmation (38)
 
 `about_user`, `analytics`, `convert`, `custom_agents`, `date`,
 `day_plan`, `deadlines_list`, `desktop`, `devsec`, `diary`,
-`file_intelligence`, `habits_list`, `hello`, `help`, `history`,
+`exam_countdown`, `file_intelligence`, `good_morning`, `habits_list`, `hello`, `help`, `history`,
 `introduce`, `joke`, `knowledge_ask`, `morning_briefing`,
 `open_file`, `phone_drive`, `phone_screen`, `plugins`,
 `productivity_report`, `quiz`, `quote`, `recall`, `reminders`,
@@ -111,7 +111,7 @@ that is not in this table is a bug.
    `_execute_tool_call` re-checks the PIN for `call_contact` and
    ground-checks financial / messaging actions against what the
    user actually said (`tool_call.grounding_refused` on mismatch).
-   The function-calling table (34 tools) and the registry (77
+   The function-calling table (34 tools) and the registry (79
    tools) are separate systems; `tests/test_permission_boundaries.py`
    pins their agreement tool by tool, including the two deliberate
    exceptions: `get_expenses_today` and `get_calendar_events`

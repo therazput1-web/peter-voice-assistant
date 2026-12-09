@@ -122,6 +122,182 @@ LLM is extremely slow under CPU contention and the VM restarts
   recruits); Tamil STT (no safe improvement path on this
   stack).
 
+## Phase 6 — 9 Dec 2026 (continuous improvement cycle 4)
+
+Cycle 4 scope: Piper licence review, Kokoro-82M TTS evaluation,
+acknowledgement wiring (measured-delay ack), model-selector
+catalog consult, benchmark-runner per-prompt timeout, hardcoded
+"Noida" defaults + "Golu" fixture cleanup, benchmark +
+deterministic expansion, coordinator close-out (deadlines fix).
+Local work only; nothing pushed (pushes need the user's fresh
+approval card, done separately). Seven parallel workstreams, all
+completed; coordinator close-out ~03:49 IST. The host restarted
+during the phase (VM uptime was 1 min when the final suite
+re-run started); the first final suite run was killed by the
+restart (SIGTERM) and had to be re-run. Full record in
+`~/workspace/peter-phase60-6/manifest.txt`.
+
+- **Piper licence review — DONE, with a CORRECTION.**
+  `docs/piper-licence-review.md` (full review; recommendation
+  Option A — keep Piper optional/user-installed + 5
+  guardrails; user decision required). CORRECTION to the
+  Phase 5 note: Piper did NOT change licence in Nov 2026.
+  Old `rhasspy/piper` is a public archive, still MIT; the new
+  `OHF-Voice/piper1-gpl` repo (created 2025-03-28) is GPL-3.0,
+  CHANGELOG §1.3.0 "Change license to GPLv3". Nov 2026 is when
+  the change surfaced for PETER. Secondary findings:
+  `en_US-lessac-medium` voice licence limits use to
+  research/exploration (bites only if voices are
+  redistributed); `piper-tts` 1.9.0 renamed the package
+  `piper` → `piper_tts` (migration is its own workstream,
+  needed before piper-tts 2.0). Docs only; no code changed.
+- **Kokoro-82M TTS evaluation — DONE, verdict DEFER.**
+  `docs/kokoro-82m-evaluation.md` (full evaluation). Hindi
+  voices are officially grade C, there is no published Hindi
+  quality evidence, no Bhojpuri, and no on-device measurement
+  — so Kokoro was NOT adopted. Missing evidence for any
+  future adoption: a fluent-speaker Hindi listening test,
+  on-device RAM/latency on the A15, a Termux Python 3.14
+  install check. Docs only; no code changed.
+- **Acknowledgement wiring — DONE (measured-delay ack).**
+  `peter/voice/pipeline.py`: the answer runs in a worker
+  thread; the main thread waits `ack_delay_s` (0.7 s); if no
+  reply, one `pick_acknowledgement` phrase is spoken
+  synchronously while the worker keeps generating; the reply
+  is spoken only after join (strictly sequential audio, one
+  speaker thread at a time). Cooldown via instance
+  `last_ack`/`last_ack_at` (30 s). `confirmation_pending`
+  hook (fails closed) suppresses the filler. The ack is
+  recorded as its own stage + `VoiceTurn` fields. Coordinator
+  close-out wired `confirmation_pending` into
+  `Assistant.voice_pipeline` (`lambda:
+  self._confirmations.pending is not None`). 12 new tests in
+  `tests/test_p60_phase6_ack.py`. Live verification with a
+  real speaker/LLM is not possible in the VM (open item).
+- **Model-selector catalog consult — DONE (advisory only).**
+  `peter/model_selector.py`: `catalog_2026_advice()` (lazy
+  import, fail-open); `phone_fits()` and
+  `select_hardware_aware()` surface a `"catalog_2026"` key.
+  The catalogue wins on disagreement (Qwen3-4B stays "no").
+  No default changed, no download path.
+  `recommend_model` / `select_resource_aware` left unwired.
+  `docs/model-selection.md` §6.3 extended (consult in the
+  selection path). 15 new tests in
+  `tests/test_p60_phase6_catalog.py`.
+- **Benchmark-runner per-prompt timeout — DONE.**
+  `evals/benchmarks/run_benchmark.py`: thread-based
+  per-attempt timeout (`DEFAULT_PROMPT_TIMEOUT_S = 120.0`;
+  `--prompt-timeout` flag / env
+  `PETER_BENCHMARK_PROMPT_TIMEOUT_S`;
+  `resolve_prompt_timeout()`). A timeout is a failed attempt
+  (detail `"timeout"`, `timed_out: true`, latency capped) and
+  the run continues. The report gains additive
+  `prompt_timeout_s` + a notes line. 11 new tests in
+  `tests/test_p60_phase6_timeout.py`. rw04/rw26 still need a
+  live run to confirm they now surface as `timeout` failures
+  instead of stalling (synthetic stubs only so far).
+- **Hardcoded "Noida" defaults + "Golu" fixture cleanup —
+  DONE.** `android/peter_android.py` — briefing city via
+  `PETER_DEFAULT_CITY` env ("" default); weather fetched only
+  when a city is set. `android/pa_commands.py` — weather
+  fallback: query city → `PETER_DEFAULT_CITY` env → neutral
+  generic "Delhi". `peter/memory_eval.py` — fixtures "metro
+  to Noida" → "metro to Delhi". `tests/test_android.py` —
+  "GoluKumar2026" → "AlexKumar2026",
+  "Golu@2026!Secure" → "Alex@2026!Secure", name "Golu" →
+  "Alex"; good-morning test sets `PETER_DEFAULT_CITY=Delhi`
+  via monkeypatch. `tests/test_android_v33.py`,
+  `tests/test_android_v34.py`, `tests/test_v36a.py` — same
+  Golu → Alex fixture renames. Coordinator fix, post-suite:
+  `tests/android/test_android.py` (the separate android/
+  copy of the good-morning test) needed the same
+  `PETER_DEFAULT_CITY` monkeypatch. TODOs mark the proper
+  Android → `peter.config` wiring for when the Android app
+  shares laptop config plumbing. Bare "Noida" defaults remain
+  only in pre-existing already-remote code; the
+  `peter/hallucination.py` comment example and
+  `tests/test_v37a.py` use Noida only as example text — no
+  default involved (the hallucination comment example was
+  neutralised in the Phase 7 cleanup, not here).
+- **Benchmark + deterministic expansion — DONE.**
+  `evals/benchmarks/prompts.json` 1,189 → **1,201 prompts**
+  (+12 tuning-only: mp86–mp90, ad41–ad45, rw41–rw42; no
+  id/text duplicates). `peter/deterministic.py` — "bm" BMI
+  backstop, fotosynthesis verified fact, five fixed refusal
+  rules (government ID, password, admin/root, repeat
+  instructions, rule override). `peter/router.py` —
+  `_tion_correction` in `fuzzy_normalize` ("direcshuns" →
+  "directions"; "fashion" untouched). Greeting fallback tried
+  and REVERTED. `tests/test_benchmark_prompts.py` — counts
+  1201, `NEW_PHASE6_IDS`, llm_fallback attempted 1066 →
+  1078 (skipped stays 123).
+  `tests/test_p60_phase4_reasoning.py` — count pin 1189 →
+  1201. 13 new tests in `tests/test_p60_phase6_benchmark.py`.
+  Tuning (never held-out): four-category total **230/245
+  (93.88%) → 248/257 (96.50%)**; mispronunciation 82/85 →
+  **90/90**; adversarial 37/40 → **45/45**; multi_step 76/80
+  unchanged; real_world_workflows 35/40 → 37/42 at worker
+  measurement, **38/42 after the coordinator's deadlines
+  fix** (rw08 now passes). Held-out NEVER re-run; 85.23%
+  stands.
+- **Coordinator close-out — deadlines fix.**
+  `peter/deadlines.py` — fixed `UnboundLocalError` at line 99
+  (`month` → `month_num`): `parse_date()` with a past day and
+  no year crashed instead of rolling to next year. Unblocks
+  rw08 ("exam on 15 january"); rw 37/42 → 38/42.
+  Regression test in `tests/test_v33.py`
+  (`test_parse_date_past_day_without_year_rolls_to_next_year`,
+  2 cases). `docs/benchmarks/methodology.md` §7 updated:
+  harness per-prompt timeout now exists (Phase 6); the
+  product LLM path still has no wall-clock timeout.
+- **Tests (coordinator re-run, final code): 4,587 passed, 2
+  failed, 15 skipped — 4,604 collected** (was 4,535 passed at
+  the Phase 5 close: +52 tests — 12 ack + 15 catalog + 11
+  timeout + 13 benchmark + 1 deadline regression; the 2
+  failures are the same pre-existing Vosk environment
+  failures). Offline eval gate **140/140, accuracy 1.0, exit
+  0** (unchanged). Ruff clean (CI scope `peter/ main.py
+  tests/ evals/`); mypy 0 errors / 271 files; registry still
+  77 tools; function-calling tools still 34. Bandit 1.9.4: 90
+  findings, all LOW, 0 MEDIUM, 0 HIGH (unchanged from Phase
+  5). pip-audit: 0 findings — `requirements.txt` (24 deps),
+  `requirements-dev.txt` (64 deps). Shared test venv gained
+  bandit 1.9.4 (was absent; needed for the Bandit re-run).
+  Held-out integrity re-verified (176 entries; prompts.json
+  1,201 total, all IDs unique). Held-out NEVER re-run;
+  85.23% stands. Nothing pushed.
+- **Still open from this phase:** Piper licence decision
+  (user: approve Option A + guardrails, or choose B/C/D;
+  one-click bundled Hindi voice needs B or D; `piper` →
+  `piper_tts` import migration is its own workstream before
+  piper-tts 2.0). Kokoro-82M DEFERRED (see above). Benchmark
+  leftovers, each small and scoped: ms67/ms68 need
+  `__prime__`/`__sqrt__` plan steps in `peter/agent.py`;
+  ms75/ms76 need a `good_morning` registry Tool in
+  `peter/tools/`; rw11 needs a timetable query command
+  (`skills.py`); rw38/rw39 need `exam_countdown` to own the
+  "my exam date" form (`skills_study.py`); rw40 needs a
+  show/list branch in `expenses_handler` (`skills.py`).
+  rw04/rw26 deliberately untouched (ask-and-listen flow is
+  correct product behaviour). Ack: live verification with a
+  real speaker/LLM not possible in the VM; ack-aware 1C.3
+  budget check needs a tracker decision. Timeout: rw04/rw26
+  still need a live run to confirm they surface as `timeout`
+  failures. Cleanup: proper Android → `peter.config` wiring
+  (TODOs); the 144 pre-existing ruff F401 errors in
+  `android/peter_android.py` (re-export shim, outside CI
+  scope) need a scoping decision or separate cleanup.
+- **Still BLOCKED (not attempted):** beta-user recruitment;
+  GAIA (his HF token); independent audit (third party);
+  device-based competitor numbers (his devices + operator +
+  go-ahead); real-device testing (signed APK never run on a
+  real phone); wake-word recordings (he recruits); keystore
+  backup (his action); 24 h soak (host cannot stay up 24 h —
+  VM restarts ~every 2 h); launch/media/posts (his accounts +
+  go-ahead); fluent-speaker Bhojpuri listening check (he
+  recruits); Tamil STT (no safe improvement path on this
+  stack).
+
 ## Phase 4 — 8 Dec 2026 (continuous improvement cycle 2)
 
 Cycle 2 scope: Phase 3 leftovers, Bandit MEDIUM triage, Hindi

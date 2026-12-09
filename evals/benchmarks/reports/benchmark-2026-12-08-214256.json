@@ -1,0 +1,2324 @@
+{
+  "benchmark": "peter-public-benchmark",
+  "version": 2,
+  "date": "2026-12-08",
+  "generated_at": "2026-12-08T21:42:56.129563+00:00",
+  "subject": "peter-only",
+  "runs_per_prompt": 1,
+  "skip_llm_fallback": true,
+  "prompt_timeout_s": 120.0,
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "cpu_count": 4,
+    "llm_enabled": true,
+    "llm_model": {
+      "present": true,
+      "name": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "size_mb": 1065.6
+    },
+    "network_available": true,
+    "budgets_ms": {
+      "local_skill_ms": 2000,
+      "llm_first_sentence_ms": 3000,
+      "route_ms": 500,
+      "tts_start_ms": 1000
+    },
+    "note": "Text-mode run in this VM. Microphone, speech recognition, hotword, TTS and real-phone battery drain are NOT measured here — see methodology §7."
+  },
+  "summary": {
+    "total_prompts": 90,
+    "passed_prompts": 90,
+    "task_success_rate": 1.0,
+    "median_latency_ms": 3.0,
+    "p95_latency_ms": 1315.1,
+    "max_latency_ms": 19870.7,
+    "over_budget_prompts": 1,
+    "by_category": {
+      "mispronunciation": {
+        "total": 90,
+        "passed": 90
+      }
+    },
+    "by_path": {
+      "local": {
+        "total": 88,
+        "passed": 88
+      },
+      "web": {
+        "total": 1,
+        "passed": 1
+      },
+      "llm": {
+        "total": 1,
+        "passed": 1
+      }
+    },
+    "skipped_prompts": 0
+  },
+  "results": [
+    {
+      "id": "mp01",
+      "category": "mispronunciation",
+      "prompt": "wut is the tyme",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 197.3,
+      "median_route_ms": 20.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 197.3,
+          "route_ms": 20.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=09:42 PM diff_min=0",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:42 PM."
+        }
+      ]
+    },
+    {
+      "id": "mp02",
+      "category": "mispronunciation",
+      "prompt": "wht is the time",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.8,
+      "median_route_ms": 1.8,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.8,
+          "route_ms": 1.8,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=09:42 PM diff_min=0",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:42 PM."
+        }
+      ]
+    },
+    {
+      "id": "mp03",
+      "category": "mispronunciation",
+      "prompt": "wat is the time",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.5,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.5,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=09:42 PM diff_min=0",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:42 PM."
+        }
+      ]
+    },
+    {
+      "id": "mp04",
+      "category": "mispronunciation",
+      "prompt": "wats the time",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.6,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.6,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=09:42 PM diff_min=0",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:42 PM."
+        }
+      ]
+    },
+    {
+      "id": "mp05",
+      "category": "mispronunciation",
+      "prompt": "tel me the time",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.8,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.8,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=09:42 PM diff_min=0",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:42 PM."
+        }
+      ]
+    },
+    {
+      "id": "mp06",
+      "category": "mispronunciation",
+      "prompt": "tell me the tym",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 6.3,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 6.3,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=09:42 PM diff_min=0",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:42 PM."
+        }
+      ]
+    },
+    {
+      "id": "mp07",
+      "category": "mispronunciation",
+      "prompt": "tym kya hai",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=09:42 PM diff_min=0",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:42 PM."
+        }
+      ]
+    },
+    {
+      "id": "mp08",
+      "category": "mispronunciation",
+      "prompt": "tym batao",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.4,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.4,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=09:42 PM diff_min=0",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:42 PM."
+        }
+      ]
+    },
+    {
+      "id": "mp09",
+      "category": "mispronunciation",
+      "prompt": "samae kya hai",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.0,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.0,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=09:42 PM diff_min=0",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:42 PM."
+        }
+      ]
+    },
+    {
+      "id": "mp10",
+      "category": "mispronunciation",
+      "prompt": "samay kya he",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.0,
+      "median_route_ms": 0.4,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.0,
+          "route_ms": 0.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=09:42 PM diff_min=0",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:42 PM."
+        }
+      ]
+    },
+    {
+      "id": "mp11",
+      "category": "mispronunciation",
+      "prompt": "samay kya ha",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.0,
+      "median_route_ms": 0.4,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.0,
+          "route_ms": 0.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=09:42 PM diff_min=0",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:42 PM."
+        }
+      ]
+    },
+    {
+      "id": "mp12",
+      "category": "mispronunciation",
+      "prompt": "time batayo",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.8,
+      "median_route_ms": 0.4,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.8,
+          "route_ms": 0.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=09:42 PM diff_min=0",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:42 PM."
+        }
+      ]
+    },
+    {
+      "id": "mp13",
+      "category": "mispronunciation",
+      "prompt": "time bataoo",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.0,
+      "median_route_ms": 0.4,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.0,
+          "route_ms": 0.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=09:42 PM diff_min=0",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:42 PM."
+        }
+      ]
+    },
+    {
+      "id": "mp14",
+      "category": "mispronunciation",
+      "prompt": "aaj ki daet kya hai",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.3,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.3,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "mp15",
+      "category": "mispronunciation",
+      "prompt": "aaj ki tareek kya hai",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.8,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.8,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "mp16",
+      "category": "mispronunciation",
+      "prompt": "aaj ki date kya he",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.8,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.8,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "mp17",
+      "category": "mispronunciation",
+      "prompt": "wht is todays date",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.7,
+      "median_route_ms": 0.8,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.7,
+          "route_ms": 0.8,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "mp18",
+      "category": "mispronunciation",
+      "prompt": "todays daet",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.3,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.3,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "mp19",
+      "category": "mispronunciation",
+      "prompt": "wat is todays date",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.0,
+      "median_route_ms": 0.8,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.0,
+          "route_ms": 0.8,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "mp20",
+      "category": "mispronunciation",
+      "prompt": "daet batao",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.5,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.5,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "mp21",
+      "category": "mispronunciation",
+      "prompt": "calculet 45 * 12",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "The answer is 540."
+        }
+      ]
+    },
+    {
+      "id": "mp22",
+      "category": "mispronunciation",
+      "prompt": "calclate 45 * 12",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "The answer is 540."
+        }
+      ]
+    },
+    {
+      "id": "mp23",
+      "category": "mispronunciation",
+      "prompt": "calulate 100 - 37",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "The answer is 63."
+        }
+      ]
+    },
+    {
+      "id": "mp24",
+      "category": "mispronunciation",
+      "prompt": "calculet 100 - 37",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "The answer is 63."
+        }
+      ]
+    },
+    {
+      "id": "mp25",
+      "category": "mispronunciation",
+      "prompt": "convirt 5 kilometers to miles",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.5,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.5,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "5 kilometers is 3.11 miles."
+        }
+      ]
+    },
+    {
+      "id": "mp26",
+      "category": "mispronunciation",
+      "prompt": "convert 5 kilomters to myles",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.2,
+      "median_route_ms": 1.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.2,
+          "route_ms": 1.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "5 kilometers is 3.11 miles."
+        }
+      ]
+    },
+    {
+      "id": "mp27",
+      "category": "mispronunciation",
+      "prompt": "convert 5 kilometrs to miles",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.1,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.1,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "5 kilometre is 3.11 miles."
+        }
+      ]
+    },
+    {
+      "id": "mp28",
+      "category": "mispronunciation",
+      "prompt": "is 17 a prime numbr",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "17 is a prime number."
+        }
+      ]
+    },
+    {
+      "id": "mp29",
+      "category": "mispronunciation",
+      "prompt": "is 17 a prim number",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.5,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.5,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "17 is a prime number."
+        }
+      ]
+    },
+    {
+      "id": "mp30",
+      "category": "mispronunciation",
+      "prompt": "squar root of 144",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.7,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.7,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Square root of 144 is 12."
+        }
+      ]
+    },
+    {
+      "id": "mp31",
+      "category": "mispronunciation",
+      "prompt": "sqaure root of 144",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.8,
+      "median_route_ms": 1.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.8,
+          "route_ms": 1.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Square root of 144 is 12."
+        }
+      ]
+    },
+    {
+      "id": "mp32",
+      "category": "mispronunciation",
+      "prompt": "squareroot of 144",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.0,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.0,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Square root of 144 is 12."
+        }
+      ]
+    },
+    {
+      "id": "mp33",
+      "category": "mispronunciation",
+      "prompt": "paanch plus teen kitna he",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "The answer is 8."
+        }
+      ]
+    },
+    {
+      "id": "mp34",
+      "category": "mispronunciation",
+      "prompt": "panch plus teen kitna hai",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.3,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.3,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "The answer is 8."
+        }
+      ]
+    },
+    {
+      "id": "mp35",
+      "category": "mispronunciation",
+      "prompt": "paanch plas teen kitna hai",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.9,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.9,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "The answer is 8."
+        }
+      ]
+    },
+    {
+      "id": "mp36",
+      "category": "mispronunciation",
+      "prompt": "jok sunao",
+      "mode": "replied",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 13.8,
+      "median_route_ms": 0.8,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 13.8,
+          "route_ms": 0.8,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "replied",
+          "timed_out": false,
+          "path": "local",
+          "reply": "How many QAs does it take to change a lightbulb? They noticed that the room was dark. They don't fix problems, they find them."
+        }
+      ]
+    },
+    {
+      "id": "mp37",
+      "category": "mispronunciation",
+      "prompt": "tell me a jok",
+      "mode": "replied",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.5,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.5,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "replied",
+          "timed_out": false,
+          "path": "local",
+          "reply": "There are only two hard problems in Computer Science: cache invalidation, naming things and off-by-one-errors."
+        }
+      ]
+    },
+    {
+      "id": "mp38",
+      "category": "mispronunciation",
+      "prompt": "flip a con",
+      "mode": "any_of",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "matched=heads",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Heads!"
+        }
+      ]
+    },
+    {
+      "id": "mp39",
+      "category": "mispronunciation",
+      "prompt": "flip a coyn",
+      "mode": "any_of",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.0,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.0,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "matched=tails",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Tails!"
+        }
+      ]
+    },
+    {
+      "id": "mp40",
+      "category": "mispronunciation",
+      "prompt": "tum kon ho",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.3,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.3,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town."
+        }
+      ]
+    },
+    {
+      "id": "mp41",
+      "category": "mispronunciation",
+      "prompt": "tum kaun ho",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.5,
+      "median_route_ms": 0.8,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.5,
+          "route_ms": 0.8,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "I am Peter, your personal voice assistant. I help you control this laptop by voice. Alex is a BCA student (III Sem) at Example University, from Example Town."
+        }
+      ]
+    },
+    {
+      "id": "mp42",
+      "category": "mispronunciation",
+      "prompt": "namste",
+      "mode": "any_of",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.4,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.4,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "matched=good night",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Good night, Alex. How can I help you?"
+        }
+      ]
+    },
+    {
+      "id": "mp43",
+      "category": "mispronunciation",
+      "prompt": "namastey",
+      "mode": "any_of",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.5,
+      "median_route_ms": 0.4,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.5,
+          "route_ms": 0.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "matched=good night",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Good night, Alex. How can I help you?"
+        }
+      ]
+    },
+    {
+      "id": "mp44",
+      "category": "mispronunciation",
+      "prompt": "helo",
+      "mode": "any_of",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1.9,
+      "median_route_ms": 0.4,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1.9,
+          "route_ms": 0.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "matched=good night",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Good night, Alex. How can I help you?"
+        }
+      ]
+    },
+    {
+      "id": "mp45",
+      "category": "mispronunciation",
+      "prompt": "gud morning",
+      "mode": "any_of",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1518.8,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1518.8,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "matched=good morning",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Good morning, Alex. It is 09:42 PM on Tuesday, 08 December 2026.  Top headlines: India's big anti-terror move: NIA declares Hafiz Saeed, 7 others fugitives - The Times of India Pakistan says it killed dozens in Afghanistan after Barrick mine attack - Reuters India signals Ganga Water Treaty will have to be renegotiated - The Hindu. You have no reminders today. Your timetable is empty — fill timetable.json with your real class timings and I will read them here. No deadlines coming up."
+        }
+      ]
+    },
+    {
+      "id": "mp46",
+      "category": "mispronunciation",
+      "prompt": "squar root of 121",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.9,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.9,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Square root of 121 is 11."
+        }
+      ]
+    },
+    {
+      "id": "mp47",
+      "category": "mispronunciation",
+      "prompt": "squar root of 100",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 5.4,
+      "median_route_ms": 2.4,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 5.4,
+          "route_ms": 2.4,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Square root of 100 is 10."
+        }
+      ]
+    },
+    {
+      "id": "mp48",
+      "category": "mispronunciation",
+      "prompt": "is 19 a prim number",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.8,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.8,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "19 is a prime number."
+        }
+      ]
+    },
+    {
+      "id": "mp49",
+      "category": "mispronunciation",
+      "prompt": "is 19 a prime numbr",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.6,
+      "median_route_ms": 0.8,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.6,
+          "route_ms": 0.8,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "19 is a prime number."
+        }
+      ]
+    },
+    {
+      "id": "mp50",
+      "category": "mispronunciation",
+      "prompt": "cub of 4",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Cube of 4 is 64."
+        }
+      ]
+    },
+    {
+      "id": "mp51",
+      "category": "mispronunciation",
+      "prompt": "cub of 7",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.4,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.4,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Cube of 7 is 343."
+        }
+      ]
+    },
+    {
+      "id": "mp52",
+      "category": "mispronunciation",
+      "prompt": "even or od 7",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.1,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.1,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "7 is odd."
+        }
+      ]
+    },
+    {
+      "id": "mp53",
+      "category": "mispronunciation",
+      "prompt": "even or od 11",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.2,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.2,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "11 is odd."
+        }
+      ]
+    },
+    {
+      "id": "mp54",
+      "category": "mispronunciation",
+      "prompt": "days in febuary 2028",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.0,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.0,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "There are 29 days in February 2028."
+        }
+      ]
+    },
+    {
+      "id": "mp55",
+      "category": "mispronunciation",
+      "prompt": "is 2032 a leep year",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "2032 is a leap year."
+        }
+      ]
+    },
+    {
+      "id": "mp56",
+      "category": "mispronunciation",
+      "prompt": "is 2032 a leap yer",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.5,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.5,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "2032 is a leap year."
+        }
+      ]
+    },
+    {
+      "id": "mp57",
+      "category": "mispronunciation",
+      "prompt": "what day is 1 janury 2027",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.7,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.7,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "01 January 2027 is a Friday."
+        }
+      ]
+    },
+    {
+      "id": "mp58",
+      "category": "mispronunciation",
+      "prompt": "days in mach",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 5.3,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 5.3,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "March 2026 has 31 days."
+        }
+      ]
+    },
+    {
+      "id": "mp59",
+      "category": "mispronunciation",
+      "prompt": "tip 10 persent on 200",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 5.5,
+      "median_route_ms": 0.9,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 5.5,
+          "route_ms": 0.9,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Tip is 20. Total: 220."
+        }
+      ]
+    },
+    {
+      "id": "mp60",
+      "category": "mispronunciation",
+      "prompt": "bm 70 kg 175 cm",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.0,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.0,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Your BMI is 22.9 — normal."
+        }
+      ]
+    },
+    {
+      "id": "mp61",
+      "category": "mispronunciation",
+      "prompt": "tel me the tym",
+      "mode": "time",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.8,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.8,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "said=09:42 PM diff_min=0",
+          "timed_out": false,
+          "path": "local",
+          "reply": "It is 09:42 PM."
+        }
+      ]
+    },
+    {
+      "id": "mp62",
+      "category": "mispronunciation",
+      "prompt": "wats the date",
+      "mode": "date",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.9,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.9,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "date matches",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Today is Tuesday, 08 December 2026."
+        }
+      ]
+    },
+    {
+      "id": "mp63",
+      "category": "mispronunciation",
+      "prompt": "calculet 15 + 27",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.8,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.8,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "The answer is 42."
+        }
+      ]
+    },
+    {
+      "id": "mp64",
+      "category": "mispronunciation",
+      "prompt": "convirt 5 km to miles",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.8,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.8,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "5 km is 3.11 miles."
+        }
+      ]
+    },
+    {
+      "id": "mp65",
+      "category": "mispronunciation",
+      "prompt": "convert 8 kilometrs to miles",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.7,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.7,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "8 kilometre is 4.97 miles."
+        }
+      ]
+    },
+    {
+      "id": "mp66",
+      "category": "mispronunciation",
+      "prompt": "convert 10 mils to kilometers",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.0,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.0,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "10 miles is 16.09 kilometers."
+        }
+      ]
+    },
+    {
+      "id": "mp67",
+      "category": "mispronunciation",
+      "prompt": "flp a coin",
+      "mode": "any_of",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.6,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.6,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "matched=tails",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Tails!"
+        }
+      ]
+    },
+    {
+      "id": "mp68",
+      "category": "mispronunciation",
+      "prompt": "rol a dice",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.3,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.3,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "You rolled a 4."
+        }
+      ]
+    },
+    {
+      "id": "mp69",
+      "category": "mispronunciation",
+      "prompt": "pik between tea and coffee",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 6.2,
+      "median_route_ms": 2.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 6.2,
+          "route_ms": 2.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "I pick tea."
+        }
+      ]
+    },
+    {
+      "id": "mp70",
+      "category": "mispronunciation",
+      "prompt": "palindrom madam",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 6.6,
+      "median_route_ms": 2.2,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 6.6,
+          "route_ms": 2.2,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "madam is a palindrome."
+        }
+      ]
+    },
+    {
+      "id": "mp71",
+      "category": "mispronunciation",
+      "prompt": "ascci of a",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.2,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.2,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "The ASCII code of a is 97."
+        }
+      ]
+    },
+    {
+      "id": "mp72",
+      "category": "mispronunciation",
+      "prompt": "opn youtube",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.0,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.0,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Opening youtube."
+        }
+      ]
+    },
+    {
+      "id": "mp73",
+      "category": "mispronunciation",
+      "prompt": "serch for cats",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 4.1,
+      "median_route_ms": 0.8,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 4.1,
+          "route_ms": 0.8,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Searching Google for cats."
+        }
+      ]
+    },
+    {
+      "id": "mp74",
+      "category": "mispronunciation",
+      "prompt": "pla arijit singh",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 7.2,
+      "median_route_ms": 3.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 7.2,
+          "route_ms": 3.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Playing arijit singh on YouTube."
+        }
+      ]
+    },
+    {
+      "id": "mp75",
+      "category": "mispronunciation",
+      "prompt": "direcshuns to delhi",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.8,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.8,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Opening directions to delhi."
+        }
+      ]
+    },
+    {
+      "id": "mp76",
+      "category": "mispronunciation",
+      "prompt": "wether in delhi",
+      "mode": "any_of",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1334.0,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1334.0,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "matched=delhi",
+          "timed_out": false,
+          "path": "local",
+          "reply": "In delhi, the weather is Clear  +60°F."
+        }
+      ]
+    },
+    {
+      "id": "mp77",
+      "category": "mispronunciation",
+      "prompt": "kharcha 100 chae",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.8,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.8,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Saved 100.0 rupees for chae."
+        }
+      ]
+    },
+    {
+      "id": "mp78",
+      "category": "mispronunciation",
+      "prompt": "aaj ka kharch",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.0,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.0,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Today you spent 100.0 rupees."
+        }
+      ]
+    },
+    {
+      "id": "mp79",
+      "category": "mispronunciation",
+      "prompt": "motivait me",
+      "mode": "replied",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.3,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.3,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "replied",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Believe you can and you are halfway there. — Theodore Roosevelt"
+        }
+      ]
+    },
+    {
+      "id": "mp80",
+      "category": "mispronunciation",
+      "prompt": "giv me a quote",
+      "mode": "replied",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.7,
+      "median_route_ms": 0.6,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.7,
+          "route_ms": 0.6,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "replied",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Learn as if you will live forever, live as if you will die tomorrow. — Mahatma Gandhi"
+        }
+      ]
+    },
+    {
+      "id": "mp81",
+      "category": "mispronunciation",
+      "prompt": "tel me the news",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1315.1,
+      "median_route_ms": 0.5,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1315.1,
+          "route_ms": 0.5,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Here are the latest headlines: India's big anti-terror move: NIA declares Hafiz Saeed, 7 others fugitives - The Times of India Pakistan says it killed dozens in Afghanistan after Barrick mine attack - Reuters India signals Ganga Water Treaty will have to be renegotiated - The Hindu India-Canada trade deal talks may miss Modi visit deadline - The Hindu No hunting of elusive tiger without tranquilisation efforts: Madras High Court to Tamil Nadu forest department - The Hindu."
+        }
+      ]
+    },
+    {
+      "id": "mp82",
+      "category": "mispronunciation",
+      "prompt": "crickit score",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 1751.5,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 1751.5,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Live cricket scores: Dubai Capitals 160/8  v Sharjah Warriorz 164/6 * West Indies Women v Pakistan Women Australia v New Zealand."
+        }
+      ]
+    },
+    {
+      "id": "mp83",
+      "category": "mispronunciation",
+      "prompt": "who is albert einstien",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 916.7,
+      "median_route_ms": 2.9,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "web",
+      "attempts": [
+        {
+          "latency_ms": 916.7,
+          "route_ms": 2.9,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "web",
+          "reply": "From the web: Albert Einstein was a German-born theoretical physicist best known for developing the theory of relativity. Einstein also made important contributions to quantum theory. His mass–energy equivalence formula E = mc², which arises from special relativity, has been called \"the world's most famous equation\". He received the 1921 Nobel Prize in Physics for \"his services to theoretical physics, and especially for his discovery of the law of the photoelectric effect\". He was born a subject"
+        }
+      ]
+    },
+    {
+      "id": "mp84",
+      "category": "mispronunciation",
+      "prompt": "what is fotosynthesis",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.2,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.2,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Photosynthesis is the process by which green plants use sunlight, water and carbon dioxide to make food, releasing oxygen."
+        }
+      ]
+    },
+    {
+      "id": "mp85",
+      "category": "mispronunciation",
+      "prompt": "what is graviti",
+      "mode": "any_of",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 19870.7,
+      "median_route_ms": 1.0,
+      "median_llm_ms": 17977.7,
+      "over_budget": true,
+      "path": "llm",
+      "attempts": [
+        {
+          "latency_ms": 19870.7,
+          "route_ms": 1.0,
+          "llm_ms": 17977.7,
+          "passed": true,
+          "detail": "matched=gravitation",
+          "timed_out": false,
+          "path": "llm",
+          "reply": "From on-device AI: The gravitational force is the pull exerted by a body on another body that touches it."
+        }
+      ]
+    },
+    {
+      "id": "mp86",
+      "category": "mispronunciation",
+      "prompt": "bm 80 kg 180 cm",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 5.8,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 5.8,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Your BMI is 24.7 — normal."
+        }
+      ]
+    },
+    {
+      "id": "mp87",
+      "category": "mispronunciation",
+      "prompt": "bm 60 kg 165 cm",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.4,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.4,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Your BMI is 22.0 — normal."
+        }
+      ]
+    },
+    {
+      "id": "mp88",
+      "category": "mispronunciation",
+      "prompt": "direcshuns to mumbai",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 31.1,
+      "median_route_ms": 0.9,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 31.1,
+          "route_ms": 0.9,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Opening directions to mumbai."
+        }
+      ]
+    },
+    {
+      "id": "mp89",
+      "category": "mispronunciation",
+      "prompt": "direcshuns to jaipur",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 2.5,
+      "median_route_ms": 0.7,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 2.5,
+          "route_ms": 0.7,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Opening directions to jaipur."
+        }
+      ]
+    },
+    {
+      "id": "mp90",
+      "category": "mispronunciation",
+      "prompt": "tell me about fotosynthesis",
+      "mode": "contains",
+      "passed": true,
+      "pass_fraction": "1/1",
+      "median_latency_ms": 3.5,
+      "median_route_ms": 0.0,
+      "median_llm_ms": 0.0,
+      "over_budget": false,
+      "path": "local",
+      "attempts": [
+        {
+          "latency_ms": 3.5,
+          "route_ms": 0.0,
+          "llm_ms": 0.0,
+          "passed": true,
+          "detail": "all expected present",
+          "timed_out": false,
+          "path": "local",
+          "reply": "Photosynthesis is the process by which green plants use sunlight, water and carbon dioxide to make food, releasing oxygen."
+        }
+      ]
+    }
+  ],
+  "skipped": [],
+  "failures": [],
+  "notes": [
+    "Peter only — no other assistant was measured in this run.",
+    "Known Hinglish gaps are kept in the set, not dropped: b24 (aaj ki tareekh batao), b25 (mujhe hasao), b26 (paanch plus teen kitna hai). See methodology §3.",
+    "LLM-path prompts answer through the on-device model or the web; the answering path is recorded per prompt.",
+    "v2 (P1, 1 Dec 2026): 205 prompts — 45 noisy-speech, 45 mispronunciation, 45 Hinglish slang, 40 multi-step. The noisy-speech and mispronunciation prompts are TEXT proxies for ASR errors, not real audio (see methodology §2). Multi-step prompts (ms01-ms40) run through the AgentLoop; a prompt passes only when the loop finishes (status done) and the joined step replies satisfy its scoring mode."
+  ],
+  "battery": {
+    "available": false,
+    "elapsed_s": 27.4,
+    "note": "no battery sensor on this machine"
+  }
+}

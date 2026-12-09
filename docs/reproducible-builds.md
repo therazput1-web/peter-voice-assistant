@@ -10,7 +10,7 @@ cannot be verified here — see "Remaining blocker".
 Every dependency Peter ships or tests with is pinned to an exact
 version:
 
-* `requirements.lock` — 66 pinned entries, **all** `name==version`
+* `requirements.lock` — 68 pinned entries (67 packages), **all** `name==version`
   with per-package sha256 hashes on continuation lines (verified
   by `scripts/verify_release_checksums.py --check-lock`; the
   check joins the pip-compile backslash continuations first and
@@ -18,12 +18,15 @@ version:
   Phase 10 pip-compile hashed closure of `requirements.txt` +
   `requirements-dev.txt` (`pip-compile --generate-hashes`,
   2 Dec 2026; regenerated 8 Dec 2026 for the Phase 5
-  webrtcvad-wheels swap): install it with
+  webrtcvad-wheels swap; regenerated 9 Dec 2026 (Phase 11) for
+  per-version markers — numpy 2.4.6 on Python < 3.12 / 2.5.5 on
+  >= 3.12, pillow 13.0.0 on 3.11 only): install it with
   `pip install --require-hashes -r requirements.lock` and pip
   verifies each download against its hash instead of trusting the
-  index. (The lock header says a 66-package closure — the
-  65-package requirements closure plus the `--allow-unsafe` `pip`
-  line; setuptools is no longer pinned since Phase 5.)
+  index. (67 packages in the lock — the 66-package requirements
+  closure plus the `--allow-unsafe` `pip` line, counting numpy
+  once; 68 pin entries because numpy carries two marker variants;
+  setuptools is no longer pinned since Phase 5.)
 * `requirements.txt` — the runtime pins (`SpeechRecognition==3.18.0`,
   `requests==2.34.2`, …) plus `webrtcvad-wheels==2.0.14.post1`
   (maintained fork of unmaintained webrtcvad 2.0.10; see
