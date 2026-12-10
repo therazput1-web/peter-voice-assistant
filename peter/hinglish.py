@@ -306,6 +306,9 @@ _DEVANAGARI_PHRASES = {
     # the good-morning briefing, like English "good morning".
     "शुभ संध्या": "good evening",
     "शुभ प्रभात": "good morning",
+    # "शुभ दोपहर" (good afternoon, dv43, Phase 18): the third
+    # Devanagari daypart form, same pattern as the two above.
+    "शुभ दोपहर": "good afternoon",
     "तू कौन बा": "who are you",
     "तू कौन हो": "who are you",
     "अपना नाम बताओ": "what is your name",

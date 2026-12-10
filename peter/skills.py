@@ -551,21 +551,40 @@ def _measure_ping() -> float | None:
         return None
 
 
+# Download sources for the speed test, tried in order. Cloudflare's
+# __down endpoint 403s this VM (and intermittently resets the
+# connection) — see Phase 18 rw34 diagnosis — so a second public
+# 1 MB file host is the fallback; the first success wins.
+_SPEED_TEST_URLS = (
+    "https://speed.cloudflare.com/__down?bytes=1000000",
+    "https://proof.ovh.net/files/1Mb.dat",
+)
+
+
 @command(["check my internet speed", "internet speed", "speed test"], "Measure download speed + ping (no key)")
 def speed_test(ctx, query):
     import time
 
-    try:
-        url = "https://speed.cloudflare.com/__down?bytes=1000000"
-        req = urllib.request.Request(url, headers={"User-Agent": "Peter/3.0"})
-        start = time.monotonic()
-        with urllib.request.urlopen(req, timeout=15) as resp:  # nosec B310 -- fixed https URL literal
-            data = resp.read()
-        seconds = time.monotonic() - start
-        speed = format_speed(len(data), seconds)
-    except (OSError, ValueError, TypeError, ZeroDivisionError):
+    data = None
+    seconds = None
+    for url in _SPEED_TEST_URLS:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Peter/3.0"})
+            start = time.monotonic()
+            with urllib.request.urlopen(req, timeout=15) as resp:  # nosec B310 -- fixed https URL literals
+                data = resp.read()
+            seconds = time.monotonic() - start
+            break
+        except (OSError, ValueError, TypeError, ZeroDivisionError):
+            # HTTPError subclasses URLError -> OSError and
+            # RemoteDisconnected subclasses ConnectionResetError ->
+            # OSError, so the observed Cloudflare 403 / reset modes
+            # land here and the fallback is tried.
+            log.debug("speed-test fetch failed for %s", url, exc_info=True)
+    if data is None or seconds is None:
         ctx.say(ctx.t("speed_fail"))
         return
+    speed = format_speed(len(data), seconds)
     if speed is None:
         ctx.say(ctx.t("speed_fail"))
         return

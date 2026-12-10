@@ -320,7 +320,7 @@ def test_new_prompts_present_and_unique() -> None:
     prompts = _load_prompts()
     # 1443 after the Phase 14 workstream-2 expansion; this
     # workstream added 24 more.
-    assert len(prompts) == 1499
+    assert len(prompts) == 1537
     by_id = {p["id"]: p for p in prompts}
     assert NEW_PHASE15_IDS <= set(by_id), (
         NEW_PHASE15_IDS - set(by_id))
@@ -351,14 +351,18 @@ def test_new_prompts_present_and_unique() -> None:
 
 
 def test_new_prompts_expected_counts() -> None:
-    """Per-category counts after the Phase 15 workstream-3 expansion."""
+    """Per-category counts after the Phase 15 workstream-3 expansion.
+
+    Phase 18 workstream 3 added 1 more reasoning prompt
+    (reasoning 151 -> 152) on top of the Phase 15 counts.
+    """
     prompts = _load_prompts()
     counts: dict[str, int] = {}
-    assert len(prompts) == 1499
+    assert len(prompts) == 1537
     for p in prompts:
         counts[p["category"]] = counts.get(p["category"], 0) + 1
-    assert counts["reasoning"] == 151, (
-        f"reasoning {counts['reasoning']} != 151")
+    assert counts["reasoning"] == 152, (
+        f"reasoning {counts['reasoning']} != 152")
     assert counts["llm_path"] == 41, (
         f"llm_path {counts['llm_path']} != 41")
 

@@ -183,10 +183,18 @@ def test_language_switches(tmp_path, monkeypatch) -> None:
 def test_language_switch_contamination(tmp_path, monkeypatch) -> None:
     # Documents WHY the lg prompts sit at the end of prompts.json:
     # after "speak hindi", later prompts answer in Hindi.
+    # PETER 6.0 Phase 18: the old assertion ("नमस्ते" in the reply)
+    # was time-of-day dependent — the Hindi daypart greeting is
+    # "नमस्ते" only in the afternoon (12:00-17:00); mornings answer
+    # "सुप्रभात", evenings "शुभ संध्या", nights "शुभ रात्रि". The
+    # suite failed on evening runs for that reason alone. The intent
+    # here is "answered in Hindi", so assert Devanagari script
+    # instead — true at every hour, still false when the switch fails
+    # (the reply would be English, with no Devanagari in it).
     made, said = _assistant(tmp_path, monkeypatch)
     made.handle("speak hindi")
     made.handle("hello")
-    assert "नमस्ते" in said[-1], said[-1]
+    assert any("\u0900" <= ch <= "\u097f" for ch in said[-1]), said[-1]
 
 
 def test_hindi_mein_bolo_normaliser() -> None:
@@ -365,8 +373,9 @@ def test_ek_fact_normaliser() -> None:
 def test_new_prompts_present_and_unique() -> None:
     prompts = _load_prompts()
     # 1469 after the Phase 16 workstream-2 expansion; this
-    # workstream added 30 more.
-    assert len(prompts) == 1499
+    # workstream added 30 more; Phase 18 workstream 3 added
+    # 38 more.
+    assert len(prompts) == 1537
     by_id = {p["id"]: p for p in prompts}
     assert set(NEW_PHASE17_IDS) <= set(by_id), (
         set(NEW_PHASE17_IDS) - set(by_id))
@@ -405,47 +414,58 @@ def test_new_prompts_present_and_unique() -> None:
 
 
 def test_new_prompts_expected_counts() -> None:
-    """Per-category counts after the Phase 17 workstream-4 expansion."""
+    """Per-category counts after the Phase 17 workstream-4 expansion.
+
+    Phase 18 workstream 3 added 1 devanagari (43 -> 44), 2
+    greeting_fun (10 -> 12), 5 offline (33 -> 38), 12
+    real_world_workflows (63 -> 75) and 10 settings (3 -> 13)
+    prompts on top of the Phase 17 counts this test pins.
+    """
     prompts = _load_prompts()
     counts: dict[str, int] = {}
-    assert len(prompts) == 1499
+    assert len(prompts) == 1537
     for p in prompts:
         counts[p["category"]] = counts.get(p["category"], 0) + 1
-    assert counts["greeting_fun"] == 10, (
-        f"greeting_fun {counts['greeting_fun']} != 10")
-    assert counts["devanagari"] == 43, (
-        f"devanagari {counts['devanagari']} != 43")
+    assert counts["greeting_fun"] == 12, (
+        f"greeting_fun {counts['greeting_fun']} != 12")
+    assert counts["devanagari"] == 44, (
+        f"devanagari {counts['devanagari']} != 44")
     assert counts["bhojpuri"] == 107, (
         f"bhojpuri {counts['bhojpuri']} != 107")
     assert counts["hinglish"] == 16, (
         f"hinglish {counts['hinglish']} != 16")
-    assert counts["offline"] == 33, (
-        f"offline {counts['offline']} != 33")
-    assert counts["real_world_workflows"] == 63, (
-        f"real_world_workflows {counts['real_world_workflows']} != 63")
+    assert counts["offline"] == 38, (
+        f"offline {counts['offline']} != 38")
+    assert counts["real_world_workflows"] == 75, (
+        f"real_world_workflows {counts['real_world_workflows']} != 75")
     assert counts["tamil"] == 42, (
         f"tamil {counts['tamil']} != 42")
     assert counts["language"] == 5, (
         f"language {counts['language']} != 5")
-    assert counts["settings"] == 3, (
-        f"settings {counts['settings']} != 3")
+    assert counts["settings"] == 13, (
+        f"settings {counts['settings']} != 13")
 
 
 def test_end_of_file_placement() -> None:
-    """Language + settings prompts are the last 8 in the file.
+    """Language + settings prompts are the last 18 in the file.
 
     They mutate assistant state (ctx.lang, llm_enabled), so they
     must run after every other prompt in each benchmark pass —
     and the pass must end back in English with the LLM off.
+    Phase 18 appended the settings carry-over (stg04-stg11) and
+    the nudges pair (stg15, stg16) after stg03; none of them
+    re-enables the LLM, so the pass still ends with it off.
     """
     prompts = _load_prompts()
-    tail = [p["id"] for p in prompts[-8:]]
+    tail = [p["id"] for p in prompts[-18:]]
     assert tail == ["lg01", "lg02", "lg03", "lg04", "lg05",
-                    "stg01", "stg02", "stg03"], tail
-    assert prompts[-1]["id"] == "stg03"
-    assert prompts[-1]["prompt"] == "turn llm off"
-    assert prompts[-4]["id"] == "lg05"
-    assert prompts[-4]["prompt"] == "speak english"
+                    "stg01", "stg02", "stg03",
+                    "stg04", "stg05", "stg06", "stg07", "stg08",
+                    "stg09", "stg10", "stg11", "stg15", "stg16"], tail
+    assert prompts[-1]["id"] == "stg16"
+    assert prompts[-1]["prompt"] == "nudges off"
+    assert prompts[-14]["id"] == "lg05"
+    assert prompts[-14]["prompt"] == "speak english"
 
 
 def test_no_prompts_flagged_llm_fallback() -> None:

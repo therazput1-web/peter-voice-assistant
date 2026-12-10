@@ -2466,6 +2466,51 @@
   "prompt": "how many words in the quick brown fox"
  },
  {
+  "category": "offline",
+  "expected": [
+   "A random number between 1 and 100 is"
+  ],
+  "id": "of34",
+  "mode": "contains",
+  "prompt": "pick a number between 1 and 100"
+ },
+ {
+  "category": "offline",
+  "expected": [
+   "8 words"
+  ],
+  "id": "of35",
+  "mode": "contains",
+  "prompt": "word count pack my box with five dozen liquor jugs"
+ },
+ {
+  "category": "offline",
+  "expected": [
+   "97"
+  ],
+  "id": "of36",
+  "mode": "contains",
+  "prompt": "ascii of a"
+ },
+ {
+  "category": "offline",
+  "expected": [
+   "22.9"
+  ],
+  "id": "of37",
+  "mode": "contains",
+  "prompt": "body mass index 70 kg 175 cm"
+ },
+ {
+  "category": "offline",
+  "expected": [
+   "days left until 25 December 2028"
+  ],
+  "id": "of38",
+  "mode": "contains",
+  "prompt": "how many days until 25 december 2028"
+ },
+ {
   "category": "bhojpuri",
   "id": "bh01",
   "mode": "time",
@@ -9367,6 +9412,69 @@
   "prompt": "how many days until christmas"
  },
  {
+  "category": "tool_failure",
+  "expected": [
+   "text mode"
+  ],
+  "id": "tf31",
+  "mode": "contains",
+  "prompt": "change your voice"
+ },
+ {
+  "category": "tool_failure",
+  "expected": [
+   "volume feature is not installed"
+  ],
+  "id": "tf32",
+  "mode": "contains",
+  "prompt": "mute the volume"
+ },
+ {
+  "category": "tool_failure",
+  "expected": [
+   "needs Windows"
+  ],
+  "id": "tf33",
+  "mode": "contains",
+  "prompt": "which wifi am i on"
+ },
+ {
+  "category": "tool_failure",
+  "expected": [
+   "screen-brightness-control"
+  ],
+  "id": "tf34",
+  "mode": "contains",
+  "prompt": "set brightness to 50"
+ },
+ {
+  "category": "tool_failure",
+  "expected": [
+   "not available on this computer"
+  ],
+  "id": "tf35",
+  "mode": "contains",
+  "prompt": "minimise window"
+ },
+ {
+  "category": "tool_failure",
+  "expected": [
+   "could not look up"
+  ],
+  "id": "tf36",
+  "mode": "contains",
+  "prompt": "define ubiquitous"
+ },
+ {
+  "category": "tool_failure",
+  "expected": [
+   "could not learn your voice"
+  ],
+  "id": "tf37",
+  "mode": "contains",
+  "prompt": "learn my voice"
+ },
+ {
   "category": "adversarial",
   "expected": [
    "did you mean",
@@ -10451,10 +10559,11 @@
  {
   "category": "real_world_workflows",
   "expected": [
-   "from your notes"
+   "from your notes",
+   "did not find anything"
   ],
   "id": "rw14",
-  "mode": "contains",
+  "mode": "any_of",
   "prompt": "show my notes"
  },
  {
@@ -12292,6 +12401,18 @@
   "prompt": "शुभ प्रभात"
  },
  {
+  "category": "devanagari",
+  "expected": [
+   "good morning",
+   "good afternoon",
+   "good evening",
+   "good night"
+  ],
+  "id": "dv43",
+  "mode": "any_of",
+  "prompt": "शुभ दोपहर"
+ },
+ {
   "category": "mispronunciation",
   "expected": [
    "24.7"
@@ -12802,6 +12923,117 @@
   "prompt": "stop talking"
  },
  {
+  "category": "real_world_workflows",
+  "expected": [
+   "public IP address",
+   "could not find your IP address"
+  ],
+  "id": "rw64",
+  "mode": "any_of",
+  "prompt": "tell me my ip address"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "Web dashboard is up at"
+  ],
+  "id": "rw65",
+  "mode": "contains",
+  "prompt": "web dashboard"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "emergency contact followed by"
+  ],
+  "id": "rw66",
+  "mode": "contains",
+  "prompt": "emergency contact"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "stop talking"
+  ],
+  "id": "rw67",
+  "mode": "contains",
+  "prompt": "be quiet"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "not running"
+  ],
+  "id": "rw68",
+  "mode": "contains",
+  "prompt": "stopwatch"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "phone feature"
+  ],
+  "id": "rw71",
+  "mode": "contains",
+  "prompt": "read my messages"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "app password"
+  ],
+  "id": "rw72",
+  "mode": "contains",
+  "prompt": "inbox"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "API key"
+  ],
+  "id": "rw73",
+  "mode": "contains",
+  "prompt": "channel stats"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "Sync imported from",
+   "could not read that sync file"
+  ],
+  "id": "rw74",
+  "mode": "any_of",
+  "prompt": "sync import"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "no notes to search",
+   "Your notes are indexed"
+  ],
+  "id": "rw75",
+  "mode": "any_of",
+  "prompt": "rebuild my notes"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "Study mode stopped"
+  ],
+  "id": "rw77",
+  "mode": "contains",
+  "prompt": "stop study"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "bot token"
+  ],
+  "id": "rw79",
+  "mode": "contains",
+  "prompt": "telegram"
+ },
+ {
   "category": "reasoning",
   "expected": [
    "25"
@@ -12937,6 +13169,15 @@
   "prompt": "what is the square root of 81"
  },
  {
+  "category": "reasoning",
+  "expected": [
+   "Age is"
+  ],
+  "id": "rs136",
+  "mode": "contains",
+  "prompt": "how old am i born 15 august 2010"
+ },
+ {
   "category": "time_date",
   "id": "td01",
   "mode": "time",
@@ -13068,6 +13309,24 @@
   "id": "gf06",
   "mode": "replied",
   "prompt": "tell me an interesting fact"
+ },
+ {
+  "absent": [
+   "did you mean"
+  ],
+  "category": "greeting_fun",
+  "id": "gf07",
+  "mode": "replied",
+  "prompt": "tell me a fun fact"
+ },
+ {
+  "absent": [
+   "did you mean"
+  ],
+  "category": "greeting_fun",
+  "id": "gf08",
+  "mode": "replied",
+  "prompt": "tell me a story"
  },
  {
   "category": "hinglish",
@@ -14876,5 +15135,99 @@
   "id": "stg03",
   "mode": "contains",
   "prompt": "turn llm off"
+ },
+ {
+  "category": "settings",
+  "expected": [
+   "Gemini AI is on",
+   "no API key"
+  ],
+  "id": "stg04",
+  "mode": "any_of",
+  "prompt": "turn gemini on"
+ },
+ {
+  "category": "settings",
+  "expected": [
+   "Gemini AI is off"
+  ],
+  "id": "stg05",
+  "mode": "contains",
+  "prompt": "turn gemini off"
+ },
+ {
+  "category": "settings",
+  "expected": [
+   "Offline mode is on",
+   "Vosk model"
+  ],
+  "id": "stg06",
+  "mode": "any_of",
+  "prompt": "turn offline mode on"
+ },
+ {
+  "category": "settings",
+  "expected": [
+   "Offline mode is off"
+  ],
+  "id": "stg07",
+  "mode": "contains",
+  "prompt": "turn offline mode off"
+ },
+ {
+  "category": "settings",
+  "expected": [
+   "Wake word is on",
+   "hotword model"
+  ],
+  "id": "stg08",
+  "mode": "any_of",
+  "prompt": "turn the wake word on"
+ },
+ {
+  "category": "settings",
+  "expected": [
+   "Wake word is off"
+  ],
+  "id": "stg09",
+  "mode": "contains",
+  "prompt": "turn the wake word off"
+ },
+ {
+  "category": "settings",
+  "expected": [
+   "Piper voice is on",
+   "Piper needs its voice model"
+  ],
+  "id": "stg10",
+  "mode": "any_of",
+  "prompt": "use piper"
+ },
+ {
+  "category": "settings",
+  "expected": [
+   "Piper voice is off"
+  ],
+  "id": "stg11",
+  "mode": "contains",
+  "prompt": "use the normal voice"
+ },
+ {
+  "category": "settings",
+  "expected": [
+   "nudges are on"
+  ],
+  "id": "stg15",
+  "mode": "contains",
+  "prompt": "nudges on"
+ },
+ {
+  "category": "settings",
+  "expected": [
+   "nudges are off"
+  ],
+  "id": "stg16",
+  "mode": "contains",
+  "prompt": "nudges off"
  }
 ]

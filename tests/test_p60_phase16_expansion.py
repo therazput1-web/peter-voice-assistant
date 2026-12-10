@@ -302,8 +302,9 @@ def test_bhojpuri_greeting_normaliser() -> None:
 def test_new_prompts_present_and_unique() -> None:
     prompts = _load_prompts()
     # 1469 after the Phase 16 workstream-2 expansion; Phase 17
-    # workstream 4 added 30 more.
-    assert len(prompts) == 1499
+    # workstream 4 added 30 more; Phase 18 workstream 3 added
+    # 38 more.
+    assert len(prompts) == 1537
     by_id = {p["id"]: p for p in prompts}
     assert set(NEW_PHASE16_IDS) <= set(by_id), (
         set(NEW_PHASE16_IDS) - set(by_id))
@@ -326,15 +327,16 @@ def test_new_prompts_expected_counts() -> None:
 
     Phase 17 added 2 more devanagari prompts (devanagari 41 -> 43)
     and 1 more bhojpuri prompt (bhojpuri 106 -> 107) on top of the
-    Phase 16 counts this test used to pin.
+    Phase 16 counts this test used to pin. Phase 18 added 1 more
+    devanagari prompt (devanagari 43 -> 44).
     """
     prompts = _load_prompts()
     counts: dict[str, int] = {}
-    assert len(prompts) == 1499
+    assert len(prompts) == 1537
     for p in prompts:
         counts[p["category"]] = counts.get(p["category"], 0) + 1
-    assert counts["devanagari"] == 43, (
-        f"devanagari {counts['devanagari']} != 43")
+    assert counts["devanagari"] == 44, (
+        f"devanagari {counts['devanagari']} != 44")
     assert counts["bhojpuri"] == 107, (
         f"bhojpuri {counts['bhojpuri']} != 107")
 

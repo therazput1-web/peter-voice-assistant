@@ -227,7 +227,7 @@ def test_new_prompts_present_and_unique() -> None:
     prompts = _load_prompts()
     # 1415 after the Phase 12 workstream-1 expansion; this
     # workstream added 20 more.
-    assert len(prompts) == 1499
+    assert len(prompts) == 1537
     by_id = {p["id"]: p for p in prompts}
     assert NEW_PHASE13_IDS <= set(by_id), (
         NEW_PHASE13_IDS - set(by_id))
@@ -247,7 +247,7 @@ def test_new_prompts_expected_counts() -> None:
     counts: dict[str, int] = {}
     # Phase 13 workstream 3 added 20 more (dd01-dd03, im01-im04,
     # pa01-pa02, fp01-fp03, nm01-nm03, ap01-ap02, wf03, wf05-wf06).
-    assert len(prompts) == 1499
+    assert len(prompts) == 1537
     for p in prompts:
         counts[p["category"]] = counts.get(p["category"], 0) + 1
     assert counts["math"] == 176, f"math {counts['math']} != 176"
