@@ -2192,6 +2192,15 @@
   "prompt": "is 1900 a leap year"
  },
  {
+  "category": "math",
+  "expected": [
+   "2028 is a leap year"
+  ],
+  "id": "ma16",
+  "mode": "contains",
+  "prompt": "leap saal 2028"
+ },
+ {
   "category": "offline",
   "id": "of01",
   "mode": "time",
@@ -2509,6 +2518,33 @@
   "id": "of38",
   "mode": "contains",
   "prompt": "how many days until 25 december 2028"
+ },
+ {
+  "category": "offline",
+  "expected": [
+   "97"
+  ],
+  "id": "of39",
+  "mode": "contains",
+  "prompt": "character code of a"
+ },
+ {
+  "category": "offline",
+  "expected": [
+   "Tip is 50"
+  ],
+  "id": "of40",
+  "mode": "contains",
+  "prompt": "calculate tip on 500 at 10 percent"
+ },
+ {
+  "category": "offline",
+  "expected": [
+   "8 words"
+  ],
+  "id": "of41",
+  "mode": "contains",
+  "prompt": "kitne shabd pack my box with five dozen liquor jugs"
  },
  {
   "category": "bhojpuri",
@@ -3657,6 +3693,15 @@
   "mode": "contains",
   "note": "Probe4-pending phrasing; expected is the fixture fact.",
   "prompt": "mera college"
+ },
+ {
+  "category": "memory_recall",
+  "expected": [
+   "remember"
+  ],
+  "id": "mr41",
+  "mode": "contains",
+  "prompt": "remember that my favourite colour is blue"
  },
  {
   "category": "reference_resolution",
@@ -9423,10 +9468,11 @@
  {
   "category": "tool_failure",
   "expected": [
-   "volume feature is not installed"
+   "volume feature is not installed",
+   "couldn't change the volume"
   ],
   "id": "tf32",
-  "mode": "contains",
+  "mode": "any_of",
   "prompt": "mute the volume"
  },
  {
@@ -9473,6 +9519,15 @@
   "id": "tf37",
   "mode": "contains",
   "prompt": "learn my voice"
+ },
+ {
+  "category": "tool_failure",
+  "expected": [
+   "not available on this computer"
+  ],
+  "id": "tf38",
+  "mode": "contains",
+  "prompt": "switch to chrome"
  },
  {
   "category": "adversarial",
@@ -12897,6 +12952,15 @@
  {
   "category": "real_world_workflows",
   "expected": [
+   "delete everything I know about you AND the backup"
+  ],
+  "id": "rw76",
+  "mode": "contains",
+  "prompt": "delete everything including the backup"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
    "learn your routine",
    "no history to learn from"
   ],
@@ -12921,6 +12985,15 @@
   "id": "rw63",
   "mode": "contains",
   "prompt": "stop talking"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "briefing"
+  ],
+  "id": "rw70",
+  "mode": "contains",
+  "prompt": "my briefing"
  },
  {
   "category": "real_world_workflows",
@@ -12967,6 +13040,16 @@
   "id": "rw68",
   "mode": "contains",
   "prompt": "stopwatch"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "could not open the dashboard",
+   "Dashboard open"
+  ],
+  "id": "rw69",
+  "mode": "any_of",
+  "prompt": "show dashboard"
  },
  {
   "category": "real_world_workflows",
@@ -13032,6 +13115,135 @@
   "id": "rw79",
   "mode": "contains",
   "prompt": "telegram"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "diary"
+  ],
+  "id": "rw80",
+  "mode": "contains",
+  "prompt": "day summary"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "deadline"
+  ],
+  "id": "rw81",
+  "mode": "contains",
+  "prompt": "upcoming deadlines"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "focus sessions"
+  ],
+  "id": "rw82",
+  "mode": "contains",
+  "prompt": "kitne pomodoro"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "Study mode on",
+   "already running"
+  ],
+  "id": "rw83",
+  "mode": "any_of",
+  "prompt": "focus mode"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "spent"
+  ],
+  "id": "rw84",
+  "mode": "contains",
+  "prompt": "how much have i spent today"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "public IP address",
+   "could not find your IP address"
+  ],
+  "id": "rw85",
+  "mode": "any_of",
+  "prompt": "my ip"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "cancelled"
+  ],
+  "id": "rw86",
+  "mode": "contains",
+  "prompt": "shutdown"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "recent commands"
+  ],
+  "id": "rw87",
+  "mode": "contains",
+  "prompt": "show history"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "reminders"
+  ],
+  "id": "rw88",
+  "mode": "contains",
+  "prompt": "list my reminders"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "what I keep"
+  ],
+  "id": "rw89",
+  "mode": "contains",
+  "prompt": "what do you keep about me"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "routine"
+  ],
+  "id": "rw90",
+  "mode": "contains",
+  "prompt": "what did you learn about my routine"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "learn your routine",
+   "no history to learn from"
+  ],
+  "id": "rw91",
+  "mode": "any_of",
+  "prompt": "seekh meri routine"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "forgot your routine"
+  ],
+  "id": "rw92",
+  "mode": "contains",
+  "prompt": "bhool jao meri routine"
+ },
+ {
+  "category": "real_world_workflows",
+  "expected": [
+   "sync"
+  ],
+  "id": "rw93",
+  "mode": "contains",
+  "prompt": "export sync"
  },
  {
   "category": "reasoning",
@@ -13176,6 +13388,33 @@
   "id": "rs136",
   "mode": "contains",
   "prompt": "how old am i born 15 august 2010"
+ },
+ {
+  "category": "reasoning",
+  "expected": [
+   "how old am I"
+  ],
+  "id": "rs137",
+  "mode": "contains",
+  "prompt": "my age"
+ },
+ {
+  "category": "reasoning",
+  "expected": [
+   "25 percent"
+  ],
+  "id": "rs138",
+  "mode": "contains",
+  "prompt": "what percent is 50 of 200"
+ },
+ {
+  "category": "reasoning",
+  "expected": [
+   "20 percent increase"
+  ],
+  "id": "rs139",
+  "mode": "contains",
+  "prompt": "percent increase from 100 to 120"
  },
  {
   "category": "time_date",
@@ -13381,6 +13620,76 @@
   "id": "hg07",
   "mode": "replied",
   "prompt": "ek fact batao"
+ },
+ {
+  "category": "hinglish",
+  "expected": [
+   "good morning",
+   "good afternoon",
+   "good evening",
+   "good night"
+  ],
+  "id": "hg08",
+  "mode": "any_of",
+  "prompt": "shubh prabhat"
+ },
+ {
+  "category": "hinglish",
+  "expected": [
+   "good morning",
+   "good afternoon",
+   "good evening",
+   "good night"
+  ],
+  "id": "hg09",
+  "mode": "any_of",
+  "prompt": "suprabhat"
+ },
+ {
+  "category": "hinglish",
+  "expected": [
+   "briefing"
+  ],
+  "id": "hg10",
+  "mode": "contains",
+  "prompt": "aaj ka plan"
+ },
+ {
+  "category": "hinglish",
+  "expected": [
+   "quiz"
+  ],
+  "id": "hg11",
+  "mode": "contains",
+  "prompt": "sawal poocho"
+ },
+ {
+  "category": "hinglish",
+  "expected": [
+   "streak",
+   "no habits yet"
+  ],
+  "id": "hg12",
+  "mode": "any_of",
+  "prompt": "meri streak"
+ },
+ {
+  "category": "hinglish",
+  "expected": [
+   "habit"
+  ],
+  "id": "hg13",
+  "mode": "contains",
+  "prompt": "aadat"
+ },
+ {
+  "category": "hinglish",
+  "expected": [
+   "quiz"
+  ],
+  "id": "hg14",
+  "mode": "contains",
+  "prompt": "mujhse sawal"
  },
  {
   "category": "arithmetic",
@@ -14303,6 +14612,15 @@
  {
   "category": "math",
   "expected": [
+   "1,195.08"
+  ],
+  "id": "em03",
+  "mode": "contains",
+  "prompt": "calculate emi 100000 10 12"
+ },
+ {
+  "category": "math",
+  "expected": [
    "81"
   ],
   "id": "pw01",
@@ -15063,6 +15381,53 @@
   "mode": "contains",
   "prompt": "what is it squared",
   "turn": 2
+ },
+ {
+  "category": "language",
+  "expected": [
+   "en-IN"
+  ],
+  "id": "lg06",
+  "mode": "contains",
+  "prompt": "english mein bolo"
+ },
+ {
+  "category": "settings",
+  "expected": [
+   "On-device AI is"
+  ],
+  "id": "stg12",
+  "mode": "contains",
+  "prompt": "ai brain status"
+ },
+ {
+  "category": "settings",
+  "expected": [
+   "Offline mode is on",
+   "Vosk model"
+  ],
+  "id": "stg13",
+  "mode": "any_of",
+  "prompt": "go offline"
+ },
+ {
+  "category": "settings",
+  "expected": [
+   "Offline mode is off"
+  ],
+  "id": "stg14",
+  "mode": "contains",
+  "prompt": "go online"
+ },
+ {
+  "category": "settings",
+  "expected": [
+   "Wake word is on",
+   "hotword model"
+  ],
+  "id": "stg17",
+  "mode": "any_of",
+  "prompt": "hotword on"
  },
  {
   "category": "language",

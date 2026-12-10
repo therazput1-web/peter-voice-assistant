@@ -304,7 +304,7 @@ def test_new_prompts_present_and_unique() -> None:
     # 1469 after the Phase 16 workstream-2 expansion; Phase 17
     # workstream 4 added 30 more; Phase 18 workstream 3 added
     # 38 more.
-    assert len(prompts) == 1537
+    assert len(prompts) == 1576
     by_id = {p["id"]: p for p in prompts}
     assert set(NEW_PHASE16_IDS) <= set(by_id), (
         set(NEW_PHASE16_IDS) - set(by_id))
@@ -332,7 +332,7 @@ def test_new_prompts_expected_counts() -> None:
     """
     prompts = _load_prompts()
     counts: dict[str, int] = {}
-    assert len(prompts) == 1537
+    assert len(prompts) == 1576
     for p in prompts:
         counts[p["category"]] = counts.get(p["category"], 0) + 1
     assert counts["devanagari"] == 44, (

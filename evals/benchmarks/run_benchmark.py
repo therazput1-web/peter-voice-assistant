@@ -32,6 +32,22 @@ Hermetic by design: the run uses a temporary profile directory
 root. No real user data is read, written, or leaked into the report,
 and the real ``~/.peter`` profile is never touched.
 
+Second brain (PETER 6.0 Phase 19): each pass also gets its own
+temporary second-brain index (``PETER_SECONDBRAIN_DB`` under a fresh
+temp dir) and its own temporary files dir (``PETER_FILES_DIR``)
+seeded with the deterministic fictional content in
+:data:`SECONDBRAIN_SEED_FILES`. Before Phase 19 both defaulted to
+the live ``~/.peter/secondbrain.db`` and ``~/peter-files``, so
+notes prompts (rw14/rw75, fc25-fc30) answered from whatever notes
+happened to exist on the machine running the benchmark — a stale
+pre-fix Phase 18 run failed rw75/rw14 exactly that way. With the
+seed, every pass rebuilds the same one-file index, so the notes
+prompts behave identically on a fresh machine and in CI. The
+scheduled backup is suppressed for the run as well (see
+:func:`peter.reliability.scheduled_backup_disabled`): a 24 h backup
+fired mid-suite in Phase 18 into the real ``~/.peter/backups``,
+and the suite must never write there.
+
 This harness deliberately does NOT import ``evals/run_eval.py`` — it is
 a separate, public-facing benchmark, not the offline eval suite.
 
@@ -179,6 +195,45 @@ DEFAULT_LOCK_TIMEOUT_S = 1800.0
 
 #: Env var overriding :data:`DEFAULT_LOCK_TIMEOUT_S` (seconds).
 LOCK_TIMEOUT_ENV_VAR = "PETER_BENCHMARK_LOCK_TIMEOUT_S"
+
+#: Deterministic second-brain seed (PETER 6.0 Phase 19): one
+#: fictional file per benchmark pass, written into the pass's
+#: temporary ``PETER_FILES_DIR`` by :func:`make_assistant`.
+#: "Alex" is the fictional benchmark persona (see the module
+#: docstring); the content is deliberately free of every term the
+#: notes-search prompts look for (fc25-fc30: python, milk, sql,
+#: homework, select, fetch — and "show", the topic rw14 extracts),
+#: so those prompts always take their deterministic "did not find"
+#: branch, while rw75 ("rebuild my notes") always finds exactly
+#: this one file and answers "Your notes are indexed". Any future
+#: seed content must keep that property: no fc25-fc30 term, no
+#: "show", no real personal data.
+SECONDBRAIN_SEED_FILES = {
+    "alex-notes.txt": (
+        "Alex's garden notes\n"
+        "Tomatoes need watering every morning in summer.\n"
+        "The library book about trains is due on Friday.\n"
+    ),
+}
+
+#: Env var suppressing scheduled backups during a benchmark run
+#: (PETER 6.0 Phase 19, item (b)). Re-exported here so the
+#: harness and the tests name the same switch; the check itself
+#: lives in :func:`peter.reliability.scheduled_backup_disabled`.
+DISABLE_SCHEDULED_BACKUP_ENV_VAR = "PETER_DISABLE_SCHEDULED_BACKUP"
+
+#: Env vars :func:`make_assistant` sets per pass. :func:`run`
+#: restores them after each pass (and the tests that call
+#: ``make_assistant`` directly do the same) so a benchmark run
+#: inside a test process cannot leak temp-dir paths into later
+#: tests — without the restore, ``test_v35a`` saw a deleted
+#: bench temp dir as the default ``peter_files_dir``.
+_BENCH_ENV_VARS = (
+    "PETER_PROFILE_DIR",
+    "PETER_SECONDBRAIN_DB",
+    "PETER_FILES_DIR",
+    DISABLE_SCHEDULED_BACKUP_ENV_VAR,
+)
 
 
 def segfault_retries() -> int:
@@ -594,12 +649,37 @@ def make_assistant(no_llm: bool, profile_seed: str = PROFILE_DIR):
     dirs up. ``PETER_PROFILE_DIR`` is pointed at a fresh temp dir
     seeded with the fictional Alex profile, so the real profile, the
     real store and the real history are never touched.
+
+    PETER 6.0 Phase 19 hermeticity: each pass also gets a fresh
+    temporary second-brain index (``PETER_SECONDBRAIN_DB`` under its
+    own temp dir — a new path per pass, never the live
+    ``~/.peter/secondbrain.db``) and a fresh temporary files dir
+    (``PETER_FILES_DIR``) seeded with the deterministic content in
+    :data:`SECONDBRAIN_SEED_FILES`, so notes prompts behave
+    identically on every machine. The scheduled backup is suppressed
+    for the run (``PETER_DISABLE_SCHEDULED_BACKUP=1``) so no
+    maintenance job can write into the real ``~/.peter/backups``
+    mid-run. All four temp dirs are returned for cleanup; the env
+    vars ``make_assistant`` sets are restored to their prior values
+    by :func:`run` after each pass (direct callers must restore
+    them themselves — see ``tests/test_benchmark_p1.py``), so a run
+    inside a test process leaves no temp-dir paths behind.
     """
     from peter.assistant import Assistant
     from peter.config import Config
 
     profile_tmp = tempfile.mkdtemp(prefix="bench-profile-")
     project_tmp = tempfile.mkdtemp(prefix="bench-project-")
+    secondbrain_tmp = tempfile.mkdtemp(prefix="bench-secondbrain-")
+    files_tmp = tempfile.mkdtemp(prefix="bench-files-")
+    for name, content in SECONDBRAIN_SEED_FILES.items():
+        with open(os.path.join(files_tmp, name), "w", encoding="utf-8") as handle:
+            handle.write(content)
+    os.environ["PETER_SECONDBRAIN_DB"] = os.path.join(
+        secondbrain_tmp, "secondbrain.db"
+    )
+    os.environ["PETER_FILES_DIR"] = files_tmp
+    os.environ[DISABLE_SCHEDULED_BACKUP_ENV_VAR] = "1"
     if os.path.isdir(profile_seed):
         for name in os.listdir(profile_seed):
             # The shipped fixture is named fictional-profile.json so it
@@ -631,7 +711,7 @@ def make_assistant(no_llm: bool, profile_seed: str = PROFILE_DIR):
     # no API unblocks a thread stuck in a blocking stdin read — so
     # the stdin touch itself has to go.
     assistant.listen = lambda: ""  # type: ignore[method-assign]
-    return assistant, (profile_tmp, project_tmp)
+    return assistant, (profile_tmp, project_tmp, secondbrain_tmp, files_tmp)
 
 
 def run_prompt(assistant, prompt: dict, runs: int, timeout_s: float | None = None) -> dict:
@@ -907,6 +987,7 @@ def run(
     attempted, skipped = filter_prompts(prompts, skip_llm_fallback)
     per_prompt_attempts: dict[str, list[dict]] = {p["id"]: [] for p in attempted}
     for _ in range(runs):
+        saved_env = {key: os.environ.get(key) for key in _BENCH_ENV_VARS}
         assistant, temp_dirs = make_assistant(no_llm)
         try:
             for p in attempted:
@@ -915,6 +996,11 @@ def run(
         finally:
             for tmp in temp_dirs:
                 shutil.rmtree(tmp, ignore_errors=True)
+            for key, value in saved_env.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
     results = [_merge_prompt_result(p, per_prompt_attempts[p["id"]]) for p in attempted]
     summary = summarize(results)
     summary["skipped_prompts"] = len(skipped)

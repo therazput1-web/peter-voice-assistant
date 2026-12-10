@@ -244,7 +244,7 @@ def test_new_prompts_present_and_unique() -> None:
     prompts = _load_prompts()
     # 1292 at Phase 9; Phase 10 added 28 more; Phase 11 added
     # 42 more; Phase 12 added 10 more.
-    assert len(prompts) == 1537
+    assert len(prompts) == 1576
     by_id = {p["id"]: p for p in prompts}
     assert NEW_PHASE10_IDS <= set(by_id), NEW_PHASE10_IDS - set(by_id)
     texts = [" ".join(p["prompt"].split()).lower() for p in prompts]
@@ -263,5 +263,5 @@ def test_new_prompts_expected_counts() -> None:
     counts = {}
     for p in prompts:
         counts[p["category"]] = counts.get(p["category"], 0) + 1
-    assert counts["math"] == 176
+    assert counts["math"] == 178
     assert counts["convert"] == 32

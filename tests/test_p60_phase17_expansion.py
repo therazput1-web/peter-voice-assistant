@@ -375,7 +375,7 @@ def test_new_prompts_present_and_unique() -> None:
     # 1469 after the Phase 16 workstream-2 expansion; this
     # workstream added 30 more; Phase 18 workstream 3 added
     # 38 more.
-    assert len(prompts) == 1537
+    assert len(prompts) == 1576
     by_id = {p["id"]: p for p in prompts}
     assert set(NEW_PHASE17_IDS) <= set(by_id), (
         set(NEW_PHASE17_IDS) - set(by_id))
@@ -423,7 +423,7 @@ def test_new_prompts_expected_counts() -> None:
     """
     prompts = _load_prompts()
     counts: dict[str, int] = {}
-    assert len(prompts) == 1537
+    assert len(prompts) == 1576
     for p in prompts:
         counts[p["category"]] = counts.get(p["category"], 0) + 1
     assert counts["greeting_fun"] == 12, (
@@ -432,18 +432,18 @@ def test_new_prompts_expected_counts() -> None:
         f"devanagari {counts['devanagari']} != 44")
     assert counts["bhojpuri"] == 107, (
         f"bhojpuri {counts['bhojpuri']} != 107")
-    assert counts["hinglish"] == 16, (
-        f"hinglish {counts['hinglish']} != 16")
-    assert counts["offline"] == 38, (
-        f"offline {counts['offline']} != 38")
-    assert counts["real_world_workflows"] == 75, (
-        f"real_world_workflows {counts['real_world_workflows']} != 75")
+    assert counts["hinglish"] == 23, (
+        f"hinglish {counts['hinglish']} != 23")
+    assert counts["offline"] == 41, (
+        f"offline {counts['offline']} != 41")
+    assert counts["real_world_workflows"] == 92, (
+        f"real_world_workflows {counts['real_world_workflows']} != 91")
     assert counts["tamil"] == 42, (
         f"tamil {counts['tamil']} != 42")
-    assert counts["language"] == 5, (
-        f"language {counts['language']} != 5")
-    assert counts["settings"] == 13, (
-        f"settings {counts['settings']} != 13")
+    assert counts["language"] == 6, (
+        f"language {counts['language']} != 6")
+    assert counts["settings"] == 17, (
+        f"settings {counts['settings']} != 17")
 
 
 def test_end_of_file_placement() -> None:

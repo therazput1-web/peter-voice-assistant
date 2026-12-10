@@ -11,6 +11,7 @@ from __future__ import annotations
 import datetime
 import logging
 import threading
+import time
 
 log = logging.getLogger(__name__)
 
@@ -85,7 +86,16 @@ def show_hud(assistant) -> bool:
 
     thread = threading.Thread(target=_run, daemon=True)
     thread.start()
-    started.wait(timeout=5)
+    # Poll both events: the old started.wait(timeout=5) waited the
+    # full 5 s even after the thread had already failed (headless
+    # machine), so "show dashboard" took 5 s to answer. Stop as
+    # soon as either event fires; the 5 s cap is preserved.
+    deadline = time.monotonic() + 5
+    while not started.is_set() and not failed.is_set():
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        started.wait(timeout=min(remaining, 0.05))
     return started.is_set() and not failed.is_set()
 
 

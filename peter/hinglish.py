@@ -457,6 +457,29 @@ _PHRASES = {
     # word swap, so it reaches the greeting skill via the new
     # "good evening" trigger.
     "shubh sandhya": "good evening",
+    # Phase 18 extension (NOT core): six Roman/Hinglish phrases
+    # the word swap destroys before the router sees them — each
+    # maps to the English command the trigger already names.
+    # Probe-verified in-memory (phase-18 probe_phase18b.py §B);
+    # apply only with the extension prompts (of41, hg10, rw91,
+    # rw92, lg06, hg14).
+    # "kitne shabd" (of41): "kitne" -> "how many" turns the
+    # word_count trigger into "how many shabd", which matches
+    # nothing; "how many words" needs the word "words".
+    "kitne shabd": "word count",
+    # "aaj ka plan" (hg10): "aaj" -> "today" eats the briefing
+    # trigger ("today ka plan" matches nothing).
+    "aaj ka plan": "morning briefing",
+    # "seekh meri routine" (rw91) / "bhool jao meri routine"
+    # (rw92): "meri" -> "my" eats both routine triggers.
+    "seekh meri routine": "learn my routine",
+    "bhool jao meri routine": "forget my routine",
+    # "english mein bolo" (lg06): "mein" -> "in", same gap as
+    # "hindi mein bolo" (lg02, Phase 17).
+    "english mein bolo": "speak english",
+    # "mujhse sawal" (hg14): "mujhse" -> "from me" eats the
+    # quiz trigger ("from me sawal" matches nothing).
+    "mujhse sawal": "quiz",
     # "tell me who you are" is the natural English word order for
     # the question; the introduce tool's keyword is "who are you",
     # which is NOT a substring of it ("who you are" vs "who are

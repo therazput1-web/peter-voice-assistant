@@ -67,6 +67,7 @@ from .features import (
     format_time_hindi,
 )
 from . import skills as _skills
+from .skill_registry import _keyword_matches
 
 # ---------------------------------------------------------------------------
 # Registration
@@ -110,9 +111,13 @@ def find_handler(query: str):
 
     Priority handlers come first, so "calculate ..." routing (which
     consults this before the arithmetic evaluator) sees them too.
+    Short single-word triggers match whole words only (see
+    ``skill_registry._keyword_matches``): "bmi" must not fire inside
+    a longer word.
     """
     for entry in _PRIORITY_COMMANDS + EXTRA_COMMANDS:
-        if any(word in query for word in entry["keywords"]):
+        if any(_keyword_matches(query, word)
+               for word in entry["keywords"]):
             return entry["handler"]
     return None
 

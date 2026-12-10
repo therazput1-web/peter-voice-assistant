@@ -202,6 +202,19 @@ _TOOL_NO = frozenset(
 )
 
 
+def _ocr_translate_triggers() -> tuple[str, ...]:
+    """Trigger phrases of ``skills.ocr_translate`` (from the registry).
+
+    Read live so a trigger change in ``peter/skills.py`` is picked
+    up without a second edit here. Used by the routing bypass in
+    :meth:`Assistant._handle_inner` (PETER 6.0 Phase 19, Issue 1).
+    """
+    for entry in skills.COMMANDS:
+        if entry["handler"] is skills.ocr_translate:
+            return tuple(entry["keywords"])
+    return ()
+
+
 class Assistant:
     """Runs Peter. In ``text_mode`` commands are typed instead of spoken."""
 
@@ -1629,7 +1642,29 @@ class Assistant:
         # commands keep working while tools migrate one file at a time.
         from .router import route as _route_query
 
-        routed = _route_query(query)
+        # PETER 6.0 Phase 19 (Issue 1): the OCR follow-up phrases
+        # ("translate it", "translate this text", "iska translate")
+        # name ``ocr_translate`` — translate the last photo text —
+        # but the confidence router scores the bare word
+        # "translate" first and answers with usage guidance, even
+        # right after a photo was read, when the ocr_result reply
+        # promised "Say: translate it". The exact phrases skip the
+        # router and fall straight through to the legacy registry,
+        # whose longer-phrase rule already prefers ocr_translate.
+        # The match is exact (trailing punctuation aside), so
+        # "translate it to hindi" — a language named, the generic
+        # tool's job — still routes normally. The router itself is
+        # left alone on purpose: the agent loop has no OCR state
+        # (no ``_last_ocr_text``), so a router-level shadow could
+        # never translate anything there — and bare-word shadowing
+        # wrongly defers "my exam date" from the date tool (Phase 8
+        # pins that route).
+        if query.rstrip(".,!?") in _ocr_translate_triggers():
+            from .router import RouteResult as _RouteResult
+
+            routed = _RouteResult(None, 0.0, False)
+        else:
+            routed = _route_query(query)
         self._last_route_ms = (time.monotonic() - _route_start) * 1000.0
         self._last_route = routed
         if routed.tool is not None and routed.tool.handler is not None:

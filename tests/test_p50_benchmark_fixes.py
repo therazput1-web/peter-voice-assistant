@@ -58,11 +58,18 @@ EXPANSION_FIXED = [
 
 @pytest.fixture(scope="module")
 def assistant():
+    from run_benchmark import _BENCH_ENV_VARS
+
+    saved_env = {key: os.environ.get(key) for key in _BENCH_ENV_VARS}
     a, temp_dirs = make_assistant(no_llm=True)
     yield a
     for d in temp_dirs:
         shutil.rmtree(d, ignore_errors=True)
-    os.environ.pop("PETER_PROFILE_DIR", None)
+    for key, value in saved_env.items():
+        if value is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = value
 
 
 def _prompts_by_id():

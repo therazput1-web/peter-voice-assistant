@@ -262,11 +262,16 @@ def test_multi_step_live_loop() -> None:
     used to assert is fixed, see ``tests/test_agent_multistep.py``).
 
     ``make_assistant`` points ``PETER_PROFILE_DIR`` at its temp dir
-    and never restores it, so this test saves and restores the variable
-    itself — otherwise later tests (e.g. test_good_morning_routine)
-    load their config from a deleted temp dir and fail.
+    and (since Phase 19) ``PETER_SECONDBRAIN_DB`` /
+    ``PETER_FILES_DIR`` / ``PETER_DISABLE_SCHEDULED_BACKUP`` at
+    theirs, so this test saves and restores all four itself —
+    otherwise later tests (e.g. test_good_morning_routine, or
+    test_v35a asserting the default ``peter_files_dir``) load
+    their config from a deleted temp dir and fail.
     """
-    old_profile_dir = os.environ.get("PETER_PROFILE_DIR")
+    from evals.benchmarks.run_benchmark import _BENCH_ENV_VARS
+
+    saved_env = {key: os.environ.get(key) for key in _BENCH_ENV_VARS}
     assistant, temp_dirs = make_assistant(no_llm=True)
     try:
         prompts = {p["id"]: p for p in load_prompts(PROMPTS_PATH)}
@@ -278,10 +283,11 @@ def test_multi_step_live_loop() -> None:
     finally:
         for tmp in temp_dirs:
             shutil.rmtree(tmp, ignore_errors=True)
-        if old_profile_dir is None:
-            os.environ.pop("PETER_PROFILE_DIR", None)
-        else:
-            os.environ["PETER_PROFILE_DIR"] = old_profile_dir
+        for key, value in saved_env.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
 
 
 def test_prompt_set_has_no_real_personal_data() -> None:

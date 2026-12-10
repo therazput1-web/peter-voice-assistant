@@ -668,6 +668,31 @@ def check_store_on_startup(db_path: str | None = None,
             "integrity": final, "recovery": recovery}
 
 
+#: Env var suppressing scheduled backups (PETER 6.0 Phase 19,
+#: item (b)). TEST-ONLY: set to "1" by ``tests/conftest.py`` for
+#: the whole suite and by the benchmark harness
+#: (``evals/benchmarks/run_benchmark.py``) for a run, so a due
+#: backup job with no explicit root never writes into the live
+#: ``~/.peter/backups`` mid-suite / mid-benchmark. Production never
+#: sets it, so production backup behaviour is unchanged. A backup
+#: job with an explicit root (the backup tests, the CLI) still
+#: runs with the var set — only the fall back to the live default
+#: root is suppressed (see :func:`run_due_maintenance_jobs`).
+DISABLE_SCHEDULED_BACKUP_ENV_VAR = "PETER_DISABLE_SCHEDULED_BACKUP"
+
+
+def scheduled_backup_disabled() -> bool:
+    """True when the test-only scheduled-backup suppression is on.
+
+    Accepts the usual truthy spellings ("1", "true", "yes", "on",
+    case-insensitive); anything else — including unset — means
+    scheduled backups run normally.
+    """
+    return os.environ.get(
+        DISABLE_SCHEDULED_BACKUP_ENV_VAR, ""
+    ).strip().lower() in ("1", "true", "yes", "on")
+
+
 def run_due_maintenance_jobs(store, now: str | None = None,
                              backup_root: str | None = None) -> list[dict]:
     """Run due DurableScheduler maintenance jobs (items 174/175/182).
@@ -693,6 +718,17 @@ def run_due_maintenance_jobs(store, now: str | None = None,
     ``"outcome"`` and its result (``"backup"``, ``"integrity"`` or
     ``"purged"``). Jobs of other kinds (reminders, …) are left
     alone for their own handler.
+
+    Scheduled-backup suppression (PETER 6.0 Phase 19, item (b)):
+    when :func:`scheduled_backup_disabled` is true and a due backup
+    job has no explicit root anywhere (neither its payload nor the
+    ``backup_root`` argument names one), the job would fall back to
+    the live ``~/.peter/backups`` — it is SKIPPED instead: left
+    pending (not marked done or failed, not rescheduled) and
+    reported with ``"outcome": "skipped"``. A test run must never
+    write into the real backups dir — a 24 h backup fired mid-suite
+    in Phase 18 exactly that way — while a job with an explicit
+    (temp) root still runs, so the backup tests are unaffected.
     """
     from .backup import BACKUP_JOB_NAME, run_backup_job
 
@@ -708,8 +744,27 @@ def run_due_maintenance_jobs(store, now: str | None = None,
             payload = {}
         try:
             if name == BACKUP_JOB_NAME:
+                effective_root = payload.get("backup_root") or backup_root
+                if effective_root is None and scheduled_backup_disabled():
+                    # PETER 6.0 Phase 19 (b): test-only suppression.
+                    # No explicit root means run_backup_job would
+                    # fall back to the live ~/.peter/backups. Leave
+                    # the job pending — do not mark it, do not
+                    # reschedule it — and report the skip so the
+                    # suppression is visible, not silent.
+                    ran.append({
+                        **job,
+                        "outcome": "skipped",
+                        "reason": (
+                            "scheduled backup suppressed by "
+                            f"{DISABLE_SCHEDULED_BACKUP_ENV_VAR}: "
+                            "no explicit backup root, refusing to "
+                            "write into the live ~/.peter/backups"
+                        ),
+                    })
+                    continue
                 result = run_backup_job(
-                    store, backup_root=payload.get("backup_root") or backup_root,
+                    store, backup_root=effective_root,
                     encrypted=bool(payload.get("encrypted", False)))
                 outcome: dict = {"backup": result}
             elif name == INTEGRITY_JOB_NAME:

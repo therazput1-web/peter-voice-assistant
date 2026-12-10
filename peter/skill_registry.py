@@ -9,6 +9,8 @@ handler order — first match wins — is unchanged by the split.
 
 from __future__ import annotations
 
+import re
+
 
 COMMANDS: list[dict] = []
 
@@ -21,6 +23,36 @@ def command(keywords, description=""):
         )
         return fn
     return decorator
+
+
+#: A single-word keyword this short is a substring accident inside a
+#: longer word, not a word the user said: "din" in "dinner" /
+#: "reading" (PETER 6.0 Phase 19: "dinner ho gya" answered with the
+#: date), "dob" in "adobe", "quit" in "ubiquitous" (the reason
+#: "quit"/"exit" were removed from the legacy keywords in PETER 5.0).
+#: Such keywords match only as whole words; longer words and
+#: multi-word phrases keep the historical substring match.
+_SHORT_KEYWORD_MAX_LEN = 3
+
+
+def _keyword_matches(query: str, keyword: str) -> bool:
+    """True when ``keyword`` matches ``query``.
+
+    Multi-word phrases and longer single words match as substrings
+    (historical behaviour — a phrase is specific enough that a
+    substring hit is the intent). A single word of
+    :data:`_SHORT_KEYWORD_MAX_LEN` letters or fewer matches only on
+    word boundaries: "din" must not fire on "dinner" or "reading",
+    "dob" must not fire on "adobe". Punctuation around the word
+    ("din?", "din.") still counts as a boundary.
+    """
+    if not keyword:
+        return False
+    if " " in keyword or len(keyword) > _SHORT_KEYWORD_MAX_LEN:
+        return keyword in query
+    return re.search(
+        r"\b" + re.escape(keyword) + r"\b", query, re.IGNORECASE
+    ) is not None
 
 
 def find_handler(query: str):
@@ -43,7 +75,7 @@ def find_handler(query: str):
     best_keyword: str | None = None
     for entry in COMMANDS:
         for keyword in entry["keywords"]:
-            if not keyword or keyword not in query:
+            if not _keyword_matches(query, keyword):
                 continue
             if first_handler is None:
                 first_handler = entry["handler"]

@@ -49,6 +49,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from evals.benchmarks.run_benchmark import (  # noqa: E402
+    _BENCH_ENV_VARS,
     make_assistant,
     run_prompt,
 )
@@ -85,25 +86,31 @@ class _BlockingStdin:
 
 
 def _assistant():
+    saved_env = {key: os.environ.get(key) for key in _BENCH_ENV_VARS}
     assistant, temp_dirs = make_assistant(no_llm=True)
-    return assistant, temp_dirs
+    return assistant, temp_dirs, saved_env
 
 
-def _cleanup(temp_dirs) -> None:
+def _cleanup(temp_dirs, saved_env) -> None:
     for tmp in temp_dirs:
         shutil.rmtree(tmp, ignore_errors=True)
+    for key, value in saved_env.items():
+        if value is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = value
 
 
 def test_rw17_passes_when_nothing_fired() -> None:
     """rw17 with ``_last_fired`` unset (the subset-run case)."""
-    assistant, temp_dirs = _assistant()
+    assistant, temp_dirs, saved_env = _assistant()
     try:
         assert assistant._last_fired is None
         result = run_prompt(assistant, RW17, runs=1, timeout_s=10)
         assert result["passed"] is True
         assert "snooze" in result["attempts"][0]["reply"].lower()
     finally:
-        _cleanup(temp_dirs)
+        _cleanup(temp_dirs, saved_env)
 
 
 def test_rw17_passes_when_a_timer_fired_earlier() -> None:
@@ -112,7 +119,7 @@ def test_rw17_passes_when_a_timer_fired_earlier() -> None:
     Before the fix this failed: the reply was "Okay, I will remind
     you again in 5 minutes." with no "snooze" in it.
     """
-    assistant, temp_dirs = _assistant()
+    assistant, temp_dirs, saved_env = _assistant()
     try:
         # What a timer/alarm fire leaves behind mid-run (see
         # peter/skills.py _timer_fired / _alarm_fired).
@@ -121,7 +128,7 @@ def test_rw17_passes_when_a_timer_fired_earlier() -> None:
         assert result["passed"] is True
         assert "snooze" in result["attempts"][0]["reply"].lower()
     finally:
-        _cleanup(temp_dirs)
+        _cleanup(temp_dirs, saved_env)
 
 
 def test_quiz_prompt_never_touches_stdin() -> None:
@@ -134,7 +141,7 @@ def test_quiz_prompt_never_touches_stdin() -> None:
     passing — the listen stub answers "" and quiz mode stops
     cleanly.
     """
-    assistant, temp_dirs = _assistant()
+    assistant, temp_dirs, saved_env = _assistant()
     old_stdin = sys.stdin
     sys.stdin = _BlockingStdin()  # type: ignore[assignment]
     try:
@@ -147,19 +154,19 @@ def test_quiz_prompt_never_touches_stdin() -> None:
         assert "quiz" in result["attempts"][0]["reply"].lower()
     finally:
         sys.stdin = old_stdin
-        _cleanup(temp_dirs)
+        _cleanup(temp_dirs, saved_env)
 
 
 def test_make_assistant_listen_never_reads_stdin() -> None:
     """The listen stub returns "" without touching ``sys.stdin``."""
-    assistant, temp_dirs = _assistant()
+    assistant, temp_dirs, saved_env = _assistant()
     old_stdin = sys.stdin
     sys.stdin = _BlockingStdin()  # type: ignore[assignment]
     try:
         assert assistant.listen() == ""
     finally:
         sys.stdin = old_stdin
-        _cleanup(temp_dirs)
+        _cleanup(temp_dirs, saved_env)
 
 
 class _NoisyAssistant:

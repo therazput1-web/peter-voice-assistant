@@ -1380,24 +1380,36 @@ def screenshot(ctx, query):
     ctx.say(ctx.t("screenshot_saved"))
 
 
-@command(["volume"], "Change the volume (up / down / mute)")
+@command(["volume", "mute"], "Change the volume (up / down / mute)")
 def volume(ctx, query):
+    # "mute" is a keyword (not just a branch word): it keeps the
+    # fuzzy normaliser from rewriting "mute" -> "mode", so the
+    # mute branch below actually sees "mute" in the query.
     try:
         import pyautogui
-    except ImportError:
+    except Exception:
+        # ImportError when pyautogui is absent, but also non-import
+        # errors on headless machines (no DISPLAY / no X server):
+        # either way the volume feature cannot run here.
         ctx.say(ctx.t("volume_not_installed"))
         return
-    if "mute" in query:
-        pyautogui.press("volumemute")
-        ctx.say(ctx.t("volume_muted"))
-    elif "up" in query:
-        for _ in range(5):
-            pyautogui.press("volumeup")
-        ctx.say(ctx.t("volume_up"))
-    elif "down" in query:
-        for _ in range(5):
-            pyautogui.press("volumedown")
-        ctx.say(ctx.t("volume_down"))
+    try:
+        if "mute" in query:
+            pyautogui.press("volumemute")
+            ctx.say(ctx.t("volume_muted"))
+        elif "up" in query:
+            for _ in range(5):
+                pyautogui.press("volumeup")
+            ctx.say(ctx.t("volume_up"))
+        elif "down" in query:
+            for _ in range(5):
+                pyautogui.press("volumedown")
+            ctx.say(ctx.t("volume_down"))
+    except Exception:
+        # pyautogui imported but the key press failed (e.g. no
+        # display server): answer honestly instead of letting the
+        # generic error handler reply "something went wrong".
+        ctx.say(ctx.t("volume_unavailable"))
 
 
 @command(["lock"], "Lock the screen")
