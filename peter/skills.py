@@ -607,6 +607,9 @@ def brightness(ctx, query):
         current = current_list[0] if current_list else None
     except (OSError, RuntimeError, ValueError, IndexError):
         current = None
+    except Exception:  # noqa: BLE001 - DELIBERATE broad: sbc raises NoValidDisplayError (a non-stdlib type under sbc.ScreenBrightnessError) when no display exists, e.g. headless CI without xrandr/ddcutil; no stdlib tuple covers that failure mode
+        ctx.say(ctx.t("brightness_unavailable"))
+        return
     target = parse_brightness(query, current)
     if target is None:
         ctx.say(ctx.t("brightness_how"))
@@ -616,6 +619,8 @@ def brightness(ctx, query):
         ctx.say(ctx.t("brightness_set", target=target))
     except (OSError, RuntimeError, ValueError):
         ctx.say(ctx.t("brightness_fail"))
+    except Exception:  # noqa: BLE001 - DELIBERATE broad: same NoValidDisplayError mode as get_brightness
+        ctx.say(ctx.t("brightness_unavailable"))
 
 
 @command(["minimise window", "minimize window", "switch to", "close window"], "Manage windows (Windows only)")
@@ -627,7 +632,10 @@ def window_command(ctx, query):
     action, app = parsed
     try:
         import pygetwindow as gw
-    except ImportError:
+    except (ImportError, NotImplementedError):
+        # pygetwindow raises NotImplementedError (not ImportError)
+        # at import time on Linux, so the ImportError-only catch
+        # let it escape to the generic handler error.
         ctx.say(ctx.t("window_unavailable"))
         return
     try:
