@@ -10540,11 +10540,11 @@
   "category": "real_world_workflows",
   "expected": [
    "remind you",
-   "2026-12-10"
+   "12-10"
   ],
   "id": "rw06",
   "mode": "contains",
-  "note": "Verified 2 Dec 2026: the deadline reminder IS set for 2026-12-10; the reply mangles 'maths' as 'mass homework' (known display bug, not a failed outcome).",
+  "note": "Verified 2 Dec 2026: the deadline reminder IS set for 2026-12-10; the reply mangles 'maths' as 'mass homework' (known display bug, not a failed outcome). Phase 21: expected is the month-day fragment, not the full ISO date — a bare '10 december' means its next occurrence, so the year in the reply rolls forward after 10 Dec (2027-12-10 from 11 Dec 2026) and a fixed-year expectation broke the benchmark.",
   "prompt": "assignment maths homework 10 december"
  },
  {

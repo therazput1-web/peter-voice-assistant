@@ -225,13 +225,18 @@ def parse_date(text: str, today: datetime.date | None = None) -> datetime.date |
     return None
 
 
-def parse_deadline(text: str) -> tuple[str, datetime.date] | None:
+def parse_deadline(
+    text: str, today: datetime.date | None = None
+) -> tuple[str, datetime.date] | None:
     """Parse "assignment dbms 10 december yaad rakhna" -> ("dbms", date).
 
     Returns None when no date is found or the subject is empty.
+    ``today`` pins the reference day for bare dates (a day without a
+    year means its next occurrence); it exists so tests do not depend
+    on the real calendar.
     """
     low = (text or "").strip().lower()
-    date = parse_date(low)
+    date = parse_date(low, today)
     if date is None:
         return None
     subject = low

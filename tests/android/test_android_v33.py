@@ -396,15 +396,49 @@ def test_parse_date() -> None:
 
 
 def test_parse_deadline() -> None:
-    assert ja.parse_deadline("assignment dbms 10 december yaad rakhna") == (
+    # Phase 21: pin ``today`` — a bare day means its next occurrence,
+    # so asserting a fixed year against the real clock broke CI the
+    # day after 10 Dec 2026 (the date rolled to 2027-12-10).
+    assert ja.parse_deadline(
+        "assignment dbms 10 december yaad rakhna",
+        today=datetime.date(2026, 11, 30),
+    ) == (
         "dbms",
         datetime.date(2026, 12, 10),
+    )
+    assert ja.parse_deadline(
+        "assignment dbms 10 december yaad rakhna",
+        today=datetime.date(2026, 12, 11),
+    ) == (
+        "dbms",
+        datetime.date(2027, 12, 10),
     )
     assert ja.parse_deadline("assignment dbms") is None
 
 
 def test_deadline_handlers(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ja, "DEADLINES_PATH", str(tmp_path / "deadlines.json"))
+    # Phase 21: pin the handlers' clock. Bare dates mean their next
+    # occurrence, so against the real calendar "10 december" rolled
+    # to 2027 on 11 Dec 2026 and this test broke in CI. The wrappers
+    # call the real functions with a fixed reference day.
+    today = datetime.date(2026, 11, 30)
+    monkeypatch.setattr(
+        ja, "parse_deadline",
+        lambda text, _real=ja.parse_deadline: _real(text, today=today),
+    )
+    monkeypatch.setattr(
+        ja, "parse_date",
+        lambda text, _real=ja.parse_date: _real(text, today),
+    )
+    monkeypatch.setattr(
+        ja, "upcoming_deadlines",
+        lambda path, _real=ja.upcoming_deadlines: _real(path, today=today),
+    )
+    monkeypatch.setattr(
+        ja, "exam_countdown",
+        lambda path, _real=ja.exam_countdown: _real(path, today=today),
+    )
     ctx = FakeCtx()
     ja.deadline_add(ctx, "assignment dbms 10 december yaad rakhna")
     assert any("dbms" in line and "2026-12-10" in line for line in ctx.said)

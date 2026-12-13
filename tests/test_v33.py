@@ -16,7 +16,7 @@ import urllib.request
 import pytest
 
 import main as main_module
-from peter import skills
+from peter import skills, skills_study
 from peter.assistant import Assistant
 from peter.config import Config
 from peter.contacts import find_contacts, load_contacts, parse_contact_call
@@ -266,9 +266,20 @@ def test_parse_date_past_day_without_year_rolls_to_next_year() -> None:
 
 
 def test_parse_deadline() -> None:
-    subject, date = parse_deadline("assignment dbms 10 december note rakhna")
+    # Phase 21: pin ``today`` — a bare day means its next occurrence,
+    # so asserting a fixed year against the real clock broke CI the
+    # day after 10 Dec 2026 (the date rolled to 2027-12-10).
+    subject, date = parse_deadline(
+        "assignment dbms 10 december note rakhna",
+        today=datetime.date(2026, 11, 29),
+    )
     assert subject == "dbms"
     assert date == datetime.date(2026, 12, 10)
+    subject, date = parse_deadline(
+        "assignment dbms 10 december note rakhna",
+        today=datetime.date(2026, 12, 11),
+    )
+    assert date == datetime.date(2027, 12, 10)
     assert parse_deadline("assignment") is None
 
 
@@ -290,7 +301,33 @@ def test_exam_countdown(tmp_path) -> None:
     assert result["subject"] == "exam"
 
 
-def test_deadline_handlers(tmp_path) -> None:
+def test_deadline_handlers(tmp_path, monkeypatch) -> None:
+    # Phase 21: pin the handlers' clock. Bare dates mean their next
+    # occurrence, so against the real calendar "10 december" rolled
+    # to 2027 on 11 Dec 2026, fell outside the 14-day upcoming
+    # window, and the list came back empty in CI. The wrappers call
+    # the real functions with a fixed reference day.
+    today = datetime.date(2026, 11, 29)
+    monkeypatch.setattr(
+        skills_study, "parse_deadline",
+        lambda text, _real=parse_deadline: _real(text, today=today),
+    )
+    monkeypatch.setattr(
+        skills_study, "parse_date",
+        lambda text, _real=parse_date: _real(text, today),
+    )
+    monkeypatch.setattr(
+        skills_study, "upcoming_deadlines",
+        lambda path, store=None, _real=upcoming_deadlines: _real(
+            path, today=today, store=store
+        ),
+    )
+    monkeypatch.setattr(
+        skills_study, "exam_countdown",
+        lambda path, store=None, _real=exam_countdown: _real(
+            path, today=today, store=store
+        ),
+    )
     ctx = _Ctx(str(tmp_path))
     skills.deadline_add(ctx, "assignment dbms 10 december note rakhna")
     assert any("dbms" in line for line in ctx.said)
