@@ -22,6 +22,17 @@
 # API). All other 65 pins are byte-identical to the 8 Dec 2026 lock
 # (verified by pin diff). The soupsieve ALLOWED_DRIFT entry in
 # tests/test_supply_chain.py was removed with this regeneration.
+# Bumped 16 Dec 2026 (Phase 22, soupsieve bump): CI installed
+# soupsieve 4.1.5 (beautifulsoup4's unpinned dependency resolves
+# to latest) against the 4.1.4 lock, failing
+# test_installed_packages_match_lock. Regenerated with the same
+# command, constraints dropping soupsieve only: soupsieve
+# 4.1.4 -> 4.1.5 (hashes from PyPI, verified against the PyPI
+# JSON API). All other pins are byte-identical to the 9 Dec 2026
+# lock (verified by pin diff; the Phase 11 per-version marker
+# variants for numpy/pillow were preserved, as a single-
+# interpreter pip-compile run drops them). No ALLOWED_DRIFT
+# entry was added for soupsieve.
 #
 # The constraints file pins every package to its currently locked
 # version (built from this file), so regeneration adds hashes
@@ -1321,9 +1332,9 @@ soundfile==0.14.0 \
     --hash=sha256:d828d35a059626da52f1415b5faee610aeab393319cb3fc4a9aef47b619fc14c \
     --hash=sha256:e090704718e124e7c844695236f1fce8d18a5e761eaf7c82dfcd124620805f98 \
     --hash=sha256:e85724a90bc99a6e8062c0b4ddf725f53b2a3b70afd4da875e9d2cfc4e92f377
-soupsieve==4.1.4 \
-    --hash=sha256:03bbb16915c1e13a4746fdc84a97e5999888aae3208516604d7bfc786aba0aef \
-    --hash=sha256:9f12cb9fabef3bbde8eea07539412512960fe2320d67834b3c5be71d9aea522f
+soupsieve==4.1.5 \
+    --hash=sha256:dc826c879da19a5f4bac5bc326dbf02972eaae9fb63da33737ffa176112e073e \
+    --hash=sha256:ecf116ecab8a6e45683751760e7b0808a830695ee0323ccb297bb25cb2f40646
 speechrecognition==3.18.0 \
     --hash=sha256:cc8cf4312c510888199e06f1f354b462404c08cac5c7b5a92f904e60c6e1499a \
     --hash=sha256:f1c71e145a228848c245816c0b392df7af19a80c62ee8003a85abf063eafdc9c
