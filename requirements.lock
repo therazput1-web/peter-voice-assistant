@@ -33,6 +33,16 @@
 # variants for numpy/pillow were preserved, as a single-
 # interpreter pip-compile run drops them). No ALLOWED_DRIFT
 # entry was added for soupsieve.
+# Bumped 17 Dec 2026 (Phase 23, markdown-it-py bump): CI on the
+# Phase 22 head installed markdown-it-py 4.4.0 (transitive
+# dependency, resolves to latest) against the 4.3.0 lock, failing
+# test_installed_packages_match_lock. Regenerated with the same
+# command, constraints dropping markdown-it-py only:
+# markdown-it-py 4.3.0 -> 4.4.0 (hashes from PyPI, verified
+# against the PyPI JSON API; mdurl stayed 0.1.2). All other pins
+# are byte-identical to the Phase 22 lock (verified by pin diff;
+# the Phase 11 per-version marker variants for numpy/pillow were
+# preserved). No ALLOWED_DRIFT entry was added for markdown-it-py.
 #
 # The constraints file pins every package to its currently locked
 # version (built from this file), so regeneration adds hashes
@@ -744,9 +754,9 @@ librt==0.17.0 \
 license-expression==30.4.4 \
     --hash=sha256:421788fdcadb41f049d2dc934ce666626265aeccefddd25e162a26f23bcbf8a4 \
     --hash=sha256:73448f0aacd8d0808895bdc4b2c8e01a8d67646e4188f887375398c761f340fd
-markdown-it-py==4.3.0 \
-    --hash=sha256:7aa1511a46c39138de78d9eba92ce47e63124d8003fc98b3a351909e04239efa \
-    --hash=sha256:91a58fa5b72c71a40cf7177250fd767480d7a2bb3ac426ccfb76fb90305fdaaa
+markdown-it-py==4.4.0 \
+    --hash=sha256:54aabf22be5c222fb6267aa11bed4c616658c7cee1ba0dc9bd87a1e3258395ad \
+    --hash=sha256:fd3818d620986c906b06e15cd8d2013a55fe58c948ce1fe6f2ebf926145a0503
 mdurl==0.1.2 \
     --hash=sha256:84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8 \
     --hash=sha256:bb413d29f5eea38f31dd4754dd7377d4465116fb207585f97bf925588687c1ba
