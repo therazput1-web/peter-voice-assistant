@@ -781,10 +781,59 @@ def make_handler(getter, command_handler=None, token=None,
                 cls._request_times.append(now)
                 return False
 
+        def _handle_phone_agent_plan(self) -> None:
+            """Token-gated POST /phone-agent/plan for Android overlay agent."""
+            if self._rate_limited():
+                self._send_json(429, {"error": "too many requests"})
+                return
+            provided = self.headers.get(TOKEN_HEADER)
+            authorised = _token_matches(provided, token) or _ephemeral_valid(
+                ephemeral_tokens, provided
+            )
+            if token is None and not allow_unauthenticated:
+                self._send_json(
+                    401,
+                    {"error": "unauthorised — dashboard token is not configured"},
+                )
+                return
+            if token is not None and not authorised:
+                self._send_json(
+                    401,
+                    {"error": "unauthorised — X-Peter-Token header missing or wrong"},
+                )
+                return
+
+            from .android.phone_agent import MAX_PLAN_BODY, plan_phone_step
+            from .gemini import load_api_key
+
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = 0
+            if length > MAX_PLAN_BODY:
+                self._send_json(413, {"error": "body is too large"})
+                return
+            try:
+                data = json.loads(self.rfile.read(length).decode("utf-8"))
+            except (ValueError, UnicodeDecodeError):
+                self._send_json(400, {"error": "body is not valid JSON"})
+                return
+            if not isinstance(data, dict):
+                self._send_json(400, {"error": "body must be a JSON object"})
+                return
+
+            project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            api_key = load_api_key(project_root)
+            plan = plan_phone_step(data, api_key=api_key)
+            self._send_json(200, {"plan": plan})
+
         def do_POST(self):  # noqa: N802 - stdlib name
             if self.path in ("/memories/delete", "/memories/edit",
                              "/workflows/run", "/beta/feedback"):
                 self._handle_management_post()
+                return
+            if self.path == "/phone-agent/plan":
+                self._handle_phone_agent_plan()
                 return
             if self.path != "/command":
                 self.send_error(404, "Not found")

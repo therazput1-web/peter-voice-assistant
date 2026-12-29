@@ -25,9 +25,12 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import com.peter.voiceassistant.accessibility.AccessibilitySettingsActivity
+import com.peter.voiceassistant.agent.PhoneAgentSettings
+import com.peter.voiceassistant.agent.PhoneAgentSettingsActivity
 import com.peter.voiceassistant.notifications.NotificationSettingsActivity
 import com.peter.voiceassistant.dashboard.DashboardActivity
 import com.peter.voiceassistant.dashboard.MemoryActivity
+import com.peter.voiceassistant.overlay.PeterOverlayService
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -190,6 +193,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
 
         wakeWordButton.setOnClickListener { onWakeWordTapped() }
+        findViewById<Button>(R.id.launchOverlayButton).setOnClickListener {
+            onLaunchOverlayTapped()
+        }
+        findViewById<Button>(R.id.phoneAgentSettingsButton).setOnClickListener {
+            startActivity(Intent(this, PhoneAgentSettingsActivity::class.java))
+        }
         findViewById<Button>(R.id.smsReviewButton).setOnClickListener {
             startActivity(Intent(this, SmsReviewActivity::class.java))
         }
@@ -267,6 +276,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             IntentFilter(PeterListeningService.ACTION_MIC_STATE)
         )
         updateWakeWordButton()
+        val overlayTurns = PhoneAgentSettings.consumeOverlayTurns(this)
+        if (overlayTurns.isNotEmpty()) {
+            overlayTurns.forEach { (fromUser, text) ->
+                adapter.add(ChatMessage(fromUser, text))
+            }
+            chatList.setSelection(adapter.count - 1)
+        }
     }
 
     override fun onPause() {
@@ -438,6 +454,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 "Upar notification dikhega jab tak sun raha hai.",
             Toast.LENGTH_LONG
         ).show()
+    }
+
+    private fun onLaunchOverlayTapped() {
+        if (!PhoneAgentSettings.canDrawOverlay(this)) {
+            Toast.makeText(
+                this,
+                "Floating overlay ke liye pehle permission allow karein.",
+                Toast.LENGTH_LONG,
+            ).show()
+            startActivity(Intent(this, PhoneAgentSettingsActivity::class.java))
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
+            return
+        }
+        PeterOverlayService.start(this)
     }
 
     // -- Quick reminder (v2, exact alarm) --------------------------------

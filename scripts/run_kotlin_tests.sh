@@ -39,9 +39,13 @@ echo "== compile pure Kotlin sources + JVM tests"
     "$SRC/SmsExpenseParser.kt" \
     "$SRC/WakeWordFramer.kt" \
     "$SRC/RoutinePattern.kt" \
+    "$SRC/dashboard/JsonMini.kt" \
+    "$SRC/overlay/OverlayAgentState.kt" \
+    "$SRC/agent/PhoneAgentModels.kt" \
     "$REPO/tests/kotlin/SmsExpenseParserTest.kt" \
     "$REPO/tests/kotlin/WakeWordFramerTest.kt" \
     "$REPO/tests/kotlin/RoutinePatternTest.kt" \
+    "$REPO/tests/kotlin/OverlayAndPhoneAgentJvmTest.kt" \
     -d "$WORK/classes"
 
 echo "== run SmsExpenseParserTest"
@@ -55,5 +59,9 @@ java -cp "$WORK/classes:$KOTLINC_HOME/lib/kotlin-stdlib.jar" \
 echo "== run RoutinePatternTest (v3.8.0, APK v3 nudges)"
 java -cp "$WORK/classes:$KOTLINC_HOME/lib/kotlin-stdlib.jar" \
     com.peter.voiceassistant.RoutinePatternTestKt
+
+echo "== run OverlayAndPhoneAgentJvmTest"
+java -cp "$WORK/classes:$KOTLINC_HOME/lib/kotlin-stdlib.jar" \
+    com.peter.voiceassistant.overlay.OverlayAndPhoneAgentJvmTestKt
 
 echo "KOTLIN TESTS PASSED"

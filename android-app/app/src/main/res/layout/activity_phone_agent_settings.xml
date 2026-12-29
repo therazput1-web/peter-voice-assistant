@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="14dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Floating Overlay &amp; Phone Agent"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/agentSetupStatusText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/agentGrantOverlayButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="1. Grant Display Over Other Apps (Overlay)" />
+
+        <Button
+            android:id="@+id/agentOpenAccessibilityButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="2. Enable Accessibility Service (System Settings)" />
+
+        <Button
+            android:id="@+id/agentEnableAllActionsButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="3. Opt in to Click / Type / Scroll / Back / Screenshot" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="Vision AI Brain (optional — uses your own Gemini key or Termux Peter)"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/agentGeminiKeyInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:hint="Gemini API Key (AIza…)"
+            android:inputType="textPassword"
+            android:textSize="13sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Gemini Model"
+            android:textSize="12sp" />
+
+        <Spinner
+            android:id="@+id/agentModelSpinner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Assistant Name (Overlay Header)"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/agentPersonaInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Peter"
+            android:inputType="textPersonName"
+            android:textSize="13sp" />
+
+        <CheckBox
+            android:id="@+id/agentOverlayWakeCheck"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Launch floating overlay directly on 'Hey Peter' wake word" />
+
+        <CheckBox
+            android:id="@+id/agentContinuousCheck"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Continuous follow-up listening ('Say the next thing, or bye')" />
+
+        <CheckBox
+            android:id="@+id/agentVisionScreenshotCheck"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Send compressed screen screenshots to Vision AI (Android 11+)" />
+
+        <CheckBox
+            android:id="@+id/agentUnrestrictedAppsCheck"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Unrestricted App Mode (beyond Browsers, WhatsApp, Maps, YouTube; banking/payment screens stay blocked)" />
+
+        <Button
+            android:id="@+id/agentSaveButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Save Settings" />
+
+        <Button
+            android:id="@+id/agentLaunchOverlayButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="✦ Launch Floating Overlay Now" />
+
+        <Button
+            android:id="@+id/agentBackButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Back" />
+
+    </LinearLayout>
+</ScrollView>

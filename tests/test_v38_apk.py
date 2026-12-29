@@ -96,6 +96,7 @@ def test_v38_manifest_permissions_unchanged():
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.RECEIVE_SMS",
         "android.permission.CAMERA",
+        "android.permission.SYSTEM_ALERT_WINDOW",
     }
 
 

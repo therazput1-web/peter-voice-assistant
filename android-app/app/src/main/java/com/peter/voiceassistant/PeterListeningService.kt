@@ -10,7 +10,10 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.IBinder
+import android.provider.Settings
 import android.app.NotificationManager
+import com.peter.voiceassistant.agent.PhoneAgentSettings
+import com.peter.voiceassistant.overlay.PeterOverlayService
 
 /**
  * Foreground service that listens for "Hey Peter" (v3.7.0, B6).
@@ -178,6 +181,12 @@ class PeterListeningService : Service() {
     }
 
     private fun onWake() {
+        if (PhoneAgentSettings.isOverlayOnWakeEnabled(this) &&
+            Settings.canDrawOverlays(this)
+        ) {
+            PeterOverlayService.start(this, fromWakeWord = true)
+            return
+        }
         val intent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                 Intent.FLAG_ACTIVITY_CLEAR_TOP or

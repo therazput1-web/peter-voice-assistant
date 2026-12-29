@@ -2,9 +2,11 @@ package com.peter.voiceassistant.accessibility
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.accessibilityservice.GestureDescription
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Path
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
@@ -14,6 +16,8 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * Peter's Accessibility Service — groundwork for PETER 4.0 Phase 5
@@ -83,13 +87,15 @@ class PeterAccessibilityService : AccessibilityService() {
         val looksLikePaymentScreen: Boolean,
     )
 
-    /** Request from Peter's agent loop (Phase 5 wiring — no caller exists yet). */
+    /** Request from Peter's agent loop. */
     data class ActionRequest(
         val action: AccessibilityActionType,
         /** ScreenElement.id from the latest snapshot; null for global actions. */
         val targetId: String?,
         /** Text to type; only used for TYPE_TEXT, never logged. */
         val text: String?,
+        /** Submit / IME Enter after TYPE_TEXT when supported. */
+        val submitEnter: Boolean = false,
     )
 
     sealed class ActionResult {
@@ -111,6 +117,11 @@ class PeterAccessibilityService : AccessibilityService() {
         const val MAX_SNAPSHOT_NODES = 300
         const val MAX_SNAPSHOT_DEPTH = 12
         const val MAX_LABEL_LENGTH = 200
+
+        /** Live running instance inside the app process, or null when disabled. */
+        @Volatile
+        var instance: PeterAccessibilityService? = null
+            private set
 
         /** True when the user has this service switched on in system Settings. */
         fun isEnabled(context: Context): Boolean {
@@ -148,6 +159,7 @@ class PeterAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         connected = true
+        instance = this
         serviceInfo = serviceInfo.apply {
             // Keep the event types declared in accessibility_service_config.xml;
             // re-assert only the flags here so a stale system copy cannot widen us.
@@ -167,13 +179,21 @@ class PeterAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() {
         connected = false
+        instance = null
         logAction("SERVICE_INTERRUPTED", null, false, "Service interrupted by the system")
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
         connected = false
+        instance = null
         logAction("SERVICE_DISCONNECTED", null, true, "Service disconnected")
         return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        connected = false
+        if (instance === this) instance = null
+        super.onDestroy()
     }
 
     /** Walk the active window into a snapshot. Never throws. */
@@ -186,6 +206,7 @@ class PeterAccessibilityService : AccessibilityService() {
         }
         val elements = mutableListOf<ScreenElement>()
         var paymentLike = false
+        val pkg = root.packageName?.toString() ?: currentPackage
         try {
             walkNode(root, "", 0, elements) { label ->
                 if (AccessibilityPolicy.looksLikePayment(label)) paymentLike = true
@@ -194,7 +215,7 @@ class PeterAccessibilityService : AccessibilityService() {
             root.recycle()
         }
         return ScreenSnapshot(
-            packageName = root.packageName?.toString() ?: currentPackage,
+            packageName = pkg,
             available = true,
             elements = elements,
             looksLikePaymentScreen = paymentLike,
@@ -261,7 +282,7 @@ class PeterAccessibilityService : AccessibilityService() {
         return try {
             when (request.action) {
             AccessibilityActionType.CLICK -> {
-                val ok = targetNode?.performAction(AccessibilityNodeInfo.ACTION_CLICK) ?: false
+                val ok = clickNodeOrAncestorOrTap(targetNode)
                 resultOf(ok, "Click performed", "Click failed on target")
             }
             AccessibilityActionType.SCROLL_FORWARD -> {
@@ -281,6 +302,7 @@ class PeterAccessibilityService : AccessibilityService() {
                 if (text.isNullOrEmpty()) {
                     ActionResult.Failed("TYPE_TEXT with empty text")
                 } else {
+                    targetNode?.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
                     val args = Bundle().apply {
                         putCharSequence(
                             AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
@@ -290,6 +312,11 @@ class PeterAccessibilityService : AccessibilityService() {
                     val ok = targetNode?.performAction(
                         AccessibilityNodeInfo.ACTION_SET_TEXT, args,
                     ) ?: false
+                    if (ok && request.submitEnter && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        targetNode?.performAction(
+                            AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id,
+                        )
+                    }
                     // The typed text is never logged.
                     resultOf(ok, "Text entered", "Typing failed on target")
                 }
@@ -310,6 +337,215 @@ class PeterAccessibilityService : AccessibilityService() {
         } finally {
             targetNode?.recycle()
         }
+    }
+
+    /**
+     * Policy-gated tap at screen coordinates (pixels). Used for video players,
+     * WebView buttons, or custom icons that lack an Accessibility node id.
+     * Refuses password fields and payment screens through [AccessibilityPolicy].
+     */
+    fun tapAt(xPx: Float, yPx: Float): ActionResult {
+        val enabled = enabledActions(applicationContext)
+        val snapshot = describeScreen()
+        val hitsPassword = snapshot.elements.any { el ->
+            el.isPasswordField && el.bounds.contains(xPx.toInt(), yPx.toInt())
+        }
+        val target = ActionTarget(
+            packageName = snapshot.packageName ?: currentPackage ?: "unknown",
+            className = "gesture.tap",
+            isPasswordField = hitsPassword,
+            isEditable = false,
+            label = null,
+            isPaymentScreen = snapshot.looksLikePaymentScreen,
+        )
+        val decision = AccessibilityPolicy.decide(
+            AccessibilityActionType.CLICK, target, enabled, connected,
+        )
+        logAction("TAP_XY", "${xPx.toInt()},${yPx.toInt()}", decision.allowed, decision.reason)
+        if (!decision.allowed) return ActionResult.Refused(decision.reason)
+        val ok = dispatchTapPx(xPx, yPx)
+        return resultOf(ok, "Tapped screen position", "Tap gesture failed")
+    }
+
+    /**
+     * Policy-gated swipe gesture (pixels). Gated by SCROLL_FORWARD or SCROLL_BACKWARD
+     * and refused on payment screens.
+     */
+    fun swipe(
+        startX: Float,
+        startY: Float,
+        endX: Float,
+        endY: Float,
+        durationMs: Long = 350L,
+    ): ActionResult {
+        val actionType = if (endY < startY || endX < startX) {
+            AccessibilityActionType.SCROLL_FORWARD
+        } else {
+            AccessibilityActionType.SCROLL_BACKWARD
+        }
+        val enabled = enabledActions(applicationContext)
+        val snapshot = describeScreen()
+        val target = ActionTarget(
+            packageName = snapshot.packageName ?: currentPackage ?: "unknown",
+            className = "gesture.swipe",
+            isPasswordField = false,
+            isEditable = false,
+            label = null,
+            isPaymentScreen = snapshot.looksLikePaymentScreen,
+        )
+        val decision = AccessibilityPolicy.decide(actionType, target, enabled, connected)
+        logAction(
+            "SWIPE",
+            "${startX.toInt()},${startY.toInt()}->${endX.toInt()},${endY.toInt()}",
+            decision.allowed,
+            decision.reason,
+        )
+        if (!decision.allowed) return ActionResult.Refused(decision.reason)
+        val ok = dispatchSwipePx(startX, startY, endX, endY, durationMs)
+        return resultOf(ok, "Swiped screen", "Swipe gesture failed")
+    }
+
+    /**
+     * Scroll the active screen forward (down) or backward (up). Uses a scrollable
+     * accessibility container if available, falling back to a smooth gesture swipe.
+     */
+    fun scrollScreen(forward: Boolean, screenWidth: Int, screenHeight: Int): ActionResult {
+        val actionType = if (forward) {
+            AccessibilityActionType.SCROLL_FORWARD
+        } else {
+            AccessibilityActionType.SCROLL_BACKWARD
+        }
+        val enabled = enabledActions(applicationContext)
+        val snapshot = describeScreen()
+        val target = ActionTarget(
+            packageName = snapshot.packageName ?: currentPackage ?: "unknown",
+            className = "scrollable",
+            isPasswordField = false,
+            isEditable = false,
+            label = null,
+            isPaymentScreen = snapshot.looksLikePaymentScreen,
+        )
+        val decision = AccessibilityPolicy.decide(actionType, target, enabled, connected)
+        logAction(actionType.name, "screen", decision.allowed, decision.reason)
+        if (!decision.allowed) return ActionResult.Refused(decision.reason)
+
+        val root = rootInActiveWindow
+        if (root != null) {
+            try {
+                val scrollable = findFirstScrollable(root)
+                if (scrollable != null) {
+                    val act = if (forward) {
+                        AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                    } else {
+                        AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+                    }
+                    val ok = scrollable.performAction(act)
+                    if (scrollable !== root) scrollable.recycle()
+                    if (ok) return ActionResult.Done("Scrolled screen")
+                }
+            } finally {
+                root.recycle()
+            }
+        }
+        val cx = (screenWidth.coerceAtLeast(480) * 0.5f)
+        val h = screenHeight.coerceAtLeast(800).toFloat()
+        val ok = if (forward) {
+            dispatchSwipePx(cx, h * 0.72f, cx, h * 0.28f, 360L)
+        } else {
+            dispatchSwipePx(cx, h * 0.30f, cx, h * 0.74f, 360L)
+        }
+        return resultOf(ok, "Scrolled via gesture", "Scroll failed")
+    }
+
+    private fun clickNodeOrAncestorOrTap(node: AccessibilityNodeInfo?): Boolean {
+        if (node == null) return false
+        if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+        var current: AccessibilityNodeInfo? = node.parent
+        var depth = 0
+        while (current != null && depth < 3) {
+            val clicked = current.isClickable &&
+                current.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            val next = if (clicked) null else current.parent
+            current.recycle()
+            if (clicked) return true
+            current = next
+            depth++
+        }
+        current?.recycle()
+        val bounds = Rect()
+        node.getBoundsInScreen(bounds)
+        if (!bounds.isEmpty) {
+            return dispatchTapPx(bounds.centerX().toFloat(), bounds.centerY().toFloat())
+        }
+        return false
+    }
+
+    private fun findFirstScrollable(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        if (node.isScrollable) return AccessibilityNodeInfo.obtain(node)
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            try {
+                val found = findFirstScrollable(child)
+                if (found != null) return found
+            } finally {
+                child.recycle()
+            }
+        }
+        return null
+    }
+
+    private fun dispatchTapPx(xPx: Float, yPx: Float): Boolean {
+        val x = xPx.coerceAtLeast(1f)
+        val y = yPx.coerceAtLeast(1f)
+        val path = Path().apply { moveTo(x, y) }
+        val stroke = GestureDescription.StrokeDescription(path, 0L, 65L)
+        val gesture = GestureDescription.Builder().addStroke(stroke).build()
+        return dispatchGestureSync(gesture)
+    }
+
+    private fun dispatchSwipePx(
+        startX: Float,
+        startY: Float,
+        endX: Float,
+        endY: Float,
+        durationMs: Long,
+    ): Boolean {
+        val path = Path().apply {
+            moveTo(startX.coerceAtLeast(1f), startY.coerceAtLeast(1f))
+            lineTo(endX.coerceAtLeast(1f), endY.coerceAtLeast(1f))
+        }
+        val stroke = GestureDescription.StrokeDescription(
+            path, 0L, durationMs.coerceIn(120L, 1200L),
+        )
+        val gesture = GestureDescription.Builder().addStroke(stroke).build()
+        return dispatchGestureSync(gesture)
+    }
+
+    private fun dispatchGestureSync(gesture: GestureDescription): Boolean {
+        val latch = CountDownLatch(1)
+        var completed = false
+        val started = dispatchGesture(
+            gesture,
+            object : GestureResultCallback() {
+                override fun onCompleted(gestureDescription: GestureDescription?) {
+                    completed = true
+                    latch.countDown()
+                }
+
+                override fun onCancelled(gestureDescription: GestureDescription?) {
+                    completed = false
+                    latch.countDown()
+                }
+            },
+            null,
+        )
+        if (!started) return false
+        try {
+            latch.await(1500L, TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
+            return false
+        }
+        return completed
     }
 
     /**

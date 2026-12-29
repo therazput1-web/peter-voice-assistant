@@ -12,6 +12,6 @@
     android:canRetrieveWindowContent="true"
     android:canRequestTouchExplorationMode="false"
     android:canRequestFilterKeyEvents="false"
-    android:canPerformGestures="false"
+    android:canPerformGestures="true"
     android:accessibilityFlags="flagRetrieveInteractiveWindows|flagReportViewIds"
     android:settingsActivity="com.peter.voiceassistant.MainActivity" />
