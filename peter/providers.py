@@ -353,6 +353,20 @@ class TaskAwareRouter:
         re-classifying the prompt text.
         """
         decision = self._route(prompt, task)
+        from .security_engine import check_cloud_privacy
+
+        privacy = check_cloud_privacy(prompt)
+        if not privacy.allowed:
+            decision = dict(decision)
+            decision["privacy_forced_local"] = True
+            decision["privacy_reasons"] = list(privacy.reasons)
+            if "local" in self.providers:
+                decision["provider"] = "local"
+                decision["fallback"] = None
+            else:
+                self.last_decision = decision
+                self.last_provider = None
+                return None
         self.last_decision = decision
         primary_name = decision["provider"]
         fallback_name = decision.get("fallback")

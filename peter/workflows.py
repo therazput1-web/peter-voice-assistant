@@ -252,7 +252,7 @@ class WorkflowRunner:
     def __init__(self, store=None, *, call_tool=None,
                  directory: str | Path | None = None,
                  runs_file: str | Path | None = None,
-                 zero_trust=None):
+                 zero_trust=None, pin_gate=None, security_engine=None):
         self.store = store
         self._call_tool = call_tool
         self.directory = workflows_dir(directory)
@@ -260,26 +260,40 @@ class WorkflowRunner:
         # 10.21: the zero-trust gate for this runner's context (a
         # :class:`peter.zero_trust.ZeroTrustGate`, or None).
         self.zero_trust = zero_trust
+        # PETER 6.0: explicit PIN gate & centralized SecurityEngine so
+        # sensitive workflow steps never bypass PIN or emergency stop.
+        self.pin_gate = pin_gate
+        self.security_engine = security_engine
 
     def run(self, data: dict, *, run_id: str | None = None,
             confirmed: bool = False, ctx=None) -> dict[str, Any]:
         """Run a validated workflow definition; returns the run record."""
+        from . import emergency as _emergency
         from .tools import get_tool
 
         errors = validate_workflow(data)
         if errors:
             raise ValueError("invalid workflow: " + "; ".join(errors))
         run_id = run_id or uuid.uuid4().hex[:12]
+        if _emergency.is_engaged():
+            return {"name": data["name"], "run_id": run_id,
+                    "status": "cancelled",
+                    "message": ("Emergency stop is engaged — workflow "
+                                "refused until resumed."),
+                    "steps": []}
         runs = _load_runs(self.runs_file)
         if run_id in runs:
             record = dict(runs[run_id])
             record["replayed"] = True
             return record
         write_tools = []
+        sensitive_tools = []
         for _step in data["steps"]:
             _tool = get_tool(_step["tool"])
             if _tool is not None and not _tool.read_only:
                 write_tools.append(_step["tool"])
+            if _tool is not None and "sensitive" in _tool.permissions:
+                sensitive_tools.append(_step["tool"])
         if write_tools and not confirmed:
             return {"name": data["name"], "run_id": run_id,
                     "status": "awaiting_confirmation",
@@ -287,6 +301,21 @@ class WorkflowRunner:
                                 f"(tools: {', '.join(write_tools)}). "
                                 "Run again with confirmed=True."),
                     "steps": []}
+        if sensitive_tools:
+            gate = self.pin_gate or getattr(ctx, "pin_gate", None)
+            if not callable(gate):
+                return {"name": data["name"], "run_id": run_id,
+                        "status": "awaiting_pin",
+                        "message": ("This workflow uses sensitive tool(s) "
+                                    f"({', '.join(sensitive_tools)}) and "
+                                    "requires an unlocked PIN session."),
+                        "steps": []}
+            pin_ok, pin_reason = gate()
+            if not pin_ok:
+                return {"name": data["name"], "run_id": run_id,
+                        "status": "awaiting_pin",
+                        "message": pin_reason or "PIN unlock required.",
+                        "steps": []}
         if self.store is not None and not self.store.claim_idempotency_key(
                 "workflow", run_id):
             # Another process claimed this run_id first; re-read the record.
@@ -335,6 +364,24 @@ class WorkflowRunner:
             # confirmation, argument validation) before it runs. A
             # refused step is recorded "refused" (never executed),
             # and its dependents are blocked like a failed one.
+            if self.security_engine is not None:
+                tool_obj = get_tool(step["tool"])
+                verdict = self.security_engine.authorize_tool(
+                    tool_obj,
+                    step.get("args") or {},
+                    confirmed=confirmed,
+                    pin_gate=self.pin_gate or getattr(ctx, "pin_gate", None),
+                    store=self.store,
+                    actor=f"workflow:{data['name']}",
+                )
+                if not verdict.allowed:
+                    steps_out.append({
+                        "tool": step["tool"], "status": "refused",
+                        "reply": "", "label": step.get("label", ""),
+                        "reason": f"security refusal: {verdict.reason}",
+                    })
+                    outcomes[key] = "refused"
+                    continue
             if self.zero_trust is not None:
                 tool_obj = get_tool(step["tool"])
                 allowed, zt_reason = self.zero_trust.check(

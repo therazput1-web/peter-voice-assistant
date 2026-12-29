@@ -45,7 +45,7 @@ FINANCIAL_ACTIONS = frozenset({"add_expense"})
 
 #: Actions whose payload names a recipient and/or a message.
 MESSAGING_ACTIONS = frozenset(
-    {"send_sms", "send_message", "call", "reply_sms"}
+    {"send_sms", "send_message", "call", "call_contact", "reply_sms"}
 )
 
 #: Amount keys a financial payload may carry.

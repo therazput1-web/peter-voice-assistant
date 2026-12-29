@@ -458,14 +458,29 @@ def connect(
     session_id: str,
     server_hostname: str = "localhost",
     timeout: float = DEFAULT_TIMEOUT_SECONDS,
+    expected_cert_fingerprint: str = "",
 ) -> SecureChannel:
-    """Open a TLS connection to ``(host, port)`` and run the client handshake."""
+    """Open a TLS connection to ``(host, port)`` and run the client handshake.
+
+    When ``expected_cert_fingerprint`` is non-empty, the peer's DER
+    certificate SHA-256 fingerprint is verified immediately after the
+    TLS handshake (before any session credentials or frames are sent).
+    """
+    from .protocol import verify_peer_cert_fingerprint
+
     raw = socket.create_connection((host, port), timeout=timeout)
     try:
         tls_sock = client_context.wrap_socket(raw, server_hostname=server_hostname)
     except ssl.SSLError:
         raw.close()
         raise
+    if expected_cert_fingerprint:
+        ok, detail = verify_peer_cert_fingerprint(
+            tls_sock, expected_cert_fingerprint
+        )
+        if not ok:
+            tls_sock.close()
+            raise ChannelAuthError(detail)
     channel = SecureChannel(tls_sock, session_key, device_name, timeout=timeout)
     try:
         channel.client_handshake(session_id)

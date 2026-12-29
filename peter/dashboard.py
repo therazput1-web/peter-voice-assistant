@@ -520,7 +520,9 @@ def make_handler(getter, command_handler=None, token=None,
                    allow_unauthenticated: bool = False,
                    ephemeral_tokens: dict | None = None,
                    memory_actions: dict | None = None,
-                   workflow_runner=None, health_monitor=None):
+                   workflow_runner=None, health_monitor=None,
+                   pin_session=None, pin_unlock=None, store=None,
+                   bind_host: str = "127.0.0.1"):
     """An http.server handler class serving the dashboard page.
 
     ``memory_actions`` (Phase 7, AD.7) is an optional
@@ -559,7 +561,26 @@ def make_handler(getter, command_handler=None, token=None,
 
         def do_GET(self):  # noqa: N802 - stdlib name
             if self.path in ("/", "/index.html"):
-                page = render_dashboard(collect_dashboard(getter)).encode("utf-8")
+                data = collect_dashboard(getter)
+                # PETER 6.0 security fix: when bound to LAN (0.0.0.0),
+                # never leak personal records on unauthenticated GET /.
+                if bind_host == "0.0.0.0" and not self._has_valid_token():
+                    for private_key in (
+                        "memories", "expenses", "deadlines",
+                        "reminders", "history",
+                    ):
+                        data[private_key] = []
+                page = render_dashboard(data).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(page)))
+                self.end_headers()
+                self.wfile.write(page)
+                return
+            if self.path == "/control-center":
+                from .control_center import CONTROL_CENTER_HTML
+
+                page = CONTROL_CENTER_HTML.encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(page)))
@@ -639,7 +660,46 @@ def make_handler(getter, command_handler=None, token=None,
                     return
                 self._send_json(200, beta_payload())
                 return
+            if self.path == "/security":
+                if not self._authorised():
+                    return
+                from .control_center import security_payload
+
+                self._send_json(
+                    200,
+                    security_payload(pin_session=pin_session, store=store),
+                )
+                return
+            if self.path == "/devices":
+                if not self._authorised():
+                    return
+                from .control_center import devices_payload
+
+                self._send_json(200, devices_payload())
+                return
+            if self.path == "/ai":
+                if not self._authorised():
+                    return
+                from .control_center import ai_payload
+
+                self._send_json(200, ai_payload(getter))
+                return
+            if self.path == "/tools":
+                if not self._authorised():
+                    return
+                from .control_center import tools_payload
+
+                self._send_json(200, tools_payload())
+                return
             self.send_error(404, "Not found")
+
+        def _has_valid_token(self) -> bool:
+            provided = self.headers.get(TOKEN_HEADER)
+            if token is None:
+                return bool(allow_unauthenticated)
+            return _token_matches(provided, token) or _ephemeral_valid(
+                ephemeral_tokens, provided
+            )
 
         def _authorised(self) -> bool:
             """Token check for the token-gated GET routes.
@@ -814,8 +874,18 @@ def make_handler(getter, command_handler=None, token=None,
                 )
                 return
 
+            from . import emergency as _emergency
             from .android.phone_agent import MAX_PLAN_BODY, plan_phone_step
             from .gemini import load_api_key
+            from .security_engine import check_cloud_privacy
+
+            if _emergency.is_engaged():
+                self._drain_small_body()
+                self._send_json(
+                    403,
+                    {"error": "emergency stop is engaged"},
+                )
+                return
 
             try:
                 length = int(self.headers.get("Content-Length") or 0)
@@ -834,14 +904,108 @@ def make_handler(getter, command_handler=None, token=None,
                 return
 
             project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-            api_key = load_api_key(project_root)
+            privacy = check_cloud_privacy(str(data.get("goal") or ""))
+            api_key = load_api_key(project_root) if privacy.allowed else None
             plan = plan_phone_step(data, api_key=api_key)
             self._send_json(200, {"plan": plan})
+
+        def _handle_control_center_post(self) -> None:
+            """Token-gated PETER 6.0 security & device management POSTs."""
+            if not self._authorised():
+                return
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = 0
+            if length > MAX_COMMAND_BODY:
+                self._send_json(413, {"error": "body is too large"})
+                return
+            try:
+                data = json.loads(self.rfile.read(length).decode("utf-8"))
+            except (ValueError, UnicodeDecodeError):
+                self._send_json(400, {"error": "body is not valid JSON"})
+                return
+            if not isinstance(data, dict):
+                self._send_json(400, {"error": "body must be a JSON object"})
+                return
+            if self.path == "/security/emergency":
+                from . import audit as _audit
+                from . import emergency as _emergency
+
+                engaged = bool(data.get("engaged", True))
+                reason = str(data.get("reason") or "dashboard")
+                if engaged:
+                    _emergency.engage(reason=reason)
+                    if store is not None:
+                        _audit.audit_event(
+                            store, "emergency.stop", "dashboard", reason
+                        )
+                else:
+                    _emergency.disengage()
+                    if store is not None:
+                        _audit.audit_event(
+                            store, "emergency.resume", "dashboard", reason
+                        )
+                self._send_json(200, {"emergency_stop": _emergency.is_engaged()})
+                return
+            if self.path == "/security/pin/unlock":
+                if not callable(pin_unlock):
+                    self._send_json(503, {"error": "no PIN unlock handler configured"})
+                    return
+                pin = data.get("pin")
+                if not isinstance(pin, str) or not pin:
+                    self._send_json(400, {"error": '"pin" must be a non-empty string'})
+                    return
+                unlocked = bool(pin_unlock(pin))
+                locked_out = bool(
+                    getattr(pin_session, "is_locked_out", lambda: False)()
+                )
+                rem = round(
+                    float(
+                        getattr(
+                            pin_session, "lockout_remaining_s", lambda: 0.0
+                        )()
+                    ),
+                    1,
+                )
+                status_code = 200 if unlocked else (423 if locked_out else 403)
+                self._send_json(
+                    status_code,
+                    {
+                        "unlocked": unlocked,
+                        "locked_out": locked_out,
+                        "lockout_remaining_s": rem,
+                    },
+                )
+                return
+            if self.path == "/devices/revoke":
+                from .android.link import default_store
+
+                sid = data.get("session_id")
+                if not isinstance(sid, str) or not sid.strip():
+                    self._send_json(
+                        400, {"error": '"session_id" must be a non-empty string'}
+                    )
+                    return
+                try:
+                    default_store().revoke(sid.strip())
+                except ValueError as exc:
+                    self._send_json(400, {"error": str(exc)})
+                    return
+                self._send_json(200, {"revoked": True, "session_id": sid.strip()})
+                return
 
         def do_POST(self):  # noqa: N802 - stdlib name
             if self.path in ("/memories/delete", "/memories/edit",
                              "/workflows/run", "/beta/feedback"):
                 self._handle_management_post()
+                return
+            if self.path in (
+                "/security/emergency",
+                "/security/pin/unlock",
+                "/devices/revoke",
+            ):
+                self._handle_control_center_post()
                 return
             if self.path == "/phone-agent/plan":
                 self._handle_phone_agent_plan()
@@ -940,7 +1104,8 @@ def start_dashboard(getter, port: int = 0, command_handler=None, token=None,
                     tls_keyfile: str | None = None,
                     host: str = "127.0.0.1",
                     memory_actions: dict | None = None,
-                    workflow_runner=None, health_monitor=None):
+                    workflow_runner=None, health_monitor=None,
+                    pin_session=None, pin_unlock=None, store=None):
     """Start the dashboard server. Returns (server, url).
 
     ``host`` (Phase 7, Tier 4 gap fix) defaults to ``"127.0.0.1"``
@@ -970,7 +1135,11 @@ def start_dashboard(getter, port: int = 0, command_handler=None, token=None,
                      ephemeral_tokens=ephemeral_tokens,
                      memory_actions=memory_actions,
                      workflow_runner=workflow_runner,
-                     health_monitor=health_monitor),
+                     health_monitor=health_monitor,
+                     pin_session=pin_session,
+                     pin_unlock=pin_unlock,
+                     store=store,
+                     bind_host=host),
     )
     scheme = "http"
     if tls_certfile or tls_keyfile:
@@ -992,7 +1161,8 @@ def serve_in_background(getter, port: int = 0, command_handler=None, token=None,
                         tls_keyfile: str | None = None,
                         host: str = "127.0.0.1",
                         memory_actions: dict | None = None,
-                        workflow_runner=None, health_monitor=None):
+                        workflow_runner=None, health_monitor=None,
+                        pin_session=None, pin_unlock=None, store=None):
     """Start the dashboard in a daemon thread. Returns (server, url)."""
     server, url = start_dashboard(
         getter, port, command_handler, token=token,
@@ -1001,6 +1171,7 @@ def serve_in_background(getter, port: int = 0, command_handler=None, token=None,
         tls_certfile=tls_certfile, tls_keyfile=tls_keyfile,
         host=host, memory_actions=memory_actions,
         workflow_runner=workflow_runner, health_monitor=health_monitor,
+        pin_session=pin_session, pin_unlock=pin_unlock, store=store,
     )
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()

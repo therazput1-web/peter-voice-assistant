@@ -29,10 +29,41 @@ risks apart and a future execute-only tool is gated correctly.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Callable
+from typing import Any, Callable
 
 #: Permission tokens a tool may declare.
 PERMISSIONS = ("read", "write", "execute", "network", "sensitive")
+
+#: Four-tier risk levels (PETER 6.0 §14 / §16).
+RISK_LEVELS = ("LOW", "MEDIUM", "HIGH", "CRITICAL")
+
+_WINDOWS_ONLY_TOOLS = frozenset({
+    "desktop", "desktop_control", "vision", "browser_automation",
+    "coding_agent", "devsec",
+})
+_ANDROID_TOOLS = frozenset({
+    "phone_screen", "screen_control", "device_sync", "device_control",
+    "clipboard_sync", "device_notifications", "device_health",
+    "pairing", "remote_vision", "sms_autopilot",
+})
+
+
+def _infer_risk(permissions: tuple[str, ...]) -> str:
+    if "sensitive" in permissions:
+        return "CRITICAL"
+    if "execute" in permissions:
+        return "HIGH"
+    if "write" in permissions:
+        return "MEDIUM"
+    return "LOW"
+
+
+def _infer_devices(name: str) -> tuple[str, ...]:
+    if name in _ANDROID_TOOLS:
+        return ("windows", "android")
+    if name in _WINDOWS_ONLY_TOOLS:
+        return ("windows",)
+    return ("windows", "android")
 
 
 @dataclass(frozen=True)
@@ -45,6 +76,12 @@ class Tool:
     examples: tuple[str, ...] = ()
     permissions: tuple[str, ...] = ("read",)
     handler: Callable | None = None
+    risk_level: str | None = None
+    supported_devices: tuple[str, ...] | None = None
+    timeout_s: float = 30.0
+    audit_required: bool | None = None
+    input_schema: dict[str, Any] | None = None
+    output_schema: dict[str, Any] | None = None
 
     def __post_init__(self) -> None:
         for permission in self.permissions:
@@ -52,6 +89,27 @@ class Tool:
                 raise ValueError(f"unknown permission: {permission!r}")
         if not self.keywords:
             raise ValueError(f"tool {self.name!r} declares no keywords")
+        if self.risk_level is not None and self.risk_level not in RISK_LEVELS:
+            raise ValueError(f"unknown risk_level: {self.risk_level!r}")
+        if self.timeout_s <= 0:
+            raise ValueError(f"timeout_s must be positive, got {self.timeout_s!r}")
+
+    @property
+    def effective_risk(self) -> str:
+        """Resolved risk tier (explicit or derived from permissions)."""
+        return self.risk_level or _infer_risk(self.permissions)
+
+    @property
+    def effective_devices(self) -> tuple[str, ...]:
+        """Supported execution environments (windows / android)."""
+        return self.supported_devices or _infer_devices(self.name)
+
+    @property
+    def requires_audit(self) -> bool:
+        """True when executions of this tool must write an audit record."""
+        if self.audit_required is not None:
+            return self.audit_required
+        return self.effective_risk != "LOW"
 
     @property
     def read_only(self) -> bool:
@@ -71,8 +129,8 @@ class Tool:
             and "sensitive" not in self.permissions
         )
 
-    def schema(self) -> dict:
-        """JSON-able schema (drives the GBNF grammar, F1.16)."""
+    def schema(self) -> dict[str, Any]:
+        """JSON-able authoritative metadata schema (PETER 6.0 §16)."""
         return {
             "name": self.name,
             "description": self.description,
@@ -80,6 +138,19 @@ class Tool:
             "examples": list(self.examples),
             "permissions": list(self.permissions),
             "read_only": self.read_only,
+            "risk_level": self.effective_risk,
+            "supported_devices": list(self.effective_devices),
+            "timeout_s": self.timeout_s,
+            "audit_required": self.requires_audit,
+            "input_schema": self.input_schema or {
+                "type": "object",
+                "properties": {"query": {"type": "string"}},
+                "required": ["query"],
+            },
+            "output_schema": self.output_schema or {
+                "type": "object",
+                "properties": {"reply": {"type": "string"}},
+            },
         }
 
 
@@ -105,3 +176,8 @@ def get_tool(name: str) -> Tool | None:
 def clear_registry() -> None:
     """Tests only: drop every registered tool."""
     _REGISTRY.clear()
+
+
+def tool_metadata_catalog() -> list[dict[str, Any]]:
+    """Sorted authoritative metadata list for all registered tools."""
+    return [t.schema() for t in sorted(_REGISTRY.values(), key=lambda x: x.name)]

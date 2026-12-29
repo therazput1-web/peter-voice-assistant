@@ -31,7 +31,12 @@ _DRIVER: BrowserAutomation | None = None
 
 
 def _get_driver() -> BrowserAutomation:
-    """The process-wide driver (created once, reused across turns)."""
+    """The process-wide driver (created once, reused across turns).
+
+    PETER 6.0 honesty fix: never silently fall back to MockBrowserDriver
+    when Playwright is missing — only use the mock when explicitly
+    requested via ``PETER_BROWSER_DRIVER=mock``.
+    """
     global _DRIVER
     if _DRIVER is not None:
         return _DRIVER
@@ -39,10 +44,7 @@ def _get_driver() -> BrowserAutomation:
     if wanted == "mock":
         _DRIVER = BrowserAutomation(MockBrowserDriver())
         return _DRIVER
-    try:
-        _DRIVER = BrowserAutomation(create_playwright_driver())
-    except BrowserUnavailableError:
-        _DRIVER = BrowserAutomation(MockBrowserDriver())
+    _DRIVER = BrowserAutomation(create_playwright_driver())
     return _DRIVER
 
 
@@ -58,7 +60,10 @@ def _reset_driver() -> None:
 
 
 def _driver_name() -> str:
-    driver = _get_driver().driver
+    try:
+        driver = _get_driver().driver
+    except BrowserUnavailableError as exc:
+        return f"unavailable ({exc})"
     return type(driver).__name__
 
 
@@ -127,6 +132,14 @@ def _browser_handler(ctx, query):
     if "which browser" in low or "browser driver" in low:
         ctx.say(f"Browser driver: {_driver_name()}.")
         return
+    try:
+        driver = _get_driver()
+    except BrowserUnavailableError as exc:
+        ctx.say(
+            f"Browser automation is unavailable: {exc}. "
+            "Install Playwright + Chromium to drive a real browser."
+        )
+        return
     if "open" in low:
         # Named site first (F7): "browser open twitter" resolves
         # through the allow-list and opens through the same driver
@@ -136,7 +149,7 @@ def _browser_handler(ctx, query):
         named = match_named_site(low)
         if named is not None:
             display, url = named
-            result = _get_driver().open_url(url)
+            result = driver.open_url(url)
             ctx.say(
                 f"Opening {display}."
                 if result.get("ok")
@@ -148,7 +161,7 @@ def _browser_handler(ctx, query):
         url = match.group(1)
         if not url.startswith(("http://", "https://")):
             url = "https://" + url
-        result = _get_driver().open_url(url)
+        result = driver.open_url(url)
         ctx.say(
             f"Opened {result.get('url')}. "
             + (f"Page says: {_page_text(result)[:200]}"
@@ -159,7 +172,7 @@ def _browser_handler(ctx, query):
         return
     match = re.search(r"browser\s+fill\s+(\S+)\s+with\s+(.+)", low)
     if match:
-        result = _get_driver().fill(match.group(1), match.group(2).strip())
+        result = driver.fill(match.group(1), match.group(2).strip())
         ctx.say(
             f"Filled {match.group(1)}."
             if result.get("ok")
@@ -168,7 +181,7 @@ def _browser_handler(ctx, query):
         return
     match = re.search(r"browser\s+click\s+(.+)", low)
     if match:
-        result = _get_driver().click(match.group(1).strip())
+        result = driver.click(match.group(1).strip())
         ctx.say(
             f"Clicked {match.group(1).strip()}."
             if result.get("ok")
@@ -177,7 +190,7 @@ def _browser_handler(ctx, query):
         return
     match = re.search(r"browser\s+find\s+(.+)", low)
     if match:
-        result = _get_driver().find_element(match.group(1).strip())
+        result = driver.find_element(match.group(1).strip())
         if not result.get("ok"):
             ctx.say(f"Could not find it: {result.get('error')}")
             return
@@ -191,7 +204,7 @@ def _browser_handler(ctx, query):
         )
         return
     if "browser read" in low or "read page" in low or "read the page" in low:
-        result = _get_driver().read_text()
+        result = driver.read_text()
         ctx.say(
             f"Page says: {_page_text(result)[:500]}"
             if result.get("ok") and result.get("text")
@@ -199,7 +212,7 @@ def _browser_handler(ctx, query):
         )
         return
     if "current url" in low or "what page" in low:
-        ctx.say(f"Current page: {_get_driver().current_url() or 'none'}.")
+        ctx.say(f"Current page: {driver.current_url() or 'none'}.")
         return
     ctx.say("Say 'browser open' with a URL, 'browser find', 'browser "
             "click', 'browser fill' with a selector, 'browser read', or "

@@ -182,8 +182,10 @@ import math
 import random
 import re
 import time
+import uuid
 from dataclasses import dataclass, field
 
+from . import emergency as _emergency
 from .budgets import DEFAULT_BUDGET, BudgetTracker, ExecutionBudget
 from .core import safe_calculate
 from .errors import ToolError
@@ -232,6 +234,32 @@ class AgentStep:
     latency_ms: float = 0.0
 
 
+#: Formal PETER 6.0 §12 task lifecycle states.
+TASK_STATES = (
+    "PENDING",
+    "PLANNING",
+    "WAITING_PERMISSION",
+    "RUNNING",
+    "WAITING_USER",
+    "PAUSED",
+    "COMPLETED",
+    "FAILED",
+    "CANCELLED",
+)
+
+_STATUS_TO_TASK_STATE = {
+    "done": "COMPLETED",
+    "awaiting_confirmation": "WAITING_PERMISSION",
+    "awaiting_pin": "WAITING_PERMISSION",
+    "needs_clarification": "WAITING_USER",
+    "paused": "PAUSED",
+    "cancelled": "CANCELLED",
+    "budget_exceeded": "FAILED",
+    "failed": "FAILED",
+    "no_tool": "FAILED",
+}
+
+
 @dataclass
 class AgentRun:
     """The whole run: plan, steps, outcome."""
@@ -249,6 +277,15 @@ class AgentRun:
     #: (P3 item 73) or was cancelled mid-plan — :meth:`resume_run`
     #: continues exactly these, so nothing planned is lost.
     pending: list = field(default_factory=list)
+    #: PETER 6.0 §12 orchestrator task identifier + lifecycle stage trace
+    #: (PLAN -> VALIDATE -> AUTHORIZE -> ACT -> OBSERVE -> VERIFY -> REPORT).
+    task_id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
+    stage_history: list[str] = field(default_factory=list)
+
+    @property
+    def task_state(self) -> str:
+        """Formal PETER 6.0 TaskState mapped from ``status``."""
+        return _STATUS_TO_TASK_STATE.get(self.status, "RUNNING")
 
     @property
     def replies(self) -> list[str]:
@@ -1083,6 +1120,7 @@ class AgentLoop:
         started = time.monotonic()
         if run is None:
             run = AgentRun(query=query, status="done")
+            run.stage_history.append("PLAN")
             pending = list(steps)
         else:
             pending = list(run.pending)
@@ -1091,6 +1129,7 @@ class AgentLoop:
             # set by the loop below (done / paused / cancelled / ...),
             # never inherited from the earlier part of the run.
             run.status = "done"
+            run.stage_history.append("RESUME")
         total = len(run.steps) + len(pending)
         if step_queries is not None:
             step_texts: list[str] | None = list(step_queries)
@@ -1138,14 +1177,27 @@ class AgentLoop:
                 if (step_texts is not None
                         and len(run.steps) < len(step_texts)):
                     step_query = step_texts[len(run.steps)]
+                if _emergency.is_engaged():
+                    run.status = "cancelled"
+                    run.clarification = (
+                        "Emergency stop is engaged — task halted."
+                    )
+                    run.pending = list(pending)
+                    run.stage_history.append("REPORT")
+                    break
                 if self._cancelled:
                     run.status = "cancelled"
                     run.pending = list(pending)
+                    run.stage_history.append("REPORT")
                     break
                 if self._paused:
                     run.status = "paused"
                     run.pending = list(pending)
                     break
+                if "VALIDATE" not in run.stage_history:
+                    run.stage_history.append("VALIDATE")
+                if "AUTHORIZE" not in run.stage_history:
+                    run.stage_history.append("AUTHORIZE")
                 # The cap counts plan positions, not executions: a
                 # failed attempt that was replanned does not consume
                 # the budget — the replan replaces it (10.1/10.4).
