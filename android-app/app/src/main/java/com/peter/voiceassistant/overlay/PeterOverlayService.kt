@@ -6,6 +6,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
@@ -202,13 +203,29 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
             == PackageManager.PERMISSION_GRANTED
         ) {
-            startForeground(
-                PeterNotifications.NOTIF_OVERLAY,
-                PeterNotifications.listeningNotification(
-                    this,
-                    "${PhoneAgentSettings.getPersonaName(this)} floating assistant active",
-                ),
+            val notif = PeterNotifications.listeningNotification(
+                this,
+                "${PhoneAgentSettings.getPersonaName(this)} floating assistant active",
             )
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    startForeground(
+                        PeterNotifications.NOTIF_OVERLAY,
+                        notif,
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
+                    )
+                } else {
+                    startForeground(PeterNotifications.NOTIF_OVERLAY, notif)
+                }
+            } catch (_: Exception) {
+                Toast.makeText(
+                    this,
+                    "Microphone foreground permission required for floating overlay.",
+                    Toast.LENGTH_LONG,
+                ).show()
+                stopSelf()
+                return START_NOT_STICKY
+            }
         }
 
         // Pause background wake-word AudioRecord while SpeechRecognizer is active

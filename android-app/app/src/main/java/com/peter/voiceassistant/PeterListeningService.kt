@@ -5,6 +5,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -97,6 +98,25 @@ class PeterListeningService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        // Promote immediately before ONNX model loading so Android 12–15
+        // never raises ForegroundServiceDidNotStartInTimeException.
+        val listeningNotif = PeterNotifications.listeningNotification(
+            this, "Listening for \"Hey Peter\" — tap to stop."
+        )
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(
+                    PeterNotifications.NOTIF_LISTENING,
+                    listeningNotif,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
+                )
+            } else {
+                startForeground(PeterNotifications.NOTIF_LISTENING, listeningNotif)
+            }
+        } catch (_: Exception) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         val detector = OnnxWakeWordDetector(this)
         if (!detector.isReady) {
             // Never pretend to listen: tell the user and stop.
@@ -109,16 +129,13 @@ class PeterListeningService : Service() {
                 )
             )
             detector.close()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                stopForeground(STOP_FOREGROUND_DETACH)
+            }
             stopSelf()
             return START_NOT_STICKY
         }
         startedAt = System.currentTimeMillis()
-        startForeground(
-            PeterNotifications.NOTIF_LISTENING,
-            PeterNotifications.listeningNotification(
-                this, "Listening for \"Hey Peter\" — tap to stop."
-            )
-        )
         broadcastMicState(this, true)
         stopRequested = false
         listeningThread = Thread({ listenLoop(detector) }, "peter-wakeword").apply { start() }

@@ -180,9 +180,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 override fun onNothingSelected(parent: AdapterView<*>?) {}
             }
 
-        tts = TextToSpeech(this, this)
+        try {
+            tts = TextToSpeech(this, this)
+        } catch (_: Exception) {
+            tts = null
+        }
 
-        PeterNotifications.createChannels(this)
+        try {
+            PeterNotifications.createChannels(this)
+        } catch (_: Exception) {
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED
@@ -266,16 +273,27 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         // A low-battery notice from earlier is stale once the phone
         // is charging or back above 20% — clear it, do not leave it
         // sitting there after the problem is gone.
-        if (BatteryReceiver.isCharging(this) ||
-            BatteryReceiver.batteryPercent(this) >= 20
-        ) {
-            PeterNotifications.cancelLowBattery(this)
+        try {
+            if (BatteryReceiver.isCharging(this) ||
+                BatteryReceiver.batteryPercent(this) >= 20
+            ) {
+                PeterNotifications.cancelLowBattery(this)
+            }
+        } catch (_: Exception) {
         }
         handler.post(statusChecker)
-        registerReceiver(
-            micStateReceiver,
-            IntentFilter(PeterListeningService.ACTION_MIC_STATE)
-        )
+        // Android 14+ (targetSdk 34) requires RECEIVER_NOT_EXPORTED for
+        // non-system broadcasts; omitting it throws SecurityException on launch.
+        val micFilter = IntentFilter(PeterListeningService.ACTION_MIC_STATE)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(micStateReceiver, micFilter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("UnspecifiedRegisterReceiverFlag")
+                registerReceiver(micStateReceiver, micFilter)
+            }
+        } catch (_: Exception) {
+        }
         updateWakeWordButton()
         val overlayTurns = PhoneAgentSettings.consumeOverlayTurns(this)
         if (overlayTurns.isNotEmpty()) {
