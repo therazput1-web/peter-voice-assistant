@@ -1,7 +1,6 @@
 package com.peter.voiceassistant.dashboard
 
 import com.peter.voiceassistant.PeterClient
-import com.sun.net.httpserver.HttpServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -9,71 +8,101 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume
 import org.junit.Before
 import org.junit.Test
+import java.io.BufferedReader
+import java.io.InputStreamReader
 import java.net.InetSocketAddress
+import java.net.ServerSocket
 import java.net.Socket
 
 /**
  * End-to-end tests for `PeterClient.getStatus()` /
  * `getMemories()` (PETER 4.0, Phase 5 — tracker 3H.62/3H.64).
  *
- * A local JDK HTTP server stands in for Peter's dashboard server
- * (`peter/dashboard.py`): it serves the same JSON bodies, and
- * `GET /memories` enforces the same token gate (401 without the
- * right `X-Peter-Token`). This checks the client against the real
- * wire format — not just the parser — while keeping everything
- * on loopback, no phone and no real Peter needed.
- *
- * Note: `getStatus()` must NOT use `org.json` (stubs in JVM
- * tests); these tests would fail on a client that did.
- *
- * Environment note: these tests need loopback TCP from the JVM.
- * This VM's runtime sandbox blocks JVM TCP ("Other TCP
- * connections is turned off") while curl/Python loopback works,
- * so here the tests skip themselves via [Assume] after probing
- * the server with a raw socket. They run for real under
- * `./gradlew :app:testDebugUnitTest` on a dev machine. The same
- * wire format is verified in this VM by the Python dashboard
- * tests (`tests/test_dashboard_status.py`: /status + /memories,
- * including the 401 token gate) and by [StatusPayloadTest].
+ * Uses a stdlib [ServerSocket] HTTP responder (rather than
+ * `com.sun.net.httpserver.HttpServer`, which is absent from the Android
+ * SDK bootclasspath under AGP unit compilation) to serve the same wire
+ * format as `peter/dashboard.py`, including the `X-Peter-Token` 401 gate.
  */
 class PeterClientStatusTest {
 
-    private lateinit var server: HttpServer
+    private lateinit var server: ServerSocket
     private var port: Int = 0
+    @Volatile
+    private var running = false
+    private var serverThread: Thread? = null
 
     @Before
     fun startServer() {
-        server = HttpServer.create(InetSocketAddress(0), 0)
-        server.createContext("/status") { exchange ->
-            val body = """{"memories":12,"history":40,"expenses":7,"reminders":3,"deadlines":2,"month_total":1450.5}"""
-            val bytes = body.toByteArray(Charsets.UTF_8)
-            exchange.sendResponseHeaders(200, bytes.size.toLong())
-            exchange.responseBody.use { it.write(bytes) }
-        }
-        server.createContext("/memories") { exchange ->
-            val token = exchange.requestHeaders.getFirst("X-Peter-Token")
-            if (token != "secret-token") {
-                exchange.sendResponseHeaders(401, -1)
-                exchange.close()
-                return@createContext
+        server = ServerSocket(0)
+        port = server.localPort
+        running = true
+        serverThread = Thread({
+            while (running && !server.isClosed) {
+                val client = try {
+                    server.accept()
+                } catch (_: Exception) {
+                    break
+                }
+                Thread({ handleConnection(client) }, "peter-test-conn").start()
             }
-            val body = """{"memories":[{"id":1,"category":"likes","text":"likes tea"}]}"""
-            val bytes = body.toByteArray(Charsets.UTF_8)
-            exchange.sendResponseHeaders(200, bytes.size.toLong())
-            exchange.responseBody.use { it.write(bytes) }
+        }, "peter-test-http").apply {
+            isDaemon = true
+            start()
         }
-        server.start()
-        port = server.address.port
         assumeLoopbackTcpWorks()
     }
 
-    /**
-     * Skip the whole class when the JVM cannot talk TCP to its
-     * own loopback server (this VM's runtime sandbox). A plain
-     * socket probe tells us: the sandbox answers with a plain-text
-     * denial instead of HTTP, so a non-HTTP first line means
-     * "cannot test here", not "the client is broken".
-     */
+    private fun handleConnection(socket: Socket) {
+        socket.use { sock ->
+            val reader = BufferedReader(InputStreamReader(sock.getInputStream(), Charsets.UTF_8))
+            val requestLine = reader.readLine() ?: return
+            val path = requestLine.split(" ").getOrNull(1).orEmpty()
+            val headers = mutableMapOf<String, String>()
+            while (true) {
+                val line = reader.readLine() ?: break
+                if (line.isEmpty()) break
+                val idx = line.indexOf(':')
+                if (idx > 0) {
+                    headers[line.substring(0, idx).trim().lowercase()] =
+                        line.substring(idx + 1).trim()
+                }
+            }
+
+            val (statusCode, statusText, body) = when (path) {
+                "/status" -> Triple(
+                    200,
+                    "OK",
+                    """{"memories":12,"history":40,"expenses":7,"reminders":3,"deadlines":2,"month_total":1450.5}""",
+                )
+                "/memories" -> {
+                    if (headers["x-peter-token"] != "secret-token") {
+                        Triple(401, "Unauthorized", "")
+                    } else {
+                        Triple(
+                            200,
+                            "OK",
+                            """{"memories":[{"id":1,"category":"likes","text":"likes tea"}]}""",
+                        )
+                    }
+                }
+                else -> Triple(404, "Not Found", "")
+            }
+
+            val bodyBytes = body.toByteArray(Charsets.UTF_8)
+            val head = buildString {
+                append("HTTP/1.1 $statusCode $statusText\r\n")
+                append("Content-Type: application/json; charset=utf-8\r\n")
+                append("Content-Length: ${bodyBytes.size}\r\n")
+                append("Connection: close\r\n\r\n")
+            }.toByteArray(Charsets.UTF_8)
+            sock.getOutputStream().apply {
+                write(head)
+                if (bodyBytes.isNotEmpty()) write(bodyBytes)
+                flush()
+            }
+        }
+    }
+
     private fun assumeLoopbackTcpWorks() {
         val works = try {
             Socket().use { socket ->
@@ -104,7 +133,12 @@ class PeterClientStatusTest {
 
     @After
     fun stopServer() {
-        server.stop(0)
+        running = false
+        try {
+            server.close()
+        } catch (_: Exception) {
+        }
+        serverThread?.interrupt()
     }
 
     private fun client(token: String? = null) =

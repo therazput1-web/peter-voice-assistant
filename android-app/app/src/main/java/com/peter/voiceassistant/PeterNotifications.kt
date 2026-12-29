@@ -35,6 +35,7 @@ object PeterNotifications {
     const val NOTIF_NUDGE = 2000
     const val NOTIF_BATTERY_LOW = 3000
     const val NOTIF_LISTENING = 4000
+    const val NOTIF_OVERLAY = 4001
     const val NOTIF_SMS_REVIEW = 5000
 
     /** Create all channels. Safe to call on every app start. */

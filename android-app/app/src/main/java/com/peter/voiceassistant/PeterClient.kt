@@ -130,4 +130,41 @@ class PeterClient(private val baseUrl: String, private val token: String? = null
             null
         }
     }
+
+    /**
+     * Ask Peter's local dashboard server (/phone-agent/plan) to plan
+     * the next autonomous Android UI step (uses the user's backend
+     * Gemini key or offline planner). Returns raw JSON string or null.
+     */
+    fun planPhoneStep(requestJson: String, timeoutMs: Int = 25000): String? {
+        lastHttpCode = 0
+        return try {
+            val conn = (URL(baseUrl.trimEnd('/') + "/phone-agent/plan").openConnection()
+                as HttpURLConnection).apply {
+                requestMethod = "POST"
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                if (!token.isNullOrBlank()) {
+                    setRequestProperty("X-Peter-Token", token)
+                }
+                doOutput = true
+                connectTimeout = timeoutMs
+                readTimeout = timeoutMs
+            }
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { w ->
+                w.write(requestJson)
+                w.flush()
+            }
+            val code = conn.responseCode
+            lastHttpCode = code
+            val body = if (code in 200..299) {
+                conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            } else {
+                conn.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            }
+            conn.disconnect()
+            if (code != 200) null else body
+        } catch (_: Exception) {
+            null
+        }
+    }
 }

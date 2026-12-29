@@ -122,6 +122,29 @@
         android:layout_marginTop="4dp"
         android:text="“Hey Peter” OFF — tap to turn on" />
 
+    <!-- Floating Edge-Glow Overlay + Autonomous Phone Agent -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="4dp">
+
+        <Button
+            android:id="@+id/launchOverlayButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="✦ Floating Assistant" />
+
+        <Button
+            android:id="@+id/phoneAgentSettingsButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:text="Agent Settings" />
+    </LinearLayout>
+
     <!-- Routine nudges (v3.8.0, APK v3): sync the patterns Peter
          learned on-device and schedule a weekly nudge for each. -->
     <Button
