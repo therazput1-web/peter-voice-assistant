@@ -3,12 +3,18 @@ pytest==9.0.3
 ruff==0.6.9
 mypy==2.4.1
 pytest-cov==7.1.0
-# Pin coverage, pygments, and pyparsing to the locked releases
-# (transitive via pytest-cov / rich / pip-requirements-parser) so CI
-# resolves deterministically against requirements.lock.
+# Pin remaining transitive CI packages to the locked releases in
+# requirements.lock so CI installs deterministically.
 coverage[toml]==7.18.0
 pygments==2.21.0
 pyparsing==3.3.3
+pyyaml==6.0.4
+rich==15.0.0
+stevedore==5.10.0
+tomli==2.5.0
+tomli-w==1.2.0
+typing-extensions==4.16.0
+urllib3==2.8.0
 # pip-audit: dependency vulnerability scanning (P6 item 143), CI step.
 pip-audit==2.10.1
 # filelock 4.3.2 (9 Dec 2026): transitive via pip-audit ->
