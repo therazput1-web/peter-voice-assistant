@@ -48,9 +48,9 @@ object GeminiVisionClient {
             }
             val code = conn.responseCode
             val body = if (code in 200..299) {
-                conn.inputStream.bufferedReader(Charsets.UTF_8).readText()
+                conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             } else {
-                conn.errorStream?.bufferedReader(Charsets.UTF_8).readText() ?: ""
+                conn.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
             }
             conn.disconnect()
             if (code in 200..299) {

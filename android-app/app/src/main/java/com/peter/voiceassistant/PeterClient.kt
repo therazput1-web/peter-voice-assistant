@@ -157,9 +157,9 @@ class PeterClient(private val baseUrl: String, private val token: String? = null
             val code = conn.responseCode
             lastHttpCode = code
             val body = if (code in 200..299) {
-                conn.inputStream.bufferedReader(Charsets.UTF_8).readText()
+                conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             } else {
-                conn.errorStream?.bufferedReader(Charsets.UTF_8).readText() ?: ""
+                conn.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
             }
             conn.disconnect()
             if (code != 200) null else body

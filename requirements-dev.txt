@@ -3,6 +3,9 @@ pytest==9.0.3
 ruff==0.6.9
 mypy==2.4.1
 pytest-cov==7.1.0
+# Pin coverage to the locked 7.18.0 release (transitive via pytest-cov)
+# so CI installs deterministically instead of resolving 7.18.1+.
+coverage[toml]==7.18.0
 # pip-audit: dependency vulnerability scanning (P6 item 143), CI step.
 pip-audit==2.10.1
 # filelock 4.3.2 (9 Dec 2026): transitive via pip-audit ->

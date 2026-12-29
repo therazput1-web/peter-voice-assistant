@@ -84,6 +84,7 @@ EXPECTED_PERMISSIONS = {
     "android.permission.POST_NOTIFICATIONS",
     "android.permission.RECEIVE_SMS",
     "android.permission.CAMERA",
+    "android.permission.SYSTEM_ALERT_WINDOW",
 }
 
 
