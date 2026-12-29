@@ -38,7 +38,8 @@ bandit==1.9.4
 # tests, pypdf for the second-brain PDF tests, psutil + requests
 # for the system/network tests. A bare checkout could not run the
 # suite green without them.
-numpy
+numpy==2.4.6; python_version < "3.12"
+numpy==2.5.5; python_version >= "3.12"
 # pypdf pinned 7.2.0 (9 Dec 2026): it was unpinned and floated — 7.3.1
 # was released 8 Dec 2026, so a fresh CI install would resolve 7.3.1
 # and fail test_installed_packages_match_lock the same way filelock
