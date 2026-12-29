@@ -127,6 +127,13 @@
             android:layout_marginTop="6dp"
             android:text="✦ Launch Floating Overlay Now" />
 
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Tip: Tap Launch or say 'Hey Peter', then speak naturally in Hindi/Hinglish (e.g. Chrome tasks, form help, WhatsApp PDF sharing). CAPTCHA, OTP, passwords &amp; UPI/payment screens always pause safely for you."
+            android:textSize="12sp" />
+
         <Button
             android:id="@+id/agentBackButton"
             android:layout_width="match_parent"

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.provider.MediaStore
 import android.util.Base64
 import android.util.DisplayMetrics
@@ -88,6 +89,11 @@ class PhoneAgentRunner(
         val stepLog = mutableListOf<AgentStepEntry>()
         val memory = mutableListOf<AgentTurnMemory>()
         val sessionArtifacts = initialArtifacts.toMutableList()
+        for (recentName in listRecentDownloadedPdfNames()) {
+            if (recentName !in sessionArtifacts) {
+                sessionArtifacts.add(recentName)
+            }
+        }
         var previousPackage: String? = null
         var consecutiveWaits = 0
         val (screenW, screenH) = screenDimensions()
@@ -520,7 +526,7 @@ class PhoneAgentRunner(
                     PlannedActionType.TYPE_TEXT -> {
                         val id = plan.targetId
                             ?: screen.elements.firstOrNull { it.editable && !it.isPassword }?.id
-                            ?: return false to "No editable field found"
+                            ?: PeterAccessibilityService.FOCUSED_INPUT_ID
                         val txt = plan.text ?: return false to "Missing text"
                         toExecPair(
                             service.performAction(
@@ -744,6 +750,55 @@ class PhoneAgentRunner(
         } catch (_: Exception) {
             null
         }
+    }
+
+    /**
+     * Best-effort scan of recent PDF filenames saved in Downloads over the last
+     * 15 minutes (MediaStore on API 29+ plus public Downloads folder if readable).
+     * Requires zero extra permissions; never reads file contents.
+     */
+    @Suppress("DEPRECATION")
+    private fun listRecentDownloadedPdfNames(): List<String> {
+        val cutoffMs = System.currentTimeMillis() - 15L * 60L * 1000L
+        val found = LinkedHashSet<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                val projection = arrayOf(
+                    MediaStore.Downloads.DISPLAY_NAME,
+                    MediaStore.Downloads.DATE_MODIFIED,
+                )
+                context.contentResolver.query(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                    projection,
+                    null,
+                    null,
+                    "${MediaStore.Downloads.DATE_MODIFIED} DESC",
+                )?.use { cursor ->
+                    val nameIdx = cursor.getColumnIndexOrThrow(MediaStore.Downloads.DISPLAY_NAME)
+                    val modIdx = cursor.getColumnIndexOrThrow(MediaStore.Downloads.DATE_MODIFIED)
+                    var seen = 0
+                    while (cursor.moveToNext() && seen < 12) {
+                        seen++
+                        val name = cursor.getString(nameIdx)?.trim() ?: continue
+                        val modMs = cursor.getLong(modIdx) * 1000L
+                        if (modMs >= cutoffMs && name.lowercase().endsWith(".pdf")) {
+                            found.add(name)
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
+        try {
+            val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            dir?.listFiles()
+                ?.filter { it.isFile && it.lastModified() >= cutoffMs && it.name.lowercase().endsWith(".pdf") }
+                ?.sortedByDescending { it.lastModified() }
+                ?.take(6)
+                ?.forEach { found.add(it.name) }
+        } catch (_: Exception) {
+        }
+        return found.toList()
     }
 
     private fun awaitUserConfirmation(promptHi: String): Boolean {

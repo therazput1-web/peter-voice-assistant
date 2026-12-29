@@ -338,8 +338,32 @@ def test_manifest_and_layouts_for_overlay_and_agent_are_wired() -> None:
     assert "launchOverlayButton" in main_xml
     assert "phoneAgentSettingsButton" in main_xml
 
-    # Accessibility service supports gestures for TAP_XY / SWIPE
+    # Accessibility service supports gestures for TAP_XY / SWIPE and system binding
     a11y_cfg = APP / "res" / "xml" / "accessibility_service_config.xml"
     ET.parse(a11y_cfg)
     assert 'android:canPerformGestures="true"' in a11y_cfg.read_text(encoding="utf-8")
     assert os.path.isfile(a11y_cfg)
+
+    a11y_svc = next(
+        s for s in services if s.get(f"{NS}name") == ".accessibility.PeterAccessibilityService"
+    )
+    assert a11y_svc.get(f"{NS}exported") == "true"
+    assert a11y_svc.get(f"{NS}permission") == "android.permission.BIND_ACCESSIBILITY_SERVICE"
+
+    # Chrome/WebView focused input + paste fallback & overlay chimes/long-STT wiring
+    a11y_path = JAVA / "accessibility" / "PeterAccessibilityService.kt"
+    a11y_src = a11y_path.read_text(encoding="utf-8")
+    assert "FOCUSED_INPUT_ID" in a11y_src
+    assert "ACTION_PASTE" in a11y_src
+    overlay_path = JAVA / "overlay" / "PeterOverlayService.kt"
+    overlay_src = overlay_path.read_text(encoding="utf-8")
+    assert "ToneGenerator" in overlay_src
+    assert "EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS" in overlay_src
+    assert "MiniMicWaveView" in overlay_src
+    assert "FOREGROUND_SERVICE_TYPE_MICROPHONE" in overlay_src
+
+    # Android 14+ (targetSdk 34) startup crash regressions:
+    main_src = (JAVA / "MainActivity.kt").read_text(encoding="utf-8")
+    assert "RECEIVER_NOT_EXPORTED" in main_src
+    listen_src = (JAVA / "PeterListeningService.kt").read_text(encoding="utf-8")
+    assert "FOREGROUND_SERVICE_TYPE_MICROPHONE" in listen_src

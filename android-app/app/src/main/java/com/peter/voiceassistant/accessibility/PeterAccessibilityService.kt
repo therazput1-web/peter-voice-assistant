@@ -3,6 +3,8 @@ package com.peter.voiceassistant.accessibility
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -117,6 +119,8 @@ class PeterAccessibilityService : AccessibilityService() {
         const val MAX_SNAPSHOT_NODES = 300
         const val MAX_SNAPSHOT_DEPTH = 28
         const val MAX_LABEL_LENGTH = 200
+        /** Special targetId instructing TYPE_TEXT to target the live focused input field. */
+        const val FOCUSED_INPUT_ID = "__focused__"
 
         /** Live running instance inside the app process, or null when disabled. */
         @Volatile
@@ -252,12 +256,22 @@ class PeterAccessibilityService : AccessibilityService() {
             val root = rootInActiveWindow
                 ?: return refuse(request, "No active window — screen unavailable")
             try {
-                targetNode = resolveNodeByPath(root, request.targetId)
+                targetNode = if (request.targetId == FOCUSED_INPUT_ID) {
+                    val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                    if (focused === root) AccessibilityNodeInfo.obtain(focused) else focused
+                } else {
+                    resolveNodeByPath(root, request.targetId)
+                }
             } finally {
                 root.recycle()
             }
             if (targetNode == null) {
-                return refuse(request, "Target element ${request.targetId} no longer on screen")
+                val msg = if (request.targetId == FOCUSED_INPUT_ID) {
+                    "No focused input field on screen"
+                } else {
+                    "Target element ${request.targetId} no longer on screen"
+                }
+                return refuse(request, msg)
             }
             val element = elementOf(targetNode, request.targetId)
             target = ActionTarget(
@@ -277,7 +291,10 @@ class PeterAccessibilityService : AccessibilityService() {
             allowed = decision.allowed,
             reason = decision.reason,
         )
-        if (!decision.allowed) return ActionResult.Refused(decision.reason)
+        if (!decision.allowed) {
+            targetNode?.recycle()
+            return ActionResult.Refused(decision.reason)
+        }
 
         return try {
             when (request.action) {
@@ -310,9 +327,12 @@ class PeterAccessibilityService : AccessibilityService() {
                             text,
                         )
                     }
-                    val ok = targetNode?.performAction(
+                    var ok = targetNode?.performAction(
                         AccessibilityNodeInfo.ACTION_SET_TEXT, args,
                     ) ?: false
+                    if (!ok && targetNode != null) {
+                        ok = pasteTextIntoNode(targetNode, text)
+                    }
                     if (ok && request.submitEnter && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                         targetNode?.performAction(
                             AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id,
@@ -629,6 +649,40 @@ class PeterAccessibilityService : AccessibilityService() {
 
     private fun resultOf(ok: Boolean, done: String, failed: String): ActionResult =
         if (ok) ActionResult.Done(done) else ActionResult.Failed(failed)
+
+    /**
+     * Clipboard-paste fallback for Chrome/WebView HTML inputs where
+     * ACTION_SET_TEXT is ignored or fails to fire JS input handlers.
+     * Restores or clears the clipboard immediately; typed text is never logged.
+     */
+    private fun pasteTextIntoNode(node: AccessibilityNodeInfo, text: String): Boolean {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            ?: return false
+        val previousClip: ClipData? = try {
+            clipboard.primaryClip
+        } catch (_: Exception) {
+            null
+        }
+        return try {
+            clipboard.setPrimaryClip(ClipData.newPlainText("", text))
+            node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+            node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+        } catch (_: Exception) {
+            false
+        } finally {
+            try {
+                if (previousClip != null) {
+                    clipboard.setPrimaryClip(previousClip)
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    clipboard.clearPrimaryClip()
+                } else {
+                    clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
+                }
+            } catch (_: Exception) {
+                // Best-effort clipboard hygiene.
+            }
+        }
+    }
 
     private fun walkNode(
         node: AccessibilityNodeInfo,
