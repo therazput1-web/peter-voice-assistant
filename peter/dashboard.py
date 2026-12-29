@@ -781,9 +781,18 @@ def make_handler(getter, command_handler=None, token=None,
                 cls._request_times.append(now)
                 return False
 
+        def _drain_small_body(self, limit: int = 65536) -> None:
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = 0
+            if 0 < length <= limit:
+                self.rfile.read(length)
+
         def _handle_phone_agent_plan(self) -> None:
             """Token-gated POST /phone-agent/plan for Android overlay agent."""
             if self._rate_limited():
+                self._drain_small_body()
                 self._send_json(429, {"error": "too many requests"})
                 return
             provided = self.headers.get(TOKEN_HEADER)
@@ -791,12 +800,14 @@ def make_handler(getter, command_handler=None, token=None,
                 ephemeral_tokens, provided
             )
             if token is None and not allow_unauthenticated:
+                self._drain_small_body()
                 self._send_json(
                     401,
                     {"error": "unauthorised — dashboard token is not configured"},
                 )
                 return
             if token is not None and not authorised:
+                self._drain_small_body()
                 self._send_json(
                     401,
                     {"error": "unauthorised — X-Peter-Token header missing or wrong"},
