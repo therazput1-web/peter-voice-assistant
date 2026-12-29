@@ -103,6 +103,9 @@ class Brain:
         self._token_ledger = token_ledger
         #: True when the last ask() was refused by the monthly cap.
         self.last_cap_blocked = False
+        #: True when cloud escalation was blocked by the privacy filter.
+        self.last_privacy_blocked = False
+        self.last_privacy_reasons: tuple[str, ...] = ()
         self._router = None
         if mode == "cloud-first" and cloud is not None and cloud_allowed(
             config, self.project_root
@@ -128,19 +131,39 @@ class Brain:
         """Whether the cloud may be consulted at all in this brain."""
         return cloud_allowed(self.config, self.project_root)
 
-    def ask(self, prompt: str) -> str | None:
+    def ask(self, prompt: str, *, allow_private_cloud: bool = False) -> str | None:
         """Ask the brain. Returns the answer or None (never faked).
 
         P4.1 P3 item 88: when a token ledger is attached, the monthly
         cap is checked BEFORE the call (a set, exceeded cap refuses
         the call — :attr:`last_cap_blocked` records that), and the
         answering provider's reported token usage is recorded AFTER
-        it. Ledger failures never break an answer: recording is
-        best-effort, the answer is not.
+        it. PETER 6.0 §5 privacy rule: prompts carrying credentials,
+        OTPs, PINs, tokens, or sensitive IDs are strictly kept local
+        and NEVER sent to cloud providers without explicit override.
         """
         if self._router is None:
             return None
+        from .security_engine import check_cloud_privacy
+
         self.last_cap_blocked = False
+        self.last_privacy_blocked = False
+        self.last_privacy_reasons = ()
+        privacy = check_cloud_privacy(
+            prompt, allow_private_cloud=allow_private_cloud
+        )
+        if not privacy.allowed:
+            self.last_privacy_blocked = True
+            self.last_privacy_reasons = privacy.reasons
+            if self._local is not None:
+                try:
+                    answer = self._local.ask(prompt)
+                except (OSError, RuntimeError, ValueError, AttributeError, TypeError):
+                    return None
+                if answer:
+                    self.last_provider = getattr(self._local, "name", "local")
+                return answer or None
+            return None
         if self._token_ledger is not None:
             try:
                 allowed, _reason = self._token_ledger.check_before_call()
@@ -179,6 +202,9 @@ class Brain:
             "cloud_block_reason": cloud_block_reason(self.config, self.project_root),
             "providers": self._router.health_status() if self._router else {},
             "last_provider": self.last_provider,
+            "privacy_filter_active": True,
+            "last_privacy_blocked": self.last_privacy_blocked,
+            "last_privacy_reasons": list(self.last_privacy_reasons),
         }
         if self._token_ledger is not None:
             try:

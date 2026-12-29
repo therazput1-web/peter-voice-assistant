@@ -133,15 +133,19 @@ class DeviceLink:
         identity). Raises when the session is not authenticated
         or the handshake fails.
         """
+        session = store.get(session_id)
         key = store.session_key(session_id)
-        if key is None or not store.authenticate(session_id):
+        if session is None or key is None or not store.authenticate(session_id):
             raise ValueError(
                 f"session {session_id!r} is not paired/authenticated"
             )
         context = create_client_context(ca_path)
+        hostname = "localhost" if host in ("127.0.0.1", "::1") else host
         channel = connect(
             host, port, context, key, device_name, session_id,
+            server_hostname=hostname,
             timeout=timeout,
+            expected_cert_fingerprint=session.cert_fingerprint,
         )
         return cls(store, session_id, channel, device_name=device_name)
 

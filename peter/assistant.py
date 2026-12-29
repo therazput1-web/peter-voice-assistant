@@ -1144,9 +1144,18 @@ class Assistant:
                 "delete": lambda memory_id: store.delete_memory(memory_id),
                 "edit": lambda memory_id, text: store.update_memory(memory_id, text),
             }
+            from .security_engine import SecurityEngine
             from .workflows import WorkflowRunner
 
-            workflow_runner = WorkflowRunner(store=self.store)
+            sec_engine = SecurityEngine(
+                store=self.store,
+                pin_gate=self.pin_gate,
+            )
+            workflow_runner = WorkflowRunner(
+                store=self.store,
+                pin_gate=self.pin_gate,
+                security_engine=sec_engine,
+            )
         try:
             server, url = serve_in_background(
                 self._dashboard_getter,
@@ -1161,6 +1170,9 @@ class Assistant:
                 # This is the entry point the Peter APK talks to.
                 command_handler=self.telegram_reply,
                 token=token,
+                pin_session=self.pin_session,
+                pin_unlock=self.unlock_pin,
+                store=self.store,
             )
         except OSError:
             # Port busy — take any free port instead.
@@ -1173,6 +1185,9 @@ class Assistant:
                 workflow_runner=workflow_runner,
                 command_handler=self.telegram_reply,
                 token=token,
+                pin_session=self.pin_session,
+                pin_unlock=self.unlock_pin,
+                store=self.store,
             )
         self._dashboard_server = server
         self._dashboard_url = url
@@ -1762,6 +1777,20 @@ class Assistant:
             return True
         if not self.gemini_enabled:
             return False
+        from .security_engine import check_cloud_privacy
+
+        privacy = check_cloud_privacy(query)
+        if not privacy.allowed:
+            log.warning(
+                "Blocked cloud Gemini call due to private data (%s).",
+                ", ".join(privacy.reasons),
+            )
+            self._audit(
+                "security.cloud_privacy_blocked",
+                "gemini",
+                ", ".join(privacy.reasons),
+            )
+            return False
         api_key = load_api_key(self.project_root)
         if not api_key:
             log.warning("Gemini is on but no API key is on this device.")
@@ -2202,6 +2231,17 @@ class Assistant:
             skills.call_contact(self, f"call {args['name']}")
         elif action == "get_expenses_today":
             skills.expenses_handler(self, "aaj ka kharcha")
+        elif action in (
+            "add_deadline", "list_deadlines", "add_habit", "list_habits",
+            "mark_habit_done", "convert_units", "create_calendar_event",
+            "get_calendar_events", "get_cricket_score", "get_date",
+            "get_diary", "get_news", "get_pnr_status", "get_quote",
+            "get_system_status", "get_time", "get_train_status",
+            "get_wifi_status", "open_file", "set_brightness",
+            "start_quiz", "take_note", "tell_joke", "translate_text",
+            "wiki_search",
+        ):
+            self._dispatch_registered_fc_tool(action, args)
         elif action == "network_scan":
             # PETER 4.1, Decision 3: a defensive own-network scan,
             # only ever reached after the user's "yes <nonce>" on
@@ -2233,6 +2273,75 @@ class Assistant:
         else:  # pragma: no cover - validate_tool_call blocks this
             log.warning("Refused to execute unknown tool action: %r", action)
             self.say(self.t("went_wrong"))
+
+    def _dispatch_registered_fc_tool(self, action: str, args: dict) -> None:
+        """Route the remaining validated function-calling tools to their
+        authoritative ``peter.tools`` handlers (PETER 6.0 wiring fix)."""
+        from .tools import get_tool
+
+        mapping: dict[str, tuple[str, str]] = {
+            "add_deadline": (
+                "deadline_add",
+                f"add deadline {args.get('subject', '')} on {args.get('date', '')}",
+            ),
+            "list_deadlines": ("deadlines_list", "my deadlines"),
+            "add_habit": ("habit_add", f"add habit {args.get('name', '')}"),
+            "list_habits": ("habits_list", "my habits"),
+            "mark_habit_done": (
+                "habits_list",
+                f"done habit {args.get('name', '')}",
+            ),
+            "convert_units": (
+                "convert",
+                f"convert {args.get('value', '')} "
+                f"{args.get('from_unit', '')} to {args.get('to_unit', '')}",
+            ),
+            "create_calendar_event": (
+                "calendar",
+                f"add event {args.get('title', '')} on "
+                f"{args.get('date', '')} at {args.get('time', '')}",
+            ),
+            "get_calendar_events": ("calendar", "my calendar"),
+            "get_cricket_score": ("cricket", "cricket score"),
+            "get_date": ("date", "what is the date"),
+            "get_diary": ("diary", "read my diary"),
+            "get_news": ("news", "latest news"),
+            "get_pnr_status": ("train", f"pnr status {args.get('pnr', '')}"),
+            "get_quote": ("quote", "tell me a quote"),
+            "get_system_status": ("system_status", "system status"),
+            "get_time": ("time", "what is the time"),
+            "get_train_status": (
+                "train",
+                f"train status {args.get('train_no', '')} "
+                f"{args.get('date', '')}".strip(),
+            ),
+            "get_wifi_status": ("wifi", "wifi status"),
+            "open_file": ("open_file", f"open file {args.get('name', '')}"),
+            "set_brightness": (
+                "brightness",
+                f"set brightness {args.get('level', '')}",
+            ),
+            "start_quiz": ("quiz", f"quiz {args.get('subject', '')}"),
+            "take_note": ("take_note", f"take note {args.get('text', '')}"),
+            "tell_joke": ("joke", "tell me a joke"),
+            "translate_text": (
+                "translate",
+                f"translate {args.get('text', '')} to "
+                f"{args.get('language', '')}",
+            ),
+            "wiki_search": ("wiki", f"what is {args.get('query', '')}"),
+        }
+        entry = mapping.get(action)
+        if entry is None:
+            self.say(self.t("went_wrong"))
+            return
+        tool_name, synthetic_query = entry
+        tool = get_tool(tool_name)
+        if tool is None or tool.handler is None:
+            log.warning("Registered tool %r unavailable for FC %r", tool_name, action)
+            self.say(self.t("went_wrong"))
+            return
+        tool.handler(self, synthetic_query.strip())
 
     def _note_numeric_answer(self, value: float | None) -> None:
         """Remember ``value`` as the last numeric answer (rr30).

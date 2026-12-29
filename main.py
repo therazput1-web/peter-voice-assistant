@@ -1238,7 +1238,7 @@ def run_pairing(action: str, arg1: str | None, arg2: str | None,
             print(f"Confirmation failed: {exc}")
             return 1
         print(f"{arg2} confirmed ({session.state}).")
-        if session.state == "PAIRED":
+        if session.state.lower() == "paired":
             print("Paired. Record the phone's LAN endpoint to connect:")
             print(f"  python main.py pairing endpoint {arg1} <host:port>")
         return 0

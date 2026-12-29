@@ -224,9 +224,14 @@ class Agent:
         """True when the tool is in this agent's subset."""
         return tool_name in self.spec.tools
 
-    def handle(self, query: str):
+    def handle(self, query: str, *, auto_confirm: bool = False):
         """Route and run ``query`` through the agent loop, confined
-        to this agent's tools. Returns the :class:`AgentRun`."""
+        to this agent's tools. Returns the :class:`AgentRun`.
+
+        PETER 6.0 security fix: ``auto_confirm`` defaults to ``False``
+        so specialized agents never silently bypass confirmation gates
+        for write, execute, or sensitive tools.
+        """
         from .agent import AgentLoop
 
         # Phase 5.0 item 6.2: pass the context's real PIN gate
@@ -235,7 +240,7 @@ class Agent:
         # without PIN state keeps the fail-closed default.
         loop = AgentLoop(ctx=self.ctx, store=self.store,
                          tools=[t for t in self._tool_objects()],
-                         auto_confirm=True,
+                         auto_confirm=auto_confirm,
                          pin_session=getattr(self.ctx, "pin_session", None),
                          pin_configured=getattr(self.ctx, "pin_configured", None))
         return loop.run(query)

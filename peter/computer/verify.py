@@ -34,21 +34,28 @@ import re
 from . import desktop
 
 #: A path mentioned in a tool reply ("saved to /home/.../x.html",
-#: "Generated /home/.../hello.py", "Patched /home/.../notes.txt").
+#: "saved to C:\Users\name with space\hello.py.", "path: /tmp/a.py").
+_WIN_PATH_RE = re.compile(
+    r"(?:saved to|path[: ])\s*([A-Za-z]:\\[^\r\n'\"]+?)(?:\.(?:\s|$)|$)",
+    re.IGNORECASE,
+)
 _PATH_RE = re.compile(r"(?:saved to|path[: ])\s*(\S+)", re.IGNORECASE)
-#: Fallback: any bare absolute path token in the reply.
-_BARE_PATH_RE = re.compile(r"(/[^\s'\".,]+)")
+#: Fallback: any bare Unix (/...) or Windows (C:\...) absolute path token.
+_BARE_PATH_RE = re.compile(r"([A-Za-z]:\\[^\s'\"<>|]+|/[^\s'\"]+)")
 #: A window title mentioned in a focus/close reply ("'Alex - Notes'").
 _TITLE_RE = re.compile(r"'([^']+)'")
 
 
 def _path_from_reply(reply: str) -> str | None:
+    win_match = _WIN_PATH_RE.search(reply or "")
+    if win_match:
+        return win_match.group(1).strip().rstrip(".,")
     match = _PATH_RE.search(reply or "")
     if match:
-        return match.group(1).strip().strip(".,")
+        return match.group(1).strip().rstrip(".,")
     match = _BARE_PATH_RE.search(reply or "")
     if match:
-        return match.group(1).strip().strip(".,")
+        return match.group(1).strip().rstrip(".,")
     return None
 
 
