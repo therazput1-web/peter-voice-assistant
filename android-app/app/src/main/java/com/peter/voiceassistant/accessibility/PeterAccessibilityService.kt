@@ -115,7 +115,7 @@ class PeterAccessibilityService : AccessibilityService() {
         const val KEY_ACTION_LOG = "action_log_json"
         const val MAX_LOG_ENTRIES = 200
         const val MAX_SNAPSHOT_NODES = 300
-        const val MAX_SNAPSHOT_DEPTH = 12
+        const val MAX_SNAPSHOT_DEPTH = 28
         const val MAX_LABEL_LENGTH = 200
 
         /** Live running instance inside the app process, or null when disabled. */
@@ -303,6 +303,7 @@ class PeterAccessibilityService : AccessibilityService() {
                     ActionResult.Failed("TYPE_TEXT with empty text")
                 } else {
                     targetNode?.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                    targetNode?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                     val args = Bundle().apply {
                         putCharSequence(
                             AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
@@ -639,7 +640,10 @@ class PeterAccessibilityService : AccessibilityService() {
         if (depth > MAX_SNAPSHOT_DEPTH || out.size >= MAX_SNAPSHOT_NODES) return
         val element = elementOf(node, path)
         onLabel(element.label)
-        if (element.isClickable || element.isEditable || element.label != null) {
+        val hasArea = element.bounds.width() > 0 && element.bounds.height() > 0
+        if ((element.isClickable || element.isEditable || element.label != null) &&
+            (hasArea || element.isEditable)
+        ) {
             out.add(element)
         }
         for (i in 0 until node.childCount) {

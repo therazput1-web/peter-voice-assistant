@@ -272,6 +272,32 @@ object PhoneAgentProtocol {
         return xNorm in rectNorm[0]..rectNorm[2] && yNorm in rectNorm[1]..rectNorm[3]
     }
 
+    fun stripWakeWordPrefix(spoken: String): String {
+        val cleaned = spoken.trim()
+        val stripped = cleaned.replace(
+            Regex("^(?i)(?:hey\\s+)?(?:peter|babis)[,.:\\s]+"),
+            "",
+        ).trim()
+        return stripped.ifEmpty { cleaned }
+    }
+
+    fun detectScreenAdOrError(screen: ScreenContextSummary): String? {
+        val joined = screen.elements
+            .mapNotNull { it.label?.lowercase() }
+            .joinToString(" | ")
+        if (joined.isEmpty()) return null
+        val adOrErrorHints = listOf(
+            "this site can't be reached",
+            "dns_probe_",
+            "err_name_not_resolved",
+            "7-day trial",
+            "use vpn to watch",
+            "toggle-vpn",
+        )
+        val matched = adOrErrorHints.firstOrNull { joined.contains(it) } ?: return null
+        return "Screen appears to be an ad redirect or error page (matched '$matched'). Use BACK immediately to return to the previous page."
+    }
+
     fun detectStuckOrRedirect(
         previousPackage: String?,
         currentPackage: String?,

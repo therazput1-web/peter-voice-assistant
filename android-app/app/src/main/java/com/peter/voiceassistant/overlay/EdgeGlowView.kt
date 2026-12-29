@@ -83,8 +83,10 @@ class EdgeGlowView(context: Context) : View(context) {
         AgentVisualState.LISTENING -> intArrayOf(
             0xFF00E5FF.toInt(),
             0xFF2979FF.toInt(),
-            0xFF9C27B0.toInt(),
+            0xFFAA00FF.toInt(),
             0xFFFF4081.toInt(),
+            0xFFFFAB40.toInt(),
+            0xFF00E676.toInt(),
             0xFF00E5FF.toInt(),
         )
         AgentVisualState.THINKING -> intArrayOf(
@@ -99,6 +101,7 @@ class EdgeGlowView(context: Context) : View(context) {
             0xFF00E5FF.toInt(),
             0xFF651FFF.toInt(),
             0xFFFF4081.toInt(),
+            0xFFFFD54F.toInt(),
             0xFF00E676.toInt(),
         )
         AgentVisualState.SPEAKING -> intArrayOf(

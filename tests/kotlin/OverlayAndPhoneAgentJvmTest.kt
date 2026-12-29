@@ -40,6 +40,10 @@ fun main() {
     )
     val offline = PhoneAgentProtocol.offlineFallbackPlan("full screen kar do", screen, emptyList<AgentTurnMemory>())
     check("offline fullscreen", offline.action == PlannedActionType.CLICK_NODE && offline.targetId == "0/1")
+    check(
+        "wake prefix strip",
+        PhoneAgentProtocol.stripWakeWordPrefix("Hey Peter, isko full screen kar do") == "isko full screen kar do",
+    )
 
     println("OverlayAndPhoneAgentJvmTest: $passed passed, $failed failed")
     if (failed > 0) throw RuntimeException("$failed checks failed")

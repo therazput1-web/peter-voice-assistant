@@ -30,6 +30,7 @@ import com.peter.voiceassistant.agent.PhoneAgentSettingsActivity
 import com.peter.voiceassistant.notifications.NotificationSettingsActivity
 import com.peter.voiceassistant.dashboard.DashboardActivity
 import com.peter.voiceassistant.dashboard.MemoryActivity
+import com.peter.voiceassistant.overlay.ConversationSignals
 import com.peter.voiceassistant.overlay.PeterOverlayService
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -371,9 +372,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun sendCommand(text: String) {
         adapter.add(ChatMessage(true, text))
         chatList.setSelection(adapter.count - 1)
+        val canUseOverlay = PhoneAgentSettings.canDrawOverlay(this) &&
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val wantsScreenAgent = ConversationSignals.isScreenOrAppTask(text) ||
+            (!connected && PhoneAgentSettings.getGeminiApiKey(this).isNotEmpty())
+        if (wantsScreenAgent && canUseOverlay) {
+            adapter.add(ChatMessage(false, "Floating assistant overlay par kaam shuru kar raha hoon…"))
+            chatList.setSelection(adapter.count - 1)
+            PeterOverlayService.start(this, initialQuery = text)
+            return
+        }
         if (!connected) {
             val msg = "Peter se connection nahi hai — pehle Peter ko " +
-                "--dashboard ke saath chalao."
+                "--dashboard ke saath chalao, ya Agent Settings me overlay & Gemini key set karo."
             adapter.add(ChatMessage(false, msg))
             speak(msg)
             return

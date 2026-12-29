@@ -6,6 +6,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
@@ -153,6 +154,8 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
     private val conversationHistory = mutableListOf<String>()
     private var latestSteps: List<AgentStepEntry> = emptyList()
     private var stepsExpanded = false
+    private var lastStepSpokenAt = 0L
+    private var lastStepSpokenText = ""
 
     private val idleDismissRunnable = Runnable {
         if (visualState == AgentVisualState.WAITING_FOLLOWUP && !isListeningStt) {
@@ -241,6 +244,33 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
         super.onDestroy()
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val (screenW, screenH) = screenSizePx()
+        val isLandscape = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val mascotSize = dp(64)
+        mascotParams?.let { mp ->
+            mp.x = mp.x.coerceIn(0, (screenW - mascotSize).coerceAtLeast(0))
+            mp.y = mp.y.coerceIn(dp(16), (screenH - mascotSize - dp(16)).coerceAtLeast(dp(16)))
+            mascotDock?.let { dock ->
+                try {
+                    windowManager.updateViewLayout(dock, mp)
+                } catch (_: Exception) {
+                }
+            }
+        }
+        cardParams?.let { cp ->
+            cp.width = (screenW - dp(32)).coerceAtMost(dp(if (isLandscape) 420 else 380))
+            cp.y = dp(if (isLandscape) 72 else 120)
+            cardDock?.let { card ->
+                try {
+                    windowManager.updateViewLayout(card, cp)
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
     // -- TextToSpeech -------------------------------------------------------
 
     override fun onInit(status: Int) {
@@ -288,6 +318,21 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             return
         }
         engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+    }
+
+    private fun speakStepStatus(status: String) {
+        val clean = status.trim()
+        if (clean.isEmpty() || clean == "स्क्रीन देख रहा हूँ…" || clean == "Samajh raha hoon…") {
+            return
+        }
+        val now = System.currentTimeMillis()
+        if (clean == lastStepSpokenText || now - lastStepSpokenAt < 3200L) return
+        val engine = tts
+        if (!ttsReady || engine == null) return
+        lastStepSpokenAt = now
+        lastStepSpokenText = clean
+        followUpAfterTts = false
+        engine.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "peter-overlay-step")
     }
 
     // -- Overlay Windows ----------------------------------------------------
@@ -963,23 +1008,26 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             return
         }
 
-        conversationHistory.add("User: $spoken")
+        val cleaned = PhoneAgentProtocol.stripWakeWordPrefix(spoken)
+        conversationHistory.add("User: $cleaned")
         while (conversationHistory.size > 10) conversationHistory.removeAt(0)
-        PhoneAgentSettings.appendOverlayTurn(this, true, spoken)
+        PhoneAgentSettings.appendOverlayTurn(this, true, cleaned)
 
         // Screen/App/Browser automation vs Local Peter skill
-        if (ConversationSignals.isScreenOrAppTask(spoken)) {
-            runAutonomousPhoneAgent(spoken)
+        if (ConversationSignals.isScreenOrAppTask(cleaned)) {
+            runAutonomousPhoneAgent(cleaned)
             return
         }
 
-        runBackendOrGeminiChat(spoken)
+        runBackendOrGeminiChat(cleaned)
     }
 
     private fun runAutonomousPhoneAgent(goal: String) {
         agentRunner?.cancel()
         latestSteps = emptyList()
         stepsExpanded = false
+        lastStepSpokenAt = 0L
+        lastStepSpokenText = ""
         updateState(AgentVisualState.THINKING, "Samajh raha hoon…", 0, PhoneAgentRunner.MAX_STEPS)
 
         val prefs = getSharedPreferences(PREFS_MAIN, MODE_PRIVATE)
@@ -999,6 +1047,9 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
                 ) {
                     mainHandler.post {
                         updateState(state, statusPill, step, maxSteps)
+                        if (state == AgentVisualState.ACTING) {
+                            speakStepStatus(statusPill)
+                        }
                     }
                 }
 

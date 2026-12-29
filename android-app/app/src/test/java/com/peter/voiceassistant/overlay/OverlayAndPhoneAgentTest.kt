@@ -116,4 +116,30 @@ class OverlayAndPhoneAgentTest {
         assertNotNull(hint)
         assertTrue(hint!!.contains("BACK"))
     }
+
+    @Test
+    fun `strips wake word prefix and detects browser error or vpn ad pages`() {
+        assertEquals(
+            "ek kaam karo isko full screen kar do",
+            PhoneAgentProtocol.stripWakeWordPrefix("Hey Peter, ek kaam karo isko full screen kar do"),
+        )
+        assertEquals(
+            "Ramayan movie laga do",
+            PhoneAgentProtocol.stripWakeWordPrefix("Hey Babis Ramayan movie laga do"),
+        )
+        val adScreen = ScreenContextSummary(
+            packageName = "com.android.chrome",
+            available = true,
+            isPaymentScreen = false,
+            screenWidth = 1080,
+            screenHeight = 2400,
+            elements = listOf(
+                UiElementSummary("0/1", "TextView", "Use VPN to Watch Blocked Sports Live", false, false, false, 0, 0, 500, 100),
+                UiElementSummary("0/2", "Button", "7-day Trial", true, false, false, 0, 200, 500, 300),
+            ),
+        )
+        val adHint = PhoneAgentProtocol.detectScreenAdOrError(adScreen)
+        assertNotNull(adHint)
+        assertTrue(adHint!!.contains("BACK"))
+    }
 }

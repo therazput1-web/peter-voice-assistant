@@ -48,7 +48,7 @@ class PhoneAgentRunner(
     }
 
     companion object {
-        const val MAX_STEPS = 15
+        const val MAX_STEPS = 20
         private const val STEP_SETTLE_MS = 750L
     }
 
@@ -58,7 +58,8 @@ class PhoneAgentRunner(
         cancelled.set(true)
     }
 
-    fun run(goal: String, conversationHistory: List<String>) {
+    fun run(rawGoal: String, conversationHistory: List<String>) {
+        val goal = PhoneAgentProtocol.stripWakeWordPrefix(rawGoal)
         cancelled.set(false)
         val service = PeterAccessibilityService.instance
         if (service == null || !PeterAccessibilityService.isEnabled(context)) {
@@ -123,8 +124,12 @@ class PhoneAgentRunner(
             }
 
             val stuckHint = buildString {
+                PhoneAgentProtocol.detectScreenAdOrError(screen)?.let { append(it) }
                 PhoneAgentProtocol.detectStuckOrRedirect(previousPackage, screen.packageName, memory)
-                    ?.let { append(it) }
+                    ?.let {
+                        if (isNotEmpty()) append(" ")
+                        append(it)
+                    }
                 if (!currentPkgAllowed && screen.packageName.isNotEmpty() &&
                     screen.packageName != context.packageName
                 ) {
