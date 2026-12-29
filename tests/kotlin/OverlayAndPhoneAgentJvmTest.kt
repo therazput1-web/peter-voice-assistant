@@ -77,6 +77,15 @@ fun main() {
         "artifact detection",
         PhoneAgentProtocol.detectDownloadedArtifact(pdfScreen) == "FO000807193548.pdf",
     )
+    val dnsScreen = ScreenContextSummary(
+        "com.android.chrome", true, false, 1080, 2400,
+        listOf(UiElementSummary("0/1", "TextView", "This site can't be reached", false, false, false, 0, 100, 900, 200)),
+    )
+    val dnsHint = PhoneAgentProtocol.detectScreenAdOrError(dnsScreen)
+    check(
+        "dns error advises direct navigation",
+        dnsHint != null && dnsHint.contains("WEB_SEARCH") && dnsHint.contains("OPEN_URL"),
+    )
 
     println("OverlayAndPhoneAgentJvmTest: $passed passed, $failed failed")
     if (failed > 0) throw RuntimeException("$failed checks failed")

@@ -448,16 +448,23 @@ object PhoneAgentProtocol {
             .mapNotNull { it.label?.lowercase() }
             .joinToString(" | ")
         if (joined.isEmpty()) return null
-        val adOrErrorHints = listOf(
+        val dnsErrorHints = listOf(
             "this site can't be reached",
             "dns_probe_",
             "err_name_not_resolved",
+            "err_connection_",
+            "webpage not available",
+        )
+        dnsErrorHints.firstOrNull { joined.contains(it) }?.let { matched ->
+            return "Chrome is showing a network/DNS error page (matched '$matched'). Do NOT press BACK if this may exit Chrome — use WEB_SEARCH or OPEN_URL directly to navigate to the right site."
+        }
+        val adRedirectHints = listOf(
             "7-day trial",
             "use vpn to watch",
             "toggle-vpn",
         )
-        val matched = adOrErrorHints.firstOrNull { joined.contains(it) } ?: return null
-        return "Screen appears to be an ad redirect or error page (matched '$matched'). Use BACK immediately to return to the previous page."
+        val matchedAd = adRedirectHints.firstOrNull { joined.contains(it) } ?: return null
+        return "Screen appears to be an ad redirect or popup page (matched '$matchedAd'). Use BACK immediately to return to the previous page."
     }
 
     fun detectStuckOrRedirect(
@@ -544,10 +551,10 @@ object PhoneAgentProtocol {
         sb.appendLine("Rules:")
         sb.appendLine("1. Choose ONE next best action toward completing the goal quickly and cleanly.")
         sb.appendLine("2. MULTI-TASK GOALS: If the user asked for 2+ things (e.g., download Document A AND Document B, or send 2 files on WhatsApp), complete EVERY part sequentially before returning DONE.")
-        sb.appendLine("3. POPUP / ERROR RECOVERY: If an ad popup, VPN/promo page, or DNS error page appears in the browser, use BACK to escape it. If Chrome asks 'Download file again?', click 'Download again'.")
+        sb.appendLine("3. POPUP / ERROR RECOVERY: If an ad popup or VPN/promo redirect appears in the browser, use BACK to escape it. If Chrome shows 'This site can't be reached' / DNS error on an old tab, use WEB_SEARCH or OPEN_URL directly instead of BACK. If Chrome asks 'Download file again?', click 'Download again'.")
         sb.appendLine("4. LOADING PATIENCE: If a web portal shows a Loading/Please wait spinner, return WAIT (wait_ms: 2000) with a friendly status_hi like \"बस लोड होने का इंतज़ार है…\" instead of misclicking.")
         sb.appendLine("5. FULL SCREEN & VIDEO CONTROLS: For 'full screen' on any video player (YouTube, Chrome, OTT), if controls are hidden, TAP_XY @(500,260) to reveal controls, then CLICK_NODE or TAP_XY on the fullscreen/expand icon.")
-        sb.appendLine("6. DIRECT NAVIGATION: Use WEB_SEARCH, OPEN_URL, or OPEN_APP directly when starting a new search/app instead of wasting taps on the home screen.")
+        sb.appendLine("6. DIRECT NAVIGATION & WEB FORMS: Use WEB_SEARCH, OPEN_URL, or OPEN_APP directly when starting a new search/app. For Chrome/WebView HTML form inputs without an editable target_id, TAP_XY the field first and then call TYPE_TEXT (it types into the focused input with clipboard-paste fallback).")
         sb.appendLine("7. SAFETY & HUMAN HAND-OFF: NEVER solve or click through a CAPTCHA / 'verify you are human', NEVER type passwords, OTPs, or payment details. If you encounter a CAPTCHA, OTP prompt, or login/password gate on a non-payment portal, immediately return PAUSE_FOR_USER with a polite Hindi confirm_prompt_hi so the user can complete it manually and tap Continue.")
         sb.appendLine("8. WHATSAPP & DOCUMENT SHARING: Before sending external WhatsApp messages/documents, ask ASK_CONFIRM once. After approval, try SHARE_FILE (app:\"com.whatsapp\", text:\"<doc/filename>\") or open WhatsApp -> search contact -> tap contact -> tap Attach (paperclip) -> Document -> pick the recent PDF -> tap Send, repeating for each requested file.")
         sb.appendLine("9. Keep status_hi short (<= 55 chars) in natural Hindi/Hinglish for the live pill, e.g. \"Chrome खोल रहा हूँ\", \"फॉर्म भर रहा हूँ\", \"Adarsh को PDF भेज रहा हूँ\".")

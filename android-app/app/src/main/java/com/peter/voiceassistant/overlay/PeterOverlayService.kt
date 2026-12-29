@@ -7,10 +7,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -128,6 +133,7 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
     private var cardHeaderTitle: TextView? = null
     private var cardBodyScroll: ScrollView? = null
     private var cardBodyText: TextView? = null
+    private var cardMicWave: MiniMicWaveView? = null
     private var cardStepsToggle: TextView? = null
     private var cardStepsList: TextView? = null
     private var cardActionsRow: LinearLayout? = null
@@ -142,6 +148,7 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
     private var cardParams: WindowManager.LayoutParams? = null
 
     private var visualState: AgentVisualState = AgentVisualState.IDLE
+    private var toneGenerator: ToneGenerator? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var recognizer: SpeechRecognizer? = null
@@ -239,6 +246,11 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
         } catch (_: Exception) {
         }
         tts = null
+        try {
+            toneGenerator?.release()
+        } catch (_: Exception) {
+        }
+        toneGenerator = null
         detachOverlays()
 
         if (wakeWordPausedForOverlay && WakeWordSettings.shouldListen(this)) {
@@ -373,11 +385,11 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
         val pill = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(7), dp(10), dp(7))
+            setPadding(dp(13), dp(8), dp(11), dp(8))
             background = GradientDrawable().apply {
-                setColor(0xEBFFFFFF.toInt())
-                cornerRadius = dp(20).toFloat()
-                setStroke(dp(1), 0x336C63FF)
+                setColor(0xF5FFFFFF.toInt())
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), 0x24000000)
             }
             elevation = dp(6).toFloat()
         }
@@ -396,9 +408,10 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             text = "Listening"
         }
         val statusTxt = TextView(this).apply {
-            textSize = 12.5f
-            setTextColor(0xFF1E2436.toInt())
-            maxWidth = (screenW * 0.52f).toInt()
+            textSize = 13f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(0xFF1A202C.toInt())
+            maxWidth = (screenW * 0.56f).toInt()
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
             visibility = View.GONE
@@ -544,8 +557,9 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
         headerRow.addView(closeBtn)
 
         val bodyTxt = TextView(this).apply {
-            textSize = 14.5f
+            textSize = 15f
             setTextColor(0xFF1F2430.toInt())
+            setLineSpacing(dp(2).toFloat(), 1.08f)
             setPadding(0, dp(6), 0, dp(6))
         }
         val bodyScroll = object : ScrollView(this) {
@@ -555,11 +569,28 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             }
         }.apply {
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f,
             )
             isVerticalScrollBarEnabled = true
             addView(bodyTxt)
+        }
+        val micWave = MiniMicWaveView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(26), dp(24)).apply {
+                marginStart = dp(10)
+            }
+            visibility = View.GONE
+        }
+        val bodyRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
+            addView(bodyScroll)
+            addView(micWave)
         }
 
         val stepsToggle = TextView(this).apply {
@@ -600,10 +631,11 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             text = "Open chat"
             isAllCaps = false
             textSize = 13f
-            setTextColor(0xFF1A237E.toInt())
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.WHITE)
             background = GradientDrawable().apply {
-                setColor(0xFFEEF2FF.toInt())
-                cornerRadius = dp(14).toFloat()
+                setColor(0xFFEC5A47.toInt())
+                cornerRadius = dp(16).toFloat()
             }
             setPadding(dp(14), dp(6), dp(14), dp(6))
             layoutParams = LinearLayout.LayoutParams(
@@ -615,10 +647,11 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             text = "🎙 Bolna hai"
             isAllCaps = false
             textSize = 13f
+            setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.WHITE)
             background = GradientDrawable().apply {
                 setColor(0xFF00897B.toInt())
-                cornerRadius = dp(14).toFloat()
+                cornerRadius = dp(16).toFloat()
             }
             setPadding(dp(14), dp(6), dp(14), dp(6))
             layoutParams = LinearLayout.LayoutParams(
@@ -679,15 +712,15 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
         confirmRow.addView(noBtn)
 
         val footerHint = TextView(this).apply {
-            text = "Say the next thing, or \"bas\""
+            text = "🎙 Say the next thing, or \"bas\""
             textSize = 11.5f
             setTextColor(0xFF607D8B.toInt())
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, dp(4), 0, 0)
+            setPadding(0, dp(6), 0, 0)
         }
 
         card.addView(headerRow)
-        card.addView(bodyScroll)
+        card.addView(bodyRow)
         card.addView(stepsToggle)
         card.addView(stepsScroll)
         card.addView(actionsRow)
@@ -711,6 +744,7 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
         cardHeaderTitle = hdrTitle
         cardBodyScroll = bodyScroll
         cardBodyText = bodyTxt
+        cardMicWave = micWave
         cardStepsToggle = stepsToggle
         cardStepsList = stepsList
         cardActionsRow = actionsRow
@@ -724,6 +758,8 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun detachOverlays() {
+        cardMicWave?.setActive(false)
+        cardMicWave = null
         listOf(cardDock, mascotDock, edgeGlowView).forEach { view ->
             if (view != null) {
                 try {
@@ -752,6 +788,9 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             ConversationSignals.inferActivityBadge(newState, pillStatus, packageName),
         )
 
+        val cleanSpeechBubble = (newState == AgentVisualState.THINKING ||
+            newState == AgentVisualState.ACTING) && !pillStatus.isNullOrBlank()
+        pillBadge?.visibility = if (cleanSpeechBubble) View.GONE else View.VISIBLE
         pillBadge?.text = when (newState) {
             AgentVisualState.LISTENING -> "● Listening"
             AgentVisualState.THINKING -> if (step > 0) "Step $step/$maxSteps" else "Thinking…"
@@ -780,6 +819,10 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
         } else {
             pillText?.visibility = View.GONE
         }
+
+        val showMicWave = newState == AgentVisualState.LISTENING
+        cardMicWave?.visibility = if (showMicWave) View.VISIBLE else View.GONE
+        cardMicWave?.setActive(showMicWave)
 
         val showStop = newState == AgentVisualState.THINKING || newState == AgentVisualState.ACTING
         pillStopButton?.visibility = if (showStop) View.VISIBLE else View.GONE
@@ -930,6 +973,7 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
                 override fun onRmsChanged(rmsdB: Float) {
                     edgeGlowView?.pushAudioRms(rmsdB)
                     mascotView?.pushAudioRms(rmsdB)
+                    cardMicWave?.pushAudioRms(rmsdB)
                 }
 
                 override fun onPartialResults(partialResults: Bundle?) {
@@ -969,8 +1013,13 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, sttLocale)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            // Tolerate brief mid-sentence pauses during multi-step Hinglish commands.
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2800L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2200L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 4000L)
         }
         isListeningStt = true
+        playChime(ToneGenerator.TONE_PROP_BEEP, 70)
         recognizer?.startListening(intent)
     }
 
@@ -1096,6 +1145,7 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
         stepsExpanded = false
         lastStepSpokenAt = 0L
         lastStepSpokenText = ""
+        playChime(ToneGenerator.TONE_PROP_ACK, 85)
         updateState(AgentVisualState.THINKING, "Samajh raha hoon…", 0, PhoneAgentRunner.MAX_STEPS)
 
         val prefs = getSharedPreferences(PREFS_MAIN, MODE_PRIVATE)
@@ -1171,6 +1221,7 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
                     mainHandler.post {
                         pendingConfirmDecision = null
                         pendingHandoffDecision = onResolved
+                        playChime(ToneGenerator.TONE_PROP_PROMPT, 120)
                         cardConfirmYes?.text = "✓ हो गया, आगे बढ़ो"
                         cardConfirmNo?.text = "✕ रोक दो"
                         updateState(AgentVisualState.WAITING_USER, "आपकी बारी", 0, 0)
@@ -1207,18 +1258,30 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
                         latestSteps = steps
                         conversationHistory.add("Assistant: $replyHi")
                         PhoneAgentSettings.appendOverlayTurn(this@PeterOverlayService, false, replyHi)
+                        if (success) {
+                            playChime(ToneGenerator.TONE_PROP_BEEP2, 110)
+                        }
+                        val displayReply = if (success && !replyHi.trimStart().startsWith("✓")) {
+                            "✓ $replyHi"
+                        } else {
+                            replyHi
+                        }
                         updateState(
                             if (success) AgentVisualState.SPEAKING else AgentVisualState.WAITING_FOLLOWUP,
-                            if (success) "Done" else "Finished",
+                            if (success) "हो गया" else "Finished",
                             0,
                             0,
                         )
                         showCard(
-                            title = PhoneAgentSettings.getPersonaName(this@PeterOverlayService),
-                            body = replyHi,
+                            title = if (success) {
+                                "${PhoneAgentSettings.getPersonaName(this@PeterOverlayService)} · हो गया"
+                            } else {
+                                PhoneAgentSettings.getPersonaName(this@PeterOverlayService)
+                            },
+                            body = displayReply,
                             showActions = true,
                             showConfirm = false,
-                            hint = "Say the next thing, or \"bas\"",
+                            hint = "🎙 Say the next thing, or \"bas\"",
                         )
                         speak(replyHi, "peter-overlay-reply", true)
                     }
@@ -1349,6 +1412,68 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun playChime(toneType: Int, durationMs: Int) {
+        try {
+            if (toneGenerator == null) {
+                toneGenerator = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 55)
+            }
+            toneGenerator?.startTone(toneType, durationMs)
+        } catch (_: Exception) {
+            // Audio chimes are purely cosmetic and must never break overlay execution.
+        }
+    }
+
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
+
+    /**
+     * Compact 4-bar audio-reactive coral equalizer shown inside the live
+     * transcription card while Peter is listening.
+     */
+    private class MiniMicWaveView(context: Context) : View(context) {
+        private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = 0xFFE53935.toInt()
+        }
+        private val barRect = RectF()
+        private var level = 0.25f
+        private var phase = 0f
+        private var active = false
+
+        fun setActive(isActive: Boolean) {
+            active = isActive
+            if (isActive) postInvalidateOnAnimation()
+        }
+
+        fun pushAudioRms(rmsdB: Float) {
+            val normalized = ((rmsdB + 2f) / 12f).coerceIn(0.15f, 1f)
+            level = level * 0.55f + normalized * 0.45f
+            if (active) invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            if (w <= 0f || h <= 0f) return
+            val barCount = 4
+            val gap = w * 0.11f
+            val barW = (w - gap * (barCount - 1)) / barCount
+            val radius = barW * 0.5f
+            for (i in 0 until barCount) {
+                val wave = 0.5f + 0.5f * kotlin.math.sin((phase + i * 1.15f).toDouble()).toFloat()
+                val frac = (0.22f + level * (0.38f + 0.40f * wave)).coerceIn(0.18f, 0.96f)
+                val barH = h * frac
+                val left = i * (barW + gap)
+                val top = (h - barH) * 0.5f
+                barRect.set(left, top, left + barW, top + barH)
+                canvas.drawRoundRect(barRect, radius, radius, barPaint)
+            }
+            if (active) {
+                phase = (phase + 0.28f) % 62.8318f
+                level = (level * 0.92f).coerceAtLeast(0.22f)
+                postInvalidateOnAnimation()
+            }
+        }
+    }
 }

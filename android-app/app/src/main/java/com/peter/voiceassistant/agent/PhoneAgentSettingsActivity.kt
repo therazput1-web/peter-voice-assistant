@@ -102,6 +102,23 @@ class PhoneAgentSettingsActivity : Activity() {
         findViewById<Button>(R.id.agentBackButton).setOnClickListener { finish() }
     }
 
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        refreshStatus()
+        if (requestCode == 41 &&
+            grantResults.isNotEmpty() &&
+            grantResults[0] == PackageManager.PERMISSION_GRANTED &&
+            PhoneAgentSettings.canDrawOverlay(this)
+        ) {
+            PeterOverlayService.start(this)
+            finish()
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         refreshStatus()
@@ -132,15 +149,22 @@ class PhoneAgentSettingsActivity : Activity() {
     }
 
     private fun refreshStatus() {
+        val micOk = checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
         val overlayOk = PhoneAgentSettings.canDrawOverlay(this)
         val a11yOk = PeterAccessibilityService.isEnabled(this)
         val actionsCount = PeterAccessibilityService.enabledActions(this).size
+        val unrestrictedOn = PhoneAgentSettings.isUnrestrictedAppsEnabled(this)
         val keyOk = PhoneAgentSettings.getGeminiApiKey(this).isNotEmpty()
+        val coreReady = micOk && overlayOk && a11yOk && actionsCount >= 6
         statusText.text = buildString {
-            appendLine("• Floating Overlay permission: ${if (overlayOk) "ON" else "OFF (Step 1 required)"}")
-            appendLine("• Accessibility Service: ${if (a11yOk) "ON" else "OFF (Step 2 required)"}")
-            appendLine("• Accessibility Actions opted in: $actionsCount / 7")
-            append("• Direct Gemini Vision key: ${if (keyOk) "Configured" else "Not set (can also use Termux --dashboard)"}")
+            appendLine(if (coreReady) "✓ Readiness: READY FOR VOICE OVERLAY" else "Setup Checklist (complete ✕ items below):")
+            appendLine("${if (micOk) "✓" else "✕"} Microphone permission: ${if (micOk) "GRANTED" else "Will prompt on Launch"}")
+            appendLine("${if (overlayOk) "✓" else "✕"} Floating Overlay (Step 1): ${if (overlayOk) "ON" else "OFF"}")
+            appendLine("${if (a11yOk) "✓" else "✕"} Accessibility Service (Step 2): ${if (a11yOk) "ON" else "OFF"}")
+            appendLine("${if (actionsCount >= 6) "✓" else "✕"} Accessibility Actions (Step 3): $actionsCount / 7")
+            appendLine("${if (unrestrictedOn) "✓" else "•"} Unrestricted App Mode: ${if (unrestrictedOn) "ON (banking/UPI still blocked)" else "Browser + WhatsApp + Maps + YouTube"}")
+            append("${if (keyOk) "✓" else "•"} Direct Gemini Vision Key: ${if (keyOk) "Configured" else "Not set (or connect Termux --dashboard)"}")
         }
     }
 }

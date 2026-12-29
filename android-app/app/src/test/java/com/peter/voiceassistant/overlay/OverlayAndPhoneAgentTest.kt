@@ -152,6 +152,16 @@ class OverlayAndPhoneAgentTest {
         val adHint = PhoneAgentProtocol.detectScreenAdOrError(adScreen)
         assertNotNull(adHint)
         assertTrue(adHint!!.contains("BACK"))
+
+        val dnsScreen = adScreen.copy(
+            elements = listOf(
+                UiElementSummary("0/1", "TextView", "This site can't be reached", false, false, false, 0, 100, 900, 200),
+                UiElementSummary("0/2", "TextView", "DNS_PROBE_FINISHED_NXDOMAIN", false, false, false, 0, 220, 900, 300),
+            ),
+        )
+        val dnsHint = PhoneAgentProtocol.detectScreenAdOrError(dnsScreen)
+        assertNotNull(dnsHint)
+        assertTrue(dnsHint!!.contains("WEB_SEARCH") && dnsHint.contains("OPEN_URL"))
     }
 
     @Test

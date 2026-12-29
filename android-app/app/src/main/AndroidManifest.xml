@@ -133,7 +133,7 @@
              docs/android/accessibility-design.md. -->
         <service
             android:name=".accessibility.PeterAccessibilityService"
-            android:exported="false"
+            android:exported="true"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:label="Peter">
             <intent-filter>
