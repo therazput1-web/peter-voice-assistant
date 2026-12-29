@@ -70,6 +70,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         private const val KEY_LANG = "language"
         private const val DEFAULT_SERVER = "http://127.0.0.1:8765"
         private const val REQ_MIC = 1
+        private const val REQ_MIC_FOR_OVERLAY = 2
         private const val REQ_NOTIFICATIONS = 6
         private const val STATUS_CHECK_MS = 10_000L
     }
@@ -498,10 +499,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED
         ) {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC_FOR_OVERLAY)
             return
         }
         PeterOverlayService.start(this)
+        handler.postDelayed({
+            if (!isFinishing && !isDestroyed && PeterOverlayService.isRunning) {
+                moveTaskToBack(true)
+            }
+        }, 650L)
     }
 
     // -- Quick reminder (v2, exact alarm) --------------------------------
@@ -628,11 +634,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         requestCode: Int, permissions: Array<out String>, grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQ_MIC &&
+        if (requestCode == REQ_MIC_FOR_OVERLAY &&
+            grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        ) {
+            onLaunchOverlayTapped()
+        } else if (requestCode == REQ_MIC &&
             grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
         ) {
             startListening()
-        } else if (requestCode == REQ_MIC) {
+        } else if (requestCode == REQ_MIC || requestCode == REQ_MIC_FOR_OVERLAY) {
             Toast.makeText(
                 this,
                 "Mic permission ke bina Peter sun nahi sakta",

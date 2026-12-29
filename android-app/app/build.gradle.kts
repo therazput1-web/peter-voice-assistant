@@ -13,8 +13,8 @@ android {
         applicationId = "com.peter.voiceassistant"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "6.0.1"
+        versionCode = 6
+        versionName = "6.0.2"
     }
 
     buildTypes {

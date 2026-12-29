@@ -30,6 +30,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.text.TextUtils
 import android.util.DisplayMetrics
+import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -107,10 +108,30 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
                 if (!initialQuery.isNullOrBlank()) putExtra(EXTRA_INITIAL_QUERY, initialQuery)
                 putExtra(EXTRA_FROM_WAKE_WORD, fromWakeWord)
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+            // When launched from an Activity UI button, startService() avoids
+            // Android 14/15 ForegroundServiceDidNotStartInTimeException while the
+            // service still promotes to foreground best-effort inside onStartCommand.
+            // Use startForegroundService() only when waking from background.
+            try {
+                if (fromWakeWord && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            } catch (e: Exception) {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        context.startForegroundService(intent)
+                    } else {
+                        context.startService(intent)
+                    }
+                } catch (e2: Exception) {
+                    Toast.makeText(
+                        context,
+                        "Floating overlay start error: ${e2.javaClass.simpleName}: ${e2.message}",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
             }
         }
 
@@ -179,9 +200,16 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
     override fun onCreate() {
         super.onCreate()
         isRunning = true
-        PeterNotifications.createChannels(this)
+        try {
+            PeterNotifications.createChannels(this)
+        } catch (_: Exception) {
+        }
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        tts = TextToSpeech(this, this)
+        try {
+            tts = TextToSpeech(this, this)
+        } catch (_: Exception) {
+            tts = null
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -218,13 +246,9 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
                     startForeground(PeterNotifications.NOTIF_OVERLAY, notif)
                 }
             } catch (_: Exception) {
-                Toast.makeText(
-                    this,
-                    "Microphone foreground permission required for floating overlay.",
-                    Toast.LENGTH_LONG,
-                ).show()
-                stopSelf()
-                return START_NOT_STICKY
+                // Best-effort foreground promotion: keep the TYPE_APPLICATION_OVERLAY
+                // windows running instead of silently killing the overlay on Android 14/15
+                // OEM restrictions (e.g., Xiaomi/Realme/Samsung FGS eligibility timing).
             }
         }
 
@@ -234,8 +258,11 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             PeterListeningService.stop(this)
         }
 
-        if (edgeGlowView == null) {
-            attachOverlays()
+        if (mascotDock == null) {
+            if (!attachOverlays()) {
+                stopSelf()
+                return START_NOT_STICKY
+            }
         }
 
         val initialQuery = intent?.getStringExtra(EXTRA_INITIAL_QUERY)?.trim()
@@ -372,34 +399,40 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
     // -- Overlay Windows ----------------------------------------------------
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun attachOverlays() {
+    private fun attachOverlays(): Boolean {
+        val uiCtx = ContextThemeWrapper(this, android.R.style.Theme_Material_Light)
         val density = resources.displayMetrics.density
         val (screenW, screenH) = screenSizePx()
 
-        // 1. Full-screen edge glow (non-touchable)
-        val glow = EdgeGlowView(this)
-        val glowParams = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
+        // 1. Full-screen edge glow (non-touchable, best-effort so OEM quirks never block mascot)
+        try {
+            val glow = EdgeGlowView(uiCtx).apply {
+                setAgentState(AgentVisualState.LISTENING)
+            }
+            val glowParams = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT,
+            ).apply {
+                gravity = Gravity.TOP or Gravity.START
+            }
+            windowManager.addView(glow, glowParams)
+            edgeGlowView = glow
+        } catch (_: Exception) {
+            edgeGlowView = null
         }
-        windowManager.addView(glow, glowParams)
-        edgeGlowView = glow
 
         // 2. Draggable mascot + status pill dock (top-right by default)
-        val dock = LinearLayout(this).apply {
+        val dock = LinearLayout(uiCtx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        val pill = LinearLayout(this).apply {
+        val pill = LinearLayout(uiCtx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(13), dp(8), dp(11), dp(8))
@@ -411,20 +444,20 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             elevation = dp(6).toFloat()
         }
 
-        val textCol = LinearLayout(this).apply {
+        val textCol = LinearLayout(uiCtx).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             )
         }
-        val badge = TextView(this).apply {
+        val badge = TextView(uiCtx).apply {
             textSize = 11f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(0xFF00838F.toInt())
             text = "Listening"
         }
-        val statusTxt = TextView(this).apply {
+        val statusTxt = TextView(uiCtx).apply {
             textSize = 13f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(0xFF1A202C.toInt())
@@ -436,7 +469,7 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
         textCol.addView(badge)
         textCol.addView(statusTxt)
 
-        val stopBtn = TextView(this).apply {
+        val stopBtn = TextView(uiCtx).apply {
             text = "■"
             textSize = 13f
             setTextColor(0xFFD32F2F.toInt())
@@ -463,7 +496,7 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
         pill.addView(stopBtn)
 
         val mascotSize = dp(64)
-        val mascot = PeterMascotView(this).apply {
+        val mascot = PeterMascotView(uiCtx).apply {
             layoutParams = LinearLayout.LayoutParams(mascotSize, mascotSize).apply {
                 marginStart = dp(8)
             }
@@ -483,7 +516,18 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             x = dp(12)
             y = dp(44)
         }
-        windowManager.addView(dock, mParams)
+        try {
+            windowManager.addView(dock, mParams)
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "Overlay window permission blocked (${e.javaClass.simpleName}): " +
+                    "Settings -> Apps -> Peter -> Display over other apps / Pop-up windows allow karein.",
+                Toast.LENGTH_LONG,
+            ).show()
+            detachOverlays()
+            return false
+        }
 
         mascotDock = dock
         mascotView = mascot
@@ -541,7 +585,7 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
         }
 
         // 3. Floating transcription / response card
-        val card = LinearLayout(this).apply {
+        val card = LinearLayout(uiCtx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(14), dp(16), dp(12))
             background = GradientDrawable().apply {
@@ -552,18 +596,18 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             elevation = dp(10).toFloat()
         }
 
-        val headerRow = LinearLayout(this).apply {
+        val headerRow = LinearLayout(uiCtx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val hdrTitle = TextView(this).apply {
+        val hdrTitle = TextView(uiCtx).apply {
             text = "✦ ${PhoneAgentSettings.getPersonaName(this@PeterOverlayService)}"
             textSize = 13f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(0xFF0D47A1.toInt())
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-        val closeBtn = TextView(this).apply {
+        val closeBtn = TextView(uiCtx).apply {
             text = "✕"
             textSize = 15f
             setTextColor(0xFF5F6368.toInt())
@@ -573,13 +617,13 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
         headerRow.addView(hdrTitle)
         headerRow.addView(closeBtn)
 
-        val bodyTxt = TextView(this).apply {
+        val bodyTxt = TextView(uiCtx).apply {
             textSize = 15f
             setTextColor(0xFF1F2430.toInt())
             setLineSpacing(dp(2).toFloat(), 1.08f)
             setPadding(0, dp(6), 0, dp(6))
         }
-        val bodyScroll = object : ScrollView(this) {
+        val bodyScroll = object : ScrollView(uiCtx) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 val maxH = MeasureSpec.makeMeasureSpec(dp(135), MeasureSpec.AT_MOST)
                 super.onMeasure(widthMeasureSpec, maxH)
@@ -593,13 +637,13 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             isVerticalScrollBarEnabled = true
             addView(bodyTxt)
         }
-        val micWave = MiniMicWaveView(this).apply {
+        val micWave = MiniMicWaveView(uiCtx).apply {
             layoutParams = LinearLayout.LayoutParams(dp(26), dp(24)).apply {
                 marginStart = dp(10)
             }
             visibility = View.GONE
         }
-        val bodyRow = LinearLayout(this).apply {
+        val bodyRow = LinearLayout(uiCtx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
@@ -610,7 +654,7 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             addView(micWave)
         }
 
-        val stepsToggle = TextView(this).apply {
+        val stepsToggle = TextView(uiCtx).apply {
             textSize = 12f
             setTextColor(0xFF00796B.toInt())
             setTypeface(typeface, Typeface.BOLD)
@@ -621,7 +665,7 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
                 refreshStepsListView()
             }
         }
-        val stepsList = TextView(this).apply {
+        val stepsList = TextView(uiCtx).apply {
             textSize = 11.5f
             setTextColor(0xFF455A64.toInt())
             setPadding(dp(8), dp(4), dp(8), dp(6))
@@ -631,7 +675,7 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             }
             visibility = View.GONE
         }
-        val stepsScroll = ScrollView(this).apply {
+        val stepsScroll = ScrollView(uiCtx).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -639,12 +683,12 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             addView(stepsList)
         }
 
-        val actionsRow = LinearLayout(this).apply {
+        val actionsRow = LinearLayout(uiCtx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(4), 0, dp(2))
         }
-        val openChatBtn = Button(this).apply {
+        val openChatBtn = Button(uiCtx).apply {
             text = "Open chat"
             isAllCaps = false
             textSize = 13f
@@ -660,7 +704,7 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             ).apply { marginEnd = dp(8) }
             setOnClickListener { openMainChat() }
         }
-        val speakBtn = Button(this).apply {
+        val speakBtn = Button(uiCtx).apply {
             text = "🎙 Bolna hai"
             isAllCaps = false
             textSize = 13f
@@ -682,12 +726,12 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
         actionsRow.addView(openChatBtn)
         actionsRow.addView(speakBtn)
 
-        val confirmRow = LinearLayout(this).apply {
+        val confirmRow = LinearLayout(uiCtx).apply {
             orientation = LinearLayout.HORIZONTAL
             visibility = View.GONE
             setPadding(0, dp(6), 0, dp(2))
         }
-        val yesBtn = Button(this).apply {
+        val yesBtn = Button(uiCtx).apply {
             text = "✓ Haan, kar do"
             isAllCaps = false
             setTextColor(Color.WHITE)
@@ -706,7 +750,7 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
                 }
             }
         }
-        val noBtn = Button(this).apply {
+        val noBtn = Button(uiCtx).apply {
             text = "✕ Nahi"
             isAllCaps = false
             setTextColor(Color.WHITE)
@@ -728,7 +772,7 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
         confirmRow.addView(yesBtn)
         confirmRow.addView(noBtn)
 
-        val footerHint = TextView(this).apply {
+        val footerHint = TextView(uiCtx).apply {
             text = "🎙 Say the next thing, or \"bas\""
             textSize = 11.5f
             setTextColor(0xFF607D8B.toInt())
@@ -755,7 +799,17 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             y = dp(120)
         }
-        windowManager.addView(card, cParams)
+        try {
+            windowManager.addView(card, cParams)
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "Overlay card error: ${e.javaClass.simpleName}: ${e.message}",
+                Toast.LENGTH_LONG,
+            ).show()
+            detachOverlays()
+            return false
+        }
 
         cardDock = card
         cardHeaderTitle = hdrTitle
@@ -772,6 +826,7 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
         cardConfirmNo = noBtn
         cardFooterHint = footerHint
         cardParams = cParams
+        return true
     }
 
     private fun detachOverlays() {
@@ -979,65 +1034,77 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
         }
 
         val sttLocale = if (selectedLanguage() == "English") "en-IN" else "hi-IN"
-        recognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
-            setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) {}
-                override fun onBeginningOfSpeech() {}
-                override fun onBufferReceived(buffer: ByteArray?) {}
-                override fun onEndOfSpeech() {}
-                override fun onEvent(eventType: Int, params: Bundle?) {}
+        try {
+            recognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
+                setRecognitionListener(object : RecognitionListener {
+                    override fun onReadyForSpeech(params: Bundle?) {}
+                    override fun onBeginningOfSpeech() {}
+                    override fun onBufferReceived(buffer: ByteArray?) {}
+                    override fun onEndOfSpeech() {}
+                    override fun onEvent(eventType: Int, params: Bundle?) {}
 
-                override fun onRmsChanged(rmsdB: Float) {
-                    edgeGlowView?.pushAudioRms(rmsdB)
-                    mascotView?.pushAudioRms(rmsdB)
-                    cardMicWave?.pushAudioRms(rmsdB)
-                }
-
-                override fun onPartialResults(partialResults: Bundle?) {
-                    val partial = partialResults
-                        ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                        ?.firstOrNull().orEmpty()
-                    if (partial.isNotBlank() &&
-                        pendingConfirmDecision == null &&
-                        pendingHandoffDecision == null
-                    ) {
-                        cardBodyText?.text = partial
-                        cardBodyScroll?.post { cardBodyScroll?.fullScroll(View.FOCUS_DOWN) }
+                    override fun onRmsChanged(rmsdB: Float) {
+                        edgeGlowView?.pushAudioRms(rmsdB)
+                        mascotView?.pushAudioRms(rmsdB)
+                        cardMicWave?.pushAudioRms(rmsdB)
                     }
-                }
 
-                override fun onResults(results: Bundle?) {
-                    isListeningStt = false
-                    val spoken = results
-                        ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                        ?.firstOrNull().orEmpty().trim()
-                    if (spoken.isEmpty()) {
-                        handleEmptyStt(followUp)
-                        return
+                    override fun onPartialResults(partialResults: Bundle?) {
+                        val partial = partialResults
+                            ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                            ?.firstOrNull().orEmpty()
+                        if (partial.isNotBlank() &&
+                            pendingConfirmDecision == null &&
+                            pendingHandoffDecision == null
+                        ) {
+                            cardBodyText?.text = partial
+                            cardBodyScroll?.post { cardBodyScroll?.fullScroll(View.FOCUS_DOWN) }
+                        }
                     }
-                    handleSpokenCommand(spoken)
-                }
 
-                override fun onError(error: Int) {
-                    isListeningStt = false
-                    handleSttError(error, followUp)
-                }
-            })
-        }
+                    override fun onResults(results: Bundle?) {
+                        isListeningStt = false
+                        val spoken = results
+                            ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                            ?.firstOrNull().orEmpty().trim()
+                        if (spoken.isEmpty()) {
+                            handleEmptyStt(followUp)
+                            return
+                        }
+                        handleSpokenCommand(spoken)
+                    }
 
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, sttLocale)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-            // Tolerate brief mid-sentence pauses during multi-step Hinglish commands.
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2800L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2200L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 4000L)
+                    override fun onError(error: Int) {
+                        isListeningStt = false
+                        handleSttError(error, followUp)
+                    }
+                })
+            }
+
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, sttLocale)
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                // Tolerate brief mid-sentence pauses during multi-step Hinglish commands.
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2800L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2200L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 4000L)
+            }
+            isListeningStt = true
+            playChime(ToneGenerator.TONE_PROP_BEEP, 70)
+            recognizer?.startListening(intent)
+        } catch (e: Exception) {
+            isListeningStt = false
+            updateState(AgentVisualState.WAITING_FOLLOWUP, "Tap to speak", 0, 0)
+            showCard(
+                PhoneAgentSettings.getPersonaName(this),
+                "Voice mic start error (${e.javaClass.simpleName}) — Google Speech Recognition check karein, ya tap karke retry karein.",
+                showActions = true,
+                showConfirm = false,
+                hint = "Tap 🎙 Bolna hai to retry",
+            )
         }
-        isListeningStt = true
-        playChime(ToneGenerator.TONE_PROP_BEEP, 70)
-        recognizer?.startListening(intent)
     }
 
     private fun stopStt() {

@@ -57,11 +57,24 @@ class PhoneAgentSettingsActivity : Activity() {
         loadValues()
 
         findViewById<Button>(R.id.agentGrantOverlayButton).setOnClickListener {
-            val intent = Intent(
-                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                Uri.parse("package:$packageName"),
-            )
-            startActivity(intent)
+            try {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName"),
+                    ),
+                )
+            } catch (_: Exception) {
+                try {
+                    startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+                } catch (_: Exception) {
+                    Toast.makeText(
+                        this,
+                        "Settings -> Apps -> Peter -> Display over other apps manually ON karein.",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+            }
         }
         findViewById<Button>(R.id.agentOpenAccessibilityButton).setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
@@ -97,7 +110,13 @@ class PhoneAgentSettingsActivity : Activity() {
                 return@setOnClickListener
             }
             PeterOverlayService.start(this)
-            finish()
+            // Keep Activity alive briefly so Android 14/15 foreground service
+            // promotion succeeds before returning to the home screen.
+            window.decorView.postDelayed({
+                if (!isFinishing && !isDestroyed && PeterOverlayService.isRunning) {
+                    moveTaskToBack(true)
+                }
+            }, 650L)
         }
         findViewById<Button>(R.id.agentBackButton).setOnClickListener { finish() }
     }
@@ -115,7 +134,11 @@ class PhoneAgentSettingsActivity : Activity() {
             PhoneAgentSettings.canDrawOverlay(this)
         ) {
             PeterOverlayService.start(this)
-            finish()
+            window.decorView.postDelayed({
+                if (!isFinishing && !isDestroyed && PeterOverlayService.isRunning) {
+                    moveTaskToBack(true)
+                }
+            }, 650L)
         }
     }
 
