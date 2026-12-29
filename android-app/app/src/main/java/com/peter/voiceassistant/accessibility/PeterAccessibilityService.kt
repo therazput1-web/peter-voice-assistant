@@ -688,9 +688,12 @@ class PeterAccessibilityService : AccessibilityService() {
     private fun labelOf(node: AccessibilityNodeInfo, isPassword: Boolean): String? {
         if (isPassword) return null
         val raw: CharSequence? = when {
-            node.isEditable -> node.hintText
-            node.text != null -> node.text
-            node.contentDescription != null -> node.contentDescription
+            node.isEditable ->
+                node.hintText?.takeIf { it.isNotBlank() } ?: node.contentDescription
+            !node.text.isNullOrBlank() -> node.text
+            !node.contentDescription.isNullOrBlank() -> node.contentDescription
+            node.isClickable && !node.viewIdResourceName.isNullOrBlank() ->
+                node.viewIdResourceName.substringAfterLast('/')
             else -> null
         }
         return raw?.toString()?.trim()?.take(MAX_LABEL_LENGTH)?.ifBlank { null }

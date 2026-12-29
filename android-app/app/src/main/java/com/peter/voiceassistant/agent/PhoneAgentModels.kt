@@ -378,10 +378,11 @@ object PhoneAgentProtocol {
         sb.appendLine("1. Choose ONE next best action toward completing the goal quickly and cleanly.")
         sb.appendLine("2. If an ad popup, VPN/promo page, or DNS error page appears in the browser, use BACK to escape it.")
         sb.appendLine("3. For web/video buttons (play, fullscreen, close popup) that lack node IDs or where node click failed, use TAP_XY with normalized 0..1000 coordinates from the screenshot/bounds.")
-        sb.appendLine("4. Use WEB_SEARCH or OPEN_URL or OPEN_APP directly when starting a new search/app instead of wasting taps on the home screen.")
-        sb.appendLine("5. NEVER touch passwords, OTPs, or payments. If a consequential action (sending a message/call/deleting/posting) is about to run, return ASK_CONFIRM with confirm_prompt_hi.")
-        sb.appendLine("6. Keep status_hi short (<= 55 chars) in natural Hindi/Hinglish (Devanagari or clean Hinglish) for the live pill, e.g. \"Chrome खोल रहा हूँ\" or \"फुल स्क्रीन कर रहा हूँ\".")
-        sb.appendLine("7. When the goal is visibly achieved on screen, return DONE with a clear, friendly Hindi/Hinglish reply_hi.")
+        sb.appendLine("4. For 'full screen' on any video player (YouTube, Chrome, OTT): if controls are hidden, TAP_XY near the video player area (e.g. @(500,260)) to reveal controls, then CLICK_NODE or TAP_XY on the fullscreen/expand icon (usually bottom-right of the video player).")
+        sb.appendLine("5. Use WEB_SEARCH or OPEN_URL or OPEN_APP directly when starting a new search/app instead of wasting taps on the home screen.")
+        sb.appendLine("6. NEVER touch passwords, OTPs, or payments. If a consequential action (sending a message/call/deleting/posting) is about to run, return ASK_CONFIRM with confirm_prompt_hi.")
+        sb.appendLine("7. Keep status_hi short (<= 55 chars) in natural Hindi/Hinglish (Devanagari or clean Hinglish) for the live pill, e.g. \"Chrome खोल रहा हूँ\" or \"फुल स्क्रीन कर रहा हूँ\".")
+        sb.appendLine("8. When the goal is visibly achieved on screen, return DONE with a clear, friendly Hindi/Hinglish reply_hi.")
         sb.appendLine()
         sb.appendLine("Respond ONLY with valid JSON matching this schema:")
         sb.appendLine("""{"action":"OPEN_APP|OPEN_URL|WEB_SEARCH|CLICK_NODE|TAP_XY|TYPE_TEXT|SCROLL_DOWN|SCROLL_UP|SWIPE|BACK|HOME|WAIT|ASK_CONFIRM|DONE|FAIL","status_hi":"...","target_id":"...","x":500,"y":500,"x2":500,"y2":200,"text":"...","submit":true,"app":"chrome","url":"https://...","wait_ms":1200,"confirm_prompt_hi":"...","reply_hi":"..."}""")
@@ -550,7 +551,11 @@ object PhoneAgentProtocol {
         history: List<AgentTurnMemory>,
     ): PlannedAgentAction {
         val low = goal.trim().lowercase()
-        if (history.isNotEmpty() && history.last().ok && history.last().action != "WAIT") {
+        if (history.isNotEmpty() &&
+            history.last().ok &&
+            history.last().action != "WAIT" &&
+            history.last().targetSummary != "@(500,260)"
+        ) {
             return PlannedAgentAction(
                 action = PlannedActionType.DONE,
                 statusHi = "हो गया",
@@ -569,10 +574,22 @@ object PhoneAgentProtocol {
         if (low.contains("scroll") || low.contains("neeche") || low.contains("niche")) {
             return PlannedAgentAction(PlannedActionType.SCROLL_DOWN, "नीचे स्क्रॉल कर रहा हूँ…")
         }
-        if (low.contains("full screen") || low.contains("fullscreen")) {
+        if (low.contains("full screen") ||
+            low.contains("fullscreen") ||
+            low.contains("full-screen") ||
+            low.contains("bada kar") ||
+            low.contains("maximize")
+        ) {
             val fs = screen.elements.firstOrNull { el ->
                 val l = el.label?.lowercase().orEmpty()
-                el.clickable && (l.contains("full screen") || l.contains("fullscreen") || l.contains("enter full"))
+                !el.isPassword && (
+                    l.contains("full screen") ||
+                        l.contains("fullscreen") ||
+                        l.contains("full_screen") ||
+                        l.contains("enter full") ||
+                        l.contains("maximize") ||
+                        l.contains("expand")
+                    )
             }
             if (fs != null) {
                 return PlannedAgentAction(
@@ -580,6 +597,18 @@ object PhoneAgentProtocol {
                     statusHi = "फुल स्क्रीन कर रहा हूँ…",
                     targetId = fs.id,
                     replyHi = "मैंने वीडियो को फुल स्क्रीन कर दिया है।",
+                )
+            }
+            val isMediaOrBrowser = screen.packageName in BROWSER_PACKAGES ||
+                screen.packageName == "com.google.android.youtube" ||
+                screen.packageName.contains("player") ||
+                screen.packageName.contains("hotstar")
+            if (isMediaOrBrowser && history.none { it.targetSummary == "@(500,260)" }) {
+                return PlannedAgentAction(
+                    action = PlannedActionType.TAP_XY,
+                    statusHi = "प्लेयर कंट्रोल खोल रहा हूँ…",
+                    xNorm = 500,
+                    yNorm = 260,
                 )
             }
         }

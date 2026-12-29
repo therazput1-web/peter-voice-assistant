@@ -242,7 +242,12 @@ def _offline_fallback_plan(payload: dict[str, Any]) -> dict[str, Any]:
 
     if isinstance(step_history, list) and step_history:
         last = step_history[-1]
-        if isinstance(last, dict) and last.get("ok") and last.get("action") != "WAIT":
+        if (
+            isinstance(last, dict)
+            and last.get("ok")
+            and last.get("action") != "WAIT"
+            and last.get("target") != "@(500,260)"
+        ):
             return {
                 "action": "DONE",
                 "status_hi": "हो गया",
@@ -258,13 +263,21 @@ def _offline_fallback_plan(payload: dict[str, Any]) -> dict[str, Any]:
     if "scroll" in low or "neeche" in low or "niche" in low:
         return {"action": "SCROLL_DOWN", "status_hi": "नीचे स्क्रॉल कर रहा हूँ…"}
 
-    if "full screen" in low or "fullscreen" in low:
+    if any(k in low for k in ("full screen", "fullscreen", "full-screen", "bada kar", "maximize")):
         for el in elements:
-            if not isinstance(el, dict):
+            if not isinstance(el, dict) or el.get("is_password"):
                 continue
             lbl = str(el.get("label") or "").lower()
-            if el.get("clickable") and (
-                "full screen" in lbl or "fullscreen" in lbl or "enter full" in lbl
+            if any(
+                hint in lbl
+                for hint in (
+                    "full screen",
+                    "fullscreen",
+                    "full_screen",
+                    "enter full",
+                    "maximize",
+                    "expand",
+                )
             ):
                 return {
                     "action": "CLICK_NODE",
@@ -272,6 +285,24 @@ def _offline_fallback_plan(payload: dict[str, Any]) -> dict[str, Any]:
                     "target_id": str(el.get("id") or ""),
                     "reply_hi": "मैंने वीडियो प्लेयर को फुल स्क्रीन मोड में डाल दिया है।",
                 }
+        is_media = (
+            "chrome" in pkg
+            or "youtube" in pkg
+            or "browser" in pkg
+            or "player" in pkg
+            or "hotstar" in pkg
+        )
+        already_woke = any(
+            isinstance(s, dict) and s.get("target") == "@(500,260)"
+            for s in step_history
+        )
+        if is_media and not already_woke:
+            return {
+                "action": "TAP_XY",
+                "status_hi": "प्लेयर कंट्रोल खोल रहा हूँ…",
+                "x": 500,
+                "y": 260,
+            }
 
     for alias, target_pkg in APP_ALIASES.items():
         if (f"open {alias}" in low or f"{alias} khol" in low) and pkg != target_pkg:

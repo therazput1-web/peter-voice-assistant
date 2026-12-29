@@ -27,6 +27,7 @@ class OverlayAndPhoneAgentTest {
     fun `screen tasks and local skills route accurately`() {
         assertTrue(ConversationSignals.isScreenOrAppTask("yaar Ramayan movie dekhna hai jaldi laga do"))
         assertTrue(ConversationSignals.isScreenOrAppTask("ek kaam karo isko full screen kar do"))
+        assertTrue(ConversationSignals.isScreenOrAppTask("landscape karo ya bada karo"))
         assertTrue(ConversationSignals.isScreenOrAppTask("Chrome kholo aur search karo"))
         assertFalse(ConversationSignals.isScreenOrAppTask("aaj ka mausam kaisa hai"))
         assertTrue(ConversationSignals.isLocalSkillPriority("aaj ka mausam kaisa hai"))
@@ -141,5 +142,38 @@ class OverlayAndPhoneAgentTest {
         val adHint = PhoneAgentProtocol.detectScreenAdOrError(adScreen)
         assertNotNull(adHint)
         assertTrue(adHint!!.contains("BACK"))
+    }
+
+    @Test
+    fun `fullscreen wakes hidden video controls first then clicks revealed button`() {
+        val hiddenScreen = ScreenContextSummary(
+            packageName = "com.android.chrome",
+            available = true,
+            isPaymentScreen = false,
+            screenWidth = 1080,
+            screenHeight = 2400,
+            elements = emptyList(),
+        )
+        val step1 = PhoneAgentProtocol.offlineFallbackPlan(
+            "isko full screen kar do",
+            hiddenScreen,
+            emptyList(),
+        )
+        assertEquals(PlannedActionType.TAP_XY, step1.action)
+        assertEquals(500, step1.xNorm)
+        assertEquals(260, step1.yNorm)
+
+        val revealedScreen = hiddenScreen.copy(
+            elements = listOf(
+                UiElementSummary("0/4", "ImageButton", "fullscreen_button", true, false, false, 900, 500, 1020, 620),
+            ),
+        )
+        val step2 = PhoneAgentProtocol.offlineFallbackPlan(
+            "isko full screen kar do",
+            revealedScreen,
+            listOf(AgentTurnMemory(1, "TAP_XY", "@(500,260)", "Tapped", true, "com.android.chrome")),
+        )
+        assertEquals(PlannedActionType.CLICK_NODE, step2.action)
+        assertEquals("0/4", step2.targetId)
     }
 }

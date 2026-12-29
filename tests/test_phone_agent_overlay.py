@@ -150,6 +150,13 @@ def test_plan_phone_step_offline_fallback_handles_fullscreen_and_back() -> None:
     assert fs_plan["action"] == "CLICK_NODE"
     assert fs_plan["target_id"] == "0/1"
 
+    hidden_payload = _sample_payload(goal="bada karo")
+    hidden_payload["screen"]["elements"] = []
+    wake_plan = plan_phone_step(hidden_payload, api_key=None)
+    assert wake_plan["action"] == "TAP_XY"
+    assert wake_plan["x"] == 500
+    assert wake_plan["y"] == 260
+
     back_plan = plan_phone_step(_sample_payload(goal="peeche jao"), api_key=None)
     assert back_plan["action"] == "BACK"
 
