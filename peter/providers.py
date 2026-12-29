@@ -366,7 +366,10 @@ class TaskAwareRouter:
             else:
                 self.last_decision = decision
                 self.last_provider = None
-                return None
+                raise RuntimeError(
+                    "cloud provider blocked by privacy filter and no local "
+                    "provider is available"
+                )
         self.last_decision = decision
         primary_name = decision["provider"]
         fallback_name = decision.get("fallback")

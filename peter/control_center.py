@@ -123,7 +123,7 @@ def devices_payload(pairing_store: Any = None) -> dict[str, Any]:
                 "endpoint_port": s.endpoint_port,
                 "has_cert_pin": bool(s.cert_fingerprint),
                 "paired_at": s.paired_at,
-                "expires_at": s.expires_at,
+                "expires_at": s.session_expires_at,
             })
     except (OSError, ValueError, AttributeError):
         sessions_out = []
