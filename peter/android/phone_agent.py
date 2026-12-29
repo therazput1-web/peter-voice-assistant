@@ -39,6 +39,7 @@ VALID_ACTIONS = frozenset({
     "OPEN_APP",
     "OPEN_URL",
     "WEB_SEARCH",
+    "SHARE_FILE",
     "CLICK_NODE",
     "TAP_XY",
     "TYPE_TEXT",
@@ -48,10 +49,49 @@ VALID_ACTIONS = frozenset({
     "BACK",
     "HOME",
     "WAIT",
+    "PAUSE_FOR_USER",
     "ASK_CONFIRM",
     "DONE",
     "FAIL",
 })
+
+CAPTCHA_HINTS = (
+    "enter captcha",
+    "captcha",
+    "verify you are human",
+    "i'm not a robot",
+    "not a robot",
+    "recaptcha",
+    "hcaptcha",
+    "enter security code",
+)
+
+OTP_HINTS = (
+    "enter otp",
+    "enter the otp",
+    "otp validation",
+    "verify otp",
+    "resend otp",
+    "otp expires",
+    "one time password",
+    "send otp",
+)
+
+LOADING_HINTS = (
+    "loading",
+    "please wait",
+    "fetching",
+    "processing",
+    "redirecting",
+)
+
+WAITING_STATUS_CYCLE = (
+    "थोड़ा load हो रहा है…",
+    "बस लोड होने का इंतज़ार है…",
+    "Slow app. Tea break?",
+    "Taking a bit longer…",
+    "अभी भी इसी पर लगा हूँ…",
+)
 
 SENSITIVE_PACKAGE_HINTS = (
     "phonepe",
@@ -103,9 +143,56 @@ def _clamp_norm(value: Any) -> int | None:
     return None
 
 
+def _detect_captcha_or_otp(screen: dict[str, Any]) -> tuple[str, str] | None:
+    elements = screen.get("elements") or []
+    joined = " | ".join(
+        str(el.get("label") or "").lower()
+        for el in elements
+        if isinstance(el, dict) and el.get("label")
+    )
+    if not joined:
+        return None
+    for hint in CAPTCHA_HINTS:
+        if hint in joined:
+            return (
+                "Captcha खुद भरें",
+                f"स्क्रीन पर Captcha ({hint}) है — इसे खुद भरें, फिर Continue दबाएं।",
+            )
+    for hint in OTP_HINTS:
+        if hint in joined:
+            return (
+                "OTP खुद डालें",
+                f"स्क्रीन पर OTP स्टेप ({hint}) है — इसे खुद पूरा करें, फिर Continue दबाएं।",
+            )
+    return None
+
+
+def _detect_loading_screen(screen: dict[str, Any]) -> bool:
+    elements = screen.get("elements") or []
+    has_progress = any(
+        isinstance(el, dict) and str(el.get("class_name") or "").endswith("ProgressBar")
+        for el in elements
+    )
+    labels = [
+        str(el.get("label") or "").strip().lower()
+        for el in elements
+        if isinstance(el, dict) and el.get("label")
+    ]
+    has_loading = any(h in lbl for lbl in labels for h in LOADING_HINTS)
+    if not has_progress and not has_loading:
+        return False
+    clickables = sum(
+        1
+        for el in elements
+        if isinstance(el, dict) and el.get("clickable") and str(el.get("label") or "").strip()
+    )
+    return clickables <= 4
+
+
 def _build_prompt(payload: dict[str, Any]) -> str:
     goal = str(payload.get("goal") or "").strip()
     history = payload.get("conversation_history") or []
+    artifacts = payload.get("session_artifacts") or []
     screen = payload.get("screen") or {}
     pkg = str(screen.get("package_name") or "unknown")
     width = int(screen.get("screen_width") or 1080)
@@ -120,7 +207,11 @@ def _build_prompt(payload: dict[str, Any]) -> str:
     ]
     if isinstance(history, list) and history:
         lines.append("Recent conversation:")
-        for item in history[-4:]:
+        for item in history[-6:]:
+            lines.append(f"- {item}")
+    if isinstance(artifacts, list) and artifacts:
+        lines.append("Recently downloaded files in this session:")
+        for item in artifacts[-6:]:
             lines.append(f"- {item}")
     lines.extend([
         "",
@@ -171,9 +262,15 @@ def _build_prompt(payload: dict[str, Any]) -> str:
 
     lines.extend([
         "",
+        "Rules:",
+        "- Complete every part of multi-task requests before DONE.",
+        "- NEVER solve CAPTCHAs or type passwords/OTPs; return PAUSE_FOR_USER instead.",
+        "- On loading spinners return WAIT; on 'Download file again?' click 'Download again'.",
+        "- For WhatsApp document sharing, ask ASK_CONFIRM once, then use SHARE_FILE or",
+        "  WhatsApp Attach -> Document -> Recent file -> Send for each requested document.",
         "Return ONLY valid JSON for the single next action:",
-        '{"action":"OPEN_APP|OPEN_URL|WEB_SEARCH|CLICK_NODE|TAP_XY|TYPE_TEXT|'
-        'SCROLL_DOWN|SCROLL_UP|SWIPE|BACK|HOME|WAIT|ASK_CONFIRM|DONE|FAIL",'
+        '{"action":"OPEN_APP|OPEN_URL|WEB_SEARCH|SHARE_FILE|CLICK_NODE|TAP_XY|TYPE_TEXT|'
+        'SCROLL_DOWN|SCROLL_UP|SWIPE|BACK|HOME|WAIT|PAUSE_FOR_USER|ASK_CONFIRM|DONE|FAIL",'
         '"status_hi":"short Hindi/Hinglish status <=55 chars",'
         '"target_id":"...","x":500,"y":500,"x2":500,"y2":200,'
         '"text":"...","submit":true,"app":"chrome","url":"https://...",'
@@ -239,6 +336,29 @@ def _offline_fallback_plan(payload: dict[str, Any]) -> dict[str, Any]:
     pkg = str(screen.get("package_name") or "")
     elements = screen.get("elements") or []
     step_history = payload.get("step_history") or []
+
+    handoff = _detect_captcha_or_otp(screen)
+    if handoff is not None:
+        return {
+            "action": "PAUSE_FOR_USER",
+            "status_hi": handoff[0],
+            "confirm_prompt_hi": handoff[1],
+        }
+
+    if _detect_loading_screen(screen):
+        waits = 0
+        if isinstance(step_history, list):
+            for s in reversed(step_history):
+                if isinstance(s, dict) and s.get("action") == "WAIT":
+                    waits += 1
+                else:
+                    break
+        idx = min(waits, len(WAITING_STATUS_CYCLE) - 1)
+        return {
+            "action": "WAIT",
+            "status_hi": WAITING_STATUS_CYCLE[idx],
+            "wait_ms": 2000,
+        }
 
     if isinstance(step_history, list) and step_history:
         last = step_history[-1]
@@ -387,6 +507,14 @@ def plan_phone_step(
             "reply_hi": (
                 "Ye payment ya banking screen hai — security ke liye main yahan tap nahi karunga."
             ),
+        }
+
+    handoff = _detect_captcha_or_otp(screen)
+    if handoff is not None:
+        return {
+            "action": "PAUSE_FOR_USER",
+            "status_hi": handoff[0],
+            "confirm_prompt_hi": handoff[1],
         }
 
     key = (api_key or "").strip()

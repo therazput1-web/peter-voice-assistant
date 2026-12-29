@@ -29,6 +29,16 @@ class OverlayAndPhoneAgentTest {
         assertTrue(ConversationSignals.isScreenOrAppTask("ek kaam karo isko full screen kar do"))
         assertTrue(ConversationSignals.isScreenOrAppTask("landscape karo ya bada karo"))
         assertTrue(ConversationSignals.isScreenOrAppTask("Chrome kholo aur search karo"))
+        assertTrue(
+            ConversationSignals.isScreenOrAppTask(
+                "ek kaam karo mera Aadhaar card download kar do aur PAN card bhi",
+            ),
+        )
+        assertTrue(
+            ConversationSignals.isScreenOrAppTask(
+                "ab ek kaam karo ye dono document Adarsh ko bhej do WhatsApp par",
+            ),
+        )
         assertFalse(ConversationSignals.isScreenOrAppTask("aaj ka mausam kaisa hai"))
         assertTrue(ConversationSignals.isLocalSkillPriority("aaj ka mausam kaisa hai"))
         assertFalse(ConversationSignals.isLocalSkillPriority("YouTube par video play karo"))
@@ -175,5 +185,158 @@ class OverlayAndPhoneAgentTest {
         )
         assertEquals(PlannedActionType.CLICK_NODE, step2.action)
         assertEquals("0/4", step2.targetId)
+    }
+
+    @Test
+    fun `resume signals and contextual mascot badges work accurately`() {
+        assertTrue(ConversationSignals.isResumeSignal("ho gaya"))
+        assertTrue(ConversationSignals.isResumeSignal("continue"))
+        assertTrue(ConversationSignals.isResumeSignal("done kar diya"))
+        assertFalse(ConversationSignals.isResumeSignal("nahi"))
+
+        assertEquals(
+            MascotActivityBadge.HEADPHONES,
+            ConversationSignals.inferActivityBadge(AgentVisualState.LISTENING, "Boliye…"),
+        )
+        assertEquals(
+            MascotActivityBadge.SHIELD_PAUSE,
+            ConversationSignals.inferActivityBadge(AgentVisualState.WAITING_USER, "आपकी बारी"),
+        )
+        assertEquals(
+            MascotActivityBadge.CLOCK,
+            ConversationSignals.inferActivityBadge(
+                AgentVisualState.THINKING,
+                "बस लोड होने का इंतज़ार है…",
+                "com.android.chrome",
+            ),
+        )
+        assertEquals(
+            MascotActivityBadge.CHAT,
+            ConversationSignals.inferActivityBadge(
+                AgentVisualState.ACTING,
+                "Adarsh को PDF भेज रहा हूँ",
+                "com.whatsapp",
+            ),
+        )
+        assertEquals(
+            MascotActivityBadge.LAPTOP,
+            ConversationSignals.inferActivityBadge(
+                AgentVisualState.ACTING,
+                "फॉर्म भर रहा हूँ",
+                "com.android.chrome",
+            ),
+        )
+        assertEquals(
+            MascotActivityBadge.CHECKMARK,
+            ConversationSignals.inferActivityBadge(AgentVisualState.SPEAKING, "Done"),
+        )
+    }
+
+    @Test
+    fun `captcha and otp portals trigger safe PAUSE_FOR_USER while payments stay strictly blocked`() {
+        val captchaScreen = ScreenContextSummary(
+            packageName = "com.android.chrome",
+            available = true,
+            isPaymentScreen = false,
+            screenWidth = 1080,
+            screenHeight = 2400,
+            elements = listOf(
+                UiElementSummary("0/1", "EditText", "Enter Aadhaar Number", true, true, false, 0, 200, 900, 320),
+                UiElementSummary("0/2", "EditText", "Enter Captcha", true, true, false, 0, 400, 900, 520),
+            ),
+        )
+        assertFalse(PhoneAgentProtocol.isStrictPaymentScreen(captchaScreen))
+        assertNotNull(PhoneAgentProtocol.detectCaptchaOrHumanGate(captchaScreen))
+        val captchaPlan = PhoneAgentProtocol.offlineFallbackPlan(
+            "mera aadhar card download kar do",
+            captchaScreen,
+            emptyList(),
+        )
+        assertEquals(PlannedActionType.PAUSE_FOR_USER, captchaPlan.action)
+
+        val otpScreen = captchaScreen.copy(
+            elements = listOf(
+                UiElementSummary("0/1", "TextView", "OTP Validation", false, false, false, 0, 100, 900, 200),
+                UiElementSummary("0/2", "EditText", "Enter the OTP", true, true, false, 0, 300, 900, 420),
+            ),
+        )
+        assertFalse(PhoneAgentProtocol.isStrictPaymentScreen(otpScreen))
+        assertNotNull(PhoneAgentProtocol.detectOtpScreen(otpScreen))
+        assertEquals(
+            PlannedActionType.PAUSE_FOR_USER,
+            PhoneAgentProtocol.offlineFallbackPlan("download pan", otpScreen, emptyList()).action,
+        )
+
+        val paymentScreen = captchaScreen.copy(
+            elements = listOf(
+                UiElementSummary("0/1", "Button", "Proceed to Pay ₹499 via UPI", true, false, false, 0, 600, 900, 720),
+            ),
+        )
+        assertTrue(PhoneAgentProtocol.isStrictPaymentScreen(paymentScreen))
+    }
+
+    @Test
+    fun `detects loading screens, downloaded files, and parses SHARE_FILE with session artifacts`() {
+        val loadingScreen = ScreenContextSummary(
+            packageName = "com.android.chrome",
+            available = true,
+            isPaymentScreen = false,
+            screenWidth = 1080,
+            screenHeight = 2400,
+            elements = listOf(
+                UiElementSummary("0/0", "android.widget.ProgressBar", "Loading", false, false, false, 400, 800, 680, 1080),
+            ),
+        )
+        assertTrue(PhoneAgentProtocol.detectLoadingScreen(loadingScreen))
+        assertEquals("Slow app. Tea break?", PhoneAgentProtocol.pickWaitingStatusHi(2))
+        val waitPlan = PhoneAgentProtocol.offlineFallbackPlan("download pan", loadingScreen, emptyList())
+        assertEquals(PlannedActionType.WAIT, waitPlan.action)
+
+        val downloadedScreen = loadingScreen.copy(
+            elements = listOf(
+                UiElementSummary("0/1", "TextView", "File downloaded", false, false, false, 0, 50, 800, 150),
+                UiElementSummary("0/2", "TextView", "FO000807193548.pdf", false, false, false, 0, 160, 800, 240),
+            ),
+        )
+        assertEquals("FO000807193548.pdf", PhoneAgentProtocol.detectDownloadedArtifact(downloadedScreen))
+
+        val aadhaarDoneScreen = loadingScreen.copy(
+            elements = listOf(
+                UiElementSummary("0/1", "TextView", "Your eAadhaar has been successfully downloaded", false, false, false, 0, 200, 900, 320),
+            ),
+        )
+        assertEquals("eAadhaar PDF", PhoneAgentProtocol.detectDownloadedArtifact(aadhaarDoneScreen))
+
+        val shareJson = """{"action":"SHARE_FILE","status_hi":"Adarsh को PDF भेज रहा हूँ","app":"whatsapp","text":"FO000807193548.pdf"}"""
+        val parsedShare = PhoneAgentProtocol.parseActionJson(shareJson)
+        assertEquals(PlannedActionType.SHARE_FILE, parsedShare.action)
+        assertEquals("whatsapp", parsedShare.app)
+        assertEquals("FO000807193548.pdf", parsedShare.text)
+
+        val prompt = PhoneAgentProtocol.buildGeminiPrompt(
+            goal = "ye dono document Adarsh ko bhej do",
+            conversationHistory = emptyList(),
+            screen = downloadedScreen,
+            stepHistory = emptyList(),
+            overlayBoundsNorm = null,
+            stuckHint = null,
+            sessionArtifacts = listOf("eAadhaar PDF", "FO000807193548.pdf"),
+        )
+        assertTrue(prompt.contains("eAadhaar PDF"))
+        assertTrue(prompt.contains("FO000807193548.pdf"))
+        assertTrue(prompt.contains("PAUSE_FOR_USER"))
+        assertTrue(prompt.contains("SHARE_FILE"))
+
+        val backendReq = PhoneAgentProtocol.buildBackendRequestJson(
+            goal = "send both pdfs",
+            conversationHistory = emptyList(),
+            screen = downloadedScreen,
+            stepHistory = emptyList(),
+            screenshotJpegBase64 = null,
+            stuckHint = null,
+            sessionArtifacts = listOf("eAadhaar PDF"),
+        )
+        assertNotNull(JsonMini.parseObject(backendReq))
+        assertTrue(backendReq.contains("session_artifacts"))
     }
 }

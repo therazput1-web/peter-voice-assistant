@@ -119,6 +119,7 @@ enum class PlannedActionType {
     OPEN_APP,
     OPEN_URL,
     WEB_SEARCH,
+    SHARE_FILE,
     CLICK_NODE,
     TAP_XY,
     TYPE_TEXT,
@@ -128,6 +129,7 @@ enum class PlannedActionType {
     BACK,
     HOME,
     WAIT,
+    PAUSE_FOR_USER,
     ASK_CONFIRM,
     DONE,
     FAIL,
@@ -272,13 +274,173 @@ object PhoneAgentProtocol {
         return xNorm in rectNorm[0]..rectNorm[2] && yNorm in rectNorm[1]..rectNorm[3]
     }
 
-    fun stripWakeWordPrefix(spoken: String): String {
+    fun stripWakeWordPrefix(spoken: String, assistantName: String = "Peter"): String {
         val cleaned = spoken.trim()
+        val extra = assistantName.trim().takeIf { it.isNotEmpty() }?.let { Regex.escape(it) }
+        val names = listOfNotNull("peter", "babis", "bhavish", "bhavishya", extra)
+            .distinct()
+            .joinToString("|")
         val stripped = cleaned.replace(
-            Regex("^(?i)(?:hey\\s+)?(?:peter|babis)[,.:\\s]+"),
+            Regex("^(?i)(?:hey\\s+|ok\\s+|okay\\s+)?(?:$names)[,.:\\s]+"),
             "",
         ).trim()
         return stripped.ifEmpty { cleaned }
+    }
+
+    private val STRICT_PAYMENT_HINTS = listOf(
+        "payment",
+        "upi",
+        "cvv",
+        "confirm payment",
+        "proceed to pay",
+        "pay now",
+        "pay ₹",
+        "pay rs",
+        "card number",
+        "debit card",
+        "credit card",
+        "net banking",
+        "netbanking",
+        "wallet",
+        "expiry",
+        "enter pin",
+        "upi pin",
+        "verify payment",
+        "checkout",
+    )
+
+    private val CAPTCHA_HINTS = listOf(
+        "enter captcha",
+        "captcha",
+        "verify you are human",
+        "i'm not a robot",
+        "not a robot",
+        "recaptcha",
+        "hcaptcha",
+        "enter the characters",
+        "enter security code",
+    )
+
+    private val OTP_HINTS = listOf(
+        "enter otp",
+        "enter the otp",
+        "otp validation",
+        "verify otp",
+        "resend otp",
+        "otp expires",
+        "one time password",
+        "send otp",
+    )
+
+    private val LOADING_HINTS = listOf(
+        "loading",
+        "please wait",
+        "fetching",
+        "processing",
+        "redirecting",
+        "generating",
+    )
+
+    private val WAITING_STATUS_CYCLE = listOf(
+        "थोड़ा load हो रहा है…",
+        "बस लोड होने का इंतज़ार है…",
+        "Slow app. Tea break?",
+        "Taking a bit longer…",
+        "अभी भी इसी पर लगा हूँ…",
+    )
+
+    private val FILE_NAME_REGEX =
+        Regex("(?i)([A-Za-z0-9._-]{3,80}\\.(?:pdf|png|jpg|jpeg|docx|xlsx|csv|zip))")
+
+    /**
+     * True when the screen belongs to a banking/UPI app or explicitly shows
+     * financial checkout/payment elements (hard security stop — never tap).
+     */
+    fun isStrictPaymentScreen(screen: ScreenContextSummary): Boolean {
+        if (isSensitiveApp(screen.packageName)) return true
+        val joined = screen.elements
+            .mapNotNull { it.label?.lowercase() }
+            .joinToString(" | ")
+        if (joined.isEmpty()) return false
+        return STRICT_PAYMENT_HINTS.any { joined.contains(it) }
+    }
+
+    /**
+     * Detects a CAPTCHA / anti-bot verification gate. Peter never solves or
+     * bypasses CAPTCHAs; instead it pauses cleanly for the user to complete it.
+     */
+    fun detectCaptchaOrHumanGate(screen: ScreenContextSummary): String? {
+        val joined = screen.elements
+            .mapNotNull { it.label?.lowercase() }
+            .joinToString(" | ")
+        if (joined.isEmpty()) return null
+        val matched = CAPTCHA_HINTS.firstOrNull { joined.contains(it) } ?: return null
+        return "स्क्रीन पर Captcha ($matched) दिख रहा है — सुरक्षा के लिए इसे खुद भरें, फिर 'हो गया' बोलें या Continue दबाएं।"
+    }
+
+    /**
+     * Detects an OTP verification step on a non-payment portal. Peter never
+     * reads SMS OTPs or types into OTP fields; it pauses for the user and resumes.
+     */
+    fun detectOtpScreen(screen: ScreenContextSummary): String? {
+        val joined = screen.elements
+            .mapNotNull { it.label?.lowercase() }
+            .joinToString(" | ")
+        if (joined.isEmpty()) return null
+        val matched = OTP_HINTS.firstOrNull { joined.contains(it) } ?: return null
+        return "स्क्रीन पर OTP स्टेप ($matched) है — सुरक्षा के लिए इसे खुद पूरा करें, फिर 'हो गया' बोलें या Continue दबाएं।"
+    }
+
+    /**
+     * True when a portal/app is visibly loading with very few actionable buttons.
+     */
+    fun detectLoadingScreen(screen: ScreenContextSummary): Boolean {
+        val hasProgress = screen.elements.any {
+            it.className?.endsWith("ProgressBar") == true
+        }
+        val labels = screen.elements.mapNotNull { it.label?.trim()?.lowercase() }
+        val hasLoadingText = labels.any { lbl ->
+            LOADING_HINTS.any { hint -> lbl == hint || lbl.contains(hint) }
+        }
+        if (!hasProgress && !hasLoadingText) return false
+        val realClickables = screen.elements.count { el ->
+            el.clickable && !el.label.isNullOrBlank() &&
+                el.label.lowercase() !in setOf("home", "back", "more options", "switch or close tabs")
+        }
+        return realClickables <= 4
+    }
+
+    fun pickWaitingStatusHi(waitStreak: Int): String {
+        val idx = waitStreak.coerceAtLeast(0).coerceAtMost(WAITING_STATUS_CYCLE.lastIndex)
+        return WAITING_STATUS_CYCLE[idx]
+    }
+
+    /**
+     * Extracts a newly downloaded document name or completion descriptor from
+     * Chrome/app banners so follow-up commands ("ye dono document bhej do")
+     * know exactly which files were just saved.
+     */
+    fun detectDownloadedArtifact(screen: ScreenContextSummary): String? {
+        val labels = screen.elements.mapNotNull { it.label?.trim()?.takeIf { s -> s.isNotEmpty() } }
+        if (labels.isEmpty()) return null
+        val joinedLow = labels.joinToString(" | ").lowercase()
+        val hasDownloadSignal = joinedLow.contains("file downloaded") ||
+            joinedLow.contains("successfully downloaded") ||
+            joinedLow.contains("download complete") ||
+            joinedLow.contains("downloaded to") ||
+            joinedLow.contains("download file again")
+        for (lbl in labels) {
+            val match = FILE_NAME_REGEX.find(lbl)
+            if (match != null && (hasDownloadSignal || lbl.lowercase().contains(".pdf"))) {
+                return match.groupValues[1]
+            }
+        }
+        if (!hasDownloadSignal) return null
+        return when {
+            joinedLow.contains("eaadhaar") || joinedLow.contains("aadhaar") -> "eAadhaar PDF"
+            joinedLow.contains("e-pan") || joinedLow.contains("epan") || joinedLow.contains("pan") -> "e-PAN PDF"
+            else -> "Downloaded document"
+        }
     }
 
     fun detectScreenAdOrError(screen: ScreenContextSummary): String? {
@@ -337,13 +499,18 @@ object PhoneAgentProtocol {
         overlayBoundsNorm: IntArray?,
         stuckHint: String?,
         assistantName: String = "Peter",
+        sessionArtifacts: List<String> = emptyList(),
     ): String {
         val sb = StringBuilder()
         sb.appendLine("You are $assistantName, an autonomous, helpful, safe Android phone voice agent speaking natural Hindi/Hinglish.")
         sb.appendLine("User's current goal: \"$goal\"")
         if (conversationHistory.isNotEmpty()) {
             sb.appendLine("Recent conversation context:")
-            conversationHistory.takeLast(4).forEach { sb.appendLine("- $it") }
+            conversationHistory.takeLast(6).forEach { sb.appendLine("- $it") }
+        }
+        if (sessionArtifacts.isNotEmpty()) {
+            sb.appendLine("Recently downloaded/saved files in this session:")
+            sessionArtifacts.takeLast(6).forEach { sb.appendLine("- $it") }
         }
         sb.appendLine()
         sb.appendLine("Current phone screen state:")
@@ -365,7 +532,7 @@ object PhoneAgentProtocol {
         if (stepHistory.isNotEmpty()) {
             sb.appendLine()
             sb.appendLine("Recent steps already taken:")
-            stepHistory.takeLast(6).forEach { h ->
+            stepHistory.takeLast(8).forEach { h ->
                 sb.appendLine("- Step ${h.step} [${h.packageName}] ${h.action} (${h.targetSummary}) -> ${if (h.ok) "OK" else "FAIL"}: ${h.result}")
             }
         }
@@ -376,16 +543,18 @@ object PhoneAgentProtocol {
         sb.appendLine()
         sb.appendLine("Rules:")
         sb.appendLine("1. Choose ONE next best action toward completing the goal quickly and cleanly.")
-        sb.appendLine("2. If an ad popup, VPN/promo page, or DNS error page appears in the browser, use BACK to escape it.")
-        sb.appendLine("3. For web/video buttons (play, fullscreen, close popup) that lack node IDs or where node click failed, use TAP_XY with normalized 0..1000 coordinates from the screenshot/bounds.")
-        sb.appendLine("4. For 'full screen' on any video player (YouTube, Chrome, OTT): if controls are hidden, TAP_XY near the video player area (e.g. @(500,260)) to reveal controls, then CLICK_NODE or TAP_XY on the fullscreen/expand icon (usually bottom-right of the video player).")
-        sb.appendLine("5. Use WEB_SEARCH or OPEN_URL or OPEN_APP directly when starting a new search/app instead of wasting taps on the home screen.")
-        sb.appendLine("6. NEVER touch passwords, OTPs, or payments. If a consequential action (sending a message/call/deleting/posting) is about to run, return ASK_CONFIRM with confirm_prompt_hi.")
-        sb.appendLine("7. Keep status_hi short (<= 55 chars) in natural Hindi/Hinglish (Devanagari or clean Hinglish) for the live pill, e.g. \"Chrome खोल रहा हूँ\" or \"फुल स्क्रीन कर रहा हूँ\".")
-        sb.appendLine("8. When the goal is visibly achieved on screen, return DONE with a clear, friendly Hindi/Hinglish reply_hi.")
+        sb.appendLine("2. MULTI-TASK GOALS: If the user asked for 2+ things (e.g., download Document A AND Document B, or send 2 files on WhatsApp), complete EVERY part sequentially before returning DONE.")
+        sb.appendLine("3. POPUP / ERROR RECOVERY: If an ad popup, VPN/promo page, or DNS error page appears in the browser, use BACK to escape it. If Chrome asks 'Download file again?', click 'Download again'.")
+        sb.appendLine("4. LOADING PATIENCE: If a web portal shows a Loading/Please wait spinner, return WAIT (wait_ms: 2000) with a friendly status_hi like \"बस लोड होने का इंतज़ार है…\" instead of misclicking.")
+        sb.appendLine("5. FULL SCREEN & VIDEO CONTROLS: For 'full screen' on any video player (YouTube, Chrome, OTT), if controls are hidden, TAP_XY @(500,260) to reveal controls, then CLICK_NODE or TAP_XY on the fullscreen/expand icon.")
+        sb.appendLine("6. DIRECT NAVIGATION: Use WEB_SEARCH, OPEN_URL, or OPEN_APP directly when starting a new search/app instead of wasting taps on the home screen.")
+        sb.appendLine("7. SAFETY & HUMAN HAND-OFF: NEVER solve or click through a CAPTCHA / 'verify you are human', NEVER type passwords, OTPs, or payment details. If you encounter a CAPTCHA, OTP prompt, or login/password gate on a non-payment portal, immediately return PAUSE_FOR_USER with a polite Hindi confirm_prompt_hi so the user can complete it manually and tap Continue.")
+        sb.appendLine("8. WHATSAPP & DOCUMENT SHARING: Before sending external WhatsApp messages/documents, ask ASK_CONFIRM once. After approval, try SHARE_FILE (app:\"com.whatsapp\", text:\"<doc/filename>\") or open WhatsApp -> search contact -> tap contact -> tap Attach (paperclip) -> Document -> pick the recent PDF -> tap Send, repeating for each requested file.")
+        sb.appendLine("9. Keep status_hi short (<= 55 chars) in natural Hindi/Hinglish for the live pill, e.g. \"Chrome खोल रहा हूँ\", \"फॉर्म भर रहा हूँ\", \"Adarsh को PDF भेज रहा हूँ\".")
+        sb.appendLine("10. When ALL parts of the goal are visibly achieved on screen, return DONE with a clear, friendly Hindi/Hinglish reply_hi.")
         sb.appendLine()
         sb.appendLine("Respond ONLY with valid JSON matching this schema:")
-        sb.appendLine("""{"action":"OPEN_APP|OPEN_URL|WEB_SEARCH|CLICK_NODE|TAP_XY|TYPE_TEXT|SCROLL_DOWN|SCROLL_UP|SWIPE|BACK|HOME|WAIT|ASK_CONFIRM|DONE|FAIL","status_hi":"...","target_id":"...","x":500,"y":500,"x2":500,"y2":200,"text":"...","submit":true,"app":"chrome","url":"https://...","wait_ms":1200,"confirm_prompt_hi":"...","reply_hi":"..."}""")
+        sb.appendLine("""{"action":"OPEN_APP|OPEN_URL|WEB_SEARCH|SHARE_FILE|CLICK_NODE|TAP_XY|TYPE_TEXT|SCROLL_DOWN|SCROLL_UP|SWIPE|BACK|HOME|WAIT|PAUSE_FOR_USER|ASK_CONFIRM|DONE|FAIL","status_hi":"...","target_id":"...","x":500,"y":500,"x2":500,"y2":200,"text":"...","submit":true,"app":"chrome","url":"https://...","wait_ms":1200,"confirm_prompt_hi":"...","reply_hi":"..."}""")
         return sb.toString()
     }
 
@@ -416,6 +585,7 @@ object PhoneAgentProtocol {
         stepHistory: List<AgentTurnMemory>,
         screenshotJpegBase64: String?,
         stuckHint: String?,
+        sessionArtifacts: List<String> = emptyList(),
     ): String = buildString {
         append('{')
         append("\"goal\":").append(jsonEscape(goal)).append(',')
@@ -425,6 +595,14 @@ object PhoneAgentProtocol {
             append(jsonEscape(s))
         }
         append("],")
+        if (sessionArtifacts.isNotEmpty()) {
+            append("\"session_artifacts\":[")
+            sessionArtifacts.takeLast(6).forEachIndexed { idx, a ->
+                if (idx > 0) append(',')
+                append(jsonEscape(a))
+            }
+            append("],")
+        }
         append("\"screen\":").append(screen.toJsonString()).append(',')
         append("\"step_history\":[")
         stepHistory.takeLast(6).forEachIndexed { idx, h ->
@@ -532,6 +710,7 @@ object PhoneAgentProtocol {
         PlannedActionType.OPEN_APP -> "ऐप खोल रहा हूँ…"
         PlannedActionType.OPEN_URL -> "पेज खोल रहा हूँ…"
         PlannedActionType.WEB_SEARCH -> "Google पर search कर रहा हूँ…"
+        PlannedActionType.SHARE_FILE -> "फ़ाइल भेज रहा हूँ…"
         PlannedActionType.CLICK_NODE, PlannedActionType.TAP_XY -> "टैप कर रहा हूँ…"
         PlannedActionType.TYPE_TEXT -> "लिख रहा हूँ…"
         PlannedActionType.SCROLL_DOWN -> "नीचे स्क्रॉल कर रहा हूँ…"
@@ -539,7 +718,8 @@ object PhoneAgentProtocol {
         PlannedActionType.SWIPE -> "स्वाइप कर रहा हूँ…"
         PlannedActionType.BACK -> "पीछे जा रहा हूँ…"
         PlannedActionType.HOME -> "होम स्क्रीन पर जा रहा हूँ…"
-        PlannedActionType.WAIT -> "इंतज़ार कर रहा हूँ…"
+        PlannedActionType.WAIT -> "थोड़ा load हो रहा है…"
+        PlannedActionType.PAUSE_FOR_USER -> "आपका इनपुट चाहिए…"
         PlannedActionType.ASK_CONFIRM -> "आपकी permission चाहिए…"
         PlannedActionType.DONE -> "हो गया!"
         PlannedActionType.FAIL -> "नहीं हो पाया"
@@ -551,6 +731,28 @@ object PhoneAgentProtocol {
         history: List<AgentTurnMemory>,
     ): PlannedAgentAction {
         val low = goal.trim().lowercase()
+        detectCaptchaOrHumanGate(screen)?.let { prompt ->
+            return PlannedAgentAction(
+                action = PlannedActionType.PAUSE_FOR_USER,
+                statusHi = "Captcha खुद भरें",
+                confirmPromptHi = prompt,
+            )
+        }
+        detectOtpScreen(screen)?.let { prompt ->
+            return PlannedAgentAction(
+                action = PlannedActionType.PAUSE_FOR_USER,
+                statusHi = "OTP खुद डालें",
+                confirmPromptHi = prompt,
+            )
+        }
+        if (detectLoadingScreen(screen)) {
+            val waitCount = history.takeLastWhile { it.action == "WAIT" }.size
+            return PlannedAgentAction(
+                action = PlannedActionType.WAIT,
+                statusHi = pickWaitingStatusHi(waitCount),
+                waitMs = 2000L,
+            )
+        }
         if (history.isNotEmpty() &&
             history.last().ok &&
             history.last().action != "WAIT" &&
@@ -561,6 +763,21 @@ object PhoneAgentProtocol {
                 statusHi = "हो गया",
                 replyHi = "मैंने आपका काम कर दिया है (${history.last().targetSummary})।",
             )
+        }
+        if (low.contains("download")) {
+            val dlBtn = screen.elements.firstOrNull { el ->
+                el.clickable && !el.isPassword &&
+                    el.label?.lowercase()?.let {
+                        it == "download again" || it == "download" || it.contains("download pdf")
+                    } == true
+            }
+            if (dlBtn != null) {
+                return PlannedAgentAction(
+                    action = PlannedActionType.CLICK_NODE,
+                    statusHi = "डाउनलोड शुरू कर रहा हूँ…",
+                    targetId = dlBtn.id,
+                )
+            }
         }
         if (low.contains("back") || low.contains("peeche") || low.contains("piche")) {
             return PlannedAgentAction(PlannedActionType.BACK, "पीछे जा रहा हूँ…")

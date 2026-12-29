@@ -44,6 +44,39 @@ fun main() {
         "wake prefix strip",
         PhoneAgentProtocol.stripWakeWordPrefix("Hey Peter, isko full screen kar do") == "isko full screen kar do",
     )
+    check(
+        "download and share task",
+        ConversationSignals.isScreenOrAppTask("mera Aadhaar card download kar do aur PAN card bhi") &&
+            ConversationSignals.isScreenOrAppTask("ye dono document Adarsh ko WhatsApp par bhej do"),
+    )
+    check(
+        "resume signal",
+        ConversationSignals.isResumeSignal("ho gaya") && !ConversationSignals.isResumeSignal("nahi"),
+    )
+    check(
+        "mascot badge clock",
+        ConversationSignals.inferActivityBadge(
+            AgentVisualState.THINKING,
+            "Slow app. Tea break?",
+        ) == MascotActivityBadge.CLOCK,
+    )
+    val captchaScreen = ScreenContextSummary(
+        "com.android.chrome", true, false, 1080, 2400,
+        listOf(UiElementSummary("0/1", "EditText", "Enter Captcha", true, true, false, 0, 200, 900, 320)),
+    )
+    check(
+        "captcha pauses for user",
+        PhoneAgentProtocol.offlineFallbackPlan("download aadhar", captchaScreen, emptyList()).action ==
+            PlannedActionType.PAUSE_FOR_USER,
+    )
+    val pdfScreen = ScreenContextSummary(
+        "com.android.chrome", true, false, 1080, 2400,
+        listOf(UiElementSummary("0/1", "TextView", "File downloaded FO000807193548.pdf", false, false, false, 0, 100, 900, 200)),
+    )
+    check(
+        "artifact detection",
+        PhoneAgentProtocol.detectDownloadedArtifact(pdfScreen) == "FO000807193548.pdf",
+    )
 
     println("OverlayAndPhoneAgentJvmTest: $passed passed, $failed failed")
     if (failed > 0) throw RuntimeException("$failed checks failed")

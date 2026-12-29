@@ -67,6 +67,7 @@ class EdgeGlowView(context: Context) : View(context) {
         animator.duration = when (newState) {
             AgentVisualState.ACTING -> 1600L
             AgentVisualState.THINKING -> 2000L
+            AgentVisualState.WAITING_USER -> 2400L
             AgentVisualState.LISTENING -> 2600L
             else -> 3600L
         }
@@ -110,6 +111,12 @@ class EdgeGlowView(context: Context) : View(context) {
             0xFFFFD54F.toInt(),
             0xFF7C4DFF.toInt(),
             0xFF1DE9B6.toInt(),
+        )
+        AgentVisualState.WAITING_USER -> intArrayOf(
+            0xFFFFCA28.toInt(),
+            0xFFFF9100.toInt(),
+            0xFF26C6DA.toInt(),
+            0xFFFFCA28.toInt(),
         )
         AgentVisualState.CONFIRM_NEEDED -> intArrayOf(
             0xFFFFAB00.toInt(),
