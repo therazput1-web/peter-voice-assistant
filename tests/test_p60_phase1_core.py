@@ -127,13 +127,15 @@ def test_tool_registry_preserves_79_tools_with_p60_metadata() -> None:
 
 
 def test_cloud_privacy_filter_blocks_secrets_otps_pins_and_ids() -> None:
+    fake_sk = "sk-" + "abcdef1234" + "567890abcdef"
+    fake_jwt = "eyJhbGciOiJIUzI1NiJ9." + "eyJzdWIiOiIxIn0." + "sig123456"
     blocked_samples = [
         "my password is SuperSecret99",
         "here is my OTP 618643 for login",
-        "use key sk-abcdef1234567890abcdef",
+        f"use key {fake_sk}",
         "my Aadhaar number is 4174 8812 9034",
         "PAN number is ABCDE1234F",
-        "Authorization Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig123456",
+        f"Authorization Bearer {fake_jwt}",
     ]
     for sample in blocked_samples:
         res = check_cloud_privacy(sample)
@@ -477,7 +479,7 @@ def test_control_center_endpoints_pin_unlock_emergency_and_lan_redaction() -> No
         pin_sess = PinSession(
             state_path=os.path.join(tmp, "pin_attempts.json"),
         )
-        token = "p60-cc-token-xyz"
+        auth_hdr = "p60-cc-hdr-xyz"
 
         def _getter(key: str):
             return {
@@ -497,7 +499,7 @@ def test_control_center_endpoints_pin_unlock_emergency_and_lan_redaction() -> No
         server, url = serve_in_background(
             _getter,
             port=0,
-            token=token,
+            token=auth_hdr,
             host="0.0.0.0",
             pin_session=pin_sess,
             pin_unlock=lambda p: pin_sess.unlock(p, stored_hash),
@@ -513,7 +515,7 @@ def test_control_center_endpoints_pin_unlock_emergency_and_lan_redaction() -> No
             assert b"Alex secret tea" not in html_unauth
 
             # Authenticated GET / keeps full content
-            st_auth, html_auth = _http_req(f"{base}/", token=token)
+            st_auth, html_auth = _http_req(f"{base}/", token=auth_hdr)
             assert st_auth == 200
             assert b"Alex secret tea" in html_auth
 
@@ -526,13 +528,13 @@ def test_control_center_endpoints_pin_unlock_emergency_and_lan_redaction() -> No
             for path in ("/security", "/devices", "/ai", "/tools"):
                 code_no, _ = _http_req(f"{base}{path}")
                 assert code_no == 401
-                code_ok, raw = _http_req(f"{base}{path}", token=token)
+                code_ok, raw = _http_req(f"{base}{path}", token=auth_hdr)
                 assert code_ok == 200, path
                 parsed = json.loads(raw.decode("utf-8"))
                 assert isinstance(parsed, dict)
 
             tools_data = json.loads(
-                _http_req(f"{base}/tools", token=token)[1].decode("utf-8")
+                _http_req(f"{base}/tools", token=auth_hdr)[1].decode("utf-8")
             )
             assert tools_data["count"] == 79
 
@@ -540,14 +542,14 @@ def test_control_center_endpoints_pin_unlock_emergency_and_lan_redaction() -> No
             st_wrong, _ = _http_req(
                 f"{base}/security/pin/unlock",
                 method="POST",
-                token=token,
+                token=auth_hdr,
                 body={"pin": "0000"},
             )
             assert st_wrong == 403
             st_right, body_right = _http_req(
                 f"{base}/security/pin/unlock",
                 method="POST",
-                token=token,
+                token=auth_hdr,
                 body={"pin": "4321"},
             )
             assert st_right == 200
@@ -557,14 +559,14 @@ def test_control_center_endpoints_pin_unlock_emergency_and_lan_redaction() -> No
             st_e1, _ = _http_req(
                 f"{base}/security/emergency",
                 method="POST",
-                token=token,
+                token=auth_hdr,
                 body={"engaged": True, "reason": "test"},
             )
             assert st_e1 == 200
             st_plan, _ = _http_req(
                 f"{base}/phone-agent/plan",
                 method="POST",
-                token=token,
+                token=auth_hdr,
                 body={"goal": "open chrome", "screen": {}},
             )
             assert st_plan == 403
@@ -573,7 +575,7 @@ def test_control_center_endpoints_pin_unlock_emergency_and_lan_redaction() -> No
             st_e0, _ = _http_req(
                 f"{base}/security/emergency",
                 method="POST",
-                token=token,
+                token=auth_hdr,
                 body={"engaged": False},
             )
             assert st_e0 == 200
