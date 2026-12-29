@@ -205,7 +205,8 @@ object ConversationSignals {
         val norm = normalize(spoken)
         if (norm.isEmpty()) return false
         if (norm in STOP_WORDS) return true
-        return norm.startsWith("bye ") || norm.endsWith(" bye")
+        val padded = " $norm "
+        return padded.contains(" bye ") || padded.contains(" goodbye ")
     }
 
     fun isAffirmative(spoken: String): Boolean {
