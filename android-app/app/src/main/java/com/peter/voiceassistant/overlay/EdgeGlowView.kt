@@ -67,6 +67,7 @@ class EdgeGlowView(context: Context) : View(context) {
         animator.duration = when (newState) {
             AgentVisualState.ACTING -> 1600L
             AgentVisualState.THINKING -> 2000L
+            AgentVisualState.WAITING_USER -> 2400L
             AgentVisualState.LISTENING -> 2600L
             else -> 3600L
         }
@@ -83,8 +84,10 @@ class EdgeGlowView(context: Context) : View(context) {
         AgentVisualState.LISTENING -> intArrayOf(
             0xFF00E5FF.toInt(),
             0xFF2979FF.toInt(),
-            0xFF9C27B0.toInt(),
+            0xFFAA00FF.toInt(),
             0xFFFF4081.toInt(),
+            0xFFFFAB40.toInt(),
+            0xFF00E676.toInt(),
             0xFF00E5FF.toInt(),
         )
         AgentVisualState.THINKING -> intArrayOf(
@@ -99,6 +102,7 @@ class EdgeGlowView(context: Context) : View(context) {
             0xFF00E5FF.toInt(),
             0xFF651FFF.toInt(),
             0xFFFF4081.toInt(),
+            0xFFFFD54F.toInt(),
             0xFF00E676.toInt(),
         )
         AgentVisualState.SPEAKING -> intArrayOf(
@@ -107,6 +111,12 @@ class EdgeGlowView(context: Context) : View(context) {
             0xFFFFD54F.toInt(),
             0xFF7C4DFF.toInt(),
             0xFF1DE9B6.toInt(),
+        )
+        AgentVisualState.WAITING_USER -> intArrayOf(
+            0xFFFFCA28.toInt(),
+            0xFFFF9100.toInt(),
+            0xFF26C6DA.toInt(),
+            0xFFFFCA28.toInt(),
         )
         AgentVisualState.CONFIRM_NEEDED -> intArrayOf(
             0xFFFFAB00.toInt(),

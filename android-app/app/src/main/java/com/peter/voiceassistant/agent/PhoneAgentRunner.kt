@@ -1,10 +1,12 @@
 package com.peter.voiceassistant.agent
 
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
+import android.provider.MediaStore
 import android.util.Base64
 import android.util.DisplayMetrics
 import android.view.WindowManager
@@ -39,17 +41,21 @@ class PhoneAgentRunner(
             statusPill: String,
             step: Int,
             maxSteps: Int,
+            packageName: String? = null,
         )
 
         fun onOverlayCaptureVisibility(hidden: Boolean)
         fun onOverlayBoundsNorm(): IntArray?
         fun onNeedConfirmation(promptHi: String, decision: (Boolean) -> Unit)
+        fun onNeedUserHandoff(promptHi: String, onResolved: (Boolean) -> Unit)
+        fun onArtifactRecorded(artifactLabel: String)
         fun onFinished(replyHi: String, steps: List<AgentStepEntry>, success: Boolean)
     }
 
     companion object {
-        const val MAX_STEPS = 15
+        const val MAX_STEPS = 40
         private const val STEP_SETTLE_MS = 750L
+        private const val MAX_AUTO_LOADING_WAITS = 5
     }
 
     private val cancelled = AtomicBoolean(false)
@@ -58,7 +64,15 @@ class PhoneAgentRunner(
         cancelled.set(true)
     }
 
-    fun run(goal: String, conversationHistory: List<String>) {
+    fun run(
+        rawGoal: String,
+        conversationHistory: List<String>,
+        initialArtifacts: List<String> = emptyList(),
+    ) {
+        val goal = PhoneAgentProtocol.stripWakeWordPrefix(
+            rawGoal,
+            PhoneAgentSettings.getPersonaName(context),
+        )
         cancelled.set(false)
         val service = PeterAccessibilityService.instance
         if (service == null || !PeterAccessibilityService.isEnabled(context)) {
@@ -73,8 +87,13 @@ class PhoneAgentRunner(
 
         val stepLog = mutableListOf<AgentStepEntry>()
         val memory = mutableListOf<AgentTurnMemory>()
+        val sessionArtifacts = initialArtifacts.toMutableList()
         var previousPackage: String? = null
+        var consecutiveWaits = 0
         val (screenW, screenH) = screenDimensions()
+
+        callbacks.onStateChanged(AgentVisualState.ACTING, "ठीक है", 0, MAX_STEPS, null)
+        sleepInterruptible(300L)
 
         for (step in 1..MAX_STEPS) {
             if (cancelled.get()) {
@@ -87,18 +106,17 @@ class PhoneAgentRunner(
                 "स्क्रीन देख रहा हूँ…",
                 step,
                 MAX_STEPS,
+                previousPackage,
             )
 
             val rawSnapshot = service.describeScreen()
             val screen = toScreenSummary(rawSnapshot, screenW, screenH)
 
-            if (rawSnapshot.looksLikePaymentScreen) {
-                callbacks.onFinished(
-                    "Ye payment ya sensitive screen lag rahi hai — security ke liye main yahan kuch tap nahi karunga.",
-                    stepLog,
-                    false,
-                )
-                return
+            PhoneAgentProtocol.detectDownloadedArtifact(screen)?.let { artifact ->
+                if (artifact !in sessionArtifacts) {
+                    sessionArtifacts.add(artifact)
+                    callbacks.onArtifactRecorded(artifact)
+                }
             }
 
             if (PhoneAgentProtocol.isSensitiveApp(screen.packageName)) {
@@ -108,6 +126,73 @@ class PhoneAgentRunner(
                     false,
                 )
                 return
+            }
+
+            if (PhoneAgentProtocol.isStrictPaymentScreen(screen)) {
+                callbacks.onFinished(
+                    "Ye payment ya sensitive screen lag rahi hai — security ke liye main yahan kuch tap nahi karunga.",
+                    stepLog,
+                    false,
+                )
+                return
+            }
+
+            val handoffPrompt = PhoneAgentProtocol.detectCaptchaOrHumanGate(screen)
+                ?: PhoneAgentProtocol.detectOtpScreen(screen)
+                ?: if (rawSnapshot.looksLikePaymentScreen) {
+                    "स्क्रीन पर सुरक्षा सत्यापन दिख रहा है — कृपया इसे खुद पूरा करें, फिर 'हो गया' बोलें या Continue दबाएं।"
+                } else {
+                    null
+                }
+            if (handoffPrompt != null) {
+                val resumed = awaitUserHandoff(handoffPrompt)
+                if (!resumed) {
+                    stepLog.add(AgentStepEntry(step, MAX_STEPS, "User ne cancel kiya", false))
+                    callbacks.onFinished("Theek hai, maine kaam rok diya hai.", stepLog, false)
+                    return
+                }
+                consecutiveWaits = 0
+                stepLog.add(AgentStepEntry(step, MAX_STEPS, "User verification complete", true))
+                memory.add(
+                    AgentTurnMemory(
+                        step,
+                        "PAUSE_FOR_USER",
+                        "Manual verification",
+                        "User completed manual CAPTCHA/OTP step",
+                        true,
+                        screen.packageName,
+                    ),
+                )
+                sleepInterruptible(600L)
+                continue
+            }
+
+            if (PhoneAgentProtocol.detectLoadingScreen(screen) &&
+                consecutiveWaits < MAX_AUTO_LOADING_WAITS
+            ) {
+                val waitMsg = PhoneAgentProtocol.pickWaitingStatusHi(consecutiveWaits)
+                consecutiveWaits++
+                callbacks.onStateChanged(
+                    AgentVisualState.THINKING,
+                    waitMsg,
+                    step,
+                    MAX_STEPS,
+                    screen.packageName,
+                )
+                stepLog.add(AgentStepEntry(step, MAX_STEPS, waitMsg, true))
+                memory.add(
+                    AgentTurnMemory(
+                        step,
+                        "WAIT",
+                        "loading",
+                        waitMsg,
+                        true,
+                        screen.packageName,
+                    ),
+                )
+                previousPackage = screen.packageName
+                sleepInterruptible(1800L)
+                continue
             }
 
             val allowUnrestricted = PhoneAgentSettings.isUnrestrictedAppsEnabled(context)
@@ -123,8 +208,12 @@ class PhoneAgentRunner(
             }
 
             val stuckHint = buildString {
+                PhoneAgentProtocol.detectScreenAdOrError(screen)?.let { append(it) }
                 PhoneAgentProtocol.detectStuckOrRedirect(previousPackage, screen.packageName, memory)
-                    ?.let { append(it) }
+                    ?.let {
+                        if (isNotEmpty()) append(" ")
+                        append(it)
+                    }
                 if (!currentPkgAllowed && screen.packageName.isNotEmpty() &&
                     screen.packageName != context.packageName
                 ) {
@@ -143,6 +232,7 @@ class PhoneAgentRunner(
                 memory = memory,
                 screenshotB64 = screenshotB64,
                 stuckHint = stuckHint,
+                sessionArtifacts = sessionArtifacts,
             )
 
             if (cancelled.get()) {
@@ -165,6 +255,30 @@ class PhoneAgentRunner(
                     callbacks.onFinished(reply, stepLog, false)
                     return
                 }
+                PlannedActionType.PAUSE_FOR_USER -> {
+                    val prompt = plan.confirmPromptHi?.takeIf { it.isNotBlank() }
+                        ?: "कृपया यह स्टेप खुद पूरा करें, फिर 'हो गया' बोलें या Continue दबाएं।"
+                    val resumed = awaitUserHandoff(prompt)
+                    if (!resumed) {
+                        stepLog.add(AgentStepEntry(step, MAX_STEPS, "User ne cancel kiya", false))
+                        callbacks.onFinished("Theek hai, maine kaam rok diya hai.", stepLog, false)
+                        return
+                    }
+                    consecutiveWaits = 0
+                    stepLog.add(AgentStepEntry(step, MAX_STEPS, "User verification complete", true))
+                    memory.add(
+                        AgentTurnMemory(
+                            step,
+                            "PAUSE_FOR_USER",
+                            prompt.take(40),
+                            "User completed manual step",
+                            true,
+                            screen.packageName,
+                        ),
+                    )
+                    sleepInterruptible(600L)
+                    continue
+                }
                 PlannedActionType.ASK_CONFIRM -> {
                     val prompt = plan.confirmPromptHi?.takeIf { it.isNotBlank() }
                         ?: "Kya main ye action aage badhaoon?"
@@ -181,8 +295,35 @@ class PhoneAgentRunner(
                     )
                     continue
                 }
+                PlannedActionType.WAIT -> {
+                    val waitLabel = plan.statusHi.takeIf { it.isNotBlank() }
+                        ?: PhoneAgentProtocol.pickWaitingStatusHi(consecutiveWaits)
+                    consecutiveWaits++
+                    callbacks.onStateChanged(
+                        AgentVisualState.THINKING,
+                        waitLabel,
+                        step,
+                        MAX_STEPS,
+                        screen.packageName,
+                    )
+                    stepLog.add(AgentStepEntry(step, MAX_STEPS, waitLabel, true))
+                    memory.add(
+                        AgentTurnMemory(
+                            step, "WAIT", "wait", "Waited ${plan.waitMs}ms", true, screen.packageName,
+                        ),
+                    )
+                    previousPackage = screen.packageName
+                    sleepInterruptible(plan.waitMs)
+                }
                 else -> {
-                    callbacks.onStateChanged(AgentVisualState.ACTING, plan.statusHi, step, MAX_STEPS)
+                    consecutiveWaits = 0
+                    callbacks.onStateChanged(
+                        AgentVisualState.ACTING,
+                        plan.statusHi,
+                        step,
+                        MAX_STEPS,
+                        screen.packageName,
+                    )
                     val execResult = executePlanStep(
                         service = service,
                         plan = plan,
@@ -209,7 +350,7 @@ class PhoneAgentRunner(
                         callbacks.onFinished(plan.replyHi, stepLog, true)
                         return
                     }
-                    sleepInterruptible(if (plan.action == PlannedActionType.WAIT) plan.waitMs else STEP_SETTLE_MS)
+                    sleepInterruptible(STEP_SETTLE_MS)
                 }
             }
         }
@@ -233,6 +374,7 @@ class PhoneAgentRunner(
         memory: List<AgentTurnMemory>,
         screenshotB64: String?,
         stuckHint: String?,
+        sessionArtifacts: List<String>,
     ): PlannedAgentAction {
         val geminiKey = PhoneAgentSettings.getGeminiApiKey(context)
         if (geminiKey.isNotEmpty()) {
@@ -244,6 +386,7 @@ class PhoneAgentRunner(
                 overlayBoundsNorm = callbacks.onOverlayBoundsNorm(),
                 stuckHint = stuckHint,
                 assistantName = PhoneAgentSettings.getPersonaName(context),
+                sessionArtifacts = sessionArtifacts,
             )
             val reqJson = PhoneAgentProtocol.buildGeminiRequestJson(prompt, screenshotB64)
             val resp = GeminiVisionClient.generatePlan(
@@ -265,6 +408,7 @@ class PhoneAgentRunner(
                 stepHistory = memory,
                 screenshotJpegBase64 = screenshotB64,
                 stuckHint = stuckHint,
+                sessionArtifacts = sessionArtifacts,
             )
             val backendResp = PeterClient(serverUrl, dashboardToken).planPhoneStep(backendReq)
             if (!backendResp.isNullOrBlank()) {
@@ -316,6 +460,11 @@ class PhoneAgentRunner(
                     openBrowserUrl("https://www.google.com/search?q=$encoded")
                 }
             }
+            PlannedActionType.SHARE_FILE -> shareRecentDownload(
+                query = plan.text,
+                targetApp = plan.app,
+                allowUnrestricted = allowUnrestricted,
+            )
             PlannedActionType.BACK -> toExecPair(
                 service.performAction(
                     PeterAccessibilityService.ActionRequest(
@@ -400,6 +549,7 @@ class PhoneAgentRunner(
                     else -> false to "Unsupported step"
                 }
             }
+            PlannedActionType.PAUSE_FOR_USER,
             PlannedActionType.ASK_CONFIRM,
             PlannedActionType.DONE,
             PlannedActionType.FAIL -> true to "Handled"
@@ -521,6 +671,81 @@ class PhoneAgentRunner(
         }
     }
 
+    private fun shareRecentDownload(
+        query: String?,
+        targetApp: String?,
+        allowUnrestricted: Boolean,
+    ): Pair<Boolean, String> {
+        val pkg = PhoneAgentProtocol.resolveAppPackage(targetApp ?: "whatsapp") ?: "com.whatsapp"
+        if (!PhoneAgentProtocol.isPackageAllowed(pkg, allowUnrestricted)) {
+            return false to "Refused sharing to $pkg"
+        }
+        val found = findRecentDownloadUri(query)
+        if (found == null) {
+            return false to
+                "Direct download URI unavailable under Android scoped storage; " +
+                "use OPEN_APP '$pkg' -> search contact -> tap Attach (paperclip) -> Document -> select recent PDF -> Send"
+        }
+        val (contentUri, mimeType, displayName) = found
+        return try {
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = mimeType
+                putExtra(Intent.EXTRA_STREAM, contentUri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                setPackage(pkg)
+            }
+            context.startActivity(intent)
+            true to "Opened $pkg share picker for $displayName"
+        } catch (e: Exception) {
+            false to (e.message ?: "Could not launch $pkg share intent; open $pkg and attach Document directly")
+        }
+    }
+
+    private fun findRecentDownloadUri(query: String?): Triple<Uri, String, String>? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        val tokens = query?.trim()?.lowercase()
+            ?.split(Regex("[^a-z0-9]+"))
+            ?.filter { it.length >= 3 }
+            .orEmpty()
+        val projection = arrayOf(
+            MediaStore.Downloads._ID,
+            MediaStore.Downloads.DISPLAY_NAME,
+            MediaStore.Downloads.MIME_TYPE,
+        )
+        return try {
+            context.contentResolver.query(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                projection,
+                null,
+                null,
+                "${MediaStore.Downloads.DATE_MODIFIED} DESC",
+            )?.use { cursor ->
+                val idIdx = cursor.getColumnIndexOrThrow(MediaStore.Downloads._ID)
+                val nameIdx = cursor.getColumnIndexOrThrow(MediaStore.Downloads.DISPLAY_NAME)
+                val mimeIdx = cursor.getColumnIndexOrThrow(MediaStore.Downloads.MIME_TYPE)
+                var fallbackFirstPdf: Triple<Uri, String, String>? = null
+                var count = 0
+                while (cursor.moveToNext() && count < 25) {
+                    count++
+                    val id = cursor.getLong(idIdx)
+                    val name = cursor.getString(nameIdx) ?: continue
+                    val mime = cursor.getString(mimeIdx) ?: "application/octet-stream"
+                    val uri = ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, id)
+                    val lowName = name.lowercase()
+                    if (tokens.isNotEmpty() && tokens.any { lowName.contains(it) }) {
+                        return Triple(uri, mime, name)
+                    }
+                    if (fallbackFirstPdf == null && lowName.endsWith(".pdf")) {
+                        fallbackFirstPdf = Triple(uri, mime, name)
+                    }
+                }
+                fallbackFirstPdf
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun awaitUserConfirmation(promptHi: String): Boolean {
         val latch = CountDownLatch(1)
         var approved = false
@@ -532,6 +757,19 @@ class PhoneAgentRunner(
             if (latch.await(300L, TimeUnit.MILLISECONDS)) break
         }
         return approved && !cancelled.get()
+    }
+
+    private fun awaitUserHandoff(promptHi: String): Boolean {
+        val latch = CountDownLatch(1)
+        var resumed = false
+        callbacks.onNeedUserHandoff(promptHi) { ok ->
+            resumed = ok
+            latch.countDown()
+        }
+        while (!cancelled.get()) {
+            if (latch.await(300L, TimeUnit.MILLISECONDS)) break
+        }
+        return resumed && !cancelled.get()
     }
 
     private fun toScreenSummary(

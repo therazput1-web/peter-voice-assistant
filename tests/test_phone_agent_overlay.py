@@ -150,8 +150,73 @@ def test_plan_phone_step_offline_fallback_handles_fullscreen_and_back() -> None:
     assert fs_plan["action"] == "CLICK_NODE"
     assert fs_plan["target_id"] == "0/1"
 
+    hidden_payload = _sample_payload(goal="bada karo")
+    hidden_payload["screen"]["elements"] = []
+    wake_plan = plan_phone_step(hidden_payload, api_key=None)
+    assert wake_plan["action"] == "TAP_XY"
+    assert wake_plan["x"] == 500
+    assert wake_plan["y"] == 260
+
     back_plan = plan_phone_step(_sample_payload(goal="peeche jao"), api_key=None)
     assert back_plan["action"] == "BACK"
+
+
+def test_plan_phone_step_pauses_on_captcha_otp_and_waits_on_loading() -> None:
+    captcha_payload = _sample_payload(goal="mera aadhar download kar do")
+    captcha_payload["screen"]["elements"] = [
+        {"id": "0/1", "class_name": "EditText", "label": "Enter Captcha", "clickable": True}
+    ]
+    captcha_plan = plan_phone_step(captcha_payload, api_key="fake-key")
+    assert captcha_plan["action"] == "PAUSE_FOR_USER"
+    assert "captcha" in captcha_plan["confirm_prompt_hi"].lower()
+
+    otp_payload = _sample_payload(goal="download pan card")
+    otp_payload["screen"]["elements"] = [
+        {"id": "0/1", "class_name": "EditText", "label": "Enter the OTP", "clickable": True}
+    ]
+    otp_plan = plan_phone_step(otp_payload, api_key="fake-key")
+    assert otp_plan["action"] == "PAUSE_FOR_USER"
+    assert "otp" in otp_plan["confirm_prompt_hi"].lower()
+
+    loading_payload = _sample_payload(goal="download pan card")
+    loading_payload["screen"]["elements"] = [
+        {"id": "0/0", "class_name": "android.widget.ProgressBar", "label": "Loading"}
+    ]
+    loading_plan = plan_phone_step(loading_payload, api_key=None)
+    assert loading_plan["action"] == "WAIT"
+
+
+def test_plan_phone_step_supports_share_file_and_session_artifacts() -> None:
+    captured: dict = {}
+
+    def fake_opener(req, timeout=20):
+        captured["body"] = json.loads(req.data.decode("utf-8"))
+        return _FakeHttpResp({
+            "candidates": [{
+                "content": {
+                    "parts": [{
+                        "text": json.dumps({
+                            "action": "SHARE_FILE",
+                            "status_hi": "Adarsh को PDF भेज रहा हूँ",
+                            "app": "whatsapp",
+                            "text": "FO000807193548.pdf",
+                        })
+                    }]
+                }
+            }]
+        })
+
+    payload = _sample_payload(
+        goal="ye dono document Adarsh ko WhatsApp par bhej do",
+        session_artifacts=["eAadhaar PDF", "FO000807193548.pdf"],
+    )
+    plan = plan_phone_step(payload, api_key="test-key", opener=fake_opener)
+    prompt_text = captured["body"]["contents"][0]["parts"][0]["text"]
+    assert "eAadhaar PDF" in prompt_text
+    assert "FO000807193548.pdf" in prompt_text
+    assert plan["action"] == "SHARE_FILE"
+    assert plan["app"] == "whatsapp"
+    assert plan["text"] == "FO000807193548.pdf"
 
 
 # ------------------------------------------------ Dashboard endpoint tests

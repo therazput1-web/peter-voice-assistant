@@ -6,6 +6,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
@@ -125,6 +126,7 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
 
     private var cardDock: LinearLayout? = null
     private var cardHeaderTitle: TextView? = null
+    private var cardBodyScroll: ScrollView? = null
     private var cardBodyText: TextView? = null
     private var cardStepsToggle: TextView? = null
     private var cardStepsList: TextView? = null
@@ -150,9 +152,13 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
     private var agentRunner: PhoneAgentRunner? = null
     private var agentThread: Thread? = null
     private var pendingConfirmDecision: ((Boolean) -> Unit)? = null
+    private var pendingHandoffDecision: ((Boolean) -> Unit)? = null
     private val conversationHistory = mutableListOf<String>()
+    private val sessionArtifacts = mutableListOf<String>()
     private var latestSteps: List<AgentStepEntry> = emptyList()
     private var stepsExpanded = false
+    private var lastStepSpokenAt = 0L
+    private var lastStepSpokenText = ""
 
     private val idleDismissRunnable = Runnable {
         if (visualState == AgentVisualState.WAITING_FOLLOWUP && !isListeningStt) {
@@ -241,6 +247,33 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
         super.onDestroy()
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val (screenW, screenH) = screenSizePx()
+        val isLandscape = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val mascotSize = dp(64)
+        mascotParams?.let { mp ->
+            mp.x = mp.x.coerceIn(0, (screenW - mascotSize).coerceAtLeast(0))
+            mp.y = mp.y.coerceIn(dp(16), (screenH - mascotSize - dp(16)).coerceAtLeast(dp(16)))
+            mascotDock?.let { dock ->
+                try {
+                    windowManager.updateViewLayout(dock, mp)
+                } catch (_: Exception) {
+                }
+            }
+        }
+        cardParams?.let { cp ->
+            cp.width = (screenW - dp(32)).coerceAtMost(dp(if (isLandscape) 420 else 380))
+            cp.y = dp(if (isLandscape) 72 else 120)
+            cardDock?.let { card ->
+                try {
+                    windowManager.updateViewLayout(card, cp)
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
     // -- TextToSpeech -------------------------------------------------------
 
     override fun onInit(status: Int) {
@@ -288,6 +321,23 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             return
         }
         engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+    }
+
+    private fun speakStepStatus(status: String) {
+        val clean = status.trim()
+        if (clean.isEmpty() || clean == "स्क्रीन देख रहा हूँ…" || clean == "Samajh raha hoon…") {
+            return
+        }
+        val now = System.currentTimeMillis()
+        if (clean == lastStepSpokenText || (clean != "ठीक है" && now - lastStepSpokenAt < 3000L)) {
+            return
+        }
+        val engine = tts
+        if (!ttsReady || engine == null) return
+        lastStepSpokenAt = now
+        lastStepSpokenText = clean
+        followUpAfterTts = false
+        engine.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "peter-overlay-step")
     }
 
     // -- Overlay Windows ----------------------------------------------------
@@ -363,16 +413,19 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             setPadding(dp(10), dp(4), dp(4), dp(4))
             visibility = View.GONE
             setOnClickListener {
+                pendingHandoffDecision?.invoke(false)
+                pendingHandoffDecision = null
                 agentRunner?.cancel()
                 stopStt()
                 tts?.stop()
+                positionCardAtBottom(false)
                 updateState(AgentVisualState.WAITING_FOLLOWUP, "Stopped", 0, 0)
                 showCard(
                     title = PhoneAgentSettings.getPersonaName(this@PeterOverlayService),
                     body = "Kaam rok diya gaya hai.",
                     showActions = true,
                     showConfirm = false,
-                    hint = "Say the next thing, or \"bye\"",
+                    hint = "Say the next thing, or \"bas\"",
                 )
             }
         }
@@ -495,6 +548,19 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             setTextColor(0xFF1F2430.toInt())
             setPadding(0, dp(6), 0, dp(6))
         }
+        val bodyScroll = object : ScrollView(this) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val maxH = MeasureSpec.makeMeasureSpec(dp(135), MeasureSpec.AT_MOST)
+                super.onMeasure(widthMeasureSpec, maxH)
+            }
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
+            isVerticalScrollBarEnabled = true
+            addView(bodyTxt)
+        }
 
         val stepsToggle = TextView(this).apply {
             textSize = 12f
@@ -582,7 +648,13 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             layoutParams = LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f,
             ).apply { marginEnd = dp(8) }
-            setOnClickListener { resolveConfirmation(true) }
+            setOnClickListener {
+                if (pendingHandoffDecision != null) {
+                    resolveUserHandoff(true)
+                } else {
+                    resolveConfirmation(true)
+                }
+            }
         }
         val noBtn = Button(this).apply {
             text = "✕ Nahi"
@@ -595,13 +667,19 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             layoutParams = LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f,
             )
-            setOnClickListener { resolveConfirmation(false) }
+            setOnClickListener {
+                if (pendingHandoffDecision != null) {
+                    resolveUserHandoff(false)
+                } else {
+                    resolveConfirmation(false)
+                }
+            }
         }
         confirmRow.addView(yesBtn)
         confirmRow.addView(noBtn)
 
         val footerHint = TextView(this).apply {
-            text = "Say the next thing, or \"bye\""
+            text = "Say the next thing, or \"bas\""
             textSize = 11.5f
             setTextColor(0xFF607D8B.toInt())
             gravity = Gravity.CENTER_HORIZONTAL
@@ -609,7 +687,7 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
         }
 
         card.addView(headerRow)
-        card.addView(bodyTxt)
+        card.addView(bodyScroll)
         card.addView(stepsToggle)
         card.addView(stepsScroll)
         card.addView(actionsRow)
@@ -631,6 +709,7 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
 
         cardDock = card
         cardHeaderTitle = hdrTitle
+        cardBodyScroll = bodyScroll
         cardBodyText = bodyTxt
         cardStepsToggle = stepsToggle
         cardStepsList = stepsList
@@ -663,11 +742,15 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
         pillStatus: String?,
         step: Int,
         maxSteps: Int,
+        packageName: String? = null,
     ) {
         visualState = newState
         mainHandler.removeCallbacks(idleDismissRunnable)
         edgeGlowView?.setAgentState(newState)
         mascotView?.setAgentState(newState)
+        mascotView?.setActivityBadge(
+            ConversationSignals.inferActivityBadge(newState, pillStatus, packageName),
+        )
 
         pillBadge?.text = when (newState) {
             AgentVisualState.LISTENING -> "● Listening"
@@ -675,6 +758,7 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             AgentVisualState.ACTING -> if (step > 0) "Step $step/$maxSteps" else "Acting…"
             AgentVisualState.SPEAKING -> "Speaking"
             AgentVisualState.WAITING_FOLLOWUP -> PhoneAgentSettings.getPersonaName(this)
+            AgentVisualState.WAITING_USER -> "Your turn"
             AgentVisualState.CONFIRM_NEEDED -> "Confirm?"
             AgentVisualState.ERROR -> "Alert"
             AgentVisualState.IDLE -> PhoneAgentSettings.getPersonaName(this)
@@ -684,6 +768,7 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
                 AgentVisualState.LISTENING -> 0xFF00838F.toInt()
                 AgentVisualState.THINKING -> 0xFFE65100.toInt()
                 AgentVisualState.ACTING -> 0xFF2E7D32.toInt()
+                AgentVisualState.WAITING_USER -> 0xFFE65100.toInt()
                 AgentVisualState.CONFIRM_NEEDED -> 0xFFEF6C00.toInt()
                 AgentVisualState.ERROR -> 0xFFC62828.toInt()
                 else -> 0xFF1A237E.toInt()
@@ -816,7 +901,7 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
         } catch (_: Exception) {
         }
 
-        if (pendingConfirmDecision == null) {
+        if (pendingConfirmDecision == null && pendingHandoffDecision == null) {
             latestSteps = emptyList()
             stepsExpanded = false
             updateState(AgentVisualState.LISTENING, "Boliye…", 0, 0)
@@ -827,6 +912,8 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
                 showConfirm = false,
                 hint = "Listening…",
             )
+        } else if (pendingHandoffDecision != null) {
+            updateState(AgentVisualState.WAITING_USER, "'हो गया' बोलें…", 0, 0)
         } else {
             updateState(AgentVisualState.CONFIRM_NEEDED, "Haan ya Nahi boliye…", 0, 0)
         }
@@ -849,8 +936,12 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
                     val partial = partialResults
                         ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         ?.firstOrNull().orEmpty()
-                    if (partial.isNotBlank() && pendingConfirmDecision == null) {
+                    if (partial.isNotBlank() &&
+                        pendingConfirmDecision == null &&
+                        pendingHandoffDecision == null
+                    ) {
                         cardBodyText?.text = partial
+                        cardBodyScroll?.post { cardBodyScroll?.fullScroll(View.FOCUS_DOWN) }
                     }
                 }
 
@@ -893,6 +984,10 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun handleEmptyStt(followUp: Boolean) {
+        if (pendingHandoffDecision != null) {
+            updateState(AgentVisualState.WAITING_USER, "Continue दबाएं", 0, 0)
+            return
+        }
         if (pendingConfirmDecision != null) {
             updateState(AgentVisualState.CONFIRM_NEEDED, "Confirm buttons tap karein", 0, 0)
             return
@@ -904,12 +999,16 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
                 "Kuch sunaai nahi diya — mic par tap karke dobara boliye.",
                 showActions = true,
                 showConfirm = false,
-                hint = "Say the next thing, or \"bye\"",
+                hint = "Say the next thing, or \"bas\"",
             )
         }
     }
 
     private fun handleSttError(error: Int, followUp: Boolean) {
+        if (pendingHandoffDecision != null) {
+            updateState(AgentVisualState.WAITING_USER, "Continue दबाएं", 0, 0)
+            return
+        }
         if (pendingConfirmDecision != null) {
             updateState(AgentVisualState.CONFIRM_NEEDED, "Tap Confirm or Cancel", 0, 0)
             return
@@ -933,14 +1032,25 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             msg,
             showActions = true,
             showConfirm = false,
-            hint = "Say the next thing, or \"bye\"",
+            hint = "Say the next thing, or \"bas\"",
         )
     }
 
     // -- Routing & Agent Execution ------------------------------------------
 
     private fun handleSpokenCommand(spoken: String) {
-        // Resolve pending confirmation first if awaiting user approval
+        // Resolve pending user handoff (CAPTCHA / OTP) first if active
+        if (pendingHandoffDecision != null) {
+            when {
+                ConversationSignals.isResumeSignal(spoken) -> resolveUserHandoff(true)
+                ConversationSignals.isNegative(spoken) ||
+                    ConversationSignals.shouldStopConversation(spoken) -> resolveUserHandoff(false)
+                else -> speak("पूरा होने पर 'हो गया' बोलें या Continue दबाएं।", "peter-overlay-handoff", false)
+            }
+            return
+        }
+
+        // Resolve pending confirmation if awaiting user approval
         if (pendingConfirmDecision != null) {
             when {
                 ConversationSignals.isAffirmative(spoken) -> resolveConfirmation(true)
@@ -963,23 +1073,29 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             return
         }
 
-        conversationHistory.add("User: $spoken")
+        val cleaned = PhoneAgentProtocol.stripWakeWordPrefix(
+            spoken,
+            PhoneAgentSettings.getPersonaName(this),
+        )
+        conversationHistory.add("User: $cleaned")
         while (conversationHistory.size > 10) conversationHistory.removeAt(0)
-        PhoneAgentSettings.appendOverlayTurn(this, true, spoken)
+        PhoneAgentSettings.appendOverlayTurn(this, true, cleaned)
 
         // Screen/App/Browser automation vs Local Peter skill
-        if (ConversationSignals.isScreenOrAppTask(spoken)) {
-            runAutonomousPhoneAgent(spoken)
+        if (ConversationSignals.isScreenOrAppTask(cleaned)) {
+            runAutonomousPhoneAgent(cleaned)
             return
         }
 
-        runBackendOrGeminiChat(spoken)
+        runBackendOrGeminiChat(cleaned)
     }
 
     private fun runAutonomousPhoneAgent(goal: String) {
         agentRunner?.cancel()
         latestSteps = emptyList()
         stepsExpanded = false
+        lastStepSpokenAt = 0L
+        lastStepSpokenText = ""
         updateState(AgentVisualState.THINKING, "Samajh raha hoon…", 0, PhoneAgentRunner.MAX_STEPS)
 
         val prefs = getSharedPreferences(PREFS_MAIN, MODE_PRIVATE)
@@ -996,9 +1112,17 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
                     statusPill: String,
                     step: Int,
                     maxSteps: Int,
+                    packageName: String?,
                 ) {
                     mainHandler.post {
-                        updateState(state, statusPill, step, maxSteps)
+                        updateState(state, statusPill, step, maxSteps, packageName)
+                        if (state == AgentVisualState.ACTING ||
+                            (state == AgentVisualState.THINKING &&
+                                (statusPill.contains("load") || statusPill.contains("इंतज़ार") ||
+                                    statusPill.contains("लगा हूँ")))
+                        ) {
+                            speakStepStatus(statusPill)
+                        }
                     }
                 }
 
@@ -1026,7 +1150,11 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
 
                 override fun onNeedConfirmation(promptHi: String, decision: (Boolean) -> Unit) {
                     mainHandler.post {
+                        pendingHandoffDecision = null
                         pendingConfirmDecision = decision
+                        cardConfirmYes?.text = "✓ Haan, kar do"
+                        cardConfirmNo?.text = "✕ Nahi"
+                        positionCardAtBottom(false)
                         updateState(AgentVisualState.CONFIRM_NEEDED, "Confirm?", 0, 0)
                         showCard(
                             title = "${PhoneAgentSettings.getPersonaName(this@PeterOverlayService)} · Confirm",
@@ -1039,6 +1167,34 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
                     }
                 }
 
+                override fun onNeedUserHandoff(promptHi: String, onResolved: (Boolean) -> Unit) {
+                    mainHandler.post {
+                        pendingConfirmDecision = null
+                        pendingHandoffDecision = onResolved
+                        cardConfirmYes?.text = "✓ हो गया, आगे बढ़ो"
+                        cardConfirmNo?.text = "✕ रोक दो"
+                        updateState(AgentVisualState.WAITING_USER, "आपकी बारी", 0, 0)
+                        positionCardAtBottom(true)
+                        showCard(
+                            title = "${PhoneAgentSettings.getPersonaName(this@PeterOverlayService)} · आपकी बारी",
+                            body = promptHi,
+                            showActions = false,
+                            showConfirm = true,
+                            hint = "खुद पूरा करें, फिर Continue दबाएं (या माइक टैप कर 'हो गया' बोलें)",
+                        )
+                        speak(promptHi, "peter-overlay-handoff", false)
+                    }
+                }
+
+                override fun onArtifactRecorded(artifactLabel: String) {
+                    mainHandler.post {
+                        if (artifactLabel !in sessionArtifacts) {
+                            sessionArtifacts.add(artifactLabel)
+                            while (sessionArtifacts.size > 10) sessionArtifacts.removeAt(0)
+                        }
+                    }
+                }
+
                 override fun onFinished(
                     replyHi: String,
                     steps: List<AgentStepEntry>,
@@ -1046,6 +1202,8 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
                 ) {
                     mainHandler.post {
                         pendingConfirmDecision = null
+                        pendingHandoffDecision = null
+                        positionCardAtBottom(false)
                         latestSteps = steps
                         conversationHistory.add("Assistant: $replyHi")
                         PhoneAgentSettings.appendOverlayTurn(this@PeterOverlayService, false, replyHi)
@@ -1060,7 +1218,7 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
                             body = replyHi,
                             showActions = true,
                             showConfirm = false,
-                            hint = "Say the next thing, or \"bye\"",
+                            hint = "Say the next thing, or \"bas\"",
                         )
                         speak(replyHi, "peter-overlay-reply", true)
                     }
@@ -1068,8 +1226,10 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             },
         )
         agentRunner = runner
-        agentThread = Thread({ runner.run(goal, conversationHistory.toList()) }, "peter-phone-agent")
-            .apply { start() }
+        agentThread = Thread(
+            { runner.run(goal, conversationHistory.toList(), sessionArtifacts.toList()) },
+            "peter-phone-agent",
+        ).apply { start() }
     }
 
     private fun runBackendOrGeminiChat(spoken: String) {
@@ -1111,7 +1271,7 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
                     body = finalReply,
                     showActions = true,
                     showConfirm = false,
-                    hint = "Say the next thing, or \"bye\"",
+                    hint = "Say the next thing, or \"bas\"",
                 )
                 speak(finalReply, "peter-overlay-reply", true)
             }
@@ -1145,6 +1305,32 @@ class PeterOverlayService : Service(), TextToSpeech.OnInitListener {
             0,
         )
         cb.invoke(approved)
+    }
+
+    private fun resolveUserHandoff(resumed: Boolean) {
+        val cb = pendingHandoffDecision ?: return
+        pendingHandoffDecision = null
+        stopStt()
+        positionCardAtBottom(false)
+        cardDock?.visibility = View.GONE
+        updateState(
+            AgentVisualState.ACTING,
+            if (resumed) "हम्म, देख रहा हूँ…" else "रोक रहा हूँ…",
+            0,
+            0,
+        )
+        cb.invoke(resumed)
+    }
+
+    private fun positionCardAtBottom(atBottom: Boolean) {
+        val cp = cardParams ?: return
+        val card = cardDock ?: return
+        cp.gravity = (if (atBottom) Gravity.BOTTOM else Gravity.TOP) or Gravity.CENTER_HORIZONTAL
+        cp.y = dp(if (atBottom) 24 else 120)
+        try {
+            windowManager.updateViewLayout(card, cp)
+        } catch (_: Exception) {
+        }
     }
 
     private fun selectedLanguage(): String =

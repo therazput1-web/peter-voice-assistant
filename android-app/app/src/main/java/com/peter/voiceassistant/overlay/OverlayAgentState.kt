@@ -12,8 +12,19 @@ enum class AgentVisualState {
     ACTING,
     SPEAKING,
     WAITING_FOLLOWUP,
+    WAITING_USER,
     CONFIRM_NEEDED,
     ERROR,
+}
+
+enum class MascotActivityBadge {
+    NONE,
+    HEADPHONES,
+    LAPTOP,
+    CLOCK,
+    CHAT,
+    SHIELD_PAUSE,
+    CHECKMARK,
 }
 
 data class AgentStepEntry(
@@ -94,6 +105,24 @@ object ConversationSignals {
         "chodo",
     )
 
+    private val RESUME_WORDS = setOf(
+        "continue",
+        "resume",
+        "done",
+        "ho gaya",
+        "hogaya",
+        "ho gya",
+        "kar diya",
+        "kardiya",
+        "daal diya",
+        "dal diya",
+        "bhar diya",
+        "aage badho",
+        "aage chalo",
+        "chalo",
+        "next",
+    )
+
     private val SCREEN_ACTION_KEYWORDS = listOf(
         "kholo",
         "khol",
@@ -107,6 +136,7 @@ object ConversationSignals {
         "browser",
         "website",
         "site ",
+        "portal",
         "search ",
         "dhundo",
         "dhundho",
@@ -114,6 +144,16 @@ object ConversationSignals {
         "dikha ",
         "dekhna",
         "dekho",
+        "download",
+        "upload",
+        "document",
+        "documents",
+        "pdf",
+        "form",
+        "aadhaar",
+        "aadhar",
+        "pan card",
+        "file",
         "movie",
         "film",
         "video",
@@ -128,9 +168,16 @@ object ConversationSignals {
         "laga do",
         "lagado",
         "full screen",
+        "full-screen",
         "fullscreen",
         "bada karo",
         "bada kar",
+        "chhota karo",
+        "exit full",
+        "landscape",
+        "portrait",
+        "maximize",
+        "rotate",
         "scroll",
         "neeche",
         "niche",
@@ -153,6 +200,12 @@ object ConversationSignals {
         "ise ",
         "usko ",
         "bhejo",
+        "bhej do",
+        "bhejdo",
+        "bhej ",
+        "send ",
+        "share ",
+        "attach",
         "message",
         "settings",
         "pause",
@@ -221,6 +274,56 @@ object ConversationSignals {
         if (norm.isEmpty()) return false
         if (norm in NEGATIVE_WORDS) return true
         return norm.startsWith("nahi ") || norm.startsWith("no ") || norm.startsWith("mat ")
+    }
+
+    /**
+     * True when the user says they finished a manual step (such as
+     * entering a CAPTCHA or OTP) and Peter should resume the task.
+     */
+    fun isResumeSignal(spoken: String): Boolean {
+        val norm = normalize(spoken)
+        if (norm.isEmpty()) return false
+        if (norm in RESUME_WORDS) return true
+        if (isAffirmative(norm)) return true
+        return RESUME_WORDS.any { kw -> norm.contains(kw) }
+    }
+
+    /**
+     * Chooses the contextual mascot prop badge for the active state,
+     * status pill, and foreground package (headphones when listening,
+     * clock when waiting on slow pages, chat bubble on WhatsApp,
+     * laptop while filling/typing, shield pause during user handoff).
+     */
+    fun inferActivityBadge(
+        state: AgentVisualState,
+        statusText: String?,
+        packageName: String? = null,
+    ): MascotActivityBadge {
+        val low = statusText?.lowercase().orEmpty()
+        val pkg = packageName?.lowercase().orEmpty()
+        return when (state) {
+            AgentVisualState.LISTENING -> MascotActivityBadge.HEADPHONES
+            AgentVisualState.WAITING_USER,
+            AgentVisualState.CONFIRM_NEEDED -> MascotActivityBadge.SHIELD_PAUSE
+            AgentVisualState.SPEAKING -> MascotActivityBadge.CHECKMARK
+            AgentVisualState.THINKING,
+            AgentVisualState.ACTING -> when {
+                low.contains("load") ||
+                    low.contains("इंतज़ार") ||
+                    low.contains("wait") ||
+                    low.contains("slow") ||
+                    low.contains("tea") ||
+                    low.contains("longer") ||
+                    low.contains("लगा हूँ") -> MascotActivityBadge.CLOCK
+                pkg.contains("whatsapp") ||
+                    low.contains("whatsapp") ||
+                    low.contains("भेज") ||
+                    low.contains("bhej") ||
+                    low.contains("message") -> MascotActivityBadge.CHAT
+                else -> MascotActivityBadge.LAPTOP
+            }
+            else -> MascotActivityBadge.NONE
+        }
     }
 
     /**
